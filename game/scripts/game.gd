@@ -1,0 +1,1491 @@
+extends Node3D
+## The whole match: days (Build round), nights (Defend round), and everything the player can do.
+enum {TITLE, BUILD, DUSK, NIGHT, DAWN, OVER, LAND}          ## LAND: in the morning of a run, while new land is chosen and laid
+var run: Run                 ## the valley that grows; null = the first valley with its three nights
+var growth: Growth           ## and how its land is drawn, chosen and joined; null for the bots
+var w: World
+var board: Board
+var marks: Marks
+var flight: Flight           ## the dotted way of those who fly
+var fx: Fx
+var sfx: Sfx
+var hud: Hud
+var pad: Gamepad               ## the hands on a gamepad; null for the bots
+var life: Life                 ## smoke, birds, fireflies, and the castle under a blow; null for the bots
+var state := TITLE:
+	set(to): state = to; pace()          # whatever comes next has its own pace
+var day := 0
+var res := {}
+var hp := Data.CASTLE_HP
+var workers := 0
+var towers := {}             ## cell -> Tower (big ones once, under their first hexagon; ask tower_at for any other)
+var works := {}              ## cell -> {id, node, day, spent}
+var foes: Array[Foe] = []
+var entered: Array[Vector2i] = []          ## the hexagons somebody has come into in this step: a tower that saw nobody only looks when it is one of its own
+var queue: Array = []        ## [second, foe, gate] still to come
+var night_t := 0.0
+var total := 0
+var slain := 0
+var shots: Array = []
+var walls := {}              ## cell -> {t, node}
+var stars: Array = []
+var kegs := {}               ## the Red Thane's: cell -> {t, age, node} (thane.gd)
+var drums: Array = []
+var power := {"barrier": 0.0, "star": 0.0}
+var castle_cd := 0.0
+var speed := 1.0
+var quiet := false           ## rules only, for the play-test
+var crew: Array = []
+var idlers: Array = []
+var morning := {}            ## the day as it stood at dawn, for "try this day again"
+var stats := {"gold": 0, "slain": 0}
+
+const REACH := Color(0.10, 0.42, 1, 0.26)        ## blue light, thin in the middle of each hexagon (marks.gd): the bright rim tells the reach, the ground keeps its colours
+const TOP := 20              ## the highest level anybody can build up to
+var tool := ""               ## what is in the player's hand
+var hover := Vector2i(-999, -999)
+var side := 0                ## how far the tower in the hand is turned: 0..5 times 60 degrees, clockwise (R). It stays so for the next one
+var rank := 1                ## of the castle: it opens the towers of that tier (Data.RANKS)
+var at_was := Vector2.ZERO
+var at_mouse := Vector2.ZERO ## the point of the ground under the mouse
+var picked := Vector2i(-999, -999)
+var ghost: Node3D
+var ghost_at := Vector3.ZERO ## where it is going to stand: it glides there
+var lifted := 0              ## how many hexagons of range the tower in the hand would owe to its height here
+var turned := false          ## the player has found out that R turns a tower
+var why := ""
+var castle: Node3D
+var commander := "marshal"       ## who leads (Commanders)
+var deeds := Deeds.new()         ## and what they do at night
+var skills: Array = []           ## what he has learned so far, in this order (Skills)
+var marshal: Node3D
+var gates: Array = []
+var springs := 0             ## how many crystal springs already glow
+var sun := DirectionalLight3D.new()
+var env := Environment.new()
+var glow_lights: Array = []
+var bars := MultiMeshInstance3D.new()
+var feet := MultiMeshInstance3D.new()          ## the red glow under every foe
+var night := 0.0
+var light_tw: Tween
+var light := Daylight.new()      ## sun, moon, sky and lamps
+var scenery := Scenery.new()     ## falls, lake, bridge, kings, mountains, mist
+
+var cam := Camera3D.new()
+var look := Vector3.ZERO
+var want := Vector3.ZERO
+var yaw := 0.0
+var want_yaw := 0.0
+var zoom := Daylight.PLAY
+var want_zoom := Daylight.PLAY
+var lean := LEAN               ## how steeply the player looks down, in degrees: the player's own choice (hold the wheel and move the mouse), kept from one game to the next
+var want_lean := LEAN
+var swinging := false          ## the wheel is held: the mouse tilts and turns the view
+var swung := false             ## the player has found that out
+const LEAN := 52.0
+const FLAT := 22.0             ## as flat as it goes
+const STEEP := 84.0
+const VIEW := "user://view.cfg"
+var rest := Vector2.ZERO       ## how high the land lies where the camera looks, and how far it rises to see over what stands before it
+var dragging := false
+var framed := 0.0              ## 1 = the interface is on: the view opens a little, so that banner and cards leave the kings and the castle free
+const REACH_IN := 11.0         ## the middle of the picture lies this far beyond the place the camera looks at (normal distance)
+var mouse := Vector2.ZERO
+
+func _ready() -> void:
+	Steady.begin()
+	var args: Array = Array(OS.get_cmdline_user_args())
+	quiet = "--bot" in args; Tower.fog = 0; Tower.laws = []
+	if args.any(func(a): return a.begins_with("--shot")): RenderingServer.render_loop_enabled = false
+	if args.is_empty(): recall_view()
+	for a: String in args: if a.begins_with("--lean="): want_lean = clampf(float(a.trim_prefix("--lean=")), FLAT, STEEP); lean = want_lean          # for pictures
+	w = open_land(args)
+	if run and not went_on: run.commander = Commanders.picked          # a new valley goes to whom the title has chosen; a kept one stays with its own
+	commander = run.commander if run else Commanders.picked; for a: String in args: if a.begins_with("--commander="): commander = a.get_slice("=", 1); if run: run.commander = commander
+	Commanders.picked = commander          # and whoever led last stands on the title the next time
+	Commanders.now = commander; power = {}; for k: String in Commanders.powers(): power[k] = 0.0
+	uphold()
+	look = home_view(); want = look; board = null; if run and not quiet: growth = Growth.new(); add_child(growth); growth.begin(self)          # a run draws its land with a board and a scenery of its own
+	Foe.in_run = run != null; if not board: board = Board.new()
+	add_child(board); board.setup(w); marks = Marks.new(); add_child(marks); marks.setup(board); flight = Flight.new(); add_child(flight); flight.setup(self)
+	fx = Fx.new(); fx.quiet = quiet; add_child(fx); sfx = Sfx.new(); sfx.quiet = quiet or "--padcheck" in args or "--smoke" in args or "--runsmoke" in args or "--runcheck" in args or "--barcheck" in args or args.any(func(a): return a.begins_with("--shot")); add_child(sfx)
+	stage(); Deck.open(self); if growth: growth.staged()
+	if not quiet: life = Life.new(); add_child(life); life.setup(self)
+	Diary.open(self)
+	fresh(); hud = Hud.new(); add_child(hud); hud.setup(self); if not quiet: pad = Gamepad.new(); add_child(pad); pad.setup(self)
+	pace()          # whatever the scene before this one has left behind
+	if run and not quiet: go_on.call_deferred()
+	if not quiet and not "--cold" in args: var warm := Warm.new(); add_child(warm); warm.setup(self)
+	if quiet: add_child(load("res://splittest.gd" if "--splittest" in args else "res://scripts/bot.gd").new())
+	elif "--runsmoke" in args: add_child(load("res://scripts/runsmoke.gd").new())
+	elif "--runcheck" in args: add_child(load("res://scripts/runcheck.gd").new())
+	elif "--barcheck" in args: add_child(load("res://scripts/barcheck.gd").new())
+	elif args.any(func(a): return a.begins_with("--towercheck")): add_child(load("res://scripts/towercheck.gd").new())
+	elif "--blowcheck" in args: add_child(load("res://scripts/blowcheck.gd").new())
+	elif "--panelcheck" in args: add_child(load("res://scripts/panelcheck.gd").new())
+	elif "--splittest" in args: add_child(load("res://splittest.gd").new())
+	elif "--foecheck" in args: add_child(load("res://scripts/foecheck.gd").new())
+	elif "--padcheck" in args: add_child(load("res://scripts/padcheck.gd").new())
+	elif "--smoke" in args: add_child(load("res://scripts/smoke.gd").new())
+	elif "--shot=start" in args: Growth.foresee(); load("res://scripts/startshow.gd").watch(self)
+	elif args.any(func(a): return a.begins_with("--shot")): add_child(load("res://scripts/%s.gd" % ("runshow" if run else "hitshow" if args.any(func(a): return a.begins_with("--shot=hits")) else "hordeshow" if args.any(func(a): return a.begins_with("--shot=horde")) else "demo")).new())
+	else: sfx.music(0.0); if not run: Growth.foresee()          # while the title is open the first land of a run is made ready
+	var curtain := get_tree().root.get_node_or_null("Curtain") as Growth.Curtain; if curtain: curtain.lift()
+
+func stage() -> void:
+	add_child(cam); cam.far = 420 if run else 140; cam.near = 1.0; add_child(light); light.setup(self); aim_camera(1.0)
+	if not quiet: add_child(scenery); scenery.setup(board, light)
+	var hand := signf(Hex.centre(w.land.door).x - Hex.centre(w.land.castle).x)          # 1 = the castle looks to the right, -1 = to the left (mirrored homes)
+	stand_up()
+	stage_new()
+	lamp(w.pos(w.land.castle) + Vector3(2.9 * hand, 1.7, 2.3), Color(1, 0.62, 0.28), 0.6, 4.0, null, 0.4); lamp(w.pos(w.land.castle) + Vector3(-0.6 * hand, 3.4, 1.8), Color(1, 0.7, 0.36), 0.35, 4.0, null, 0.35); lamp(w.pos(w.land.gate) + Vector3(0, 1.4, 0), Color(1, 0.62, 0.28), 1.0, 4.5)
+	var bm := MultiMesh.new(); bm.transform_format = MultiMesh.TRANSFORM_3D; bm.use_custom_data = true; bm.use_colors = true; bm.mesh = QuadMesh.new(); bm.instance_count = 160; bm.visible_instance_count = 0
+	bars.multimesh = bm; var m := ShaderMaterial.new(); m.shader = load("res://shaders/bar.gdshader"); m.render_priority = 5; bars.material_override = m; bars.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; bars.custom_aabb = AABB(Vector3(-900, -10, -900), Vector3(1800, 60, 1800)); add_child(bars)
+	var fm := MultiMesh.new(); fm.transform_format = MultiMesh.TRANSFORM_3D; fm.use_custom_data = true; var flat := PlaneMesh.new(); flat.size = Vector2.ONE; fm.mesh = flat; fm.instance_count = 170; fm.visible_instance_count = 0
+	feet.multimesh = fm; var glow := ShaderMaterial.new(); glow.shader = load("res://shaders/feet.gdshader"); glow.render_priority = 1; feet.material_override = glow; feet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; feet.custom_aabb = bars.custom_aabb; add_child(feet)
+	set_night(0.0)
+## His castle, and he himself on the hill beside it.
+func stand_up() -> void:
+	var hand := signf(Hex.centre(w.land.door).x - Hex.centre(w.land.castle).x)          # 1 = the castle looks to the right, -1 = to the left (mirrored homes)
+	castle = Models.make("towers", "castle"); if commander == "thane": Thane.redden(castle)
+	add_child(castle); castle.position = w.pos(w.land.castle); castle.rotation.y = Hex.dir_yaw(Hex.dir_to(w.land.castle, w.land.door))
+	var a := Models.anim(castle); if a and a.has_animation("idle"): a.play("idle")
+	marshal = Models.make("units", Commanders.ALL[commander].unit); add_child(marshal); marshal.position = w.pos(w.land.marshal); marshal.rotation.y = Hex.yaw(Vector2(0.7 * hand, 0.7)); marshal.scale = Vector3.ONE * 1.15; pose(marshal, "idle")
+## Enemy gates and glowing springs that the land has and the screen has not yet.
+func stage_new() -> void:
+	for i in range(gates.size(), w.land.spawn.size()):
+		var g := Models.make("terrain", "portal"); add_child(g); g.position = w.pos(w.land.spawn[i]); g.rotation.y = Hex.dir_yaw(w.land.spawn_dir[i]); gates.append(g)
+		var ahead: Vector2 = Hex.DIRS[w.land.spawn_dir[i]]; gate_lamps.append(light.lamp(g.position + Vector3(ahead.x * 0.9, 1.1, ahead.y * 0.9), Color(1, 0.25, 0.08), 0.9, 2.4, g)); wake(i, awake(i))          # before its mouth, not on the rocks and water behind it
+	for v in w.land.crystal.slice(springs): lamp(w.pos(v) + Vector3(0, 0.8, 0), Color(0.25, 0.55, 1), 2.0, 3.6)
+	springs = w.land.crystal.size()
+## The first day whose night a gate sends anybody. Until then it stands there cold and dark, and its road is already paved: nobody builds in its way without knowing.
+func opens(i: int) -> int:
+	for n in Data.WAVES.size(): if Data.WAVES[n].any(func(q): return q[4] == i): return n
+	return 0
+func awake(i: int) -> bool: return groups().any(func(q): return q[4] == i) if run else day >= opens(i)
+var gate_lamps: Array[OmniLight3D] = []
+static var cold_stone: StandardMaterial3D
+func wake(i: int, on: bool) -> void:
+	var g: Node3D = gates[i]; g.set_meta("awake", on); gate_lamps[i].set_meta("on", on)
+	if not cold_stone: cold_stone = StandardMaterial3D.new(); cold_stone.albedo_color = Color("241a22"); cold_stone.roughness = 0.9
+	for m: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
+		for k in m.mesh.get_surface_count(): var own := m.mesh.surface_get_material(k) as StandardMaterial3D; if own and own.emission_enabled: m.set_surface_override_material(k, null if on else cold_stone)
+	if on: pose(g, "idle")
+	else: var p := Models.anim(g); if p: p.stop()
+## A new piece of land joins the valley (between two days). Only the chunks it touches are built again.
+func grow(piece: Land) -> Array:
+	w.extend(piece); var laid := board.grow(); stage_new(); morning.h.merge(piece.h); if not quiet: scenery.renew()
+	for t: Tower in towers.values(): t.aim_cells(w)
+	board.road = roads(); board.paving(); show_routes(); return laid
+func pose(n: Node3D, a: String) -> void:
+	var p := Models.anim(n)
+	if p and p.has_animation(a): p.play(a, 0.15)
+func lamp(at: Vector3, c: Color, power: float, r: float, owner_: Node3D = null, eve := 0.0) -> void:
+	var l := light.lamp(at, c, power, r, owner_); if eve > 0.0: l.set_meta("eve", eve)          # how much of it shines in the evening light already
+## Whom does land hide from the eye? Asked again only when somebody has moved on or the camera has.
+var veiled := {}             ## third of a hexagon (and whether somebody large) as one number -> hidden there?
+var watched := 0
+var veil_age := 0            ## how often the camera has moved on
+var eye_was := Vector3.INF
+func watch() -> void:
+	if foes.is_empty(): return
+	if still_eye.origin.distance_squared_to(eye_was) > 0.02: eye_was = still_eye.origin; veiled = {}; veil_age += 1
+	var since := Time.get_ticks_usec(); var top := crest(); var n := foes.size(); var first := watched % n
+	for j in n:          # it begins with those it did not come to in the last frame
+		var f := foes[(first + j) % n]; if not f.seen: continue
+		var k := (f.cell.x + 2048) << 16 | (f.cell.y + 2048) << 3 | int(f.s * 3.0) << 1 | int(f.size > 1.5)
+		if f.veil == k and f.veil_age == veil_age: continue
+		if not veiled.has(k):
+			if Time.get_ticks_usec() - since > 300: watched = first + j; return          # the others next time
+			veiled[k] = behind_land(f.at + Vector3(0, 0.15, 0), f.cell, top)
+		f.veil = k; f.veil_age = veil_age; f.hide_behind(veiled[k])
+func behind_land(p: Vector3, own: Vector2i, top := (TOP + 1) * Hex.LEVEL) -> bool:
+	var back := still_eye.origin - p; var far := back.length(); back /= far; var at := 0.5
+	while at < far:
+		var q := p + back * at; at += 0.45
+		if q.y > top: return false
+		var v := Hex.at(q.x, q.z); if v == own: continue
+		var y := board.y_of(v)
+		if q.y < y - 0.05 and (not w.land.under.has(v) or q.y > y - 0.9): return true
+	return false
+## How high the highest land lies: above that nothing hides anybody.
+func crest() -> float:
+	if not board.lift.is_empty(): return (TOP + 1) * Hex.LEVEL          # it is still rising
+	var k := [board.drawn, board.bh.size(), board.outer.size()]
+	if k != crest_of: crest_of = k; crest_ = maxi(board.bh.values().max(), 0 if board.outer.is_empty() else board.outer.values().max()) * Hex.LEVEL
+	return crest_
+var crest_ := 0.0
+var crest_of := []
+## 0 = noon, 0.5 = sunset, 1 = full night
+func set_night(n: float) -> void: night = n; light.set_night(n)
+
+func fresh() -> void:
+	skills = []; res = (Data.RUN.start if run else Data.START).duplicate(); hp = Data.CASTLE_HP; day = 0; rank = 1; workers = hands(0); hired = 0; hired_on = -1; morning = save()
+	if life: life.fresh()
+func worker_total() -> int: return hands(day) + works.values().filter(func(x): return x.id == "farm" and x.day < day).size() + (hired_today if hired_on == day else 0)
+## Gold buys one more pair of hands for the day: from the second day on, once a day, and dearer each time.
+var hired := 0
+var hired_on := -1
+var hired_today := 0
+func can_hire() -> bool: return state == BUILD and day > 0 and (hired_on != day or run != null and Data.RUN.hires)
+## The trader at the castle (a run): gold for wood, stone or mana, without a worker. Every further deal of a day is dearer.
+var deals := 0
+var deals_on := -1
+func can_trade() -> bool: return state == BUILD and run != null
+func deal_price() -> int: return Data.RUN.trader.gold + Data.RUN.trader.more * (deals if deals_on == day else 0)
+## What the trader asks for all that is missing of these costs, and only for that: {"gold": together, "for": the goods, one for each deal}. {} if nothing of his is missing, or if the gold does not reach for his deals and the order both.
+func deals_for(c: Dictionary) -> Dictionary:
+	var l := []; var sum := 0; if not can_trade(): return {}
+	for k: String in Data.RUN.trader.gives: for i in ceili(maxf(0.0, c.get(k, 0) - res[k]) / Data.RUN.trader.gives[k]): sum += deal_price() + Data.RUN.trader.more * l.size(); l.append(k)
+	return {"gold": sum, "for": l} if l and res.gold >= sum + c.get("gold", 0) else {}
+func trade(k: String, asked := false) -> bool:          ## asked: it was offered at a refusal (hud.nudge)
+	if not can_trade(): return false
+	var c := {"gold": deal_price()}; var s := short_of(c)
+	if s != "": sfx.play("click", -10, 0.6); return false
+	pay(c); deals = 1 + (deals if deals_on == day else 0); deals_on = day; res[k] += Data.RUN.trader.gives[k]; Diary.say("trade", {"for": k, "gold": c.gold}.merged({"asked": true} if asked else {})); sfx.play("gold", -8); hud.changed(); return true
+func hire() -> void:
+	if not can_hire(): return
+	var c := {"gold": Data.HIRE[0] + Data.HIRE[1] * hired}; var s := short_of(c)
+	if s != "": sfx.play("click", -10, 0.6); hud.nudge(s); return
+	pay(c); hired += 1; hired_today = 1 + (hired_today if hired_on == day else 0); hired_on = day; workers += 1; Diary.say("hire", {"gold": c.gold}); sfx.play("gold", -8); stand_idlers(); hud.changed()
+func save() -> Dictionary:
+	catch_up()
+	return {"skills": skills.duplicate(), "stats": stats.duplicate(), "h": w.h.duplicate(), "res": res.duplicate(), "hp": hp, "day": day, "rank": rank, "workers": workers, "hired": hired, "hired_today": hired_today if hired_on == day else 0, "deals": deals if deals_on == day else 0, "towers": towers.values().map(func(t): return [t.id, t.cell, t.lvl, t.day, t.spent.duplicate(), t.side, t.hands, t.dealt, t.picks.duplicate()]), "works": works.keys().map(func(v): return [works[v].id, v, works[v].day, works[v].spent.duplicate()])}
+## May a tower from a file be built where it stood? Its ground may have another shape by now (data.gd), or it is no tower any more. What can happen to one that stands is no reason: a small one was raised with its ground until that is a crag, and new land has laid stones of a road (w.kept) where it already stood.
+func still_stands(id: String, v: Vector2i, turned: int, sites: Array) -> bool:
+	if not Data.TOWERS.has(id): return false
+	var on := Hex.stand(Data.shape(id), v, turned); if on.any(func(u): return not w.h.has(u) or w.occ.has(u) or u in sites): return false
+	var bad := w.misfits(id, on); bad.erase("why"); for u in bad: if not w.kept.has(u) and (on.size() > 1 or bad[u] != World.STEEP): return false
+	return w.open_if(on)
+## Says that some were not built again: by day, with no window open, and only after what the day itself has to say (that this is his one second try, or who comes tonight) has been read.
+func tell_back(n: int) -> void:
+	await get_tree().create_timer(2.8).timeout; while state != BUILD or hud.modal(): await get_tree().create_timer(2.8).timeout
+	hud.announce("Day %d" % (day + 1), "1 tower outdated. Refunded." if n == 1 else "%d towers outdated. Refunded." % n)
+var returned := 0             ## how many of them there were when the land was last put back
+func restore(m: Dictionary) -> void:
+	soon.clear(); if state != TITLE: Diary.say("again")          # the same day once more
+	skills = m.get("skills", []).filter(func(k): return not Commanders.skill(commander, k).is_empty()); uphold(); Blows.clear(self); Forge.clear(self); queue.clear(); deeds.clear(self)
+	forget_night()
+	for f in foes: f.queue_free()
+	for t in towers.values(): t.queue_free()
+	for k in works.values(): k.node.queue_free()
+	for x in shots: x.node.queue_free()
+	for x in walls.values(): x.node.queue_free()
+	for x in stars: x.node.queue_free()
+	for c in crew:
+		c.node.queue_free(); if is_instance_valid(c.site): c.site.queue_free()          # what they were building is taken away, scaffold and all
+	foes.clear(); towers.clear(); works.clear(); shots.clear(); walls.clear(); stars.clear(); crew.clear(); queue.clear()
+	w.put_back(m.h); board.bh = w.h.duplicate(); board.lift.clear(); res = m.res.duplicate(); hp = m.hp; day = m.day; rank = m.get("rank", 1); workers = m.workers; hired = m.hired; hired_today = m.get("hired_today", 0); hired_on = day if hired_today else -1; deals = m.get("deals", 0); deals_on = day
+	stats = m.stats.duplicate()          # what the lost try had won and slain never happened
+	if run and not stats.has("met"):          # a run from before the game counted them: all who came in its nights
+		stats.met = []; for i: int in day: for k: String in count(i): if not k in stats.met: stats.met.append(k)
+	returned = 0; var sites: Array = m.works.map(func(k): return k[1])          # those that cannot stand there any more are not built, and all that was paid for them is in the stores again
+	for t in m.towers:
+		if not still_stands(t[0], t[1], t[5], sites): returned += 1; workers += t[6] if t[3] == day else 0; for k in t[4]: res[k] += t[4][k]
+		else: put_tower(t[0], t[1], true, t[5]); towers[t[1]].hands = t[6]; towers[t[1]].dealt = t[7]; towers[t[1]].lvl = t[2] if t.size() > 8 or t[2] < 2 else t[2] + 1; towers[t[1]].picks = t[8].duplicate() if t.size() > 8 else []; towers[t[1]].day = t[3]; towers[t[1]].spent = t[4].duplicate(); towers[t[1]].show_level(); towers[t[1]].aim_cells(w)
+	for k in m.works:
+		if not Data.WORKS.has(k[0]) or not w.h.has(k[1]) or w.occ.has(k[1]): returned += 1; workers += int(k[2] == day); for x in k[3]: res[x] += k[3][x]
+		else: put_work(k[0], k[1], true); works[k[1]].day = k[2]; works[k[1]].spent = k[3].duplicate()
+	for i in gates.size(): wake(i, awake(i))
+	pace(); hold(""); pick(NOWHERE); if light_tw: light_tw.kill()
+	create_tween().tween_method(set_night, night, 0.0, 1.0); begin_day(false)
+	Blows.blessings(self)
+	if returned and not quiet: tell_back(returned)
+
+# ------------------------------------------------------------------ what a run does differently (run.gd); without one everything is as in the first valley
+## The land this scene plays on: a run if the title, or --run on the command line, says so.
+var went_on := false          ## this scene goes on with a kept run
+func open_land(args: Array) -> World:
+	var how := Run.coming; Run.coming = {}
+	for a: String in args: if a.begins_with("--shot=run"): how = {"seed": int(a.trim_prefix("--shot=run").get_slice("_", 0))}          # pictures (runshow.gd)
+	if how.is_empty() and "--run" in args: how = {"seed": 1}; for a: String in args: if a.begins_with("--seed="): how.seed = int(a.get_slice("=", 1))
+	if how.has("load"): how = Run.kept(); kept_run = how; went_on = not how.is_empty()
+	if how.is_empty(): return World.new()
+	if Run.foreseen(how): run = Run.seen.run; run.g = self; return Run.take_seen()
+	run = Run.new(); var land_ := run.open(self, how); if land_: return land_
+	run = null; kept_run = {}; return World.new()
+var kept_run := {}           ## a run that is taken up again
+## A run needs no second "begin": it was chosen on the title.
+func go_on() -> void:
+	var k := kept_run; kept_run = {}; var torn: bool = k.get("night", false); var again: bool = torn and run.second          # he left in the middle of a night: once in a run the day before it comes back, after that only the night itself
+	if k: restore(k.now); morning = k.morning; state = TITLE
+	if returned: again = false          # towers of his are gone: he gets the day to put others there
+	run.second = run.second or torn; hud.begin(); if k and k.get("won", false): go_beyond(); return
+	if k and k.get("land", false): morning_land(); return
+	run.keep(save(), false, again); if torn: hud.torn(again)
+	if again: start_night()
+## Before the game is left: by day a run is kept as it stands.
+func put_aside() -> void: if run and not quiet and state == BUILD: run.keep(save())
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST: put_aside()
+	elif what == NOTIFICATION_EXIT_TREE and not leaving: Run.hush()
+## The title: this one leads now, on his hill and in everything on the screen. The first valley lies there already, so nothing has to start anew.
+func lead(id: String) -> void:
+	if state != TITLE or leaving or run or id == commander or not Commanders.has(id): return          # leaving: the picture for the new valley comes down already, and that one is his who stood here when it was asked for
+	commander = id; Commanders.picked = id; Commanders.now = id; keep_view(); power = {}; for k: String in Commanders.powers(): power[k] = 0.0
+	uphold(); morning = save(); marshal.queue_free(); castle.queue_free(); stand_up(); hud.visible = false; hud.queue_free(); hud = Hud.new(); add_child(hud); if pad: pad.hud = hud
+	hud.setup(self); if hud.face_b: hud.first_b = hud.face_b; hud.shade.modulate.a = 1.0; pose_cast()
+	if not quiet and not "--cold" in OS.get_cmdline_user_args():
+		for n in get_children(): if n is Warm: n.queue_free()          # one at a time, or going to and fro between the two would make the title jerk
+		var warm := Warm.new(); add_child(warm); warm.setup(self)
+## To the title, or straight into a run: {"seed": n}, {"load": true}, {} = the first valley's title.
+func anew(how := {}) -> void:
+	if leaving: return
+	put_aside(); Run.coming = how; leaving = true; pace()
+	if quiet: get_tree().reload_current_scene(); return
+	var c := Growth.Curtain.new(); get_tree().root.add_child(c); c.fall("" if how.is_empty() else "Back to your valley" if how.has("load") else "A growing valley", "" if how.is_empty() else "Day %d" % (Run.kept().get("now", {}).get("day", 0) + 1) if how.has("load") else "Twelve nights", get_tree().reload_current_scene)
+var leaving := false
+## Won, and it goes on without end.
+func go_beyond() -> void: run.endless = true; next_day(); collect(); morning_land()
+func nights() -> int: return run.nights() if run else Data.WAVES.size()
+## Who comes on a day (0 is the first): [second, enemy, how many, seconds between them, gate].
+func groups(n := day, gates_ := 0) -> Array: return run.plan(n + 1, gates_).groups if run else Data.WAVES[mini(n, Data.WAVES.size() - 1)]
+## How many of each, a boss and a troll with a purse apart: {"goblin": 45, "troll": 3, "boss": 1}. gates_: with so many gates (a card that is looked at).
+func count(n := day, gates_ := 0) -> Dictionary:
+	var o := {}; for q in groups(n, gates_): var k: String = q[7] if q.size() > 7 else q[1]; o[k] = o.get(k, 0) + q[2]
+	return o
+func tough() -> float: return run.tough(day + 1) if run else Data.TOUGH[mini(day, Data.TOUGH.size() - 1)]
+## What Starfall does tonight: in a run it grows with them, so that it stays worth a cast.
+func star_dmg() -> float: return (45.0 + 45.0 * tough() if run else float(Data.POWERS.star.dmg)) * Skills.number(self, "star_dmg", 1.0)
+const STAR_FREEZE := 1.6     ## seconds
+## round_: 1 = the longer way round, wherever the road parts (a run: Run.sides says who takes which)
+func way(i: int, climb := 1, floats := false, round_ := 0) -> Array[Vector2i]: return Flight.way(w, i) if climb == Flight.FLY else run.way(i, climb, floats, round_) if run else w.path(w.land.spawn[i], w.land.gate, climb, floats)
+## The same in words for the panel of an enemy, "" where no road parts.
+func parts_say(kind: String) -> String:
+	if Data.FOES[kind].climb == Flight.FLY: return ""          # no road, no fork
+	for i in w.land.spawn.size(): if run and run.parts(i): return {[0]: "\nRoad forks: quickest way", [1]: "\nRoad forks: long way"}.get(sides(kind, i), "\nRoad forks: both ways")
+	return ""
+func sides(kind: String, gate: int, tag := "") -> Array: return run.sides(kind, gate, tag) if run else [0]
+func hands(n: int) -> int: var l: Array = Data.RUN.workers if run else Data.WORKERS; return l[mini(n, l.size() - 1)]
+func best_level() -> int: return Data.RUN.levels if run else 3
+func dawn_gift() -> Dictionary:
+	if not run: var d: Dictionary = Data.DAWN.duplicate(); d.gold += toll(); return d
+	var o: Dictionary = Data.RUN.dawn.duplicate(); for k in Data.RUN.dawn_more: o[k] = o.get(k, 0) + Data.RUN.dawn_more[k] * day
+	var more: Dictionary = run.gains(); for k in more: o[k] = o.get(k, 0) + more[k]
+	o.gold += toll()
+	return o
+## What the roads bring at dawn, for every enemy gate there is.
+func toll() -> int: return int(Skills.number(self, "toll", 0.0)) * (w.land.spawn.size() if run else range(w.land.spawn.size()).filter(awake).size())
+func home_view() -> Vector3: return Vector3(w.land.look.x, 0, w.land.look.y)
+## How far one may draw back: in a run until about half of the land fits.
+func farthest() -> float: return clampf(46.0 + 0.34 * maxf(w.land.box.size.y - 50.0, w.land.box.size.x * 1.2 - 70.0), 60.0, 150.0) if run else w.land.stand.w + maxf(w.land.far - Valley.FAR, 0.0)
+func fly_to(p: Vector3) -> void: want = Vector3(p.x, 0, p.z); want_zoom = minf(want_zoom, Daylight.PLAY)
+## Those who walk together, the group nearest to the castle first: [its first one, how many, the hexagon of its last one, steps to the castle].
+func bands() -> Array:
+	var l := PackedVector2Array(); for i in foes.size(): if not foes[i].dead and not foes[i].hidden: l.append(Vector2(foes[i].progress(), i))
+	l.sort(); var o := []
+	for q in l:
+		var f := foes[int(q.y)]; var new := true
+		for b: Array in o: if Hex.dist(b[2], f.cell) <= 4: b[1] += 1; b[2] = f.cell; new = false; break
+		if new: o.append([f, 1, f.cell, f.progress()])
+	return o
+var band_seen := -1
+var band_at := -9999
+## By night: to the group nearest to the castle, then to the next one. After some seconds it begins with the nearest again.
+func next_band() -> void:
+	var l := bands(); if l.is_empty(): next_gate(); return
+	var t := Time.get_ticks_msec(); band_seen = 0 if t - band_at > 4000 else (band_seen + 1) % l.size(); band_at = t; var f: Foe = l[mini(band_seen, l.size() - 1)][0]; fly_to(f.position)
+## From one enemy gate to the next, those that open tonight first. The first press of a day goes to where most of them came through last night.
+var gate_seen := -1
+var flown_on := -1           ## the day of the last press
+func next_gate() -> void:
+	var l := range(gates.size()); l.sort_custom(func(a, b): return int(awake(a)) * 100 - a > int(awake(b)) * 100 - b)
+	if flown_on != day and leak_at != NOWHERE: var near := l.duplicate(); near.sort_custom(func(a, b): return Hex.dist(w.land.spawn[a], leak_at) < Hex.dist(w.land.spawn[b], leak_at)); gate_seen = l.find(near[0]) - 1
+	flown_on = day; gate_seen = (gate_seen + 1) % l.size(); var c := Hex.centre(w.land.spawn[l[gate_seen]]); fly_to(Vector3(c.x, 0, c.y + 3.0))
+
+# ---- new land in the morning (growth.gd shows it; the bots only get the rules)
+## After the stores are filled: new land first, if this is a morning for it, then the day begins.
+func morning_land() -> void:
+	if not run or not run.grows(day): begin_day(); return
+	catch_up(); state = LAND; workers = worker_total(); morning = save()
+	if not quiet: run.keep(morning, true); choose_land()          # the bots choose for themselves
+func choose_land() -> void: hud.round_words(); growth.ask()
+## Land without the choice screen, there at once: for the bots, for tests and pictures.
+func take_land(card: String, mouth: int, turn: int, mirror: int) -> void:
+	if Diary.me: Diary.offer(Array(run.grow.offers()))
+	var p := run.add(card, mouth, turn, mirror); if p == null: begin_day(); return
+	if growth: growth.lay(p)
+	else: Grow.join(w, p); board.bh.merge(w.h)
+	land_lies(p)
+## The world has got new land (or has been swapped for one that has it): roads and towers learn of it.
+func learn_land() -> void:
+	run.settle(w); run.weather(); for t: Tower in towers.values(): run.bless(t); t.aim_cells(w)
+## The new land lies there, with its gates: the day begins.
+func land_lies(p: Grow.Piece) -> void:
+	Diary.land(p); learn_land(); if not quiet: var c := Hex.centre(p.closed); fly_to(Vector3(c.x, 0, c.y - 6.0))
+	begin_day()
+## No number of a gate outlives new land, so all of them are set up again.
+func stand_gates() -> void:
+	for n in gates: n.queue_free()
+	for l in gate_lamps: glow_lights.erase(l); l.queue_free()
+	gates.clear(); gate_lamps.clear(); gate_seen = -1; stage_new()
+## The paths the paving follows, asked of any world that holds this land (Grown works on a copy, on a thread).
+func lanes(x: World) -> Array:
+	var o := []; for c in run.courses_of(x):
+		var p := Run.walk(x, c); o.append(p); if c.any(func(s): return s[2]): var q := Run.walk(x, c, 1, false, 1); if q != p: o.append(q)
+	o.append([x.land.gate, x.land.door]); return o
+
+# ------------------------------------------------------------------ days and nights
+func begin_day(income := true) -> void:
+	catch_up(); state = BUILD; sfx.music(0.0); if run: run.weather(); run.deal()
+	if life: life.fresh()
+	Diary.day()
+	for i in gates.size(): if awake(i) and not gates[i].get_meta("awake"): wake(i, true); fx.boom(gates[i].position, 2.0); fx.dust(gates[i].position, 16, 0.6, Color("5a4a4a"))
+	if income:
+		workers = worker_total(); morning = save(); if run: run.keep(morning)
+	var rest: Array = [regrow, show_routes, stand_idlers]; if hud: rest += hud.day_jobs(income)
+	if hud and run and run.asked and not quiet: rest.append(hud.ask_decree)
+	if growth and hud: later(rest); return          # large land: a frame for each, or the morning would begin with a jerk
+	for j in rest: j.call()
+func collect() -> void: for q in gains(): give(q[0], q[1], q[2])
+## What this morning brings: [what, how much, where its sign rises].
+func gains() -> Array:
+	var o := []; var lift := 0.0; var gift := dawn_gift(); for k in gift: o.append([k, gift[k], castle.position + Vector3(0, 3.4 + lift, 0)]); lift += 0.8
+	if run: for p: Grow.Piece in run.with("mana"): o.append(["mana", Data.GIFTS.mana.mana, board.over(p.land.falls[0].foot if p.land.falls else p.closed) + Vector3(0, 1.2, 0)])          # from its falls
+	for v: Vector2i in works:
+		var at := board.spot(v) + Vector3(0, 1.5, 0); var id: String = works[v].id; var n := w.near(v, func(u): return w.feat.get(u, "") == "forest") if id == "lumber_camp" else w.faces(v) if id == "mine" else 1
+		for k: String in Data.WORKS[id].gives: o.append([k, Data.WORKS[id].gives[k] * n, at]); at.y += 0.7
+	return o
+## The new morning before its signs have risen: kept at once, so nobody fights a night twice that he has held.
+func tomorrow() -> Dictionary:
+	workers = worker_total(); var m := save(); for q in gains(): m.res[q[0]] += q[1]; if q[0] == "gold": m.stats.gold += q[1]
+	return m
+func give(k: String, n: int, at: Vector3) -> void:
+	res[k] += n
+	if k == "gold": stats.gold += n
+	if hud: fx.label(at, "+%d" % n, {"gold": Color("ffd865"), "wood": Color("e0a868"), "stone": Color("d8dce6"), "mana": Color("7cc4ff")}[k], 46, Models.icon(k)); hud.bump(k)
+func routes_on(n: int) -> Array:
+	## [gate, climb, floats, the long way round?] for every way the coming enemies can move: what way() is asked with
+	var out := []
+	for g in groups(n):
+		var f: Dictionary = Data.FOES[g[1]]; if f.climb == Flight.FLY: continue          # not on the ground: skies()
+		for b: int in sides(g[1], g[4], g[7] if g.size() > 7 else ""): var k := [g[4], f.climb, f.get("float", false), b]; if not k in out: out.append(k)
+	return out
+## The ways of those who fly that night, one from each of their gates.
+func skies(n: int) -> Array:
+	var out := []; for q in groups(n): if Data.FOES[q[1]].climb == Flight.FLY: var p := way(q[4], Flight.FLY); if not p in out: out.append(p)
+	return out
+func roads() -> Array:
+	var out := []
+	for i in w.land.spawn.size():
+		out.append(way(i)); if run and run.parts(i): var p := way(i, 1, false, 1); if p != out[-1]: out.append(p)
+	out.append([w.land.gate, w.land.door])
+	return out
+func show_routes() -> void:
+	marks.routes = []; if flight: flight.show_ways(skies(day) if state == BUILD else [])
+	if state != BUILD: return
+	var taken := []
+	var list := routes_on(day); list.sort_custom(func(a, b): return a[1] * 2 + a[3] < b[1] * 2 + b[3])
+	for k in list:
+		var p := way.callv(k) as Array[Vector2i]; var c := Color("5cffb0") if k[2] else (Color("b9f04e") if k[1] > 1 else Color("ff5a3c"))
+		if p in taken: continue
+		taken.append(p); marks.routes.append([p, Color(c, 0.95), [0.0, 0.26, -0.26][mini(taken.size() - 1, 2)]])
+## What the decrees and the commander's skills do for towers: after every change of them.
+func uphold() -> void:
+	Tower.laws = (run.decrees.map(func(k): return Data.DECREES[k]) if run else []) + Skills.laws(self)
+	for t: Tower in towers.values(): t.aim_cells(w)
+	Deeds.stand(self); Foe.hush = Deeds.peace(self)
+func start_night() -> void:
+	if state != BUILD: return
+	if run and run.asked and not quiet: hud.decree(); return          # first the decree of this morning
+	catch_up(); hold(""); pick(NOWHERE); finish_orders(); state = DUSK; marks.routes = []; sfx.play("horn", -3); stand_idlers()
+	alarm.clear(); alarms = 0; calm = false; fire.clear(); waits.clear(); began_at = speed
+	queue = []; night_t = -1.0; slain = 0; through = 0; for t: Tower in towers.values(): t.alone = false
+	forget_night(true)
+	if run:
+		run.keep(save(), false, true); queue = run.muster(day + 1); if run.grows(day + 1) and not quiet: run.think()
+	else: for g in groups(): for i in g[2]: queue.append([g[0] + i * g[3], g[1], g[4]])
+	queue.sort_custom(func(a, b): return a[0] < b[0]); total = queue.size(); for k: String in Commanders.powers(): power[k] = 0.0
+	Blows.clear(self); Forge.clear(self)
+	Deeds.stand(self); Foe.hush = Deeds.peace(self); deeds.clear(self)
+	fallen.clear(); risen = 0
+	Diary.horn(); if quiet: state = NIGHT; return
+	if run and queue: var p := way(queue[0][2]); fly_to(w.pos(p[mini(3, p.size() - 1)]))          # where the first of them will come out
+	later(hud.night_jobs() + [func(): sfx.music(1.0), pose_cast])
+	light.turn(false); light_tw = create_tween(); var t := light_tw; t.tween_method(set_night, 0.0, 1.0, 2.6); t.tween_callback(night_falls)
+func dawn() -> void:
+	state = DAWN; pace(); Diary.night(true)
+	count_night()
+	for v in walls.keys(): walls[v].node.queue_free()
+	walls.clear()
+	Thane.clear(self)
+	for t: Tower in towers.values(): t.target = null; t.wind = -1
+	if day >= nights() - 1 and not (run and run.endless): finish(true); return
+	next_day()
+	if quiet: collect(); morning_land(); return
+	if run: morning = tomorrow(); run.keep(morning, run.grows(day))
+	hud.dawn(); sfx.play("wave_clear" if ResourceLoader.exists("res://assets/audio/wave_clear.wav") else "chest", -5)
+	var t := create_tween(); t.tween_interval(0.8); t.tween_callback(light.turn.bind(true)); t.tween_method(set_night, 1.0, 0.0, 2.4); t.tween_callback(func(): collect(); sfx.play("gold", -6); morning_land())
+var held_with := 0.0         ## the castle at the end of the night, before it was mended
+## The night as the morning tells it: who came through and by which gate, what that took from the castle, what every tower dealt. Counted here, because the match log is off in tests.
+var leaks := {}              ## "gate/kind" -> how many
+var leakers := {}            ## kind -> [its name, what one of them takes]
+var leak_at := NOWHERE       ## the gate that cost the most, as a place: new land gives the gates other numbers
+var night_lost := 0.0
+var night_dealt := {}        ## a tower's instance id -> its damage of that night
+var night_told := false      ## there was a night since the match began or was loaded
+func forget_night(begins := false) -> void:
+	leaks = {}; leakers = {}; leak_at = NOWHERE; night_lost = 0.0; night_dealt = {}; night_told = begins
+	if begins: for t: Tower in towers.values(): t.set_meta("horn", t.dealt)
+func count_leak(f: Foe) -> void:
+	var k: String = f.tag if f.tag else f.kind; var at := "%d/%s" % [f.from, k]; leaks[at] = leaks.get(at, 0) + 1; night_lost += minf(hp, f.d.hit)
+	if not leakers.has(k): var l := groups().filter(func(q): return q.size() > 7 and q[7] == k); leakers[k] = [l[0][6] if l else f.d.name, f.d.hit]
+func count_night() -> void:
+	for t: Tower in towers.values(): if t.has_meta("horn"): night_dealt[t.get_instance_id()] = t.dealt - t.get_meta("horn")
+	var cost := {}; for k: String in leaks: var i := int(k.get_slice("/", 0)); cost[i] = cost.get(i, 0.0) + leaks[k] * leakers[k.get_slice("/", 1)][1]
+	for i: int in cost: if cost[i] == cost.values().max(): leak_at = w.land.spawn[i]; break
+	if not run: return
+	var met: Array = stats.get("met", []).duplicate(); for k: String in count(): if not k in met: met.append(k)
+	stats.met = met          # kept with the run
+## Has this kind not come yet in this run? (No night was counted yet, on the first day or in a picture that begins later: when it may come for the first time.)
+func is_new(k: String) -> bool: return day == range(Data.WAVES.size()).filter(func(i): return Data.WAVES[i].any(func(q): return q[1] == k))[0] if run == null and Data.traits(k).any(func(x): return Data.TRAITS.has(x)) and Data.WAVES[mini(day, Data.WAVES.size() - 1)].any(func(q): return q[1] == k) else run != null and Data.FOES.has(k) and (not k in stats.met if stats.has("met") else Data.RUN.first[k] == day + 1)
+## The same under the heading "Tonight", where it has to say that it is over: "Last night -36: 18 Wolf Riders".
+func last_says() -> String: var s := night_says(); return s.replace("Castle -", "Last night -") if s.begins_with("Castle") else "" if s == "" else "Last night: nobody through"
+## "Castle -36: 18 Wolf Riders", those that cost the most first, at most three kinds. "" if there was no night yet.
+func night_says() -> String:
+	if not night_told: return ""
+	if leaks.is_empty(): return "Nobody through"
+	var n := {}; for k: String in leaks: var i := k.get_slice("/", 1); n[i] = n.get(i, 0) + leaks[k]
+	var l := n.keys(); l.sort_custom(func(a, b): return n[a] * leakers[a][1] > n[b] * leakers[b][1])
+	return "Castle -%d: %s" % [ceili(night_lost), ", ".join(l.slice(0, 3).map(func(k): return leakers[k][0] if not Data.FOES.has(k) else "%d %s" % [n[k], leakers[k][0] if n[k] == 1 else Data.many(k)]))]
+func next_day() -> void: day += 1; held_with = hp; hp = minf(Data.CASTLE_HP, hp + (Data.RUN.mend if run else 10.0) + Skills.number(self, "mend", 0.0))
+func finish(won: bool) -> void:
+	if run and not quiet: Records.ended(run.seed_, day + int(won), won, run.endless)
+	state = OVER; pace(); marks.routes = []; hold(""); if not won: Diary.night(false)
+	Diary.over(won)
+	if run and not quiet: Run.forget(); if won: morning = save(); run.keep(morning, false, false, true)          # a won valley can go on, also tomorrow
+	if quiet: return
+	if won: light.turn(true); create_tween().tween_method(set_night, 1.0, 0.0, 3.0)
+	sfx.play("victory" if won else "defeat", -4); hud.over(won)
+	if not won: life.fall()
+
+func _process(dt: float) -> void:
+	var real := dt / maxf(Engine.time_scale, 0.001)
+	if quiet: return
+	if soon: soon.pop_front().call()
+	fly(real); step(minf(dt, 0.1)); march(dt); draw_bars(); watch()
+	if state != TITLE: point(); glide(real)
+	hud.tick(real)
+func step(dt: float) -> void:
+	if state != NIGHT and state != OVER: if shots or stars: fly_shots(dt)          # what was still in the air when the last one fell comes down
+	if state != NIGHT and state != OVER: return
+	if state == NIGHT:
+		night_t += dt
+		while queue and queue[0][0] <= night_t: spawn(queue.pop_front())
+		for k in power: power[k] = maxf(0, power[k] - dt)
+	entered.clear()
+	for f: Foe in foes.duplicate(): f.step(dt, self)
+	if state == NIGHT:
+		Traits.step(self, dt); Blows.step(self, dt); Forge.step(self, dt)
+		deeds.step(self, dt)
+		for t: Tower in towers.values(): t.step(dt, self)
+		guard(dt)
+	fly_shots(dt)
+	if state == NIGHT and speed > 1.0 and not quiet: watch_gate()
+	if walls: for v in walls.keys():
+		walls[v].t -= dt
+		if walls[v].t <= 0: fx.sparks(w.pos(v) + Vector3(0, 0.6, 0), Color(0.5, 0.8, 1), 16); sfx.play("shield", -14, 0.8); walls[v].node.queue_free(); walls.erase(v)
+	if state == NIGHT and queue.is_empty() and foes.is_empty(): dawn()
+func spawn(q: Array) -> void:
+	var f := Foe.new(); add_child(f); var d: Dictionary = Data.FOES[q[1]]; f.setup(q[1], way(q[2], d.climb, d.get("float", false), q[6] if q.size() > 6 else 0), tough()); f.from = q[2]
+	if run: run.arm(f, q)
+	f.place(self); foes.append(f)
+	if not quiet:
+		fx.flash(f.position + Vector3(0, 0.8, 0), Color(1, 0.3, 0.1), 2.2, 0.3)
+		if q[1] in ["troll", "lich"] or q[1] in ["wyvern", "juggernaut", "necromancer"] and not foes.any(func(x): return x != f and x.kind == q[1]): sfx.play("boss", -6); hud.shout("%s!" % (q[4] if run and q[4] != "" else Data.FOES[q[1]].name), Data.FOES[q[1]].color); fx.shake = 0.12
+		var m := f.model; m.scale = Vector3.ONE * 0.2; create_tween().tween_property(m, "scale", Vector3.ONE * f.bulk, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+func foe_hits(f: Foe, gate: bool) -> void:
+	if not gate: sfx.play("shield", -12); fx.sparks(f.position + Vector3(0, 0.6, 0), Color(0.5, 0.8, 1), 6); return
+	if state != NIGHT: return
+	if deeds.shields(self, f): slips(f, false); return
+	count_leak(f)
+	hp = maxf(0, hp - f.d.hit); Diary.through(f)
+	if not quiet: sfx.play("leak", -9); fx.shake = maxf(fx.shake, minf(0.03 + f.d.hit * 0.012, 0.35)); fx.chips(f.position + Vector3(0, 0.7, -0.3), Color("efeae0"), 5); hud.hurt(); if pad: pad.shake(0.35, 0.75, 0.22)
+	if life: life.struck()
+	if hp <= 0: finish(false)
+	else: slips(f)
+var through := 0             ## how many have struck the castle tonight and are gone
+## Whoever reaches the gate strikes once and is gone, without leaving gold: so a leak costs what it is worth and not the whole castle.
+func slips(f: Foe, harm := true) -> void:
+	f.dead = true; foes.erase(f); through += 1
+	if quiet: f.queue_free(); return
+	if harm: fx.label(f.position + Vector3(0, f.d.size + 0.9, 0), "-%d" % f.d.hit, Color("ff7a62"), 44 if f.d.hit < 10 else 64)
+	fx.dust(f.position, 12, 0.3 * f.d.size + 0.15, Color("4a3f55")); f.leave()
+var fallen := []             ## who fell where, for the necromancers (Traits.fell)
+var risen := 0               ## how many have stood up again as skeletons tonight
+func foe_dies(f: Foe) -> void:
+	var loot := int(Skills.number(self, "bounty", 0.0)); if loot and f.d.gold: f.d = f.d.duplicate(); f.d.gold += loot
+	Deeds.leap(self, f)
+	Traits.fell(self, f)
+	foes.erase(f); slain += 1; stats.slain += 1; res.gold += f.d.gold; stats.gold += f.d.gold
+	if f.tag == "boss" and state == NIGHT: win_hoard(f)          # not when an arrow that was still in the air fells him after the castle
+	if quiet: f.queue_free(); return
+	f.fall(); if f.d.gold > 0: fx.coin(f.position + Vector3(0, f.d.size * 0.5 + 0.2, 0) + cam.global_basis.x * 1.1, f.d.gold, f.d.size > 1.5, zoom > 28)
+	fx.dust(f.position, 6, 0.3 * f.d.size + 0.1, Color("6d6478")); sfx.play("die", -13, 1.25 - f.d.size * 0.3); hud.bump("gold")
+	if f.d.size > 1.5: fx.boom(f.position, 1.8); sfx.play("crumble", -5)
+	if state == NIGHT and queue.is_empty() and foes.is_empty(): fx.ring(f.position, Color(1, 0.82, 0.35), 2.5, 0.7); fx.flash(f.position + Vector3(0, f.d.size * 0.6, 0), Color(1, 0.94, 0.72), 3.0, 0.3)          # the last one of the night
+## A king has fallen on the way: what he carried goes into the stores. Who reaches the castle takes it along.
+func win_hoard(f: Foe) -> void:
+	var h := Data.hoard(f.d.name); var up: float = maxf(f.d.size + 0.9, zoom * 0.1); Diary.won_hoard()
+	for k: String in h: give(k, h[k], f.position + Vector3(0, up, 0)); up += maxf(1.7, zoom * 0.075)          # one above the other, also from afar: the words keep their size on the screen
+	if quiet: return
+	var gold := Color(1, 0.8, 0.35); var words := "%s slain!" % f.d.name; fx.shake = maxf(fx.shake, 0.12); fx.ring(f.position, Color(1, 0.85, 0.4), 3.4, 0.8); fx.burst(f.chest(), fx.quad, fx.additive(gold), 30, 4.2, 1.3, 0.28, 1.0, 1.0, 60.0, 1.2)
+	if foes.is_empty() and queue.is_empty(): fx.label(f.position - cam.global_basis.y * maxf(2.2, zoom * 0.12), words, Color("ffd865"), 36)          # he was the last one: the banner is the morning's, so they stand small at his feet, where it does not cover them
+	else: hud.shout(words, Color("ffd865"))
+var yard := {}               ## the hexagons the castle's own bowmen reach,
+var yard_of := NOWHERE       ## and where the castle stood when they were counted
+func guard(dt: float) -> void:
+	castle_cd -= dt
+	if castle_cd > 0: return
+	var best: Foe = null; var least := INF; var home := w.land.castle
+	if yard_of != home: yard_of = home; yard = {}; for q: Array in Hex.near(home.x & 1, 4): yard[home + q[1]] = true
+	for f: Foe in foes:
+		if yard.has(f.cell) and not f.hidden and f.progress() < least: least = f.progress(); best = f
+	if best: castle_cd = 0.8; loose("arrow", castle.position + Vector3(0.9, 2.0, 0.6), best, 7.0 * (1.0 + Data.RUN.bow * day if run else 1.0), null)
+
+# ------------------------------------------------------------------ shots
+## Seconds a shot flies: so many before all, and so many for every unit of the way (a hexagon is 1.73). arc = how high it goes, as a share of that way.
+const FLIGHT := {"arrow": [0.0, 0.0667, 0.10], "quarrel": [0.0, 0.040, 0.035], "stone": [0.42, 0.055, 0.34], "boulder": [0.80, 0.068, 0.46]}
+class Shot:
+	var node: Node3D; var kind: String; var from: Vector3; var dmg: float; var tower: Tower
+	# what flies to a place: an arrow or a quarrel goes after its foe, a stone falls where it was thrown
+	var foe: Foe; var straight := false; var to: Vector3; var t := 0.0; var dur: float; var arc: float; var way: float
+	var wide: float; var axis: Vector3; var turns: float; var shade: MeshInstance3D
+	# a blow that runs outwards (rush)
+	var runs := false; var gone := 0.0; var far: float; var cells: Dictionary; var hit := {}; var stagger: float; var line := []
+	# the Thane's weapons (ForgeShots): the how manieth of its volley, whether it has left yet, where it was a moment ago
+	var nr := 0; var begun := false; var was: Vector3
+func loose(kind: String, from: Vector3, f: Foe, dmg: float, t: Tower) -> void:
+	var n: Node3D = Node3D.new() if quiet else Models.make("towers", "proj_arrow") if kind == "arrow" else fx.shell(kind); add_child(n); n.position = from; var way_: float = from.distance_to(f.chest())
+	var x := Shot.new(); x.node = n; x.kind = kind; x.from = from; x.foe = f; x.to = f.chest(); x.dur = FLIGHT[kind][0] + way_ * FLIGHT[kind][1]; x.arc = FLIGHT[kind][2]; x.dmg = dmg; x.tower = t; x.straight = kind in ["arrow", "quarrel"]
+	if not x.straight:
+		x.wide = t.splash(); x.to = will_be(f, x.dur); x.axis = Vector3(randf_range(-1, 1), randf_range(-0.4, 0.4), randf_range(-1, 1)).normalized(); x.turns = 4.0 if kind == "boulder" else 10.0
+		if not quiet: x.shade = fx.shade(n, Vector3(x.to.x, maxf(x.to.y, Hex.WATER), x.to.z))
+	shots.append(x)
+## Where somebody will be in so many seconds if nothing stops him: round every bend of his road, on his own side of it, and slower where he is slower.
+func will_be(f: Foe, secs: float) -> Vector3:
+	var i := f.i; var s := f.s; secs -= maxf(f.frozen, 0.0)
+	while secs > 0.0 and not f.at_gate and not f.air:
+		var last := i >= f.path.size() - 1; var pace: float = f.d.speed / 1.732 * (f.haste[mini(i, f.haste.size() - 1)] if f.haste else 1.0) * (1.0 if f.slow <= 0.0 else f.chill if f.bulk == 1.0 else (1.0 + f.chill) / 2) * Foe.hush.get(f.path[i], 1.0); var end := f.stop if last else 0.86 if walls.has(f.path[i + 1]) else 1.0
+		if s + pace * secs < end: s += pace * secs; break
+		secs -= maxf(end - s, 0.0) / pace
+		if end < 1.0: s = maxf(s, end); break
+		s = 0.0; i += 1
+	if f.air: var on := f.path.size() - 1; var far := minf(i + s + secs * f.speed * f.rate() / 1.732, on + f.stop); i = mini(int(far), on); return Flight.at(self, f.path, i, far - i, f.lane) + Vector3(0, f.high, 0)
+	var q := w.along(f.path, i, s); return q[0] + Vector3(-q[1].y, 0, q[1].x) * f.lane
+## How fast a blow runs outwards from its tower, in units a second: the long bolt, the bear's fire, the shaking of the ground.
+const PACE := {"pierce": 46.0, "blast": Fx.FIRE, "quake": 12.0}
+## Such a blow strikes everybody in the tower's reach once, in the moment it comes by.
+func rush(t: Tower, n: float) -> void:
+	var kind: String = t.d.kind; var from := t.eye(); var look_ := t.front(); if kind == "quake": from = Vector3(from.x, t.position.y, from.z) if t.muzzle else t.position + Vector3(look_.x, 0.0, look_.y) * 2.4          # where his blow comes down: right before him
+	var far := 0.0; for v: Vector2i in t.cells: far = maxf(far, Hex.centre(v).distance_to(Vector2(from.x, from.z)))
+	var x := Shot.new(); x.runs = true; x.node = fx.shell(kind) if kind == "pierce" and not quiet else Node3D.new(); x.kind = kind; x.from = from; x.far = far + 0.95; x.cells = t.cells; x.dmg = n; x.tower = t; x.stagger = t.stagger(); add_child(x.node); x.node.position = from; shots.append(x)
+	if quiet: return
+	match kind:
+		"pierce": x.line = bolt_way(t, from); fly_bolt(x, 0.01); fx.streak(x.line, Color(1.0, 0.93, 0.74, 0.8), 0.13, along_line(x.line, INF)[1] / PACE.pierce); fx.flash(from, Color(1, 0.95, 0.8), 1.1, 0.12); fx.dust(from, 4, 0.2); sfx.play("ballista", -8)
+		"blast": fx.fire(t, from, far + 0.6); fx.shake = maxf(fx.shake, 0.06); sfx.play("roar", -7)
+		"quake" when t.d.get("anvil", false): FxForge.of(self).anvil(t, from, PACE.quake, far + 0.6)
+		"quake": fx.quake(t, from, PACE.quake, far + 0.6); sfx.play("quake", -5)
+## The line a bolt flies: out of the crossbow, down to the height of a chest and along the row; its end lies in the ground, or in the wall that stops it.
+func bolt_way(t: Tower, from: Vector3) -> Array:
+	var a := Vector2(from.x, from.z); var row: Array = t.cells.keys().filter(func(v): return Hex.centre(v).distance_to(a) > 0.8); row.sort_custom(func(u, v): return Hex.centre(u).distance_to(a) < Hex.centre(v).distance_to(a)); if row.is_empty(): row = [t.foot[0]]
+	var pts := [from]; for v: Vector2i in row: pts.append(board.over(v) + Vector3(0, 0.55, 0))
+	for k in 3: for i in range(1, pts.size() - 1): pts[i].y = maxf((pts[i - 1].y + pts[i].y * 2.0 + pts[i + 1].y) * 0.25, board.over(row[i - 1]).y + 0.35)
+	var end: Vector2i = row[-1]; var look_ := t.front(); var ahead_ := Hex.at(Hex.centre(end).x + look_.x * 1.73, Hex.centre(end).y + look_.y * 1.73); var on := Vector3(look_.x, 0, look_.y)
+	if board.known(ahead_) and board.y_of(ahead_) > board.y_of(end) + 0.4: pts[-1] = board.over(end) + on * 0.80 + Vector3(0, 0.45, 0)
+	else: pts[-1].y = lerpf(pts[-1].y, board.over(end).y, 0.35); pts.append(board.over(end) + on * 0.75 + Vector3(0, 0.06, 0))
+	return pts
+## The point so far along a line, and how long all of it is.
+func along_line(pts: Array, far: float) -> Array:
+	var gone := 0.0
+	for i in pts.size() - 1:
+		var n: float = pts[i].distance_to(pts[i + 1])
+		if gone + n >= far: return [pts[i].lerp(pts[i + 1], (far - gone) / maxf(n, 0.001)), far]
+		gone += n
+	return [pts[-1], gone]
+func fly_bolt(x: Shot, far: float) -> void: face_way(x.node, along_line(x.line, far)[0], along_line(x.line, far + 0.3)[0])
+func face_way(n: Node3D, p: Vector3, to: Vector3) -> void:
+	if p.distance_to(to) < 0.01: n.position = p; return
+	var size := n.scale; n.look_at_from_position(p, to, Vector3.UP if absf((to - p).normalized().y) < 0.99 else Vector3.RIGHT); n.scale = size
+## A blow that runs outwards goes on for this moment and strikes whom it has come to.
+func run_on(x: Shot, dt: float) -> void:
+	x.gone += PACE[x.kind] * dt; var at := Vector2(x.from.x, x.from.z); var cells := x.cells
+	for f: Foe in foes.duplicate():
+		if not cells.has(f.cell) or x.hit.has(f.get_instance_id()) or not Traits.meets(x.tower, f): continue
+		var away := Vector2(f.at.x, f.at.z) - at; if away.length() > x.gone: continue
+		x.hit[f.get_instance_id()] = true
+		match x.kind:
+			"pierce": fx.sparks(f.chest(), Color(1, 0.93, 0.7), 6, 3.6, 0.2); fx.chips(f.chest(), Color("d9cdb0"), 4); fx.jolt(f, away, 0.16, 0.55, 0.34); sfx.play("hit", -12, 0.8)
+			"blast": fx.burst(f.chest(), fx.sphere, Models.mat("glow_fire"), 4, 1.5, 0.55, 0.26, 1.0, 1.8, 50.0, 0.2); fx.jolt(f, away, 0.05, 0.38, 0.3)
+			"quake": f.reels = f.reels or f.frozen <= 0.0; f.frozen = maxf(f.frozen, x.stagger); fx.jolt(f, away, 0.62, 0.42, 0.46); if not x.tower.d.get("anvil", false): fx.dust(f.position, 4, 0.24)
+		if not quiet and x.kind == "quake" and x.tower.d.get("anvil", false): FxForge.of(self).struck(x, f, away)
+		strike(f, x.dmg, x.tower)
+	if x.line: fly_bolt(x, x.gone)
+	if x.gone < x.far: return
+	shots.erase(x)
+	if not x.line: x.node.queue_free(); return
+	fly_bolt(x, along_line(x.line, INF)[1] - 0.25); fx.stick(x.node); var end: Vector3 = x.line[-1]; fx.dust(end, 7, 0.26); fx.chips(end, Color("6b5240"), 5); sfx.play("stick", -15)
+func fly_shots(dt: float) -> void:
+	if shots: for x: Shot in shots.duplicate():
+		if ForgeShots.GAP.has(x.kind): ForgeShots.fly(self, x, dt); continue
+		if x.runs: run_on(x, dt); continue
+		x.t += dt; var k := minf(x.t / x.dur, 1.0); var straight := x.straight
+		if straight and is_instance_valid(x.foe) and not x.foe.dead: x.to = x.foe.chest()
+		var p: Vector3 = x.from.lerp(x.to, k) + Vector3(0, sin(k * PI) * x.from.distance_to(x.to) * x.arc, 0)
+		if not quiet:
+			if x.shade:          # its shadow grows on the ground: one sees where it will fall
+				x.node.position = p; x.node.rotate(x.axis, x.turns * dt); x.shade.scale = Vector3.ONE * x.wide * lerpf(0.25, 1.5 if x.kind == "boulder" else 0.9, k * k)
+			elif straight and p.distance_to(x.node.position) > 0.01: face_way(x.node, p, p + (p - x.node.position))
+		if k < 1.0: continue
+		shots.erase(x)
+		if straight:
+			x.node.queue_free(); if not is_instance_valid(x.foe) or x.foe.dead: continue
+			if x.kind == "arrow": fx.sparks(x.to, Color(1, 0.95, 0.75), 4, 2.4, 0.15); sfx.play("hit", -17, 1.2)
+			else: fx.sparks(x.to, Color(1, 0.93, 0.7), 6, 3.4, 0.2); fx.chips(x.to, Color("d9cdb0"), 4); fx.jolt(x.foe, Vector2(x.to.x - x.from.x, x.to.z - x.from.z), 0.10, 0.5, 0.3); sfx.play("hit", -13, 0.85)
+			strike(x.foe, x.dmg, x.tower)
+		else:
+			var heavy: bool = x.kind == "boulder"; fx.crash(x.to, x.wide, heavy, w.h.get(Hex.at(x.to.x, x.to.z), 0) < 0); sfx.play("boulder" if heavy else "stone", -5 if heavy else -9)
+			if heavy and x.shade: x.shade.queue_free(); fx.rest(x.node)
+			else: x.node.queue_free()
+			for f: Foe in foes.duplicate():
+				var away := Vector2(f.at.x - x.to.x, f.at.z - x.to.z); var r := away.length()
+				if r < x.wide and Traits.meets(x.tower, f): fx.jolt(f, away, (0.55 if heavy else 0.24) * (1.2 - r / x.wide), 0.5, 0.42 if heavy else 0.3); strike(f, x.dmg * (1.0 if r < x.wide * 0.52 else 0.65), x.tower)
+			Blows.fire_on(x.tower, Hex.at(x.to.x, x.to.z), x.dmg)
+	if stars: for x in stars.duplicate():
+		x.t -= dt; var p := w.pos(x.cell); var k: float = clampf(x.t / 0.7, 0, 1); x.node.position = p + Vector3(-5, 13, -4) * k; x.node.rotate_y(dt * 9)
+		if not quiet: fx.flash(x.node.position, Color(0.5, 0.75, 1), 1.8, 0.35)
+		if x.t > 0: continue
+		stars.erase(x); x.node.queue_free(); fx.flash(p + Vector3(0, 0.6, 0), Color(0.6, 0.85, 1), 5.5, 0.4); fx.ring(p, Color(0.6, 0.85, 1), 3.0, 0.6); fx.ring(p, Color(1, 0.9, 0.6), 2.0, 0.4); fx.burst(p, fx.sphere, Models.mat("glow_frost"), 16, 5.5, 0.6, 0.3, 1.0, -8.0, 75.0, 0.4); fx.light(p + Vector3(0, 1.4, 0), Color(0.5, 0.75, 1), 9, 8, 0.6); fx.shake = 0.3; sfx.play("boom", -3, 0.8); sfx.play("rune", -6)
+		for f in foes: if Hex.dist(f.cell, x.cell) <= 1: f.take_cold(0.67, 3.0)          # once the ice breaks he goes on a third slower
+		for f in foes.duplicate():
+			if Hex.dist(f.cell, x.cell) <= 1: f.frozen = STAR_FREEZE; f.slow = 3.0; strike(f, star_dmg(), null, true)
+## whole: a power of the commander, no armor stops it.
+func strike(f: Foe, n: float, t: Tower, whole := false) -> void:
+	if f.dead or not Traits.meets(t, f): return
+	n = Blows.worth(self, t, f, n); var full := n; n = Traits.through(t, f, n, whole)
+	if f.armored and not quiet: Traits.clang(self, f, n < full)
+	var stopped := f.shield > 0          # by his shield: such a blow leaves neither fire nor marks
+	if t and f.shield == 0: t.dealt += minf(n, maxf(f.hp, 0))
+	f.hurt(n, self)
+	Blows.after(self, t, f, 0.0 if stopped else n)
+## He flies out of his saddle, away from the tower that stabbed him, and the ground shows it.
+func throw_down(f: Foe, secs: float, t: Tower) -> void:
+	f.unseat(secs); Diary.threw(); if quiet: return
+	fx.flash(f.chest(), Color(1, 0.95, 0.8), 1.5, 0.16); fx.dust(f.position, 10, 0.34); fx.jolt(f, Vector2(f.at.x - t.position.x, f.at.z - t.position.z), 0.20, 0.42, 0.5); fx.shake = maxf(fx.shake, 0.03)
+	var lands := f.create_tween(); lands.tween_interval(0.44); lands.tween_callback(func(): if not f.dead: fx.dust(f.position + Vector3(sin(f.face), 0.0, cos(f.face)), 7, 0.26); sfx.play("hit", -13, 0.6))          # behind his mount
+## One blow or shot, by the kind of the tower (Data.TOWERS).
+func tower_fires(t: Tower) -> void:
+	var was := t.target if is_instance_valid(t.target) and not t.target.dead else null; var n := t.dmg()
+	var f := was if was and t.cells.has(was.cell) else t.choose(self)          # if he has fallen or stepped out of reach while the tower drew back, the blow is for the next one
+	if not f and t.d.kind != "melee": f = was          # a shot that is ready flies after him all the same, and what runs over the ground runs: only a blade does not come down on empty ground
+	if not f: t.heat = 0.0; t.held = null; return
+	match t.d.kind:
+		"arrow": loose("arrow", t.eye(), f, n, t); sfx.play("arrow", -14)
+		"volley":          # each crossbow takes the one before it
+			t.share(self); sfx.play("volley", -10)
+			for i in t.aims.size(): if t.aims[i]: loose("quarrel", t.mouth(i), t.aims[i], n, t); fx.flash(t.mouth(i), Color(1, 0.93, 0.75), 0.42, 0.08)
+		"ball": var heavy: bool = t.d.get("shell", "boulder" if t.d.splash > 2.0 else "stone") == "boulder"; loose("boulder" if heavy else "stone", t.eye(), f, n, t); fx.dust(t.eye(), 5, 0.2 * t.wide(), Color("b9ab92")); sfx.play("lob", -7, 0.72 if heavy else 1.0)
+		"pierce", "blast", "quake": rush(t, n)
+		"beam": t.heat = t.heat + t.wait() if t.held == f else 0.0; t.held = f; fx.ray(t); strike(f, n * minf(1.0 + t.heat, t.hotter()), t)
+		"melee":
+			var at := f.cell; var p := board.over(at)
+			var throws: Dictionary = t.d.get("throws", {}); var thrown := foes.filter(func(q): return throws.has(q.kind) and t.cells.has(q.cell) and q.sits()) if throws else []
+			if t.d.get("thrust", false): fx.thrust(t); sfx.play("poke", -9 if thrown else -12)          # many small stabs, not a giant's blow
+			else: fx.wave(t, p, Color(0.55, 0.78, 1, 0.5), 11.0, 4.6, 0.9, 0.1, 0.28); fx.ring(p, Color(0.65, 0.85, 1), 0.75 * t.wide(), 0.3); fx.chips(p + Vector3(0, 0.1, 0), Color("a98f6c"), 14); fx.dust(p, 9, 0.32 * t.wide()); fx.shake = maxf(fx.shake, 0.07); sfx.play("maul", -9)
+			for q in foes.duplicate():
+				if not t.cells.has(q.cell) or not Traits.meets(t, q): continue
+				var away := Vector2(q.position.x - t.position.x, q.position.z - t.position.z); if t.d.get("thrust", false): fx.sparks(q.chest(), Color(0.95, 0.96, 1.0), 4, 2.2, 0.15); fx.jolt(q, away, 0.03, 0.3, 0.22)
+				else: fx.jolt(q, away, 0.30 if q.cell == at else 0.12, 0.6, 0.36)
+				strike(q, n * (1.0 if q.cell == at else t.sweep()), t)
+			for q: Foe in thrown: if not q.dead: throw_down(q, throws[q.kind], t)
+		"bolt":
+			var pts := [t.eye(), f.chest()]; var hit := [f]
+			while hit.size() < t.chain():
+				var best: Foe = null; var least := 2.8; var last: Vector3 = hit[-1].at
+				for q: Foe in foes:
+					var away := q.at.distance_to(last); if away < least and not q in hit and Traits.may(t, q): least = away; best = q
+				if not best: break
+				hit.append(best); pts.append(best.chest())
+			fx.bolt(pts); sfx.play("chain", -11)
+			for i in hit.size(): strike(hit[i], n * pow(0.75, i), t)
+		"frost":
+			fx.wave(t, t.position, Color(0.42, 0.76, 1, 0.34), 9.5, 2.6 + t.base_range() * 1.6, 1.3, 0.10, 0.4); sfx.play("pulse", -15)
+			for q: Foe in foes.duplicate():
+				if not t.cells.has(q.cell) or not Traits.meets(t, q): continue
+				if q.slow <= 0.0: fx.sparks(q.chest(), Color(0.6, 0.9, 1), 4, 1.8, 0.17)          # whom the frost takes hold of; after that his crust shows it
+				q.take_cold(t.slow(), t.slow_for()); strike(q, n, t)
+		"axe", "spit", "rocket", "vent", "lava", "flame": Forge.fires(self, t, f, n)
+	Blows.fired(t)
+
+# ------------------------------------------------------------------ building
+func cost_of(id: String, v := Vector2i(-999, -999)) -> Dictionary:
+	var c: Dictionary = (Data.TOWERS.get(id, Data.WORKS.get(id, Data.TOOLS.get(id, {})))).cost.duplicate()
+	if footing(id, v): c.stone = c.get("stone", 0) + footing(id, v)
+	if run and Data.RUN.dearer.has(id): c.gold += Data.RUN.dearer[id] * (works.values().filter(func(x): return x.id == id).size() + towers.values().filter(func(t): return t.id == id).size())
+	return c
+## Extra stone for footings on bare rock.
+func footing(id: String, v: Vector2i) -> int: return Data.SIZES[Data.size(id)].footing if Data.TOWERS.has(id) and w.h.has(v) and w.footing(v) else 0
+func up_cost(t: Tower) -> Dictionary:
+	var to := mini(t.lvl + 1, 4); var goods: float = Data.RUN.goods[to] if run else 0.0; var out := {}
+	for k in t.d.cost: var n := int(round(t.d.cost[k] * (Data.LEVELS[to].cost if k == "gold" else goods) / 5.0)) * 5; if n: out[k] = n
+	if run and Data.RUN.mortar[to]: out.stone = out.get("stone", 0) + Data.RUN.mortar[to] * t.foot.size()
+	out.gold = int(out.get("gold", 0) * Skills.number(self, "up_gold", 1.0) / 5.0) * 5
+	if run and out.has("stone"): out.stone = int(out.stone * run.up_stone() / 5.0) * 5; if out.stone == 0: out.erase("stone")
+	return out
+func short_of(c: Dictionary) -> String:
+	var l := []
+	for k in c:
+		if res[k] < c[k]: l.append("%d more %s" % [c[k] - res[k], k])
+	return "" if l.is_empty() else "You need " + " and ".join(l) + "."
+func pay(c: Dictionary, sign_ := -1) -> void:
+	for k in c: res[k] += c[k] * sign_
+## The tower that stands on this hexagon, whichever of its hexagons that is.
+func tower_at(v: Vector2i) -> Tower: return towers.get(w.occ.get(v, NOWHERE))
+const NOWHERE := Vector2i(-999, -999)
+## "" when it is allowed, otherwise the reason in plain words. turned: how far a tower is turned.
+## Ground comes before money: `red` holds the hexagons that are in the way and stays empty when only gold or workers are missing, so a player who saves up can look for a place.
+func why_not(id: String, v: Vector2i, turned := 0) -> String:
+	red = {}; var on := Hex.stand(Data.shape(id), v, turned); var dig_ := 1 if id == "raise" else -1 if id == "lower" else 0
+	if dig_:
+		var y := why_not_dig(id, v)
+		if y != "": red[v] = true; return y
+	else:
+		var bad := w.misfits(id, on)
+		if bad: red = bad; return bad.why
+	if not w.open_if(on, dig_):
+		for u in on: red[u] = true          # that is about the whole of it
+		return "Leave them one road" if run or awake(w.shut_gate) else "High road: needed on night %d" % (opens(w.shut_gate) + 1)
+	if Data.tier(id) > rank: return "Raise the castle: %s" % Data.TIERS[Data.tier(id)]
+	return "No workers left today" if workers <= 0 else short_of(cost_of(id, v))
+## What the next rank of the castle costs, {} if there is none.
+func rank_cost() -> Dictionary:
+	if rank >= Data.RANKS.size() - 1: return {}
+	var c: Dictionary = Data.RANKS[rank + 1].duplicate(); if not run: for k in c: c[k] = int(round(c[k] * Data.RANKS_FIRST / 5.0)) * 5
+	return c
+func why_not_rank() -> String: return "Highest rank already" if rank >= Data.RANKS.size() - 1 else "Only by day" if state != BUILD else "No workers left today" if workers <= 0 else short_of(rank_cost())
+## The castle rises by one rank: from now on the towers of that tier can be built. True if it was done.
+func raise_rank() -> bool:
+	var s := why_not_rank()
+	if s.begins_with("You need"): hud.wants = rank_cost()
+	if s != "": sfx.play("click", -10, 0.6); hud.nudge(s); return false
+	Diary.say("rank", {"to": rank + 1, "price": rank_cost()}); pay(rank_cost()); workers -= 1; rank += 1; stand_idlers(); Blows.blessings(self); refresh_marks(); hud.changed()
+	if not quiet: cheer()
+	return true
+## The castle has been raised: it swells and settles, gold rises from it, its new towers come forward on the bar.
+func cheer() -> void:
+	var p := castle.position; var gold := fx.additive(Color(1, 0.8, 0.35)); sfx.play("raise", -4); sfx.play("chest", -6); fx.shake = maxf(fx.shake, 0.08); puff(Hex.foot(w.land.castle, 7), 10, 0.4); fx.ring(p, Color(1, 0.85, 0.4), 4.2, 0.9); fx.light(p + Vector3(0, 3.0, 1.0), Color(1, 0.8, 0.4), 9, 11, 1.4)
+	for i in 3: get_tree().create_timer(0.16 * i, false).timeout.connect(func(): fx.burst(p + Vector3(0, 1.2 + i * 1.3, 0), fx.quad, gold, 30, 4.2, 1.3, 0.28, 1.0, 1.0, 60, 1.6 - i * 0.4); fx.ring(p + Vector3(0, 0.3, 0), Color(1, 0.9, 0.6), 3.0 + i * 1.4, 0.8))
+	castle.scale = Vector3(1.05, 0.82, 1.05); create_tween().tween_property(castle, "scale", Vector3.ONE, 0.9).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT); hud.risen()
+var red := {}                ## the hexagons that last answer was about
+func why_not_dig(id: String, v: Vector2i) -> String:
+	var s := w.taken(v); var t := tower_at(v)
+	if s != "": return s
+	if works.has(v): return "Already built on"
+	if t and t.big(): return "Big tower: its ground is fixed"
+	if w.feat.has(v): return "Clear ground only"
+	if id == "raise" and w.h[v] >= TOP: return "Highest already"
+	if w.near(v, func(u): return w.feat.get(u, "") == "bridge") and World.look(w.h[v]) >= 3: return "Carries the bridge"
+	if id == "lower":
+		if w.h[v] >= 0 and w.near(v, func(u): return w.land.tarn_level.get(u, -9) >= w.h[v]): return "Holds the mountain lake"
+		if w.h[v] <= -2: return "Lowest already"
+		if w.h[v] <= 0 and t: return "Would flood your tower"
+		if w.h[v] == 0 and w.near(v, func(u): return w.h[u] < 0) == 0: return "Deeper only beside water"
+	return ""
+func use(id: String, v: Vector2i, turned := 0) -> bool:
+	why = why_not(id, v, turned)
+	if state != BUILD: return false
+	if why.begins_with("You need"): hud.wants = cost_of(id, v)
+	if why != "": sfx.play("click", -10, 0.6); hud.nudge(why); return false
+	var c := cost_of(id, v); pay(c); workers -= 1
+	if id == "raise" or id == "lower": dig(v, 1 if id == "raise" else -1)
+	elif Data.TOWERS.has(id): put_tower(id, v, false, turned); towers[v].spent = c
+	else: put_work(id, v); works[v].spent = c
+	Diary.order(id, v, turned, c); board.road = roads(); later([hud.changed, func(): if id in ["raise", "lower"]: for t: Tower in towers.values(): if Hex.dist(t.cell, v) < 15: t.aim_cells(w),          # only land that moves can open or close a view
+		regrow, show_routes, stand_idlers]); return true
+## What follows from an order is done in the next few frames, one thing in each: no click may cost a frame the hand can feel.
+var soon: Array[Callable] = []
+func later(jobs: Array) -> void:
+	catch_up(); soon.assign(jobs)
+	if quiet: catch_up()
+func catch_up() -> void: while soon: soon.pop_front().call()
+## The road as it runs now, and grass and stones make way: the board finds out by itself which hexagons look different.
+func regrow() -> void:
+	if not Foe.bare: board.road = roads(); board.paving(); board.nature(); if growth: growth.tidy()          # (the bots look at nothing)
+func dig(v: Vector2i, n: int) -> void:
+	w.set_level(v, w.h[v] + n)
+	order([v], func():
+		sfx.play("dig", -6); sfx.play("crumble", -14); fx.dust(board.over(v), 14, 0.42, Color("b9a07a"))
+		board.shift(v, func(end: bool):
+			if towers.has(v): towers[v].position = middle(towers[v].foot)          # a tower that was ordered while the land still moved: over the middle of all its ground
+			if growth: growth.wonders.ride(v)
+			if end: board.road = roads(); soon.append_array([board.paving, refresh_marks.bind(HURRY)])
+			if quiet: catch_up()))
+func put_tower(id: String, v: Vector2i, now := false, turned := 0) -> void:
+	var t := Tower.new(); add_child(t); t.setup(id, v, w, turned); w.build(t.foot); if run: run.bless(t)
+	t.day = day; t.position = middle(t.foot); towers[v] = t
+	Blows.blessings(self)
+	if not now: raise_up(t.foot, t); if pad: pad.shake(0.35, 0.12, 0.09)
+	Deeds.stand(self)
+func put_work(id: String, v: Vector2i, now := false) -> void:
+	w.build([v]); var n := Models.make("terrain", id); add_child(n); n.position = board.spot(v); n.rotation.y = Hex.dir_yaw([3, 2, 4][board.turn(v) % 3]) if id != "mine" else mine_yaw(v); pose(n, "idle")
+	works[v] = {"id": id, "node": n, "day": day, "spent": {}, "tall": Tower.height(n)}
+	if not now: raise_up([v], n)
+## Where something stands that covers these hexagons: in their middle.
+func middle(on: Array[Vector2i]) -> Vector3: var m := Hex.middle(on); return Vector3(m.x, board.y_of(on[0]), m.y)
+func mine_yaw(v: Vector2i) -> float:
+	for rock in [true, false]:          # mouth toward the player and open ground, back to the rock if there is any: a mine that shows its back is a heap of stones
+		for d in [3, 2, 4]:
+			var back := Hex.next(v, (d + 3) % 6); var front := Hex.next(v, d)
+			if w.h.get(front, 99) <= w.h[v] and (not rock or w.is_face(back, v)): return Hex.dir_yaw(d)
+	return PI
+func raise_up(on: Array[Vector2i], n: Node3D) -> void:
+	if quiet: return
+	var z: Dictionary = Data.SIZES[on.size()]; var k: float = z.ring
+	n.visible = false; var s := Models.make("terrain", "scaffold"); add_child(s); s.position = n.position; s.scale = Vector3(k, 0.05, k); create_tween().tween_property(s, "scale", Vector3(k, z.scale, k), 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); sfx.play("scaffold", -10)
+	order(on, func():
+		s.queue_free()
+		if not is_instance_valid(n): return
+		n.visible = true; n.scale = Vector3(0.7, 0.15, 0.7); create_tween().tween_property(n, "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		puff(on, 14, 0.42); fx.ring(n.position, Color(1, 0.85, 0.5), 1.5 * k); sfx.play("build", -6), s)
+## Dust from all the ground a building covers.
+func puff(on: Array[Vector2i], n: int, size: float) -> void:
+	for v in on: fx.dust(board.spot(v), n if on.size() == 1 else n * 2 / 3, size)
+## A step that was climbed before there were choices: the pick is free.
+func pick_owed(t: Tower, pick_: String) -> void:
+	if t.owes() == 0 or state != BUILD: return
+	t.picks.append(pick_); t.aim_cells(w); t.show_level(); Diary.say("pick", {"id": t.id, "at": Diary.at(t.cell), "pick": pick_, "step": t.picks.size()}); Blows.blessings(self); refresh_marks(); hud.changed()
+## pick_ = which of the two of this step (Ups).
+func upgrade(t: Tower, pick_ := "a") -> void:
+	if t.owes(): pick_owed(t, pick_); return
+	var c := up_cost(t); var s := "Only by day" if state != BUILD else "Fully upgraded" if t.lvl >= best_level() else "No workers left today" if workers <= 0 else short_of(c)
+	if s.begins_with("You need"): hud.wants = c
+	if s != "": hud.nudge(s); return
+	pay(c); workers -= 1; t.hands += int(t.day == day); t.lvl += 1; t.picks.append(pick_); t.aim_cells(w); Diary.say("better", {"pick": pick_, "id": t.id, "at": Diary.at(t.cell), "to": t.lvl, "price": c})
+	for k in c: t.spent[k] = t.spent.get(k, 0) + c[k]
+	stand_idlers(); Blows.blessings(self); refresh_marks(); hud.changed()
+	if quiet: return
+	order(t.foot, func(): t.show_level(); fx.ring(t.position, Color(1, 0.85, 0.4), 1.8 * t.wide(), 0.7); fx.burst(t.position + Vector3(0, t.wide(), 0), fx.quad, fx.additive(Color(1, 0.8, 0.35)), int(22 * t.wide()), 3.0 * t.wide(), 0.9, 0.24, 1.0, 1.0, 60, 0.6 * t.wide()); puff(t.foot, 8, 0.34); sfx.play("raise", -6))
+func remove(v: Vector2i) -> void:
+	if state != BUILD: return
+	v = w.occ.get(v, v); if not towers.has(v) and not works.has(v): return
+	var spent: Dictionary; var made: int; var hands := 1; var on := towers[v].foot as Array[Vector2i] if towers.has(v) else Hex.foot(v); finish_orders(on); Diary.say("down", {"id": towers[v].id if towers.has(v) else works[v].id, "at": Diary.at(v), "same_day": (towers[v].day if towers.has(v) else works[v].day) == day})
+	if run and towers.has(v) and towers[v].dealt > (run.worth[1] if run.worth else 0.0): run.worth = [towers[v].d.name, towers[v].dealt]
+	if towers.has(v): spent = towers[v].spent; made = towers[v].day; hands = towers[v].hands; towers[v].queue_free(); towers.erase(v)
+	else:
+		spent = works[v].spent; made = works[v].day; works[v].node.queue_free()
+		if works[v].id == "farm" and made < day: workers = maxi(0, workers - 1)          # the farm's own worker leaves with it
+		works.erase(v)
+	for k in spent: res[k] += spent[k] if made == day else int(spent[k] * Skills.number(self, "scrap", 0.6))
+	if made == day: workers += hands
+	Blows.blessings(self)
+	w.clear(on); Deeds.stand(self); sfx.play("sell", -6); puff(on, 14, 0.4); pick(NOWHERE); board.road = roads(); later([hud.changed, regrow, show_routes, stand_idlers])
+
+# ------------------------------------------------------------------ workers you can see
+## site: the scaffold that stands there until they are done.
+func order(on: Array[Vector2i], done: Callable, site: Node3D = null) -> void:
+	if quiet: done.call(); return
+	var v := on[0]          # to the near side of the site
+	for u in on: if Hex.dist(u, w.land.gate) < Hex.dist(v, w.land.gate): v = u
+	var p := w.path(w.land.gate, v, 1, false, true)          # up the stairs like everyone; only where no way leads do they climb
+	if p.is_empty(): p = w.path(w.land.gate, v, 2, false, true)
+	if p.is_empty() or p.size() > 70: p = w.path(w.land.gate, v, 24, true, true)
+	var n := Models.make("units", "worker"); add_child(n); pose(n, "walk"); n.position = w.pos(w.land.gate)
+	var from := maxf(0.5, p.size() - 34.0)          # nobody waits for a man who walks the whole valley: he comes from where the last ones were at work
+	crew.append({"node": n, "on": on, "path": p, "from": from, "k": from, "phase": 0, "t": 0.0, "done": done, "site": site, "speed": clampf((p.size() - from) / 1.5, 2.4, 12.0)})
+func march(dt: float) -> void:
+	for c in crew.duplicate():
+		var last: float = c.path.size() - 0.75
+		if c.phase == 1:
+			c.t -= dt
+			if c.t <= 0: c.phase = 2; pose(c.node, "walk"); var d: Callable = c.done; c.done = Callable(); d.call(); show_routes()
+			continue
+		c.k += dt * c.speed * (1.0 if c.phase == 0 else -1.0)
+		if c.phase == 0 and c.k >= last: c.k = last; c.phase = 1; c.t = 0.75; pose(c.node, "work"); sfx.play("build", -16, 1.4)
+		if c.phase == 2 and c.k <= c.from: c.node.queue_free(); crew.erase(c); continue
+		var i := clampi(int(c.k), 0, c.path.size() - 1); var q := w.along(c.path, i, c.k - i); c.node.position = q[0]; c.node.rotation.y = Hex.yaw(q[1] * (1.0 if c.phase == 0 else -1.0))
+## All of them at the horn; or only what is being done on this ground.
+func finish_orders(on: Array[Vector2i] = []) -> void:
+	for c in crew.duplicate():
+		if on and not c.on.any(func(v): return v in on): continue
+		if c.phase < 2: c.done.call()
+		c.node.queue_free(); crew.erase(c)
+func stand_idlers() -> void:
+	if quiet: return
+	if state == BUILD: light.pass_day(float(worker_total() - workers) / maxf(worker_total() - 1.0, 1.0))      # the last order is given in the light of the picture
+	var n := workers if state == BUILD else 0
+	while idlers.size() > n: idlers.pop_back().queue_free()
+	while idlers.size() < n:
+		var i := idlers.size(); var k := Models.make("units", "worker"); add_child(k); var a := deg_to_rad(20 + i * 42.0); var c := Hex.centre(w.land.gate); k.position = Vector3(c.x + cos(a) * 0.62, w.ground(w.land.gate), c.y + sin(a) * 0.5); k.rotation.y = Hex.yaw(Vector2(cos(a), sin(a))); pose(k, "idle"); idlers.append(k)
+
+# ------------------------------------------------------------------ the clock
+## How fast time runs now. This is the only place that knows it: a window that stops the world, the state, a power in the hand, an alarm at the gate, and else what the player has chosen (speed).
+func pace_now() -> float:
+	if state in [TITLE, OVER]: return 1.0
+	if hud and hud.stops(): return 0.0001          # also while the curtain falls (it keeps its own time): whoever leaves from the menu leaves a world that stands still
+	if state != NIGHT or leaving: return 1.0
+	return AIM if Data.POWERS.has(tool) else 1.0 if alarm else speed
+func pace() -> void: Engine.time_scale = pace_now()
+const AIM := 0.35            ## while the player looks for the place of a power
+## Night has fallen. It runs as fast as the one before it, and the button says so.
+func night_falls() -> void: state = NIGHT; began_at = speed; if speed > 1.0: hud.pop(hud.speed_b, 1.08)
+var began_at := 1.0          ## the speed this night began with (Diary)
+
+## The gate alarm. Who plays fast does not see a leak before it is over: when enough of them are about to get through, whatever the towers still do, the night runs at 1x until they are dead or gone.
+const SOON := 5.0            ## seconds to the gate: time enough to aim a power, and most who fall on the way have fallen (16 runs of the bots: 3 of 4 alarms cost the castle 5 or more, 35 of 36 such nights were warned of, 7 of 151 others)
+const DEAR := 5.0            ## what they would take from the castle together
+const OFTEN := 2             ## alarms in one night at most
+var alarm := []              ## the enemies it is about; empty = no alarm
+var alarms := 0              ## so many tonight
+var calm := false            ## the player has waved it away: none for the rest of this night
+var fire := []               ## what the towers do tonight on each hexagon, in damage a second: [to one at a time, to each who is there], and where frost holds them
+var waits := {}              ## the same along a road: what still waits for somebody from there to its end
+func watch_gate() -> void:
+	if alarm: alarm = alarm.filter(func(f): return is_instance_valid(f) and not f.dead); if alarm.is_empty(): pace(); hud.alarm_over(); return
+	if calm or alarm.is_empty() and alarms >= OFTEN: return
+	if Engine.get_process_frames() % 4: return          # to look at all of them some fifteen times a second is enough
+	var l := leaking()
+	if alarm: alarm.append_array(l.filter(func(f): return not f in alarm))          # one long leak is one alarm
+	elif dear(l): alarm = l; alarms += 1; pace(); sfx.play("horn", -6, 1.5); hud.at_the_gate()          # (what is quieter than -6 drowns in a fight: Sfx.play)
+## Would they cost the castle something? Few points do not count, unless they are its last.
+func dear(l: Array) -> bool: return not l.is_empty() and l.reduce(func(a, f): return a + f.d.hit, 0.0) >= minf(DEAR, hp)
+## One press of the speed button ends it.
+func wave_away() -> void: calm = true; alarm.clear(); pace()
+## Those near the gate whom nothing will stop: neither what strikes everybody on the rest of their road, nor what is left of the arrows that go to one at a time, the first of them first. Reckoned in favour of the towers: no alarm for those who fall on the doorstep every night.
+func leaking() -> Array:
+	var near := []
+	for f: Foe in foes:
+		var i := f.i; if f.path.size() - i > 19 or f.dead or f.hidden: continue          # nobody is faster than RUN.dash: whoever is further away needs longer than SOON
+		var q := what_waits(f); var k := clampf(f.s, 0.0, 1.0); var secs := lerpf(q[0][i], q[0][i + 1], k) + maxf(f.frozen, 0.0); if secs > SOON: continue
+		if walls and not f.air: for v: Vector2i in walls: if f.path.find(v, i + 1) > 0: secs += walls[v].t
+		if secs <= SOON: near.append([secs, f, lerpf(q[1][i], q[1][i + 1], k), f.hp - lerpf(q[2][i], q[2][i + 1], k)])
+	if near.is_empty(): return near
+	near.sort_custom(func(a, b): return a[0] < b[0]); var used := 0.0; var out := []
+	for q in near:
+		if q[3] <= 0.0: continue
+		if q[3] <= q[2] - used: used += q[3]
+		else: out.append(q[1])
+	return out
+## From each hexagon of his road to the gate: [seconds, damage to one at a time, damage to everybody].
+func what_waits(f: Foe) -> Array:
+	if f.has_meta("waits"): return f.get_meta("waits")
+	var key := hash([f.speed, f.path, f.haste, f.air, f.armored])
+	if not waits.has(key):
+		var at := "%s%s" % [f.air, f.armored]; if not waits.has(at): waits[at] = fire_tonight(f.air, f.armored)          # one reckoning for each sort: not everybody strikes a flyer, not everything breaks armor
+		fire = waits[at]
+		var n := f.path.size(); var o := [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]; for a: PackedFloat32Array in o: a.resize(n + 1)
+		for i in range(n - 1, -1, -1):
+			var v := f.path[i]; var secs: float = 1.732 / f.speed / (f.haste[mini(i, f.haste.size() - 1)] if f.haste else 1.0) / fire[2].get(v, 1.0)
+			secs /= Foe.hush.get(v, 1.0)
+			if fire[3].has(v) and fire[3][v].has(f.kind): secs *= Foe.SEAT / (Foe.SEAT - fire[3][v][f.kind])          # out of the saddle again and again
+			o[0][i] = o[0][i + 1] + secs; o[1][i] = o[1][i + 1] + secs * fire[0].get(v, 0.0); o[2][i] = o[2][i + 1] + secs * fire[1].get(v, 0.0)
+		waits[key] = o
+	f.set_meta("waits", waits[key]); return waits[key]
+func fire_tonight(air := false, armored := false) -> Array:
+	var aloft := deeds.angel_dmg(self) / Deeds.ANGEL.every if Skills.number(self, "angel", 0.0) > 0.0 else 0.0
+	var thrown := {}          # where pikes hold somebody up, whom, and for how long
+	var one := {}; var each := {}; var cold := {}; for v in yard: one[v] = 7.0 * (1.0 + Data.RUN.bow * day if run else 1.0) / 0.8          # the castle's own bowmen (guard)
+	if armored: for v in one: one[v] *= Data.ARMOR
+	for t: Tower in towers.values():
+		if air and not t.knows.has("air"): continue
+		var a := t.dmg() / t.wait(); var b := 0.0
+		if armored and not t.knows.has("armor"): a *= Data.ARMOR
+		match t.d.kind:
+			"volley", "rocket", "lava": a *= t.many()
+			"bolt": a *= 3.66 * (1.0 - pow(0.75, t.chain()))          # each leap does a quarter less, and not always is there somebody to leap to
+			"beam": a *= t.hotter() * 0.6
+			"ball": b = a * 0.5; a -= b
+			"melee": b = a * t.sweep(); a -= b
+			"pierce", "blast", "quake", "frost", "spit", "vent", "flame": b = a; a = 0.0
+		for v in t.cells: one[v] = one.get(v, 0.0) + a; each[v] = each.get(v, 0.0) + b
+		if t.d.kind == "frost": for v in t.cells: cold[v] = minf(cold.get(v, 1.0), t.slow())
+		if t.d.has("throws"): for v in t.cells: thrown[v] = t.d.throws
+	if aloft: for q: Array in Hex.near(w.land.castle.x & 1, Deeds.ANGEL.reach): var v: Vector2i = w.land.castle + q[1]; one[v] = one.get(v, 0.0) + aloft
+	return [one, each, cold, thrown]
+
+# ------------------------------------------------------------------ powers
+func why_not_power(id: String, v: Vector2i) -> String:
+	if power[id] > 0: return "Ready in %d s" % ceili(power[id])
+	if not w.h.has(v): return "Out in the mist"
+	if id == "barrier":
+		if v == w.land.gate or w.feat.get(v, "") == "portal": return "Not at a gate"
+		if not their_way().has(v): return "Nobody left on this road" if roads_tonight().has(v) else "Only on their road"
+	if id in ["keg", "frenzy"]: return Forge.why_not(self, id, v)
+	return ""
+## Where somebody will still walk tonight: ahead of everyone who is out there, and the whole road of those who are still to come.
+func their_way() -> Dictionary:
+	var out := {}; var kinds := {}
+	for f in foes: if not f.dead and not f.air: for i in range(f.i + 1, f.path.size()): out[f.path[i]] = true
+	for q in queue: kinds[[q[2], Data.FOES[q[1]].climb, Data.FOES[q[1]].get("float", false), q[6] if q.size() > 6 else 0]] = true
+	for k in kinds: if k[1] != Flight.FLY: for v in way.callv(k): out[v] = true
+	return out
+func roads_tonight() -> Dictionary:
+	var out := {}
+	for k in routes_on(day): for v in way.callv(k): out[v] = true
+	return out
+func cast(id: String, v: Vector2i) -> bool:
+	if state != NIGHT: return false
+	var y := why_not_power(id, v)
+	if y != "": hud.nudge(y); return false
+	power[id] = Data.POWERS[id].cd; pose_cast(); Diary.cast(id)
+	if id == "star": power[id] *= Skills.number(self, "star_cd", 1.0)
+	if id == "barrier":
+		var n := Models.make("towers", "barrier"); add_child(n); n.position = w.pos(v); var dir := Vector2(1, 0)
+		for r in routes_on(day):
+			var p: Array = way.callv(r); var k := p.find(v)
+			if k > 0: dir = Hex.centre(p[k - 1]) - Hex.centre(v); break
+		n.rotation.y = Hex.yaw(dir); walls[v] = {"t": Data.POWERS.barrier.time, "node": n}
+		walls[v].t += Skills.number(self, "wall_time", 0.0)
+		if not quiet: n.scale = Vector3(1, 0.05, 1); create_tween().tween_property(n, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); fx.ring(n.position, Color(0.55, 0.8, 1), 1.8); fx.light(n.position + Vector3(0, 1, 0), Color(0.5, 0.75, 1), 5, 5, 0.8); sfx.play("shield", -5)
+	elif id in ["keg", "frenzy"]: Forge.cast(self, id, v)
+	else:
+		var n := Models.make("towers", "proj_star") if ResourceLoader.exists("res://assets/towers/proj_star.glb") else Node3D.new(); add_child(n); stars.append({"cell": v, "t": 0.7, "node": n}); sfx.play("orb", -5)
+	return true
+func pose_cast() -> void:
+	if quiet: return
+	pose(marshal, "cast"); fx.flash(marshal.position + Vector3(0, 1.6, 0), Color(0.5, 0.75, 1) if commander == "marshal" else Commanders.ALL[commander].color, 2.0, 0.6)
+	var p := Models.anim(marshal)
+	if p: p.clear_queue(); if p.has_animation("idle"): p.queue("idle")
+
+# ------------------------------------------------------------------ hand, mouse, camera
+func hold(id: String) -> void:
+	tool = "" if id == tool else id; Diary.take(tool)
+	if ghost: ghost.queue_free(); ghost = null
+	if tool != "": pick(Vector2i(-999, -999), false)
+	if Data.TOWERS.has(tool): ghost = Tower.look(tool, Vector2i.ZERO, side)
+	elif Data.WORKS.has(tool): ghost = Models.make("terrain", tool)
+	if ghost: add_child(ghost); ghost.visible = false
+	if ghost: for more in ghost.find_children("Lv?*", "", true, false): more.visible = false          # what one sees is what one gets: level 1
+	hover = Vector2i(-999, -999); why = ""; if pad: pad.loosen()
+	pace()
+	refresh_marks()
+	if hud: hud.changed()
+func pick(v: Vector2i, redraw := true) -> void:
+	picked = v
+	if redraw: refresh_marks(); if hud: hud.changed()
+func under_mouse() -> Vector2i:
+	var o := cam.project_ray_origin(mouse); var d := cam.project_ray_normal(mouse); var v := ground_at(o, d)
+	if tool != "": return v          # something in the hand goes on the ground
+	var t := statue_at(o, d, INF if v == NOWHERE else (at_mouse.distance_to(Vector2(o.x, o.z)) / Vector2(d.x, d.z).length()))
+	return t if t != NOWHERE else v
+## The building whose body the line of sight meets before anything else: an upright cylinder each, as wide as Data.SIZES says ("body") and as tall as its model. A giant is picked by its helmet as well as by its feet.
+func statue_at(o: Vector3, d: Vector3, least: float) -> Vector2i:
+	var out := NOWHERE; var way := Vector2(d.x, d.z); var a := way.length_squared()
+	if a < 0.0001 or d.y > -0.02: return out
+	var from := Vector2(o.x, o.z)
+	for v: Vector2i in towers:
+		var t: Tower = towers[v]; if not t.visible: continue
+		var at := t.position; var low := (at.y - o.y) / d.y; var high := (at.y + t.tall - o.y) / d.y; var s := INF
+		if t.hollow:          # what stands in the yard of a bastion can be picked too
+			for u in t.foot: s = minf(s, meets(from - Hex.centre(u), way, a, 0.87, low, high))
+		else: s = meets(from - Vector2(at.x, at.z), way, a, t.body, low, high)
+		if s < least: least = s; out = v
+	for v: Vector2i in works:
+		var x: Dictionary = works[v]; var n: Node3D = x.node; if not n.visible: continue
+		var at := n.position; var s := meets(from - Vector2(at.x, at.z), way, a, 0.62, (at.y - o.y) / d.y, (at.y + float(x.tall) - o.y) / d.y); if s < least: least = s; out = v
+	return out
+## How far along a line of sight (f = from the middle of the cylinder to the eye, way: its direction from above, a = its length squared) lies the point where it enters an upright cylinder; low, high: where it comes to the height of its foot and of its top. INF = it goes by.
+static func meets(f: Vector2, way: Vector2, a: float, r: float, low: float, high: float) -> float:
+	var b := f.dot(way); var k := b * b - a * (f.length_squared() - r * r); if k < 0.0: return INF
+	k = sqrt(k); var s := maxf((-b - k) / a, high)          # through its side, or from above through its top
+	return s if s <= (-b + k) / a and s <= low else INF
+func ground_at(o: Vector3, d: Vector3) -> Vector2i:
+	if d.y > -0.02: return NOWHERE          # up to the sky
+	var way := Vector2(d.x, d.z); var p := o + d * maxf((crest() + 0.05 - o.y) / d.y, 0)
+	for i in 90:          # from hexagon to hexagon along the line of sight, from above the highest land there can be
+		var v := Hex.at(p.x, p.z); var y := maxf(board.y_of(v), Hex.WATER); var here := Vector2(p.x, p.z) - Hex.centre(v); var out := INF
+		for n: Vector2 in Hex.DIRS: if way.dot(n) > 0.0001: out = minf(out, (Hex.S3 * 0.5 - here.dot(n)) / way.dot(n))
+		var down := maxf((y - p.y) / d.y, 0.0)
+		if down <= out: p += d * down; at_mouse = Vector2(p.x, p.z); return v
+		p += d * (maxf(out, 0.0) + 0.001)
+	return NOWHERE
+var asked_ := []             ## where the mouse and the camera were when it was last looked up what lies under them,
+var asked_n := 0             ## how many frames ago,
+var found_ := NOWHERE        ## and what it was
+func point() -> void:
+	var v := NOWHERE
+	if get_viewport().gui_get_hovered_control() == null and not dragging:
+		var asked := [mouse, still_eye, tool]
+		if asked == asked_ and asked_n < 12: asked_n += 1; v = found_          # neither hand nor eye has moved: some five times a second is enough for what is being built there
+		else: v = under_mouse(); asked_ = asked; asked_n = 0; found_ = v
+	if v == hover and at_mouse == at_was: look_ahead(Time.get_ticks_usec() + HURRY); return
+	at_was = at_mouse; v = anchor_for(v)
+	if v != hover: hover = v; refresh_marks(HURRY)
+	else: look_ahead(Time.get_ticks_usec() + HURRY)
+const HURRY := 600          ## microseconds: after that long the roads of a preview are worked out further in the next frame
+## The roads as they would be with what the hand holds: [ground, levels higher]. Drawn once all of them are known.
+var ahead := []
+func look_ahead(until := 1 << 60) -> void:
+	if ahead.is_empty(): return
+	w.suppose(ahead[0], ahead[1]); if ahead.size() < 3: ahead.append_array([routes_on(day), 0, 0])
+	var l: Array = ahead[2]          # first every road, then the arrows on it. It goes on where it stopped: on long roads even looking up what is known takes longer than a frame may, and it would begin again for ever
+	while ahead[3] < l.size() * 2:
+		var k: Array = l[ahead[3] % l.size()]
+		if ahead[3] >= l.size(): marks.walked(way.callv(k))
+		elif run:          # it stops by itself between two stretches; after thirty frames it has to come to an end
+			ahead[4] += 1; Run.late = false; run.way(k[0], k[1], k[2], k[3], until if ahead[4] < 30 else Run.NEVER); if Run.late: w.suppose(); return
+		else: way.callv(k)
+		ahead[3] += 1; ahead[4] = 0; if Time.get_ticks_usec() > until: w.suppose(); return          # painting them waits for the next frame as well
+	show_routes(); if aimed: aim_again()
+	w.suppose(); ahead = []
+## The first hexagon of the tower in the hand, so that the middle of its ground lies under the mouse. Where it fits pulls a little, the more the larger it is; and it stays where it is until another place is clearly nearer (stay), so a slow hand never makes it jump to and fro.
+func anchor_for(v: Vector2i, stay := true) -> Vector2i:
+	if not Data.TOWERS.has(tool) or v == NOWHERE or Data.size(tool) == 1: return v
+	var shape: String = Data.shape(tool); var off := Hex.middle(Hex.stand(shape, Vector2i.ZERO, side)); var u0 := Hex.at(at_mouse.x - off.x, at_mouse.y - off.y); var pull := 0.25 + 0.05 * Data.size(tool); var near := []
+	for d in range(-1, 6):
+		var u := u0 if d < 0 else Hex.next(u0, d); near.append([at_mouse.distance_to(Hex.centre(u) + off) + (0.0 if w.h.has(u) else 0.9) - (STAY if stay and u == hover else 0.0), u])
+	near.sort_custom(func(a, b): return a[0] < b[0]); var best: Vector2i = near[0][1]; var least: float = near[0][0]
+	for q in near:
+		if q[0] - pull >= least: break
+		if w.misfits(tool, Hex.stand(shape, q[1], side)).is_empty(): return q[1]          # they come nearest first: the first that fits is the best of those
+	return best
+const STAY := 0.16
+## R: the tower in the hand turns by 60 degrees, clockwise or back.
+func turn_tool(by := 1) -> void:
+	if not Data.TOWERS.has(tool): return
+	side = posmod(side + by, 6); Diary.turn(); at_was = Vector2.INF; if not quiet: sfx.play("click", -14, 1.25); if not turned: turned = true; keep_view()
+	if not quiet and get_viewport().gui_get_hovered_control() == null: hover = anchor_for(under_mouse(), false)          # over the bar only its little pictures turn
+	refresh_marks(HURRY)
+## The preview glides to its place and turns softly (about an eighth of a second); what it would reach is painted there at once.
+func glide(dt: float) -> void:
+	if not ghost or not ghost.visible: return
+	var k := 1.0 if swift else 1.0 - exp(-dt * 28.0); ghost.position = ghost.position.lerp(ghost_at, k)
+	if Data.TOWERS.has(tool): var m := ghost.get_child(0) as Node3D; m.rotation.y = lerp_angle(m.rotation.y, -side * PI / 3.0, k)
+const REACH_UP := Color(1.0, 0.60, 0.04, 0.78)          ## what a tower reaches only because it stands high
+## hurry: microseconds it may take over the roads of a preview before it leaves the rest to the next frames; 0 = all at once.
+func refresh_marks(hurry := 0) -> void:
+	if quiet: return
+	hits = -1; lifted = 0; aimed = {}; var shown := ghost != null and ghost.visible; marks.aim(); var since := Time.get_ticks_usec(); var v := hover; var paint := {}; var line := Color(0, 0, 0, 0); var rings := {}; why = ""; ahead = []          # rings: the hexagons under the hand
+	if ghost: ghost.visible = false
+	if state == TITLE or state == OVER: show_routes(); marks.points({}); marks.paint({}, line); return
+	if tool == "" :
+		if towers.has(picked):
+			for c in towers[picked].cells: paint[c] = REACH if towers[picked].cells[c] == 0 else REACH_UP
+			var t: Tower = towers[picked]; line = Color(0.65, 0.88, 1, 0.95); marks.aim(t.foot, t.cells, Glyph.blind_of(w, t.id, t.foot, t.side, t.base_range(), t.law), t.front(), t.arc(), their_road())
+		elif tower_at(v):
+			for c in tower_at(v).cells: paint[c] = Color(REACH, 0.18)
+			line = Color(0.6, 0.85, 1, 0.7)
+		for u in (tower_at(v).foot if tower_at(v) else [v]): if w.h.has(u): rings[u] = Color(1, 1, 1, 0.75)
+	elif tool in ["keg", "frenzy"]: line = Thane.paint(self, v, paint, rings)
+	elif Data.POWERS.has(tool):
+		if w.h.has(v):
+			why = why_not_power(tool, v); var ok := why == ""
+			if tool == "barrier": for c in their_way(): paint[c] = Color(0.4, 0.7, 1, 0.20)          # by night the arrows are gone: here is where a wall is of use
+			for d in ([] if tool == "barrier" else range(6)): if w.h.has(Hex.next(v, d)): paint[Hex.next(v, d)] = Color(0.4, 0.7, 1, 0.3)
+			paint[v] = Color(0.4, 0.7, 1, 0.45) if ok else Color(1, 0.25, 0.2, 0.4); line = Color(0.7, 0.9, 1, 1) if ok else Color(1, 0.4, 0.3, 1); rings[v] = line
+			if tool == "barrier": line = Color(0.7, 0.9, 1, 0.7)
+	elif w.h.has(v) or Hex.stand(Data.shape(tool), v, side).any(func(u): return w.h.has(u)):
+		# red: only the hexagons that are in the way. If just gold or workers are missing the ground stays good and the words alone are red.
+		why = why_not(tool, v, side); var on := Hex.stand(Data.shape(tool), v, side); var bad := red; var fits := bad.is_empty(); hits = -1; var good := Color(0.6, 1, 0.6, 1); var no := Color(1, 0.35, 0.28, 1); var done := marks.is_fresh(v)          # done: it was ordered a moment ago, that is no refusal
+		if ghost:
+			var ghost_was := ghost.position; ghost.visible = not on.any(func(u): return not w.h.has(u) or w.occ.has(u) or not w.feat.get(u, "") in ["", "crystal"]); ghost.position = board.over(v)
+			if on.size() > 1 and ghost.visible: stand_ghost(on)
+			ghost_at = ghost.position; ghost.rotation.y = 0.0 if Data.TOWERS.has(tool) else PI
+			if swift: glide(1.0)
+			elif shown and ghost.visible: ghost.position = ghost_was
+		if Data.TOWERS.has(tool) and fits:
+			var sees := Tower.cells_for(w, tool, on, side, Tower.reach_of(tool)); var d: Dictionary = Data.TOWERS[tool]; var road := their_road(); hits = 0; for c in sees: lifted = maxi(lifted, sees[c])
+			for c in sees: paint[c] = ROAD if road.has(c) else REACH if sees[c] == 0 else REACH_UP; hits += int(road.has(c))
+			line = Color(0.65, 0.88, 1, 0.95) if hits else Color(1.0, 0.88, 0.50, 0.9); if hits == 0: good = Color(1.0, 0.86, 0.36, 1)
+			marks.aim(on, sees, Glyph.blind_of(w, tool, on, side, Tower.reach_of(tool)), Hex.front(d.shape, side), d.arc, road); if on.any(func(u): return road.has(u)): aimed = {"on": on, "sees": sees, "paint": paint, "line": line}          # it stands on their road: they will walk another way, and that one counts
+		if on.size() > 1:          # all its ground: green-blue where it fits, red where it does not
+			if hits != 0: good = Color(0.35, 1, 0.86, 1)
+			for u in on: if w.h.has(u) and not done: rings[u] = no if bad.has(u) else good; paint[u] = Color(0.96, 0.0, 0.14, 0.82) if bad.has(u) else Color(good, 0.42)
+		elif not done: rings[v] = good if fits else no; if not fits: paint[v] = Color(0.96, 0.0, 0.14, 0.7)
+		if done: for u in (tower_at(v).foot if tower_at(v) else [v]): rings[u] = Color(1.0, 0.84, 0.40, 1)
+		if fits: ahead = [on, {"raise": 1, "lower": -1}.get(tool, 0)]
+	if ahead: look_ahead(since + hurry if hurry else 1 << 60)
+	else: show_routes()
+	marks.points(rings); marks.pale(hits == 0); marks.paint(paint, line)
+const ROAD := Color(0.10, 0.50, 1, 0.98)          ## their road where the tower in the hand would hit it
+var aimed := {}
+## Once their new road round the tower in the hand is known, that one is painted.
+func aim_again() -> void:
+	var road := their_road(); hits = 0; for c in aimed.sees: aimed.paint[c] = ROAD if road.has(c) else REACH if aimed.sees[c] == 0 else REACH_UP; hits += int(road.has(c))
+	var d: Dictionary = Data.TOWERS[tool]; marks.aim(aimed.on, aimed.sees, Glyph.blind_of(w, tool, aimed.on, side, Tower.reach_of(tool)), Hex.front(d.shape, side), d.arc, road); marks.paint(aimed.paint, aimed.line); marks.pale(hits == 0); aimed = {}
+var hits := -1               ## how many hexagons of their road the tower in the hand would reach from here, -1 = it is not about that
+## Every hexagon they will walk tonight, and the road of a gate that still sleeps. With a tower in the hand or picked that strikes flyers also what they cross.
+func their_road() -> Dictionary:
+	var t := tower_at(picked) if tool == "" else null; var out := {}; if t.knows.has("air") if t else Traits.answers(tool, "air"): for p in skies(day): for v in p: out[v] = true
+	for k in routes_on(day) + range(gates.size() * 2).filter(func(i): return not awake(i / 2)).map(func(i): return [i / 2, 1, false, i % 2]): for v in way.callv(k): out[v] = true
+	return out
+## A big preview over ground that is not level yet stands on its highest hexagon.
+func stand_ghost(on: Array[Vector2i]) -> void:
+	ghost.position = middle(on); var b := ghost.find_child("Foot", true, false) as Node3D
+	for u in on: ghost.position.y = maxf(ghost.position.y, board.over(u).y)
+	if b: b.visible = red.is_empty()          # refused: no paving over the red hexagon, it has to be seen
+var just := []               ## what was built last and with the pointer on which hexagon; where it stands (a large one moves to where it fits), and when
+var just_v := NOWHERE
+var just_at := 0
+func click(v: Vector2i) -> void:
+	if state == OVER: return          # the end card is on its way
+	if tool == "":
+		var hit := w.occ.has(v); if hit: sfx.play("click", -10)
+		pick(w.occ[v] if hit else NOWHERE); return
+	if Data.POWERS.has(tool):
+		if cast(tool, v): hold("")
+		return
+	var under := v; var digs := tool in ["raise", "lower"]; v = anchor_for(v)
+	if not digs and just == [tool, under] and w.occ.has(just_v) and Time.get_ticks_msec() - just_at < 800: return          # a second press right behind the first: it stands already, and no second one beside it is meant. Digging twice is
+	if use(tool, v, side):
+		just = [] if digs else [tool, under]; just_v = v; just_at = Time.get_ticks_msec()
+		if workers <= 0 or (not tool in ["raise", "lower"] and short_of(cost_of(tool)) != ""): hold("")
+		else: refresh_marks(HURRY)
+func _input(e: InputEvent) -> void:
+	if e is InputEventMouse: mouse = e.position
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton:
+		if e.button_index == MOUSE_BUTTON_LEFT and e.pressed and state != TITLE: click(under_mouse())
+		elif e.button_index == MOUSE_BUTTON_RIGHT and e.pressed:
+			dragging = true; set_meta("moved", 0.0)
+		elif e.button_index == MOUSE_BUTTON_RIGHT:
+			dragging = false
+			if get_meta("moved", 0.0) < 6: if tool != "": hold(tool) 
+			else: pick(NOWHERE)
+		elif e.button_index == MOUSE_BUTTON_MIDDLE: swing(e.pressed, e.double_click)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_UP: want_zoom = maxf(10, want_zoom * 0.9)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN: want_zoom = minf(farthest(), want_zoom * 1.1)
+	elif e is InputEventMouseMotion and swinging: tilt_view(e.relative)
+	elif e is InputEventMouseMotion and dragging:
+		set_meta("moved", get_meta("moved", 0.0) + e.relative.length()); want += Basis(Vector3.UP, yaw) * Vector3(-e.relative.x, 0, -e.relative.y * 1.3) * zoom * 0.00075
+	elif e is InputEventKey and e.pressed and not e.echo:
+		var k: int = e.keycode
+		if state == TITLE and k in [KEY_LEFT, KEY_RIGHT, KEY_TAB] and not hud.helping: lead(Commanders.ORDER[(Commanders.ORDER.find(commander) + 1) % Commanders.ORDER.size()]); return
+		if state == TITLE:
+			if k in [KEY_ENTER, KEY_SPACE] and is_instance_valid(hud.main_b): hud.main_b.pressed.emit()
+			return
+		match k:
+			KEY_ESCAPE: if tool != "": hold(tool) 
+			elif towers.has(picked) or works.has(picked): pick(NOWHERE)
+			else: hud.menu()
+			KEY_SPACE: if state == BUILD: start_night()
+			elif state == NIGHT: hud.cycle_speed()
+			KEY_TAB: if state == BUILD: hud.next_tier(-1 if e.shift_pressed else 1)
+			else: hud.cycle_speed()
+			KEY_K: raise_rank()
+			KEY_Q: turn_view((ceilf(want_yaw / (PI / 3) - 0.02) - 1.0) * PI / 3 - want_yaw)          # to the next of the six directions, wherever the mouse has turned it
+			KEY_E: turn_view((floorf(want_yaw / (PI / 3) + 0.02) + 1.0) * PI / 3 - want_yaw)
+			KEY_F11: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+			KEY_X, KEY_HOME: if run: fly_to(home_view())
+			KEY_G: if run: next_band() if state == NIGHT else next_gate()
+			KEY_T: hud.trader()
+			KEY_B: SkillTree.open(hud)
+			KEY_U: hud.ask_pick()
+			KEY_DELETE: remove(picked)
+			_:
+				if k == KEY_R and state == BUILD and tool == "" and towers.has(picked): hud.nudge("Built towers cannot turn")
+				elif k == KEY_R: turn_tool(-1 if e.shift_pressed else 1)
+				elif state == BUILD and k == KEY_F: hold("raise")
+				elif state == BUILD and k == KEY_V: hold("lower")
+				elif k == KEY_H: hire()
+## Turns round what lies in the middle of the picture, so that the valley stays in it.
+func turn_view(a: float) -> void:
+	var near := smoothstep(Daylight.PLAY, 12.0, want_zoom); var out_ := smoothstep(Daylight.PLAY, w.land.stand.w, want_zoom)
+	var arm := Basis(Vector3.UP, want_yaw) * Vector3(0, 0, lerpf(lerpf(lerpf(REACH_IN, 3.0, steepness(want_lean)), 0.5, near), 8.0, out_)); want_yaw += a          # from the middle of the picture to where the camera looks
+	want += (arm.rotated(Vector3.UP, a) - arm) / lerpf(1.0, 1.0 if run else 0.6, out_); want.y = 0.0
+## The wheel goes down: from now on the mouse tilts and turns the view. Two quick clicks bring back the usual one.
+func swing(on: bool, twice := false) -> void:
+	swinging = on and state != TITLE
+	if not on: keep_view(); return
+	if twice: want_lean = LEAN; turn_view(-wrapf(want_yaw, -PI, PI)); swung = true; return
+	var up := rad_to_deg(rest.y); lean = minf(lean + up, STEEP); want_lean = lean; rest.y = 0.0          # where a mountain had lifted the view, the hand takes over from there
+## The land follows the hand: down looks more from above, up more towards the horizon, left and right turn round the middle of the picture.
+func tilt_view(by: Vector2) -> void:
+	var to := clampf(want_lean + by.y * 0.16, FLAT, STEEP)
+	if to > want_lean or rest.y < 0.03: want_lean = to          # it does not go into a mountain
+	turn_view(deg_to_rad(-by.x * 0.22)); swung = true
+## 0 = as flat as the painted picture, 1 = from here one sees behind the tables.
+func steepness(a: float) -> float: return clampf((a - 34.0) / 13.0, 0.0, 1.0)
+func keep_view(file := VIEW) -> void:
+	if file == VIEW and not OS.get_cmdline_user_args().is_empty(): return          # tests and pictures leave the player's view alone
+	var c := ConfigFile.new(); c.set_value("view", "lean", want_lean); c.set_value("view", "swung", swung); c.set_value("view", "turned", turned); c.set_value("view", "shakes", Gamepad.shakes); c.set_value("view", "speed", speed); c.set_value("view", "commander", Commanders.picked); c.save(file)
+static var led := false
+func recall_view(file := VIEW) -> void:
+	var first := not led; led = true          # also if there is no file yet: the one that lead() writes would else be read at the next start of a scene, over the head of whoever leads a kept run
+	var c := ConfigFile.new(); if c.load(file) != OK: return
+	if first: var who := str(c.get_value("view", "commander", "marshal")); if Commanders.has(who): Commanders.picked = who          # once: later the last run may have had another
+	want_lean = clampf(float(c.get_value("view", "lean", LEAN)), FLAT, STEEP); lean = want_lean; swung = bool(c.get_value("view", "swung", false)); turned = bool(c.get_value("view", "turned", false)); Gamepad.shakes = bool(c.get_value("view", "shakes", true)); speed = clampf(roundf(float(c.get_value("view", "speed", 1.0))), 1.0, 3.0)
+func fly(dt: float) -> void:
+	if swinging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and not (pad and pad.tilts): swing(false)
+	if dragging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT): dragging = false          # let go where the game could not hear it: over a window, or while land was chosen
+	var up := float(not hud.modal() and state in [BUILD, NIGHT] and (Input.is_key_pressed(KEY_C) or pad != null and pad.above)); tip = up if swift else move_toward(tip, up, dt * 2.2)
+	if state == TITLE: want_yaw = sin(light.clock * 0.09) * 0.22
+	elif not hud.modal():
+		var m := Vector3(float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)), 0, float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)))
+		want += Basis(Vector3.UP, yaw) * m * dt * zoom * 0.6
+	var box := w.land.box; want.x = clampf(want.x, box.position.x + 1.0, box.end.x - 0.5); want.z = clampf(want.z, box.position.y + 1.0, box.end.y - 0.4); aim_camera(1.0 - exp(-dt * 9.0)); fx.shake = maxf(0, fx.shake - dt * 0.6)
+## How steeply it looks down is the player's choice (lean), the same from near and far. Title, nightfall and dawn look out as the painted picture does (light.tilt).
+## It rises by itself when a table or a ridge stands between it and what it looks at.
+var still_eye := Transform3D.IDENTITY          ## where the camera is, without the shaking of a blow: that hides nobody and moves no mouse
+func aim_camera(k: float) -> void:
+	if k == 1.0: light.settle()
+	look = look.lerp(want, k); zoom = lerpf(zoom, want_zoom, k); yaw = lerpf(yaw, want_yaw, k); lean = lerpf(lean, want_lean, k)
+	var s := w.land.stand; var stand := Vector3(s.x, s.y, s.z); var t: float = light.tilt; var out_ := smoothstep(Daylight.PLAY, s.w, zoom); var near := smoothstep(Daylight.PLAY, 12.0, zoom); var over := clampf((zoom - s.w) / 30.0, 0, 1);
+	env.ssao_intensity = 1.8 * smoothstep(0.25, 0.60, near); env.ssao_enabled = env.ssao_intensity > 0.02 and Deck.look("ssao") > 0          # soft contact shade only where one is close enough to see it: from afar it costs a millisecond and shows nothing
+	framed = lerpf(framed, float(hud != null and hud.visible and state != TITLE), k)
+	cam.fov = lerpf(Daylight.WIDE + 6.0 * framed * (1.0 - near), 60.0 - Daylight.WIDE * 0.7, over)
+	var low := lerpf(lerpf(34.0, 41.0, near), Daylight.LOW, out_); var lift := lerpf(lerpf(9.4, 0.8, near), Daylight.UP, out_)
+	var here := look + Basis(Vector3.UP, yaw) * Vector3(0, 0, 7.5) * (1.0 - near); here.y = 0.0; var under := land_under(here); rest.x = lerpf(rest.x, under, k)
+	var home := home_view(); if run: stand += look - home          # a long valley: the wide view goes along with the player, it does not fly home
+	var at := (here + Vector3(0, lerpf(1.2, rest.x + 0.3, maxf(near, 0.35)), 0)).lerp(stand if run else stand + (look - home) * Vector3(0.6, 0, 0.6), out_)
+	var p := deg_to_rad(lean); var turned := yaw; var above := maxf(smoothstep(0.0, 1.0, tip), steepness(lean + rad_to_deg(rest.y))) * (1.0 - near) * (1.0 - t)
+	var far := zoom * (1.0 + 0.16 * above * (1.0 - out_))          # looking down more steeply it steps back, so the edges of the valley stay in the picture
+	at += Basis(Vector3.UP, yaw) * Vector3(0, 0, lerpf(-10.5, 0.0, out_)) * above          # from above: the head tips forward, castle and gates both stay in the picture
+	rest.y = lerpf(rest.y, maxf(clear_view(at, p, turned, far), smoothstep(0.0, 1.0, tip) * (deg_to_rad(ALOFT) - p)), k); p += rest.y; lift *= (1.0 - smoothstep(0.0, 0.35, p - deg_to_rad(low))) * (1.0 - over)
+	if t > 0.0: p = lerpf(p, deg_to_rad(Daylight.LOW), t); at = at.lerp(stand, t); far = lerpf(zoom, s.w, t); lift = lerpf(lift, Daylight.UP, t); turned = lerp_angle(yaw, yaw * 0.25 if state == TITLE else 0.0, t)      # the head lifts to the notch: title, nightfall, dawn
+	cam.position = at + Basis(Vector3.UP, turned) * Vector3(0, sin(p), cos(p)) * far; cam.look_at(at + Vector3(0, lift, 0)); still_eye = cam.transform
+	if fx and fx.shake > 0: cam.position += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * fx.shake
+## The height of the land around a place, evened out.
+func land_under(at: Vector3) -> float:
+	var v := Hex.at(at.x, at.z); var sum := 0.0
+	for d in range(-1, 6): sum += maxf(board.y_of(v if d < 0 else Hex.next(v, d)), 0.0)
+	return sum / 7.0
+## How much steeper (radians) the camera must look so that nothing tall stands before the place it looks at, nor before the lower part of the picture.
+func clear_view(at: Vector3, p: float, turned: float, far: float) -> float:
+	if board.lift.is_empty() and cleared and cleared[4] == board.drawn and at.distance_squared_to(cleared[0]) < 1e-4 and absf(p - cleared[1]) < 5e-4 and absf(turned - cleared[2]) < 5e-4 and absf(far - cleared[3]) < 5e-3: return cleared[5]          # the camera stands still: half a millisecond saved
+	cleared = [at, p, turned, far, board.drawn, 0.0]; cleared[5] = cleared_(at, p, turned, far); return cleared[5]
+var cleared := []            ## where it was asked last, and what came out
+func cleared_(at: Vector3, p: float, turned: float, far: float) -> float:
+	var need := p; var back := Basis(Vector3.UP, turned) * Vector3(0, 0, 1); var side := Basis(Vector3.UP, turned) * Vector3(1, 0, 0)
+	for i in range(2, 15):
+		var d := far * i / 14.0 * 0.95
+		for q in [-1.6, 0.0, 1.6]:
+			var o: Vector3 = at + back * d + side * float(q); var y := maxf(board.y_of(Hex.at(o.x, o.z)), 0.0) + 1.0 - at.y
+			if y > 0.0: need = maxf(need, minf(atan2(y, d), asin(clampf(y / far * 1.05, 0.0, 0.9)) if i == 14 else 9.0))
+	return maxf(minf(need, deg_to_rad(66.0)) - p, 0.0)
+const ALOFT := 76.0          ## degrees: the view while C is held
+var tip := 0.0
+var swift := Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--shot=") and not a.contains("hitch") and not a.contains("glide") or a == "--smoke")          ## pictures and tests do not wait for the camera
+## The numbers of all bars and of all glowing feet, handed over in one piece: for each of them three rows of its transform, then [colour,] custom data. What never changes is written once.
+const BAR := 20
+const EDGE := 4.0            ## whoever is so far outside the picture still throws his shadow into it
+const FOOT := 16
+var bar_nums := PackedFloat32Array()
+var foot_nums := PackedFloat32Array()
+var bar_looks := PackedInt32Array()          ## the colour each bar wears: an index of TINTS
+const TINTS := [Color(1.0, 0.30, 0.16), Color(0.95, 0.25, 0.2), Color(0.4, 0.75, 1)]          ## the red dot of an unhurt one, the bar of a hurt one, and either of them in frost
+func ready_bars() -> void:
+	bar_nums.resize(bars.multimesh.instance_count * BAR); foot_nums.resize(feet.multimesh.instance_count * FOOT); bar_looks.resize(bars.multimesh.instance_count); bar_looks.fill(-1)
+	for o in range(0, bar_nums.size(), BAR): bar_nums[o + 10] = 1.0; bar_nums[o + 15] = 1.0
+	for o in range(0, foot_nums.size(), FOOT): foot_nums[o + 5] = 1.0
+func draw_bars() -> void:
+	var n := 0; var far := smoothstep(14.0, 44.0, zoom); var glow := smoothstep(0.55, 0.9, night) * lerpf(0.55, 1.0, far); var near := zoom < 24.0; var dot_ := 0.29 * clampf(zoom / 36.0, 0.8, 1.5); var small_ := lerpf(0.95, 1.10, far); var large_ := lerpf(0.95, 1.45, far)
+	if foes.is_empty() and feet.multimesh.visible_instance_count == 0: return
+	if bar_nums.is_empty(): ready_bars()
+	var b := bar_nums; var g := foot_nums; var o := 0; var p := 0; var eye := cam.transform.affine_inverse(); var up := tan(deg_to_rad(cam.fov) * 0.5); var out := up * maxf(get_viewport().get_visible_rect().size.aspect(), 1.0)
+	for f: Foe in foes:
+		if n >= 160 or p >= g.size(): f.seen = true; continue          # more than there are bars for: he still moves
+		var at := f.at; var q := eye * at; f.seen = absf(q.x) < EDGE - q.z * out and absf(q.y) < EDGE - q.z * up; if not f.seen or f.hidden: continue
+		var size := f.size; var big := size >= 1.5; var wide := (0.62 + 0.30 * size) * (large_ if big else small_)          # small ones march close together: broader rings would run into one band
+		if f.air: wide = 0.0          # his shadow is there already: no ring on the ground under him
+		g[p] = wide; g[p + 3] = at.x; g[p + 7] = (f.low_at if f.air else at.y) + 0.13; g[p + 10] = wide; g[p + 11] = at.z; g[p + 12] = glow; g[p + 13] = float(f.casts); p += FOOT
+		var look := 2 if f.slow > 0.0 else 1; var sign_ := 0.0 if not f.armored and not f.air else 2.0 if f.air else 3.0 if f.bare_for > 0.0 else 1.0; b[o + 18] = sign_
+		if f.hp >= f.full and not big:          # from afar a red dot over each unhurt head: so they can be counted
+			if near and sign_ == 0.0: continue
+			var dot := dot_ if size < 0.9 else dot_ * 1.25; b[o] = dot; b[o + 5] = dot; b[o + 7] = at.y + size + 0.24; b[o + 16] = 1.0; b[o + 17] = 1.0; if look == 1: look = 0
+		else: b[o] = clampf(size * 0.85, 0.6, 1.5); b[o + 5] = 0.19 if big else 0.13; b[o + 7] = at.y + size + 0.32; b[o + 16] = clampf(f.hp / f.full, 0.0, 1.0); b[o + 17] = 0.0
+		b[o + 3] = at.x; b[o + 11] = at.z
+		if bar_looks[n] != look: bar_looks[n] = look; var c: Color = TINTS[look]; b[o + 12] = c.r; b[o + 13] = c.g; b[o + 14] = c.b
+		n += 1; o += BAR
+	if n: bars.multimesh.buffer = b
+	if p: feet.multimesh.buffer = g
+	bars.multimesh.visible_instance_count = n; feet.multimesh.visible_instance_count = p / FOOT

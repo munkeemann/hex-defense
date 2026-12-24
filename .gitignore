@@ -1,0 +1,10 @@
+art/shots/
+art/__pycache__/
+tools/__pycache__/
+__pycache__/
+game/.godot/
+concept/
+board/img/
+*.blend1
+out/
+game/native/~*

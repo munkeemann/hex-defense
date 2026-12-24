@@ -1,0 +1,158 @@
+{
+ "judge1:art": {
+  "score": 6.5,
+  "faults": [
+   {
+    "where": "Daylight on every wall that faces the player. game/scripts/daylight.gd, SUN_WAY and day_place(). Seen in crit_art_day2clean.png and crit_art_cmp_cliff.jpg.",
+    "what": "The noon sun stands slightly BEHIND the valley (across -74), so walls facing the camera get no direct sun. Soil fronts are nearly black (measured 55,32,32; the art 121,88,60). The front of the grey crag is navy blue (66,80,118; the art 152,142,141). The brown cliff front is dark chocolate (111,66,40; the art 147,104,73). In look_valley_b the sun comes from the left and the FRONT. This is the biggest single difference in mood, and it hides the carved layers. It gets worse while the player builds, because 'creep' moves the sun another 20 degrees back.",
+    "fix": "Set the first SUN_WAY entry to about [0.0, -108.0, 42.0], and in day_place cut the creep from Vector2(20, 6) to about Vector2(8, 6) so the sun never goes behind the walls. I tried -116/42 in a scratch copy. Soil front became 113,55,37, crag front 114,113,130 and cliff front 148,84,43, and the valley looks far closer to the art. The 25% and 50% pictures of the change still look right. At -116 the frost tower's shadow falls on the ford stones, so stop near -108 and check the ford. Then move the noon side shade '88a2da' towards a neutral 'a4a8c4', because the crag is still bluer than the art. Compare out/crit_art_sunpair.jpg.",
+    "weight": "must"
+   },
+   {
+    "where": "Shallow water along both banks. game/shaders/water.gdshader ('through', 'body'); art/land.py drift() and stone(). Seen in crit_art_z_shallow.jpg.",
+    "what": "The shallows are murky grey (89,123,128) with scattered pale chips that read as ice or rubbish. In the art they are clear turquoise over a closed bed of round, warm pebbles in terracotta, cream and slate. In the game each stone has 5 or 6 sides and flat shading, the stones lie far apart, and the water washes all of them to the same pale blue.",
+    "fix": "1) Colour: body = 0.30 + 0.66 * smoothstep(0.10, 0.66, d) instead of 0.05 + 0.91 * smoothstep(0.16, 0.66, d). I tried it and the grey turns to clear turquoise at once (crit_art_waterpair.jpg, lower half). 2) Keep the stones' own colour: lower the grey-out in 'through' from 0.26 to about 0.10 and the red loss from 0.85 to about 0.45. 3) Make a closed gravel bed without new triangles: in tile.gdshader, for flat ground under water, use the cell net in the 'surface' texture (alpha) as pebbles, with a dark joint, a light dab and a colour family from RIVER chosen by a slow noise. Thin it out towards the deep channel. 4) Give the real stones 8 or 9 sides with soft shading. Points 2 to 4 are not tried.",
+    "weight": "must"
+   },
+   {
+    "where": "Waves on the whole river. art/waves.py, game/shaders/wave.gdshader. Seen in crit_art_z_wave.jpg and crit_art_day2cleanat13_9_24_y180.png.",
+    "what": "The crests read as white fish, feathers or shells lying on the water. Each is a nearly straight, symmetrical lens with a glowing cyan bubble behind it and a hard edge. In the art a wave is one S-shaped ribbon of foam with a thick curling head at one end, a long tail thinning to nothing, and clear teal water with a dark stroke below it.",
+    "fix": "Model: rebuild wave_crest and wave_long as the art's ribbon. Put the hump top at u = 0.6 to 0.7, make the tail about three times as long as the head and thin its foam to zero, use an S spine (about 0.30*sin(2.2*u)), and hook the head back over itself with 3 or 4 loose drops beside it. Drop the symmetrical wave_roll or use it only small. Shader: take the glow out of the body. I tried the thin-top colour vec3(0.03, 0.34, 0.46) at 0.7 strength, the light-through term 0.12 + 0.35*pow instead of 0.45 + 0.9*pow, and ALPHA smoothstep(0.02, 0.20, up) * mix(0.45, 0.85, hide). The bubble sinks into the river much better, but the lens shape remains, so the new model is needed.",
+    "weight": "must"
+   },
+   {
+    "where": "Grass on all green hexagons, near and at play distance. game/shaders/tile.gdshader (stroke), art/land.py fringe(), board.gd verge() and nature_in(). Seen in crit_art_z_grass.jpg and crit_art_day2cleanat6_10_9.png.",
+    "what": "The turf looks airbrushed and plastic: a smooth glow in the middle, tiny grey-green ticks near the rim, and one or two spiky star tufts. Several hexagons beside the castle are almost empty. At play distance its fine grain is about half that of the art on the right bank (contrast 4.5 against 10.2, and 3.9 against 8.5). The rim grass lies flat along the edge and reads as a fern garland or a feather, not as grass.",
+    "fix": "1) fringe(): stand the blades up. Turn them only 10 to 35 degrees from straight outwards (now 48 to 88 degrees, which lays them along the rim), lean 0.4 to 0.8, height 0.20 to 0.38, in 3 separate tufts of 7 to 9 broad blades with a dark foot and a pale tip, rooted 0.06 to 0.30 inside the rim. 2) Paint more grass in tile.gdshader at no triangle cost: a second, finer stroke layer (scale about 0.45) in the outer half of the hexagon at about 0.35 strength in three greens, middle left calm. Let 'near' fade from about 45 to 85 instead of 26 to 62, so it is still there at 27.5. 3) Raise the share of low meadows with plants from 62% to about 85%, with more daisies and blue flowers, and make flower heads about 25% bigger.",
+    "weight": "must"
+   },
+   {
+    "where": "Shoreline foam and reeds, day and night. game/shaders/water.gdshader (foam lines), art/land.py reed(). Seen in crit_art_day2clean_gorge.png and crit_art_cmp_river_low.jpg.",
+    "what": "The bank is covered in thin white scribbles, loose flecks and torn patches, and every reed clump stands in a ragged white blot. At play distance this is the busiest strip on the map, and the owner dislikes busy ground. The art has one clean, soft, slightly scalloped line and a few round beads.",
+    "fix": "Remove the second wandering thread (the line with 'w = 0.013 * ...') and the loose fleck line below it. I tried this and the bank reads as one clean line, like the art (crit_art_waterpair.jpg, lower half). Then let the main line vary slowly in width between 0.04 and 0.10 with a soft inner edge, and add a few round beads. For reeds, either leave them out of the depth the foam reads or allow only a thin ring round the stems, never a white patch.",
+    "weight": "must"
+   },
+   {
+    "where": "Moon path at night in near views. game/shaders/glint.gdshader. Seen in crit_art_night3clean_ford.png, crit_art_night3clean_crag.png and crit_art_z_moon.jpg.",
+    "what": "The moon's glitter is a stack of flat grey-white bars, like torn paper on the river. It covers waves, gravel and foes at the ford, and its left side is cut off along a straight vertical line. At normal play distance it is fine.",
+    "fix": "Threshold 0.0002 instead of 0.01, fleck strength 0.16 instead of 0.42, disc strength 0.10 instead of 0.34 multiplied by smoothstep(0.0002, 0.02, path). I tried exactly this: the hard edge is gone and the bars become a quiet shimmer (crit_art_moonpair.jpg, right side). Still to do: make flecks smaller as the camera comes closer (scale the noise by camera distance), and fade them over shallows with the land map's depth.",
+    "weight": "must"
+   },
+   {
+    "where": "Grey crag walls and the stone under the snow. art/land.py wall_stone_a/b/c. Seen in crit_art_z_crag.jpg and crit_art_day2cleanat8.2_5.4_10.png.",
+    "what": "Granite looks like hanging cloth or melted wax: wide soft folds with airbrushed shading. A light line runs level round the whole crag at every height step, so it reads as two stacked drums. The art has hard, flat, hewn planes with crisp bright edges, a few real cracks and knocked-off corners.",
+    "fix": "In wall_stone use 6 or 7 flat vertical planes per face with clear steps between them (mid 0.05 to about 0.09, rough 0.034 to about 0.06), lower the baked shade (ao .4 to about .2) so planes stay clean, and put a pale chipped edge on the plane borders only. Break the level line: edge .16 to about .04 on every course that is not the top one, let the seam wander (wave up to about 0.10 between the corners, corners fixed), and add a variant where one block crosses the seam. Add one short Y-shaped crack on two of the three variants.",
+    "weight": "should"
+   },
+   {
+    "where": "Dry meadows (height 2): left of the castle, round the grey pillar, right edge. board.gd TURF[2], straw_* and fringe_straw_*. Seen in crit_art_cmp_mid.jpg and crit_art_cmp_left.jpg.",
+    "what": "These are the plainest hexagons on the map: one flat mustard-green wash (hue 50 to 54 against 40 in the art, grain 7.0 against 12.9), with straw laid round the rim like a laurel wreath. In the art they are warm gold with a worn patch of bare brown earth, half-sunk stones and upright straw tufts.",
+    "fix": "Warm the tint from 8f8f3f to about 9c8440, and check it after the sun has moved. In the tile shader give height-2 turf one soft-edged patch of bare earth per hexagon (about 7a5a3c, 0.35 to 0.5 wide, off centre, ragged edge from the surface texture) with 3 to 5 small stones, on about half of these hexagons. Give fringe_straw the same upright tufts as the green grass, and limit it to 1 or 2 edges so it never closes into a ring.",
+    "weight": "should"
+   },
+   {
+    "where": "Snow cap on the brown hill. art/land.py snow(). Seen in crit_art_z_snow.jpg.",
+    "what": "The snow is a hard hexagonal dish: straight knife-edge rim, sunken middle, and a broken grey line running all the way round inside the rim that looks like a modelling fault. The art has one thick, soft pillow with a rounded lip, uneven overhang and gentle wind ridges.",
+    "fix": "In H(x, y) make a dome instead of a dish: replace (.075*e**1.6-.050) with about (+.045 + .025*e**1.6), so the middle is always higher than the rim. Start the colour blend at the rim from white, not from 9db7e2, which draws the grey line. Move the rings at 1.05 and 1.10 in and out by up to 0.03, round the six corners, and add one more ring so the lip rolls over. Use 4 or 5 long, soft S-ridges.",
+    "weight": "should"
+   },
+   {
+    "where": "Moss on cliff rims, brown and grey. art/land.py drape(), moss_a and moss_b; tile.gdshader. Seen in crit_art_z_top.jpg and crit_art_day2cleanat17_4_12.png.",
+    "what": "The moss looks like green paper pennants stuck over the edge: one symmetrical diamond, folded dead straight at the rim, poison green on top and nearly black-green in front. The same shape repeats around the hill. In the art moss is lumpy, olive and irregular, runs along the cracks, and also sits on ledges lower down the wall.",
+    "fix": "Build each piece from 4 to 6 overlapping round lobes of different size, 0.03 to 0.05 thick, with a wavy lower edge instead of pointed tongues, spread over 0.5 to 0.7 of the edge. Keep it out of the 'turf' branch of the tile shader, for example by lowering its green against red below the 0.74 test, so it stays olive (about 7f8c3e to a3a852). Make 4 variants, 2 of them small patches for ledges in the middle of the wall. Allow two per hexagon on different edges.",
+    "weight": "should"
+   },
+   {
+    "where": "Road, near and at play distance. art/land.py ribbon() and COB. Seen in crit_art_z_road.jpg.",
+    "what": "The stones are chalk white, all nearly the same oval and set in even rows with wide tan gaps, so the road looks like white beans on a board (bright end 209 against 176 in the art). Its edge is a bare, sharp line. The art has fitted, many-sided cobbles in warm buff tones, narrow dark joints, big ones beside small ones, and grass leaning in from both sides.",
+    "fix": "Darken and warm COB by about 12% (for example c8b290, b9a27f, d0bc9b, ae9775), and lite(c,.12) on top to .05. It stays the palest strip on the land. Joints: cells(..., .020) to about .010, corner cut .042 to .022, bevel ring .030 to .016. More variety: raise the jitter of the sites from .034/.028 to about .06 and merge every fifth pair into one large stone. Put 5 to 7 grass tufts of height .14 to .22 on each side, leaning over the edge, with gaps so foes' feet stay visible.",
+    "weight": "should"
+   },
+   {
+    "where": "The valley as a whole beside look_valley_b.jpg: the two low hexagons in the lower river and the round oak trees. board.gd ground_in(), OAKS; art/land.py oak. Seen in crit_art_cmp_river_low.jpg and crit_art_z_forest.jpg.",
+    "what": "Two things differ from the picture at first glance. The two river islands are the brightest lime green on the map (171,195,82), while the art has warm sand banks there that tie the river to its beaches. The oaks are balls of equal pointed scales that look like artichokes and sit badly beside the good firs. The art has only firs.",
+    "fix": "Add a sand top (d9b679, wind ripples, two or three grass tufts, a few pebbles; same hexagon rim) and use it for low hexagons with water on four or more sides. Take the oaks out of the valley (OAKS = []) and plant fir groups there. If the oak is to stay, rebuild it from 5 or 6 clear leafy lumps with large soft leaves, darker below and light only on top, at about 70% of today's size.",
+    "weight": "nice"
+   }
+  ],
+  "good": "I took my own true pictures at 1600x900: 18 by day, 6 at night and 2 of the change. I looked at almost all of them, many beside the art.\n\nWhat already works:\n- Compared with the old frame in concept/round4/frames, this is a different game. The level is recognisably the picture: layered brown cliffs, sand beaches with mossy boulders, a deep blue channel with a net of light, cobbles, stairs, icicles and crystals.\n- Hexagons stay readable, with clean rims and clear heights.\n- Castle, towers and foes still stand out from the ground by day and at night.\n- The change of day is the best part. The sun sets behind the hills while the moon rises, and the moon then stands large in the sky. The 50% and 75% pictures are beautiful.\n- At night the lit windows, the mine lamp and the red light of the portals give real mood.\n- Firs, reeds, cracked stone tops and the brown cliff's layers are close to the art.\n- Mist and outer land frame the valley well.\n\nThe cheapest big step is light and water. I tested new values in a scratch copy, not in the worktree. Moving the sun, clearing the shallows, removing the foam scribbles and softening the moon path are changes to about eight lines, and together they bring the day picture clearly closer to the target. See crit_art_sunpair.jpg, crit_art_waterpair.jpg, crit_art_moonpair.jpg and crit_art_TRYwater_day2clean.png in ../hex-wt/land/out/. With those in I would give about 7.5. The rest needs new wave, grass, granite, snow and moss models.\n\nLimits: I judged movement from stills only, and I did not measure what my trial values cost on the graphics card. Apart from pictures in out/, I changed nothing in the worktree. The scratch copy with the exact lines is in ~/AppData/Local/Temp/claude/s/111263211329/scratchpad/try/game."
+ },
+ "judge1:play": {
+  "score": 7.4,
+  "faults": [
+   {
+    "weight": "must",
+    "where": "Build mode, any tower in hand or picked (out/crit_play_day2place.png, crit_play_z_place.png). game/scripts/game.gd lines 490, 493, 507; marks.gd paint()",
+    "what": "The reach is painted as a blue sheet, Color(0.10, 0.42, 1, 0.26), over the new ground. Green turf turns the teal of the shallows, yellow meadow turns stone grey, the road turns lilac and its orange arrows turn pink. In the mode where the player picks ground by its kind and height, half the valley looks flooded. The real river cells in reach are only told apart by the outline.",
+    "fix": "Keep the ground's own colour. Drop the fill to about 0.07 alpha in a warm white, or fill only a soft band 0.15 wide inside the outer edge, and let the bright outline carry the reach. Leave cells with road unfilled. Dim the cells outside the reach by about 12 percent instead of tinting those inside. Check day2place and day2pick beside day2clean: turf, meadow, rock and water must each still be named at a glance."
+   },
+   {
+    "weight": "must",
+    "where": "Raising land out of the river (out/crit_play_rise12_6p60at18_10.4_10_y200.png with three waves, crit_play_rise11_5.png with one). game/scripts/waves.gd _land_moved, game/shaders/wave.gdshader",
+    "what": "Waves stand on the new grass while land comes up. It showed in the pictures at 55 and 60 percent of the move, on two different cells. The land needs 0.55 s, but a wave is only sent to 76 percent of its life and then takes about another second to sink. So turquoise fins sit on turf in front of the player each time a wave was there. The report says waves stay off banks; that is not true during a move.",
+    "fix": "In wave.gdshader's fragment() the land map is already read as l (l.r is the distance to the shore, minus = land). Multiply ALPHA by smoothstep(0.0, 0.10, l.r), so no wave can ever be drawn over land. In _land_moved also jump waves that touch a cell in board.lift to about 95 percent of their life. Test with rise12_6 then rise12_6p60 at _y200, and rise11_5 then rise11_5p55."
+   },
+   {
+    "weight": "must",
+    "where": "Depth of the river in every day view (rule map laid over the picture: out/crit_play_levels.png). game/shaders/water_look.gdshaderinc river_depth()",
+    "what": "The colour of the water does not tell the rule. Level -1 can be crossed on foot and needs one raise; level -2 cannot be crossed and needs two. Yet cells (11,8), (11,9) and (8,0), all level -1, measure RGB 33/124/185, 59/126/183 and 49/135/186. The level -2 cells (11,5) and (12,7) measure 47/137/179 and 49/144/188. Raising (8,3) from -2 to -1 cost a worker and changed the picture only slightly. The cause is that 38 percent of the depth comes from the distance to the shore alone.",
+    "fix": "Let the level decide and the shore only soften it: depth = smoothstep(0.55, 0.90, l.g) * smoothstep(0.12, 0.95, r) * 0.85 + smoothstep(0.02, 1.05, r) * 0.15. Open water at -1 then stays clear teal with its gravel showing, and navy means -2 only. Run the rule map over the picture again: every -1 cell must be clearly lighter than every -2 cell."
+   },
+   {
+    "weight": "must",
+    "where": "Foot of the granite and where two wall courses meet (out/crit_play_q1.png, q4.png, q8.png; crag at x 8.2 z 5.4 from _y60 and _y150, red crag at x 18 z 5 from _y320). Wall pieces from art/land.py",
+    "what": "There are open black holes between wall courses. The wavy lower edge of the upper course does not reach the top of the course below. Where granite stands on earth the wedges are up to a tenth of a level high, and at one corner you see straight through to grass. The new beads of moss and stone only cover the foot on flat ground, not these joints.",
+    "fix": "Extend every upper course 0.10 to 0.12 downwards behind the front of the course below, or give each course a flat shelf 0.08 deep at its top, coloured as earth or moss. Add a lip of rubble where stone changes to earth. Check q1 and q4 again from all six camera turns."
+   },
+   {
+    "weight": "should",
+    "where": "Towers behind a dry meadow, normal view (out/crit_play_z_straw.png, crit_play_z1.png, crit_play_q3.png): frost crystal at (9,6) and archer at (8,6). game/scripts/board.gd verge()",
+    "what": "Straw on the far rim of a level 2 meadow leans over the bases of the towers behind it. It hides the front edge and part of the glow of the frost crystal and the foot of the archer tower, and draws a busy yellow zigzag exactly where the base should read cleanly. Near the camera, single blades also float loose above the turf (q3).",
+    "fix": "In verge(), skip an edge d when w.occ.has(Hex.next(v, d)) or when that neighbour carries road, and lay the neighbours' plants again when something is built or removed. Make the straw fringe about 40 percent shorter on edges 5, 0 and 1 for every meadow. Remove the loose blades that have no root from the fringe_straw models."
+   },
+   {
+    "weight": "should",
+    "where": "Foes under frost, above all on the ford (out/crit_play_z_foes.png, crit_play_night3late.png). game/scripts/foe.gd tint()",
+    "what": "Slowed or frozen foes become one flat cyan mass in the colour of the water and the frost tower. At night on the ford a whole troop melts into one light blue blot: no kind, no count, no facing. This matters more now that the water is this blue.",
+    "fix": "Cut the cold overlay to about 0.15 alpha and the emission multiplier from 0.5 to 0.15, keep the bright rim, and add a small ring of ice at the feet, so dark armour and green skin stay visible. Take night3late and count the foes on the stones."
+   },
+   {
+    "weight": "should",
+    "where": "River by the second ford at night, near view (out/crit_play_nightgorge.png, crit_play_z_n.png lower left). game/shaders/glint.gdshader (light's file)",
+    "what": "The moon path is a field of hard grey-white bars from bank to bank, right beside the stepping stones where the second troop crosses. It is brighter than the foes and as bright as the foam, so the stones stop reading as the road. The builders name this but left it in.",
+    "fix": "Fade the glitter with depth and nearness: multiply by smoothstep(0.35, 0.9, water depth) and by smoothstep(12.0, 24.0, camera distance), and allow at most about 45 percent of today's strength within 1.2 units of a road cell in water. Break the bars into short flecks. Judge it with night3cleanat14_12_12."
+   },
+   {
+    "weight": "should",
+    "where": "The second gate on day and night 3 (out/crit_play_day3cleanat20_14_12.png, crit_play_nightgate.png). game/scripts/game.gd line 80",
+    "what": "The gate at (14,9) looks south, out of the map, while its road leaves by its left flank. The stairs run straight into the gate's pillar and spikes, and foes appear to come out of its side. The player reads the wrong direction for the new attack.",
+    "fix": "Turn the gate towards the first step of its own route: Hex.dir_yaw(Hex.dir_to(World.SPAWN[i], path[1])). Leave out the stair rails on the edge that touches a gate, or start the stairs 0.25 further out. If the gate then shows only its back in the normal view, paint the swirl on both sides."
+   },
+   {
+    "weight": "should",
+    "where": "The road at night, right half of the valley (out/crit_play_night3.png, crit_play_n1.png)",
+    "what": "By night the road is no longer the palest strip. The upper road measures 119/130/146 (luminance 0.22) while the turf beside it is brighter (0.28). In the shadow of the red crag it is dark slate, close to the dark armour walking on it. Foes there are read mainly by their green heads and yellow eyes.",
+    "fix": "Give the road stones a small lift tied to night_amount, about 0.10 of their own colour as emission, slightly warm, on road, stairs and stepping stones, until the road in moonlight is at least 1.4 times as bright as the turf and never below 0.14 in shadow. Measure at the same two places."
+   },
+   {
+    "weight": "should",
+    "where": "The river with Raise or Lower in hand (out/crit_play_day2raise.png). game/scripts/marks.gd and refresh_marks in game.gd",
+    "what": "Hexagons can be counted everywhere on land but not at all in the water, and Raise shows only a ring under the pointer. In the picture even that ring is mostly hidden behind the frost tower. The river is where raising land matters most, and the player cannot see how many hexagons wide it is.",
+    "fix": "While Raise or Lower is held, draw thin pale hexagon lines, about 0.35 alpha, on all water cells, with a stronger dash on level -1. Draw the hover ring a second time without depth test at about 0.3 alpha, so it shows through towers."
+   },
+   {
+    "weight": "nice",
+    "where": "Edge of the misty outer land by day (out/crit_play_q6.png, crit_play_at18_5_10_y40.png around x 1540 y 210)",
+    "what": "Between two misty walls the seam shines as a pale blue-white slit with little diamond shapes. It is the one bright vertical line on an otherwise quiet edge, and it looks like a gap in the world. The likely cause is that the dark core piece behind the seam takes on full mist colour and ends up lighter than the walls.",
+    "fix": "For cells outside the board, draw the core piece in the wall's average colour before the mist is mixed in, or move the outer walls 0.02 closer so the seam closes. Check with day2cleanat18_5_10_y40."
+   },
+   {
+    "weight": "nice",
+    "where": "Waves from the turned cameras (out/crit_play_y120.png, crit_play_at14.6_8.9_10_y180.png)",
+    "what": "From the default side the waves are slim and calm. After two or three presses of E you look at their glassy backs: a dozen bright turquoise slabs, some as large as a foe, scattered at odd angles like fins. They are the loudest things on the river and pull the eye away from the ford.",
+    "fix": "Make the back of the crest nearly the colour of the river around it (mix 70 percent towards river_colour) and lower wave_roll and wave_crest by about 25 percent. Allow no group within 1.5 units of road cells in water. Judge at _y120 and _y180 at normal distance, not only at _y0."
+   }
+  ],
+  "good": "I took my own pictures of the whole valley from all six camera turns, plus near views, night, place, raise, and land moved in about ten places. The valley is recognisably the target picture: carved red and grey crags, moss, sandy shores with foam, gravel under clear water, golden meadows. By day it reads as a board: six straight edges, bright rims and clear steps everywhere on land, and the road is a pale, calm strip. Towers stand out strongly by day and night. Sun by day and moon by night works and looks beautiful at 50 and 75 percent of the change. Finished raised and lowered land is clean: new beaches, stones, stairs and stepping stones fit, and I saw nothing left behind or missing.\n\nChecks I ran:\n- Smoke test: 0 failures.\n- Cost with tools/shot.sh gpu 1280x800, two runs: day normal 5.72 and 5.77 ms on the card with about 660,400 triangles, night normal 6.31 and 6.60 ms with 818,691. Day is inside the goal of 6 ms and 900,000 triangles.\n- Correction to the report: these figures are not at 1280x800. The cost test ignores the size and keeps the full maximised window. With --size=1280x800 forced, I measured day normal 3.32 ms, night normal 3.55 ms and day near 2.43 ms in one run, so there is far more room than the report says.\n- Script work (perf, two runs): day average 1.7 to 2.0 ms, worst 2.5 ms. Night average 1.3 to 1.4 ms, but with single peaks of 11 to 16 ms worth a look.\n- Freeze test: 8,777 frames, average 4.8 ms, 5 frames over 25 ms: 82 ms at the start, then 28, 30, 26 and 37 ms.\n\nLimits: motion was judged from stills only. The white glare in the fight pictures is partly made by the picture tool, which piles up 14 seconds of effects in one moment, so I did not count it as a fault. The gate direction, the frost colour and the reach colour are in files the land builders may not own. None of the suggested fixes has been tried."
+ }
+}

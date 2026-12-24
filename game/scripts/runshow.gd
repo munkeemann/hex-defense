@@ -1,0 +1,163 @@
+extends "res://scripts/demo.gd"
+## True pictures of a growing valley: tools/shot.sh run4_day1,run4_choice,run4_day3,run4_night3,run4_day7,run4_wide7,run4_end9 (run<seed>_<what><day>)      -> out/hex_run4_day1.png ...
+##   day<n> | wide<n> (all the way out) | hero<n> (the picture's camera, in the evening) | gate<n> (at the first enemy gate) | piece<n> (the newest land) | split<n> (where a road parts) | tower<n> (a tower picked, one that the land helps if there is one)
+##   tree<n> (the commander's skills: --gold=900 --learnt=ranks,drill) | eve<n> (the sun goes down) | moon<n> (the moon comes up) | night<n> | fight<n> (close to the enemy, --after=40 seconds into the night) | trader<n> | decree<n> (n = 2, 6, 10), decreed<n> (the first one was just picked) | end<n> | won<n>        choice<n>, then chosen, rise40, rise90, rise150, after (the clock of the rising land in hundredths): new land in the morning of day n
+##   the morning: dawn<n> (night n was held, twelve came through) | morrow<n> (day n after such a night) | calm<n> (nobody came through) | idle<n> (two workers, 200 gold: the tag at the horn), busy<n> (no worker: none) | asked<n> (an upgrade is refused for stone, the trader offers it), poor<n> (the gold is not there) | dig<n> (the hint about high ground) | last<n> (the last enemy of the night falls, --after=5 frames later)      --goods=stone,wood what is missing
+##   foes<n> (the new enemies, each at what he does: foeshow.gd)
+##   life.gd: birds<n> (the castle by day, --clock=12 seconds later) | glow<n> (the castle by night, fireflies) | hurt<n> (at 40 health, by night) | sore<n> (by day) | fall20, fall60, fall95 (the castle comes down, hundredths of a second after the last blow)
+##   the commander's great skills (deeds.gd): angel<n> (she strikes), wyrm<n> (--at=2.8 seconds after he was called), shield<n> (the Sanctuary takes a blow)      --close=22: how near; --commander=thane for his
+var bot: Node
+func run() -> void:
+	if DisplayServer.get_name() != "headless": get_window().mode = Window.MODE_WINDOWED
+	RenderingServer.render_loop_enabled = false; Engine.max_fps = 30; g = get_parent(); g.mouse = Vector2(-9000, 500); await frames(4); var list: PackedStringArray
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shot="): list = a.substr(7).split(",")
+		if a.begins_with("--out="): out = a.substr(6)
+		if a.begins_with("--size="): var win := get_window(); win.mode = Window.MODE_WINDOWED; win.size = Vector2i(int(a.get_slice("=", 1).get_slice("x", 0)), int(a.get_slice("x", 1))); await frames(3)
+	bot = load("res://scripts/bot.gd").new(); bot.g = g; bot.rng.seed = 3; bot._sees.clear()
+	for s in list:
+		var what := s.get_slice("_", 1); var x := RegEx.create_from_string("[0-9]+").search(what); var k := what.rstrip("0123456789"); var n: int = int(x.get_string()) if x else 0
+		if k in ["chosen", "rise", "after"]: await chosen(k, n); await snap(s); continue
+		if k == "live": await live(n); continue
+		if k == "fall": await fall(n / 100.0); await snap(s); Engine.time_scale = 1.0; continue
+		if k == "cost": var c: Node = load("res://scripts/cost.gd").new(); c.g = g; c.bot = bot; add_child(c); await c.cost(n); continue
+		if k in ["step", "trace"]: var c: Node = load("res://scripts/stepcost.gd").new(); c.g = g; c.bot = bot; add_child(c); await c.measure_step(n) if k == "step" else await c.trace(n); continue
+		deciding = k.begins_with("decree"); await day(n if n else g.day + 1, k == "choice"); g.light.pass_day(0.0); g.set_night(0.0); g.light.turning = false; g.light.morning = false
+		match k:
+			"choice": await until(func(): return g.growth.choice != null); var c: Choose = g.growth.choice; await until(func(): return not c.busy and c.fresh == [null, null, null]); await sleep(0.8); await snap(s); continue
+			"wide": g.want_zoom = g.farthest(); g.want = g.w.pos(g.w.path(g.w.land.spawn[0], g.w.land.gate)[g.way(0).size() / 2])
+			"hero": g.workers = 0; g.want_zoom = g.w.land.stand.w; g.light.pass_day(1.0); g.hud.root.visible = false
+			"gate": g.next_gate()
+			"piece": var h: Vector2 = g.growth.wonders.heart(g.run.pieces[-1]); g.fly_to(Vector3(h.x, 0, h.y)); g.want_zoom = 24.0
+			"split":          # the valley grows until its road parts
+				for i in 4:
+					if range(g.w.land.spawn.size()).any(func(j): return g.run.parts(j)): break
+					await day(g.day + 3, false); g.light.pass_day(0.0); g.set_night(0.0); g.light.turning = false; g.light.morning = false
+				g.regrow(); await sleep(1.0); g.show_routes(); print("ROADS THAT PART, day ", g.day + 1, ": ", g.run.courses.map(func(c): return c.map(func(s): return s[2].size()))); for c in g.run.courses: for s_ in c: for q in s_[2]: var a: Vector2 = Hex.centre(q.from).lerp(Hex.centre(q.to), 0.5); g.fly_to(Vector3(a.x, 0, a.y)); g.want_zoom = 26.0
+			"tower": var l: Array = g.towers.values().filter(func(t): return t.gifts); var t: Tower = l[0] if l else g.towers.values()[0]; g.fly_to(t.position); g.want_zoom = 18.0; g.pick(t.cell); print("GIFTS of it: ", t.gifts)
+			"pick": await picking()
+			"trader": g.res.gold = 900; g.hud.trader()
+			"tree":          # --gold=900, --learnt=ranks,drill,vigil
+				g.res = {"gold": int(arg("gold", "300")), "wood": 160, "stone": 150, "mana": 90}; g.skills = Array(arg("learnt", "").split(",", false)); g.uphold(); g.hud.changed(); SkillTree.open(g.hud)
+			"dawn": await ended(n); g.hud.big.visible = true; g.hud.big_sub.visible = true
+			"morrow", "calm": g.day -= 1; came(k == "morrow"); g.day += 1; g.hud.big.visible = false; g.hud.big_sub.visible = false; g.hud.day_begins(true); g.hud.big.visible = arg("cry", "") != ""; g.hud.big_sub.visible = g.hud.big.visible
+			"idle", "busy": g.workers = 2 if k == "idle" else 0; g.res = {"gold": 200, "wood": 60, "stone": 60, "mana": 40}; g.hud.changed()
+			"asked", "poor": var t: Tower = g.towers.values()[0]; t.lvl = 1; g.fly_to(t.position); g.pick(t.cell); g.workers = 3; g.res = {"gold": 900 if k == "asked" else 300, "wood": 900, "stone": 900, "mana": 900}; for q in arg("goods", "stone").split(","): g.res[q] = 5
+			"dig": g.workers = 3; g.pick(g.NOWHERE); g.stats.erase("dug"); g.hud.bare_t = 5.9
+			"decree": g.hud.decree()
+			"last":
+				g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.queue.clear(); g.queue.append([9999.0, "goblin", 0]); g.state = g.NIGHT; var road: Array = g.way(0)
+				g.fly_to(g.w.pos(road[road.size() - 9])); g.want_zoom = 30.0; g.hud.big.visible = false; g.hud.big_sub.visible = false
+			"eve": g.workers = 0; g.light.pass_day(1.0)
+			"moon": g.workers = 0; g.light.pass_day(1.0); g.set_night(0.62)
+			"night": g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.state = g.NIGHT; for q in 20 * 45: g.step(0.05)
+			"fight": g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.state = g.NIGHT; for q in 20 * int(arg("after", "40")): g.step(0.05)
+			"angel", "wyrm", "shield": sky(k)
+			"foes": g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; load("res://scripts/foeshow.gd").stage(g, Array(arg("who", "").split(",", false)), arg("at", "0.55")); g.want_zoom = float(arg("zoom", "20"))          # the new enemies, --who=harpy,wyvern --zoom=30
+			"birds": g.want_zoom = float(arg("zoom", "38"))
+			"glow", "hurt": g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.queue.clear(); g.queue.append([9999.0, "goblin", 0]); g.state = g.NIGHT; g.fly_to(g.home_view()); g.want_zoom = float(arg("zoom", "38")); g.life.look_round(); if k == "hurt": g.hp = 40.0; g.life.struck()
+			"sore": g.hp = 40.0; g.life.fresh()
+			"end", "won":
+				if k == "end": came(true)          # its card names who it was
+				g.finish(k == "won"); g.set_night(0.0 if k == "won" else 1.0); await sleep(1.0)
+		if k in ["birds", "glow", "hurt", "sore"]: g.light.clock = float(arg("clock", "0")); g.light.drift(0.0)
+		if k == "fight" and arg("woes", "") and g.towers: var by: Tower = g.towers.values()[0]; for i in g.foes.size(): var q: Foe = g.foes[i]; q.woes = [{"burn": {1: [0.0, 99, by]}}, {"mark": [1.2, 99.0]}, {}][i % 3]; q.seen = true; if i % 6 == 0: Blows.pools[q.cell] = {1: [0.0, 99, by]}          # --woes=1: every third burns, every third is marked
+		if k == "fight" and g.foes: var f: Foe = g.foes[g.foes.size() / 2]; g.fly_to(f.position); g.want_zoom = 22.0
+		g.aim_camera(1.0); await frames(6); await sleep(1.6); g.aim_camera(1.0); await frames(2)
+		if k in ["asked", "poor"]: g.upgrade(g.towers[g.picked]); await frames(2)
+		if k == "pick" and arg("peek", ""): g.hud.pick_b[arg("peek", "")].mouse_entered.emit(); g.hud.pick_b[arg("peek", "")].add_theme_stylebox_override("normal", Choices.plate("hover")); await frames(2)
+		if arg("lack", "") != "": g.towers.values().map(func(t): t.knows.clear()); g.hud.tell()          # --lack=1: no tower has any answer
+		for tip_ in arg("tip", "").split(",", false):
+			var f_: Dictionary = g.hud.faces; g.hud.say(tip_, f_[tip_].arrows.get_parent() if f_.has(tip_) else {"castle": g.hud.hp_medal, "banner": g.hud.banner, "horn": g.hud.horn, "trader": g.hud.trade_b, "hire": g.hud.hire_b, "worker": g.hud.worker_num.get_parent(), "gold": g.hud.nums.gold.get_parent(), "stone": g.hud.nums.stone.get_parent()}.get(tip_)); await frames(4); await snap(s + "_" + tip_); g.hud.unsay()
+		if k == "last": g.spawn([0.0, arg("kind", "orc"), 0, 1.0, "", ""]); var f: Foe = g.foes[-1]; f.i = f.path.size() - 9; f.cell = f.path[f.i]; f.place(g); await frames(1); g.queue.clear(); f.hurt(99999.0, g); await frames(int(arg("after", "5")))
+		if k in ["angel", "wyrm", "shield"]: await sky_now(k)
+		if k == "decreed": g.hud.decree(); g.hud.decreed(g.run.asked.filter(func(q): return g.towers.values().any(func(t): return Tower.touches(Data.DECREES[q], t.id, g.w.h[t.cell])))[0]); await sleep(0.3)          # the rings round the towers it helps are gone after a second
+		await snap(s); g.hud.root.visible = true
+	bot.free(); get_tree().quit()
+## A night with a crowd on the last stretch of the road, for the pictures of the great skills.
+func sky(k: String) -> void:
+	var want: String = {"angel": "angel", "wyrm": "wyrm", "shield": "sanctuary"}[k]; if not want in g.skills: g.skills.append(want)
+	g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.queue.clear(); g.queue.append([9999.0, "goblin", 0]); g.state = g.NIGHT; g.deeds.flown = true; g.hud.big.visible = false; g.hud.big_sub.visible = false
+	var road: Array = g.way(0); var left := 12 if k == "wyrm" else 2; for i in 16 if k == "wyrm" else 7: g.spawn([0.0, "orc" if i % 3 else "goblin" if k == "wyrm" else "troll", 0, 1.0, "", ""]); var f: Foe = g.foes[-1]; f.i = road.size() - 1 - left - i * 11 / 16; f.cell = f.path[f.i]; f.hp *= 9.0; f.full = f.hp; f.place(g); f.model.scale = Vector3.ONE
+	g.queue = g.queue.filter(func(q): return q[0] > 999.0); g.towers.values().map(func(t): t.cool = 999.0); g.fly_to(g.w.pos(road[road.size() - 17]) if k == "wyrm" else g.castle.position); g.want_zoom = float(arg("close", "34" if k == "wyrm" else "26"))
+func sky_now(k: String) -> void:
+	if k == "angel": await sleep(1.4); g.deeds.angel_in = 0.0; g.deeds.watch_over(g, 0.0); await sleep(float(arg("at", "0.16"))); return
+	if k == "shield": var f: Foe = g.foes[0]; g.foe_hits(f, true); await sleep(float(arg("at", "0.2"))); return
+	g.deeds.call_wyrm(g, g.deeds.thickest(g)); var n: Node3D = g.get_children().filter(func(q): return q is Heavens.Wyrm)[0]; await until(func(): return n.t >= float(arg("at", "2.8")))
+## A night that let some of them through, without its fight: a king if it had one, riders, orcs, goblins.
+func came(some: bool) -> void:
+	g.stats.erase("met"); var met := []; for i in g.day: for q in g.count(i): if not q in met: met.append(q)
+	if met: g.stats.met = met
+	g.forget_night(true); g.hp = Data.CASTLE_HP; g.slain = 127; g.through = 0; for t: Tower in g.towers.values(): t.dealt += 1240.0 + t.cell.x * 31
+	if some: for q in ([["troll", "boss", 1]] if g.count().has("boss") else []) + [["wolf_rider", "", 6], ["orc", "", 4], ["goblin", "", 2]]:
+		for i in q[2]: var f := Foe.new(); g.add_child(f); f.setup(q[0], g.way(0), 1.0); f.from = g.gates.size() - 1; f.tag = q[1]; f.d = f.d.duplicate(); f.d.hit = float(g.run.hit(q[0], q[1])); g.count_leak(f); g.hp -= f.d.hit; g.through += 1; f.queue_free()
+	g.count_night(); g.held_with = g.hp
+func ended(n: int) -> void:
+	g.start_night(); g.catch_up(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.queue.clear(); came(arg("calm", "") == ""); g.state = g.DAWN; g.day += 1; g.hud.dawn(); print("NIGHT ", n, ": ", g.night_says())
+## What a player would feel, in real time: the evening of day n, its night (six times as fast), the morning, the choice, the rising land. The longest frames of each part in ms.      tools/shot.sh run4_live2
+func live(n: int) -> void:
+	await day(n, false); g.skills.append_array(Array(arg("learnt", "").split(",", false))); g.uphold()
+	await frames(3); RenderingServer.render_loop_enabled = true; Engine.max_fps = 0; DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); await sleep(2.0); var took := {}; var last := [Time.get_ticks_usec()]; var part := ["day"]; var picked := [false]
+	var built := [[]]; var since := ["", 0]; var why := []; var made := {}; var pipes := func() -> Array: return range(6, 11).map(func(k): return RenderingServer.get_rendering_info(k))
+	var beat := func() -> void:
+		var t := Time.get_ticks_usec(); var ms: float = (t - last[0]) / 1000.0; took.get_or_add(part[0], []).append(ms); last[0] = t; if since[0] != part[0]: since[0] = part[0]; since[1] = t
+		var now: Array = pipes.call(); if ms > 20.0: why.append("   %s +%.2f s: %.0f ms, script %.1f, draw %.1f, card %.1f, pipelines %s, jobs left %d, foes %d" % [part[0], (t - since[1]) / 1e6, ms, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu(), RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), range(5).map(func(k): return now[k] - (built[0][k] if built[0] else now[k])), g.soon.size(), g.foes.size()])
+		if built[0]: var h: Array = made.get_or_add(part[0], [0, 0, 0, 0, 0]); for k in 5: h[k] += now[k] - built[0][k]
+		built[0] = now; last[0] = Time.get_ticks_usec()
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	get_tree().process_frame.connect(beat); await sleep(2.0); part[0] = "dusk"; g.start_night(); await until(func(): return g.state == g.NIGHT); part[0] = "night"; Engine.time_scale = 6.0; await until(func(): return g.state != g.NIGHT, 60.0); part[0] = "dawn"; Engine.time_scale = 1.0
+	await until(func(): return g.growth.choice != null or g.state == g.BUILD); part[0] = "choice opens"; var c: Choose = g.growth.choice
+	if c: await until(func(): return not c.busy); part[0] = "choosing"; await sleep(1.0); c.choose(1); await sleep(0.8); c.turn(1); await sleep(1.2); c.add_it(); part[0] = "land is worked out"; await until(func(): return g.scenery.stage_ >= 3); part[0] = "land rises"; await until(func(): return not g.scenery.busy); part[0] = "back home"; await until(func(): return g.growth.choice == null)
+	part[0] = "day after"; await sleep(2.0); get_tree().process_frame.disconnect(beat)
+	for k in took: var l: Array = took[k]; var sum: float = l.reduce(func(a, b): return a + b, 0.0); var bad_ := l.filter(func(x): return x > 20.0); l.sort(); l.reverse(); print("LIVE %-20s %5d frames, %.1f ms each, over 20 ms: %d, pipelines (canvas, mesh, surface, draw, special) %s, longest %s" % [k, l.size(), sum / l.size(), bad_.size(), made.get(k, []), l.slice(0, 6).map(func(x): return snappedf(x, 0.1))])
+	for x in why: print(x)
+	RenderingServer.render_loop_enabled = false
+## The run is lost, and time stands still so long after it. The first of these pictures begins it.
+func fall(at: float) -> void:
+	if g.state != g.OVER: await day(6, false); g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.state = g.NIGHT; g.queue.clear(); g.queue.append([9999.0, "goblin", 0]); await sleep(2.6); g.hud.still = false; gone = 0.0; g.finish(false)
+	while gone < at: await get_tree().process_frame; gone += get_process_delta_time(); g.light.drift(get_process_delta_time())
+	Engine.time_scale = 0.0001
+var gone := 0.0
+func until(f: Callable, secs := 25.0) -> void:
+	var t := Time.get_ticks_msec(); while not f.call() and Time.get_ticks_msec() - t < secs * 1000: await get_tree().process_frame
+## A card is chosen, its land rises.
+func chosen(k: String, n: int) -> void:
+	var c: Choose = g.growth.choice; var up: Grown = g.scenery
+	if c and c.pick < 0: c.choose(int(arg("card", "1"))); await sleep(1.6); await until(func(): return c.fresh == [null, null, null])
+	if k == "chosen": return
+	if c and c.fly < 0: c.add_it()
+	if k == "after": await until(func(): return g.growth.choice == null); await sleep(0.8); return
+	await until(func(): return up.stage_ == 3 and up.clock >= n / 100.0); print("RISE at %.2f" % up.clock)
+func arg(k: String, none: String) -> String:
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--" + k + "="): return a.get_slice("=", 1)
+	return none
+## The morning of a day (1 is the first), everything before it played by the good bot without a fight.
+func day(n: int, choosing: bool) -> void:
+	if g.hud.modal(): g.hud.close()
+	if g.growth.choice: await chosen("after", 0)
+	if g.state != g.LAND: g.state = g.BUILD
+	g.foes.map(func(f): f.queue_free()); g.foes.clear(); g.queue.clear(); g.pick(g.NOWHERE)
+	if g.state == g.LAND: take()
+	for k in Data.RES: g.res[k] += 150 * n
+	while g.day < n - 1:
+		if arg("played", "") != "": g.run.past.resize(g.day); g.run.past.append(g.run.plan(g.day + 1).mood)          # --played=1: the nights remember each other, as in a real run
+		g.quiet = true; bot.build("good"); g.day += 1; g.run.deal(); g.collect(); g.quiet = false
+		if g.run.grows(g.day):
+			if choosing and g.day == n - 1: break
+			take()
+	if choosing:
+		while not g.run.grows(g.day): g.day += 1
+		g.state = g.LAND; g.choose_land(); return
+	g.run.deal(); if deciding: g.run.asked = []
+	g.quiet = true; bot.build("good"); g.quiet = false; g.begin_day(); g.hud.big.visible = false; g.hud.big_sub.visible = false; g.fly_to(g.home_view())
+var deciding := false          ## the decree of that morning stays open for its picture
+func take() -> void: var c: Array = bot.land_for("good"); bot._sees.clear(); g.take_land(c[0], c[1], c[2], c[3])
+## A tower and the two cards of its next step: --who=cannon --steps=ab (what was picked before) --peek=a (the pointer on a card) --owe=1 (it has climbed without picking) --poor=1 --decrees=siege,high (what holds)
+func picking() -> void:
+	var id := arg("who", "cannon"); g.rank = 4; g.workers = 40; for r in Data.RES: g.res[r] = 9000
+	if not g.towers.values().any(func(t): return t.id == id): bot.look("plain", [id]); var x: Variant = bot.best("plain", [id]); if x: bot.do(x)
+	g.finish_orders(); g.catch_up(); var l: Array = g.towers.values().filter(func(t): return t.id == id); if l.is_empty(): print("no place for ", id); return
+	var t: Tower = l[0]; t.picks = Array(arg("steps", "").split("")).filter(func(c): return c != ""); t.lvl = 1 + t.picks.size(); if arg("owe", ""): t.lvl += int(arg("owe", ""))
+	t.show_level(); t.aim_cells(g.w); Blows.blessings(g); t.dealt = 12400.0; g.night_dealt[t.get_instance_id()] = 3120.0; g.workers = 7; g.res = {"gold": 1240, "wood": 260, "stone": 310, "mana": 95}; if arg("poor", ""): g.res.stone = 5; g.res.gold = 300
+	if arg("decrees", ""): g.run.decrees = Array(arg("decrees", "").split(",")); g.uphold()
+	g.fly_to(t.position); g.want_zoom = 20.0; await frames(4); g.pick(t.cell); g.hud.changed(); await frames(3); print("PANEL of %s: %s, top %s, tonight's words end at %s, horn %s, screen %s" % [id, g.hud.info.get_global_rect(), g.hud.info_top, g.hud.says.get_global_rect().end.y, g.hud.horn.get_global_rect(), g.hud.root.size])

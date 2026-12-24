@@ -1,0 +1,86 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hex defense concepts</title>
+<meta name="claude:search" content="Concept art board for a new fantasy tower defense game on hexagonal maps. Compares three candidate worlds, Low Tide, Shellback and The War Table, each with in-game view, key art, towers, enemies, how a round plays and its main risk. Dark, full-width painted pictures; a pitch board or art direction page.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Grenze:wght@600;700&display=swap">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:12px}
+body{margin:0;background:#151d26;color:#e9e6dc;font:17px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+img{display:block;width:100%;height:auto}
+h1,h2,h3{font-family:Grenze,Georgia,serif;line-height:1.05;margin:0;font-weight:700;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(34px,5vw,52px)}h3{font-size:25px;font-weight:600;margin-bottom:6px}
+p{margin:0;max-width:66ch}a{color:inherit}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+.top{display:grid;gap:18px}.top nav{display:flex;flex-wrap:wrap;gap:10px}
+.top nav a{padding:10px 18px;text-decoration:none;font-weight:700;color:#10161c;min-height:44px}
+a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.trio img{height:clamp(150px,30vw,440px);object-fit:cover}
+section{background:var(--g);color:var(--i)}
+.lead{font-size:20px;line-height:1.45;margin-top:12px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 40px;margin-top:32px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:24px;margin-top:36px}
+figure{margin:0}figcaption{margin-top:8px;font-size:16px}
+.wide{margin-top:28px}.risk{background:var(--a);color:var(--ai);padding:18px 20px}
+ol{margin:0;padding-left:1.2em}li{margin-bottom:6px}
+.sc{overflow-x:auto}table{border-collapse:collapse;width:100%;margin-top:22px}
+th,td{text-align:left;vertical-align:top;padding:12px 16px 12px 0;border-top:1px solid #4a5866}thead th{border:0;font:600 23px Grenze,serif}
+tbody th{font-weight:700;width:19%}
+@media(max-width:640px){table{font-size:15px}thead{display:none}tr{display:block;border-top:1px solid #4a5866;padding:12px 0}tbody th,td{display:block;border:0;padding:3px 0;width:auto}td::before{content:attr(data-l) ": ";font-weight:700}}
+</style></head><body>
+<header><div class="band"><div class="in top">
+<h1>Three worlds that need hexagons</h1>
+<p class="lead">Last time the hexagons were just a grid. Here each world has a reason to be made of them, and that reason is also the thing you do every round. Names are placeholders.</p>
+<nav><a href="#low-tide" style="background:#8fd6c4">Low Tide</a><a href="#shellback" style="background:#f0b95a">Shellback</a><a href="#war-table" style="background:#e0705c">The War Table</a><a href="#compare" style="background:#e9e6dc">Side by side</a></nav>
+</div></div>
+<div class="trio"><img src="img/causeway_key.jpg" alt="A lighthouse keeper raises stone columns against a wall of water"><img src="img/shellback_key.jpg" alt="A giant tortoise carrying a country on its shell"><img src="img/wartable_key.jpg" alt="An old king over a carved battle map"></div></header>
+
+<section id="low-tide" style="--g:#1f2b36;--i:#eceade;--a:#8fd6c4;--ai:#10201d"><img src="img/causeway_game.jpg" alt="In-game view of the basalt causeway"><div class="band"><div class="in">
+<h2>Low Tide</h2>
+<p class="lead">You keep the last lighthouse on a coast of basalt columns. When the sea goes out, the drowned walk in. This is my pick.</p>
+<div class="cols"><div><h3>Why hexagons</h3><p>Basalt really does crack into hexagonal columns, as at the Giant's Causeway. Every hex is a pillar that can stand high or low.</p></div>
+<div><h3>What you do</h3><p>You raise and sink columns. Enemies take the lowest way in, like water, so shaping the ground is how you bend their route. Height also gives towers range.</p></div>
+<div><h3>How the map grows</h3><p>Each wave the tide draws back further. You choose which stretch of seabed it uncovers, with its new roads, wrecks and treasure.</p></div></div>
+<div class="two"><figure><img src="img/causeway_idea.jpg" alt="The same map at high tide"><figcaption>High tide is the build phase. The road is under water, and the lights below show what is coming.</figcaption></figure><figure><img src="img/causeway_key.jpg" alt="Key art of the keeper and the drowned king"><figcaption>The Drowned King waits in the wave, and comes closer every ten waves.</figcaption></figure></div>
+<figure class="wide"><img src="img/causeway_towers.jpg" alt="Four Low Tide towers"><figcaption>Fist slams the road. Harpoon drags one enemy back. Bell stuns in rings. Gale pushes enemies off ledges.</figcaption></figure>
+<figure class="wide"><img src="img/causeway_foes.jpg" alt="Five Low Tide enemies"><figcaption>Skull crab swarms. Drowned soldier. Siren shields others. Anchor brute knocks columns down. Wreck giant is a boss.</figcaption></figure>
+<div class="cols"><div><h3>One round</h3><ol><li>High tide: spend, build, raise or sink a few columns.</li><li>Pick one of three stretches of seabed to uncover.</li><li>The sea pulls back and the wave marches.</li><li>The tide returns and drowns anything still on the road. Choose a reward.</li></ol></div><div class="risk"><h3>Main risk</h3><p>Free terrain shaping can become fiddly, or let players build one perfect maze. Moves have to be few, and some enemies must break the rules by climbing or smashing columns.</p></div></div>
+</div></div></section>
+
+<section id="shellback" style="--g:#f3e6c4;--i:#2c2a17;--a:#c9502f;--ai:#fff"><img src="img/shellback_game.jpg" alt="In-game view of the tortoise's shell"><div class="band"><div class="in">
+<h2>Shellback</h2>
+<p class="lead">Your kingdom rides on the back of a colossal tortoise. Raiders climb aboard while it walks to the last safe valley.</p>
+<div class="cols"><div><h3>Why hexagons</h3><p>They are the plates of the shell. Each plate carries its own small land: wheat, pines, a pond, a village.</p></div>
+<div><h3>What you do</h3><p>You steer. Between battles you choose where the tortoise walks next, and the land you enter changes the rules on its back.</p></div>
+<div><h3>How the map grows</h3><p>Overgrown plates wake up one at a time and you choose what land each becomes. The new rim decides where raiders can climb.</p></div></div>
+<div class="two"><figure><img src="img/shellback_idea.jpg" alt="The tortoise in a frozen sea"><figcaption>The same kingdom days later, in the northern ice: frozen ponds, longships at the rim, new raiders.</figcaption></figure><figure><img src="img/shellback_key.jpg" alt="Key art of the tortoise at sunrise"><figcaption>One picture explains the whole game, which matters on a store page.</figcaption></figure></div>
+<figure class="wide"><img src="img/shellback_towers.jpg" alt="Four Shellback towers"><figcaption>Falcon grabs raiders and drops them overboard. Oak hurls boulders. Mill cuts anyone passing its sails. Stag fires a beam.</figcaption></figure>
+<figure class="wide"><img src="img/shellback_foes.jpg" alt="Five Shellback enemies"><figcaption>Hook raider. Goat rider. Kite goblin flies in. Ladder troll opens a new way up. Beetle queen is a boss.</figcaption></figure>
+<div class="cols"><div><h3>One round</h3><ol><li>Wake a plate and choose its land.</li><li>Build, and see which stretch of rim will be climbed.</li><li>Raiders board and run for the citadel.</li><li>Every few waves, choose the next country on the map.</li></ol></div><div class="risk"><h3>Main risk</h3><p>The most art of the three. The tortoise has to look alive, and every country needs its own look. The shell also caps how big the map can get.</p></div></div>
+</div></div></section>
+
+<section id="war-table" style="--g:#2a1712;--i:#f0e2cc;--a:#a92f26;--ai:#fff"><img src="img/wartable_game.jpg" alt="In-game view of the carved war table"><div class="band"><div class="in">
+<h2>The War Table</h2>
+<p class="lead">An old king replays the battle that cost him everything, one carved tile at a time, sure that this time he can win it.</p>
+<div class="cols"><div><h3>Why hexagons</h3><p>They are the tiles of his battle map, carved and painted by hand.</p></div>
+<div><h3>What you do</h3><p>You lay tiles, as in Tower Dominion, but matching neighbours pay off: joined wheat feeds you, joined forest hides archers, joined rivers slow the dead.</p></div>
+<div><h3>How the map grows</h3><p>Tile by tile until it fills the table. Losing makes sense here: he sweeps the board clear and starts the story again, remembering a little more.</p></div></div>
+<div class="two"><figure><img src="img/wartable_idea.jpg" alt="The war table late in a run"><figcaption>Late in a run: three roads, and the candles nearly gone. They are the wave counter.</figcaption></figure><figure><img src="img/wartable_key.jpg" alt="Key art of the old king"><figcaption>The king is the player. What really happened that day comes out over many runs.</figcaption></figure></div>
+<figure class="wide"><img src="img/wartable_towers.jpg" alt="Four War Table towers"><figcaption>Dragon breathes along a line. Trebuchet hits far tiles. Sword knight cleaves the road. Star tower marks targets.</figcaption></figure>
+<figure class="wide"><img src="img/wartable_foes.jpg" alt="Five War Table enemies"><figcaption>Footman. Rocking-horse lancer charges. Raven wraith flies on its wire. Ghoul blocks shots. The dead king is a boss.</figcaption></figure>
+<div class="cols"><div><h3>One round</h3><ol><li>Draw a tile and fit it to the board.</li><li>Place figures.</li><li>The dead march down every open road.</li><li>Pick a reward: a figure, a tile or a memory.</li></ol></div><div class="risk"><h3>Main risk</h3><p>It plays closest to Tower Dominion and to our last game, so it needs the story and the tile matching to feel new. Dark wood can also hide small enemies.</p></div></div>
+</div></div></section>
+
+<section id="compare" style="--g:#151d26;--i:#e9e6dc"><div class="band"><div class="in">
+<h2>Side by side</h2>
+<div class="sc"><table><thead><tr><th></th><th>Low Tide</th><th>Shellback</th><th>The War Table</th></tr></thead><tbody>
+<tr><th>New idea</th><td data-l="Low Tide">Shape the ground itself</td><td data-l="Shellback">The map travels</td><td data-l="War Table">Matching tiles, a story told by losing</td></tr>
+<tr><th>Mood</th><td data-l="Low Tide">Grave, mythic</td><td data-l="Shellback">Bright adventure</td><td data-l="War Table">Intimate, melancholy</td></tr>
+<tr><th>Work to model</th><td data-l="Low Tide">Least: columns are simple shapes, and stone towers suit Blender</td><td data-l="Shellback">Most: a living giant and several countries</td><td data-l="War Table">Middle: stiff carved figures need little animation, but each tile is detailed</td></tr>
+<tr><th>Steam Deck</th><td data-l="Low Tide">Good fit; the water needs care</td><td data-l="Shellback">Heaviest scene</td><td data-l="War Table">Good fit; small and enclosed</td></tr>
+</tbody></table></div>
+<div class="cols"><div><h3>Why I would build Low Tide</h3><p>Its map, its waves and its main move all come from one idea: the tide. Shaping the enemy's route by moving the ground is the biggest change from our last game, and this world is also the cheapest to make look finished.</p></div>
+<div><h3>Kept from last time</h3><p>A map that grows as you play, fast waves, a choice of rewards after each one, one clear idea per tower, and blows that visibly land.</p></div>
+<div><h3>Left behind</h3><p>Bought kits mixed with generated models, five factions before the first was fun, and copying Tower Dominion's structure piece by piece.</p></div></div>
+</div></div></section>
+</body></html>

@@ -1,0 +1,46 @@
+config_version=5
+
+[application]
+config/name="Hex Defense"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.7", "Forward Plus")
+config/icon="res://icon.png"
+config/windows_native_icon="res://icon.ico"
+boot_splash/bg_color=Color(0.07, 0.09, 0.17, 1)
+boot_splash/show_image=true
+boot_splash/image="res://assets/art/splash.png"
+boot_splash/stretch_mode=0
+boot_splash/use_filter=true
+
+[autoload]
+Opening="*res://scripts/opening.gd"
+
+[display]
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/size/mode=2
+window/size/mode.linux=3
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+anti_aliasing/quality/msaa_3d=1
+anti_aliasing/quality/msaa_3d.linux=0
+anti_aliasing/quality/screen_space_aa=2
+anti_aliasing/quality/use_debanding=true
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+environment/ssao/quality=2
+mesh_lod/lod_change/threshold_pixels=2.5
+textures/vram_compression/import_etc2_astc=false
+
+[shader_globals]
+mist_color={"type": "color", "value": Color(0.7, 0.82, 0.93, 1)}
+mist_light={"type": "float", "value": 1.0}
+sun_dir={"type": "vec3", "value": Vector3(-0.7, 0.6, -0.3)}
+sun_color={"type": "color", "value": Color(1, 0.9, 0.7, 1)}
+moon_amount={"type": "float", "value": 0.0}
+night_amount={"type": "float", "value": 0.0}
+day_clock={"type": "float", "value": 0.0}
+sky_sun={"type": "vec2", "value": Vector2(0, 3)}
+sky_moon={"type": "vec2", "value": Vector2(0, -8)}

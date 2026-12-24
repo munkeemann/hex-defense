@@ -1,0 +1,6 @@
+Repaint the FIRST picture: the same orc with exactly the same furious face, the same tusks, the same painting style, the same light and the same turn of the head, with these changes.
+1. The hair: instead of the long falling ponytail he has ONE short, thick, compact topknot of black hair, tied at its root with a red band, that stands straight UP from the top of the skull, and only its tip bends a little to the left, exactly like in the SECOND picture (the rough low-poly game model). Nothing hangs down behind the head. Blue light glints on the black hair so it stands out.
+2. The skin is a much brighter, stronger, more saturated pure green, like fresh spring leaves in the light and deep emerald in the shadow, not olive, not brown. The tusks are bright ivory, the eyes glow.
+3. Both ears are visible, larger, pointed, with brown insides, standing out to the left and to the right of the head like in the second picture.
+4. Zoom out a little: the whole topknot, both whole ears and the whole jaw are inside the picture with free background above and on both sides. At the lower edge only the neck and the dark blue-black iron collar.
+Behind the figure one perfectly flat, even, pure magenta (#FF00FF) background with no gradient, no shadow, no floor and no glow on it, no magenta or pink light on the figure. No text, no letters, no frame, no border.

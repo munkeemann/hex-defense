@@ -1,0 +1,262 @@
+class_name Tower
+extends Node3D
+var id: String
+var d: Dictionary
+var cell: Vector2i            ## its name in the books: the first of the hexagons it stands on
+var foot: Array[Vector2i]     ## all of them (Hex.SHAPES)
+var side := 0                 ## how far it is turned: 0..5 times 60 degrees, clockwise
+var heat := 0.0               ## a beam: how long it has been on the same enemy
+var held: Foe
+var lvl := 1
+var cool := 0.0
+var beat := 1.0              ## the War Drums: 0.5 while it hears them (Thane.heed)
+var wind := -1.0              ## time left until the blow or shot leaves
+var target: Foe
+var cells := {}
+var alone := false            ## it looked and nobody was in its reach. Until somebody enters it (Game.entered) it need not look again
+var day := 0                  ## the day it was built (same-day refunds are full)
+var spent := {}
+var hands := 1                ## workers it has taken on the day it was built: Undo gives them all back
+var dealt := 0.0
+var model: Node3D
+var head: Node3D
+var muzzle: Node3D
+var mouths: Array[Node3D] = []          ## all parts named Muzzle, Muzzle2...: a bastion shoots from several
+var heads: Array[Node3D] = []           ## and Head, Head2...: each of its crossbows turns to an enemy of its own
+var aims := []                          ## whom each of them has before it
+var aps: Array = []
+var turn := 0.0
+var tall := 0.0               ## to the top of its model
+var body := 0.5               ## how far from its middle the mouse finds it,
+var hollow := false           ## or, if its ground lies round a hexagon that is not its own, on each of its own hexagons: so what stands in there can be picked too
+var ready_ := false
+## The kinds of weapons. wind = seconds from the order to the blow, unless its row in Data.TOWERS says so itself: the animation "fire" is made for it. needs = the numbers such a tower must have in its row beside damage and pause (tools/addtower.py asks for them).
+const KINDS := {
+	"arrow": {"wind": 0.1, "needs": []},
+	"volley": {"wind": 0.12, "needs": ["many"]},
+	"ball": {"wind": 0.35, "needs": ["splash"]},
+	"pierce": {"wind": 0.1, "needs": []},
+	"melee": {"wind": 0.45, "needs": ["sweep"]},
+	"bolt": {"wind": 0.08, "needs": ["chain"]},
+	"frost": {"wind": 0.12, "needs": ["slow"]},
+	"blast": {"wind": 0.08, "needs": []},
+	"beam": {"wind": 0.02, "needs": ["hotter"]},
+	"quake": {"wind": 0.55, "needs": ["stagger"]},
+	"axe": {"wind": 0.25, "needs": []},
+	"spit": {"wind": 0.3, "needs": ["burn"]},
+	"rocket": {"wind": 0.15, "needs": ["many", "splash"]},
+	"vent": {"wind": 0.2, "needs": ["burn"]},
+	"lava": {"wind": 0.4, "needs": ["many", "splash"]},
+	"flame": {"wind": 0.05, "needs": ["burn"]}}
+var picks := []               ## what was chosen at each step: "a" or "b" (Ups)
+var knows := {}               ## the kinds of enemy it has an answer to: "air", "armor", "sight"
+## Steps it has climbed without a choice (a run from before there were any): the player still picks, for nothing.
+func owes() -> int: return maxi(0, mini(lvl - 1, 3) - picks.size())
+
+func setup(k: String, v: Vector2i, w: World, corner := 0) -> void:
+	id = k; d = Data.TOWERS[k]; cell = v; side = corner; foot = Hex.stand(d.shape, v, corner); body = Data.SIZES[foot.size()].body; aim_cells(w)
+	hollow = hollow_of(foot)
+	var all := look(k, v, corner); add_child(all); model = all.get_child(0); head = model.find_child("Head", true, false); muzzle = model.find_child("Muzzle", true, false); mouths.assign(parts("Muzzle")); heads.assign(parts("Head"))
+	if head: head_rest = rest_of(head, model)
+	aps = model.find_children("*", "AnimationPlayer", true, false); show_level(); play("idle")
+	turn = Hex.yaw(front()); swivel(1.0); tall = height(self, model)
+static func rest_of(n: Node3D, up: Node3D) -> Transform3D:
+	var o := n.transform; var q := n.get_parent() as Node3D; while q and q != up: o = q.transform * o; q = q.get_parent() as Node3D
+	return o
+## A hexagon beside it with four or more of its own round it: the yard of a bastion.
+static func hollow_of(on: Array[Vector2i]) -> bool:
+	for u in on:
+		for i in 6:
+			var v := Hex.next(u, i); if not v in on and range(6).filter(func(j): return Hex.next(v, j) in on).size() > 3: return true
+	return false
+## How high a model rises above its foot.
+static func height(n: Node3D, of: Node3D = n) -> float:
+	var me := n.global_transform.affine_inverse(); var out := 0.0
+	for m: MeshInstance3D in of.find_children("*", "MeshInstance3D", true, false): out = maxf(out, (me * m.global_transform * m.get_aabb()).end.y)
+	return out
+## What stands there. Child 0 is the model: made for its shape at turn 0, looking north (-Z), its middle (Hex.middle of the hexagons) at the origin, with a part "Foot" that paves all its ground (art/HUMANS.md). A model that has no such part yet gets plain plates.
+static func look(k: String, _v := Vector2i.ZERO, turn_ := 0) -> Node3D:
+	var all := Node3D.new(); var m := Models.make("towers", k); all.add_child(m); var shape: String = Data.shape(k); m.rotation.y = -turn_ * PI / 3.0
+	if Data.size(k) > 1 and not m.find_child("Foot", true, false):
+		var on := Hex.stand(shape, Vector2i.ZERO); var c := Hex.middle(on); var b := Node3D.new(); b.name = "Foot"; m.add_child(b)
+		for u in on: var p := MeshInstance3D.new(); p.mesh = plate(); var q := Hex.centre(u) - c; p.position = Vector3(q.x, 0.06, q.y); b.add_child(p)
+	return all
+static var _plate: Mesh
+static func plate() -> Mesh:
+	if not _plate: var y := CylinderMesh.new(); y.top_radius = 0.90; y.bottom_radius = 0.94; y.height = 0.12; y.radial_segments = 6; y.rings = 1; var s := StandardMaterial3D.new(); s.albedo_color = Color("d9d2c4"); y.material = s; _plate = y
+	return _plate
+## The way it looks, as a direction (x, z).
+func front() -> Vector2: return Hex.front(d.shape, side)
+func big() -> bool: return foot.size() > 1
+## How much larger its rings, dust and flashes are than those of a small one.
+func wide() -> float: return Data.SIZES[foot.size()].ring
+func show_level() -> void:
+	var l := model.find_child("Lv2", true, false)
+	if l: l.visible = lvl > 2
+	var l3 := model.find_child("Lv3", true, false)
+	if l3: l3.visible = lvl > 3
+	elif lvl > 3 and head: head.scale = Vector3.ONE * 1.12          # no part of its own for level 3 yet: it stands a little taller
+	trim()
+## The small thing each choice adds to it (assets/upgrades/<tower>.glb, parts A1 B1 A2 B2 A3 B3; HA1 and so on turn with the Head). Made in the place of the tower's own model, so it needs no moving.
+var trimmed := {}             ## "A1" -> its nodes
+func trim() -> void:
+	if Foe.bare: return
+	for i in picks.size():
+		var k: String = picks[i].to_upper() + str(i + 1); if picks[i] == "" or trimmed.has(k): continue
+		trimmed[k] = []; if not ResourceLoader.exists("res://assets/upgrades/%s.glb" % id): continue
+		var old := model.find_child("Not" + k, true, false) as Node3D; if old: old.visible = false          # what this choice takes the place of: folded wings where wings are spread
+		var all := Models.make("upgrades", id)
+		for n: String in [k, "H" + k]:
+			var q := all.find_child(n, true, false) as Node3D; if not q: continue
+			q.get_parent().remove_child(q); q.owner = null; model.add_child(q); if n[0] == "H" and head: q.reparent(head, false); q.transform = head_rest.affine_inverse() * q.transform
+			trimmed[k].append(q)
+		trimmed[k].append_array(ride(all, k))
+		all.free()
+## "A1_Bolt" rides on the tower's own part "Bolt" in all its movements: the golden bolt flies when the bolt flies. Where that part rests is read from a tower nobody has touched, for this one may be in the middle of a blow.
+func ride(all: Node3D, k: String) -> Array:
+	var out := []; var still: Node3D
+	for q: Node3D in all.find_children(k + "_*", "Node3D", true, false):
+		var on := String(q.name).get_slice("_", 1); var host := model.find_child(on, true, false) as Node3D; if not host: continue
+		if not still: still = Models.make("towers", id)
+		q.get_parent().remove_child(q); q.owner = null; host.add_child(q); q.transform = rest_of(still.find_child(on, true, false), still).affine_inverse() * q.transform; out.append(q)
+	if still: still.free()
+	return out
+var head_rest := Transform3D.IDENTITY          ## where the Head stands in the model before it has turned
+func play(n: String) -> void:
+	for a: AnimationPlayer in aps:
+		if not a.has_animation(n): continue
+		a.stop(); a.play(n)
+		if n != "idle" and a.has_animation("idle"): a.queue("idle")          # lanterns, flags and flames go on moving after a blow
+## What it would be worth at another level too: l = 0 means as it is.
+func dmg(l := 0) -> float: return d.dmg * Data.LEVELS[l if l else lvl].dmg * (Data.GIFTS.frost.dmg if gifts.has("frost") else 1.0) * law.get("dmg", 1.0) * aid
+var aid := 1.0                ## what its neighbours and the banner add (Deeds.stand)
+func base_range(l := 0) -> int: return d.range + law.get("reach", 0) if d.kind in CLOSE else maxi(1, d.range + Data.LEVELS[l if l else lvl].range + (Data.GIFTS.frost.range if gifts.has("frost") else 0) + law.get("range", 0) - fog)
+static var fog := 0          ## a run: in thick fog all but the knight reach so much less (Run.weather)
+## How far a new one reaches tonight.
+const CLOSE := ["melee", "quake"]          ## they strike only what is right before them: no fog, no better range
+static func reach_of(k: String) -> int: return Data.TOWERS[k].range + law_of(k).get("reach", 0) if Data.TOWERS[k].kind in CLOSE else maxi(1, Data.TOWERS[k].range + law_of(k).get("range", 0) - fog)
+func wait(l := 0) -> float: return d.cd * Data.LEVELS[l if l else lvl].cd * (Data.GIFTS.oak.cd if gifts.has("oak") else 1.0) * law.get("wait", 1.0) * blessed * beat
+var blessed := 1.0            ## a tower beside it makes it quicker (bless, Blows.blessings)
+var blows := 0                ## tonight,
+var felled := 0               ## and whom it has slain, for those who count them (twin, freeze, mend)
+var busy := false             ## its blows do more than wound (Blows.after)
+## Fire: [share of the blow each second, seconds], its own and that of its picks together.
+func burn() -> Array: var a: Array = d.get("burn", [0.0, 0.0]); var b: Array = law.get("burn", [0.0, 0.0]); return [a[0] + b[0], a[1] + b[1]]
+## What its numbers would be at another level and with other picks.
+func as_if(w: World, l: int, p: Array) -> Dictionary:
+	var was := [law, lvl]; law = law_of(id, w.h.get(cell, 0), p); lvl = l; var o := {"dmg": dmg(), "wait": wait(), "range": base_range(), "law": law, "cells": cells_for(w, id, foot, side, base_range(), law)}; law = was[0]; lvl = was[1]; return o
+## How far round it a stone strikes, and the pace the frost leaves them.
+func splash() -> float: return d.splash + law.get("splash", 0.0)
+func slow() -> float: return law.get("slow", d.get("slow", 1.0))
+func arc() -> int: return mini(360, d.arc + law.get("arc", 0))
+func near() -> int: return maxi(0, d.get("near", 0) + law.get("near", 0))
+func many() -> int: return d.get("many", 1) + law.get("many", 0)
+func chain() -> int: return d.get("chain", 1) + law.get("chain", 0)
+func hotter() -> float: return d.get("hotter", 1.0) + law.get("hotter", 0.0)
+func sweep() -> float: return minf(1.0, d.get("sweep", 1.0) + law.get("sweep", 0.0))
+func stagger() -> float: return d.get("stagger", 0.0) + law.get("stagger", 0.0)
+func slow_for() -> float: return d.get("slow_for", 0.0 if d.kind != "frost" else 1.6) + law.get("slow_for", 0.0)
+## The decrees that hold in this run, as rows of Data.DECREES (Run.uphold). Like the fog they are asked by every tower, and by the one that is still in the hand.
+static var laws: Array = []
+var law := {}                 ## what they do for this one: dmg, wait, range, splash, slow
+static func touches(row: Dictionary, k: String, height := 0) -> bool: return k in row.get("who", []) or (Data.TOWERS.has(k) and (height >= row.get("high", 99) or row.has("all") or row.has("tier") and Data.tier(k) <= row.tier))
+static func law_of(k: String, height := 0, chosen := []) -> Dictionary:
+	var o := {}
+	for row: Dictionary in laws: if touches(row, k, height): add(o, row)
+	for row: Dictionary in Ups.learnt(k, chosen): add(o, row)
+	return o
+const TIMES := ["dmg", "wait"]
+const PLUS := ["range", "splash", "many", "chain", "hotter", "stagger", "arc", "near", "sweep", "slow_for", "reach", "gold"]
+const ELSE := ["name", "text", "icon", "who", "tier", "high", "all", "skill", "from", "until", "gains", "up_stone"]
+static func add(o: Dictionary, row: Dictionary) -> void:
+	for x: String in row:
+		if x in ELSE: continue
+		if x in TIMES: o[x] = o.get(x, 1.0) * row[x]
+		elif x in PLUS: o[x] = o.get(x, 0) + row[x]
+		elif x == "slow": o.slow = minf(o.get("slow", 1.0), row.slow)
+		elif x == "can": o.can = o.get("can", []) + row.can
+		elif x == "vs":
+			var m: Dictionary = o.get("vs", {}).duplicate(); for q: String in row.vs: m[q] = m.get(q, 1.0) * row.vs[q]
+			o.vs = m
+		elif x == "burn" and o.has("burn"): o.burn = [o.burn[0] + row.burn[0], o.burn[1] + row.burn[1]]
+		else: o[x] = row[x]          # burn, sunder, mark, knock, twin, finish, bless, first, blaze, mend, freeze
+var gifts := {}               ## what the land around does for it in a run: "oak", "frost" (run.gd)
+func aim_cells(w: World) -> void:
+	law = law_of(id, w.h.get(cell, 0), picks); knows = {}; for k: String in d.get("can", []) + law.get("can", []): knows[k] = true
+	busy = d.has("burn") or d.kind in ["frost", "quake"] or Blows.PICKED.any(func(k): return law.has(k))
+	alone = false; cells = cells_for(w, id, foot, side, base_range(), law)
+## What it can hit from this ground, turned like this: hexagon -> how many hexagons of that it owes to its height (World.reach).
+static func cells_for(w: World, k: String, on: Array[Vector2i], turn_: int, r: int, more := {}) -> Dictionary:
+	var t: Dictionary = Data.TOWERS[k]; var look_: Vector2 = Hex.front(t.shape, turn_)
+	return w.beside(on, r, look_, mini(360, t.arc + more.get("arc", 0))) if t.kind in CLOSE else w.reach(on, r, t.kind in LOBS, Hex.guns(t.shape, on), look_, mini(360, t.arc + more.get("arc", 0)), maxi(0, t.get("near", 0) + more.get("near", 0)))
+const LOBS := ["ball", "lava"]          ## over hills
+func eye() -> Vector3:
+	if muzzle: return muzzle.global_position
+	return position + Vector3(0, 1.5, 0)
+## Where the shot number i leaves when several go at once. Without parts for it: from the hexagons beside the first one.
+func mouth(i: int) -> Vector3:
+	if mouths.size() > 1: return mouths[i % mouths.size()].global_position
+	if not big(): return eye()
+	var c := Hex.centre(foot[1 + i % (foot.size() - 1)]) + front() * 0.45; return Vector3(c.x, position.y + 1.4, c.y)
+## The parts Name, Name2, Name3... of the model.
+func parts(n: String) -> Array: return range(8).map(func(i): return model.find_child(n + ("" if i == 0 else str(i + 1)), true, false)).filter(func(p): return p != null)
+## Several at once: every crossbow keeps the enemy it has; a free one takes whom the others have left, the one nearest to it.
+func share(g: Node) -> void:
+	var l: Array = g.foes.filter(func(q): return not q.dead and cells.has(q.cell) and Traits.may(self, q)); l.sort_custom(func(a, b): return a.progress() < b.progress()); l = l.slice(0, many())
+	var next := []; next.resize(many()); var free := []
+	for i in many():
+		if i < aims.size() and is_instance_valid(aims[i]) and aims[i] in l: next[i] = aims[i]; l.erase(aims[i])
+		else: free.append(i)
+	for q: Foe in l: var i: int = free.reduce(func(a, b): return a if mouth(a).distance_squared_to(q.position) <= mouth(b).distance_squared_to(q.position) else b); free.erase(i); next[i] = q
+	aims = next
+## Whoever in its reach is closest to the castle. Two look further: a stone goes where they stand thickest, as long as nobody in reach is at the doorstep, and a ray takes the one with the most health left and stays on him: that is what makes it hot.
+func choose(g: Node) -> Foe:
+	if d.kind in ["beam", "flame"] and is_instance_valid(held) and not held.dead and cells.has(held.cell) and Traits.may(self, held): return held
+	var best: Foe = null; var least := INF
+	for f: Foe in g.foes:
+		if not cells.has(f.cell) or f.dead or not Traits.may(self, f): continue
+		var left := f.path.size() - f.i - f.s; if left < least: least = left; best = f
+	if best and d.kind == "ball" and least > DOORSTEP: return thickest(g, splash())
+	if best and d.kind == "beam": for f: Foe in g.foes: if f.hp > best.hp and cells.has(f.cell) and not f.dead and Traits.may(self, f): best = f
+	return best
+const DOORSTEP := 4.5         ## four steps of road before the gate: from there on a stone is for whoever is first
+## The enemy in reach with the most others round him: on his hexagon and on those whose middle lies within the splash. Among equals the one closest to the castle.
+func thickest(g: Node, splash: float) -> Foe:
+	var on := {}; var first := {}          # hexagon -> how many stand there, and the one of them who is closest to the castle
+	for f: Foe in g.foes:
+		if f.dead or not Traits.may(self, f): continue
+		var v := f.cell; on[v] = on.get(v, 0) + 1
+		if cells.has(v) and (not first.has(v) or f.progress() < first[v].progress()): first[v] = f
+	var best: Foe = null; var most := 0
+	for v: Vector2i in first:
+		var n := 0; for s: Vector2i in within(v.x & 1, splash): n += on.get(v + s, 0)
+		var f: Foe = first[v]; if n > most or n == most and f.progress() < best.progress(): most = n; best = f
+	return best
+static var _within := {}
+## The steps from a hexagon in an even or odd column to all whose middle is no further away than r.
+static func within(odd: int, r: float) -> Array:
+	var k := [odd, r]
+	if not _within.has(k): var o := Vector2i(odd, 0); _within[k] = Hex.near(odd, ceili(r / 1.5)).map(func(q): return q[1]).filter(func(s): return Hex.centre(o + s).distance_to(Hex.centre(o)) <= r)
+	return _within[k]
+var rest := INF               ## its head looks there already
+func swivel(k: float) -> void:
+	if heads.size() > 1:
+		for i in heads.size():
+			var y := Hex.yaw(front()); if i < aims.size() and is_instance_valid(aims[i]) and not aims[i].dead: var p := heads[i].global_position; y = Hex.yaw(Vector2(aims[i].position.x - p.x, aims[i].position.z - p.z))
+			heads[i].rotation.y = lerp_angle(heads[i].rotation.y, y - model.rotation.y, k)
+	elif head and turn != rest and not d.kind in ["bolt", "frost"]:
+		var was := head.rotation.y; head.rotation.y = lerp_angle(was, turn - model.rotation.y, k); if head.rotation.y == was: rest = turn
+
+func step(dt: float, g: Node) -> void:
+	cool -= dt
+	if target and (target.dead or not cells.has(target.cell) or not Traits.may(self, target)): target = null if wind < 0 else target
+	if wind >= 0:
+		wind -= dt
+		if wind < 0: g.tower_fires(self)
+	elif cool <= 0:
+		if alone: for v: Vector2i in g.entered: if cells.has(v): alone = false; break
+		if not alone: target = choose(g); alone = target == null
+		if target: cool = maxf(cool, -dt) + wait(); wind = d.get("wind", KINDS[d.kind].wind); play("fire"); if d.kind == "volley": share(g)
+	if target and is_instance_valid(target):
+		var a := target.at - position; turn = Hex.yaw(Vector2(a.x, a.z))
+	swivel(clampf(dt * 14.0, 0, 1))

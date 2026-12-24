@@ -1,0 +1,52 @@
+class_name Woes
+extends Node3D
+## What one sees of the picks by night (the rules: blows.gd): small flames on whoever burns and on burning ground, a cracked shard over whom every blow hurts more. Two batches for the whole crowd, made once; nothing is built while they fight.
+const FIRES := 160            ## tongues of fire at most: three on an enemy, five on a hexagon
+const CRACKS := 40
+var g: Node3D
+var fires := MultiMeshInstance3D.new()
+var cracks := MultiMeshInstance3D.new()
+var t := 0.0
+var seen := 0.0              ## behind the title both are drawn once, too small to see: then the first fire of a night costs nothing
+static func of(game: Node3D) -> Woes:
+	if game.has_meta("woes"): return game.get_meta("woes")
+	var n := Woes.new(); n.g = game; game.set_meta("woes", n); game.add_child(n); return n
+func _ready() -> void:
+	batch(fires, tongue(), burning(), FIRES)
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; m.billboard_keep_scale = true; m.disable_fog = true; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	batch(cracks, shard(), m, CRACKS)
+func batch(n: MultiMeshInstance3D, mesh: Mesh, m: Material, many: int) -> void:
+	var b := MultiMesh.new(); b.transform_format = MultiMesh.TRANSFORM_3D; b.mesh = mesh; b.instance_count = many; b.visible_instance_count = 0; n.multimesh = b; n.material_override = m; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 60, 800)); add_child(n)
+## A small blaze, one unit high: a tall tongue that leans at its tip and two little ones at its foot, yellow below, orange, red at the points.
+static func tongue() -> Mesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var hot := [Color("ffd85a"), Color("ffc03c"), Color("ff9a28"), Color("ff6a1c"), Color("e8380f")]
+	for q: Array in [[Vector3.ZERO, 1.0, 0.13], [Vector3(-0.17, 0, 0.07), 0.58, -0.12], [Vector3(0.18, 0, -0.04), 0.46, 0.10]]:          # where it stands, how high, which way its tip leans
+		var rows := [[0.10, 0.0], [0.20, 0.16], [0.17, 0.40], [0.08, 0.72], [0.0, 1.0]]
+		var p := func(i: int, k: int) -> Vector3: var a: Vector2 = Vector2.from_angle(k * TAU / 6) * rows[i][0] * (0.45 + 0.55 * q[1]); var y: float = rows[i][1]; return q[0] + Vector3(a.x + q[2] * sin(y * 4.2) * y, y * q[1], a.y)
+		for i in 4: for k in 6: for c: Array in [[i, k], [i + 1, k + 1], [i, k + 1], [i, k], [i + 1, k], [i + 1, k + 1]]: st.set_color(hot[c[0]]); st.add_vertex(p.call(c[0], c[1]))
+	return st.commit()
+static func burning() -> Material: var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.albedo_color = Color(1.25, 1.25, 1.25); m.disable_fog = true; m.cull_mode = BaseMaterial3D.CULL_DISABLED; return m
+## A pale six-sided shard with a dark crack through it.
+static func shard() -> Mesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var flat := func(pts: Array, c: Color, z: float) -> void: for i in range(1, pts.size() - 1): for q in [pts[0], pts[i], pts[i + 1]]: st.set_color(c); st.add_vertex(Vector3(q.x, q.y, z))
+	var six := func(r: float) -> Array: return range(6).map(func(i): return Vector2.from_angle(i * PI / 3 + PI / 6) * r * Vector2(0.86, 1.0))
+	flat.call(six.call(0.50), Color("16304a"), 0.0); flat.call(six.call(0.40), Color("bfe9ff"), 0.01); var way := [Vector2(0.10, 0.42), Vector2(-0.09, 0.16), Vector2(0.08, 0.02), Vector2(-0.06, -0.20), Vector2(0.05, -0.42)]
+	for i in way.size() - 1: var s: Vector2 = (way[i + 1] - way[i]).orthogonal().normalized() * 0.055; flat.call([way[i] - s, way[i] + s, way[i + 1] + s, way[i + 1] - s], Color("16304a"), 0.02)
+	flat.call([Vector2(0.06, 0.05), Vector2(0.09, -0.03), Vector2(0.32, 0.14)], Color("16304a"), 0.02); return st.commit()
+func _process(dt: float) -> void:
+	t += dt; var n := 0; var c := 0; var far: float = clampf(g.zoom / 22.0, 1.0, 1.9)          # from far away a little larger, or one would not see them
+	if g.state in [g.NIGHT, g.OVER]:
+		for f: Foe in g.foes:
+			if f.woes.is_empty() or not f.seen: continue
+			if f.woes.has("burn"): for i in 3:
+				if n >= FIRES: break
+				var a := f.phase + i * 2.1; n = put(n, f.at + Vector3(cos(a) * 0.17, 0.16 + 0.24 * i, sin(a) * 0.17) * f.size, 0.58 * f.size * lerpf(1.0, far, 0.5), a)
+			if f.woes.has("mark") and c < CRACKS: cracks.multimesh.set_instance_transform(c, Transform3D(Basis.from_scale(Vector3.ONE * 0.36 * far), f.at + Vector3(0, f.size * 1.18 + 0.62, 0))); c += 1
+		for v: Vector2i in Blows.pools:
+			if not g.w.h.has(v): continue
+			var p: Vector3 = g.board.over(v); for i in 5: if n < FIRES: var a := v.x * 1.7 + v.y * 2.3 + i * TAU / 5; var r := 0.28 + 0.32 * float(i % 2); n = put(n, p + Vector3(cos(a) * r, 0.02, sin(a) * r), 0.52, a)
+	if seen < 0.5: seen += dt; n = put(n, g.look, 0.002, 0.0); cracks.multimesh.set_instance_transform(c, Transform3D(Basis.from_scale(Vector3.ONE * 0.002), g.look)); c += 1
+	fires.multimesh.visible_instance_count = n; cracks.multimesh.visible_instance_count = c
+func put(n: int, at: Vector3, size: float, luck: float) -> int:
+	var k := 0.78 + 0.30 * sin(t * 11.0 + luck * 5.0); fires.multimesh.set_instance_transform(n, Transform3D(Basis(Vector3(0, 0, 1), 0.16 * sin(t * 6.0 + luck * 3.0)).scaled(Vector3(size * 0.9, size * (0.8 + 0.5 * k), size * 0.9)), at)); return n + 1

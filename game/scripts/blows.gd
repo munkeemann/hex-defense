@@ -1,0 +1,109 @@
+class_name Blows
+## What the picks (Ups) and some rows (Data.TOWERS, burn) do beside the plain damage of a blow. Rules only; what one sees of it is in woes.gd.
+## What an enemy bears stands in Foe.woes:  burn = {tower: [damage a second, ticks left, tower]}, mark = [so many times the damage, seconds], free = seconds until he can be staggered or frozen again, again = until he can be knocked back, push = steps he still flies back, first = {tower: true}, tar = it is not frost that slows him.
+const TICK := 0.5             ## fire bites twice a second
+const FREE := 2.0             ## whoever stood still walks so long before anybody can stop him again (Roar, Static, Heart of Winter; a quake always can)
+const KNOCK := 4.0            ## and so long before he is thrown back again
+const TWIN := 0.16            ## the second blow of two follows so soon
+const PICKED := ["burn", "sunder", "mark", "knock", "finish", "first", "blaze", "freeze", "slow", "stagger"]          ## a tower with none of them has nothing to do after its blow
+static var beat := 0.0
+static var pools := {}        ## burning ground: hexagon -> {tower: [damage a second, ticks left, tower]}
+static var waiting := []      ## second blows on their way: [tower, seconds]
+static var echo: Tower        ## the one who strikes a second time just now
+
+## How much a blow is worth before armor.
+static func worth(g: Node3D, t: Tower, f: Foe, n: float) -> float:
+	if f.woes.has("mark"): n *= f.woes.mark[0]
+	if t == null: return n
+	if t.law.has("vs"): for k: String in t.law.vs: if k in f.traits or k == f.kind or k == "big" and f.tag == "boss": n *= t.law.vs[k]
+	if t.law.has("first") and not f.woes.get("first", {}).has(t.get_instance_id()): n *= t.law.first
+	n *= Deeds.fervor(g)          # Blood Oath, Dragon Hoard; "beside" and "many" are in the towers' laws
+	return n
+## The blow has fallen: n = what was left of it behind his armor, 0 if a shield stopped it. That one leaves no trace.
+static func after(g: Node3D, t: Tower, f: Foe, n: float) -> void:
+	if f.dead: felled(g, t, f); return
+	if t == null or not t.busy or n <= 0.0: return
+	var l := t.law; var raw: float = n / Traits.through(t, f, 1.0) / f.woes.get("mark", [1.0])[0]          # what the fire is reckoned from: armor and marks count at every bite, as they are then
+	if l.has("finish") and f.tag != "boss" and f.hp < f.full * l.finish: t.dealt += f.hp; f.hurt(f.hp, g); g.fx.sparks(f.chest(), Color(1, 0.3, 0.2), 8, 3.4, 0.2); if f.dead: felled(g, t, f); return
+	if l.has("first"): f.woes.get_or_add("first", {})[t.get_instance_id()] = true
+	if l.has("sunder"): f.bare_for = maxf(f.bare_for, l.sunder)
+	if l.has("mark") and l.mark[0] >= f.woes.get("mark", [1.0])[0]: f.woes.mark = [l.mark[0], l.mark[1]]
+	if l.has("knock"): shove(f, l.knock)
+	if t.d.kind == "quake": f.woes.free = t.stagger() + FREE
+	elif t.stagger() > 0.0: hold(f, t.stagger(), true)
+	if l.has("freeze") and (t.blows + 1) % int(l.freeze[0]) == 0: hold(f, l.freeze[1], false)
+	if t.d.kind == "frost": f.woes.erase("tar")
+	elif l.has("slow"):
+		if f.slow <= 0.0: f.woes.tar = true
+		f.take_cold(l.slow, maxf(t.slow_for(), 0.5))
+	var b := t.burn(); if b[0] > 0.0: ignite(f, t, raw * b[0], b[1])
+	if l.has("blaze"): fire_on(t, f.cell, raw)
+## He burns: rate = damage a second before armor. The same tower renews its fire, that of another burns beside it.
+static func ignite(f: Foe, t: Tower, rate_: float, secs: float) -> void: f.woes.get_or_add("burn", {})[t.get_instance_id()] = [rate_, roundi(secs / TICK), t]
+## The ground of this hexagon burns after a blow of n.
+static func fire_on(t: Tower, v: Vector2i, n: float) -> void:
+	if t and t.law.has("blaze"): pools.get_or_add(v, {})[t.get_instance_id()] = [n * t.law.blaze[0], roundi(t.law.blaze[1] / TICK), t]
+## He stands still for a moment, shaken or frozen: only if he has walked long enough since the last time.
+static func hold(f: Foe, secs: float, shaken: bool) -> bool:
+	if f.frozen > 0.0 or f.woes.get("free", 0.0) > 0.0: return false
+	f.frozen = secs; f.reels = shaken; f.woes.free = secs + FREE; return true
+static func shove(f: Foe, steps: float) -> void:
+	if f.woes.get("again", 0.0) > 0.0: return
+	f.woes.again = KNOCK; f.woes.push = steps; f.at_gate = false; f.now = ""; f.swing = -1.0; f.hit_t = 0.0
+## Back along his own road: to its beginning or to a wall of light, no further.
+static func fly_back(g: Node3D, f: Foe, dt: float) -> void:
+	var n: float = minf(f.woes.push, dt * 6.0); f.woes.push -= n; f.s -= n
+	if f.s < 0.0:
+		if f.i == 0 or g.walls.has(f.path[f.i - 1]): f.s = 0.0; f.woes.push = 0.0
+		else: f.s += 1.0; f.i -= 1; f.cell = f.path[f.i]
+	if f.woes.push <= 0.0: f.woes.erase("push")
+## Whoever falls, by whatever hand (t = null: the castle's bowmen or a power).
+static func felled(g: Node3D, t: Tower, f: Foe) -> void:
+	# fire that leaps from the fallen (the skill Wildfire) belongs here
+	if t == null: return
+	var gold: int = t.law.get("gold", 0)
+	if gold: g.res.gold += gold; g.stats.gold += gold; if not g.quiet: g.fx.coin(f.position + Vector3(0, f.d.size * 0.5 + 0.2, 0) + g.cam.global_basis.x * 1.1, gold, false, g.zoom > 28); g.fx.sparks(f.chest(), Color(1, 0.82, 0.35), 6, 2.6, 0.18)
+	if t.law.has("mend") and g.state == g.NIGHT:          # a castle that has fallen stays down
+		t.felled += 1; if t.felled % int(t.law.mend[0]): return
+		g.hp = minf(Data.CASTLE_HP, g.hp + t.law.mend[1]); if g.quiet: return
+		var c: Vector3 = g.castle.position; g.hud.changed(); g.fx.light(c + Vector3(0, 2.2, 1.0), Color(1, 0.92, 0.7), 2.5, 5.0, 0.9); g.fx.flash(t.position + Vector3(0, t.tall * 0.8, 0), Color(1, 0.94, 0.72), 1.4, 0.5)
+## One bite of the fire. A shield keeps it out, armor weakens it.
+static func sear(g: Node3D, t: Tower, f: Foe, n: float) -> void:
+	n *= Deeds.hot(g)          # Tinder
+	if f.dead or f.shield > 0 or not is_instance_valid(t): return
+	n = Traits.through(t, f, n) * f.woes.get("mark", [1.0])[0]; t.dealt += minf(n, maxf(f.hp, 0)); var blink := f.flash_t; f.hurt(n, g)          # he does not blink white at every bite
+	if f.dead: felled(g, t, f)
+	else: f.flash_t = blink
+static func step(g: Node3D, dt: float) -> void:
+	for x: Array in waiting.duplicate():
+		x[1] -= dt; if x[1] > 0.0: continue
+		waiting.erase(x); if is_instance_valid(x[0]): echo = x[0]; g.tower_fires(x[0]); echo = null
+	beat += dt; var bites := int((beat + 0.001) / TICK); beat -= bites * TICK
+	for f: Foe in (g.foes.duplicate() if bites else g.foes):
+		var w := f.woes; if bites and pools and not f.air and pools.has(f.cell): for p: Array in pools[f.cell].values(): sear(g, p[2], f, p[0] * TICK * mini(bites, p[1]))
+		if f.frozen > 0.0 and w.get("free", 0.0) < FREE: w.free = FREE          # whatever holds him, a star or a fall from the saddle too
+		if w.is_empty(): continue
+		if w.has("mark"): w.mark[1] -= dt; if w.mark[1] <= 0.0: w.erase("mark")
+		for k: String in ["free", "again"]: if w.has(k): w[k] -= dt; if w[k] <= 0.0: w.erase(k)
+		if w.has("push"): fly_back(g, f, dt)
+		if w.has("tar") and f.slow <= 0.0: w.erase("tar")
+		if bites and w.has("burn"):
+			for k: int in w.burn.keys(): var b: Array = w.burn[k]; sear(g, b[2], f, b[0] * TICK * mini(bites, b[1])); b[1] -= bites; if b[1] <= 0: w.burn.erase(k)
+			if w.burn.is_empty(): w.erase("burn")
+	if bites: for v: Vector2i in pools.keys():
+		for k: int in pools[v].keys(): pools[v][k][1] -= bites; if pools[v][k][1] <= 0: pools[v].erase(k)
+		if pools[v].is_empty(): pools.erase(v)
+	if not g.quiet: Woes.of(g)
+## A tower has struck: every so many times it does so twice.
+static func fired(t: Tower) -> void:
+	if echo == t: return
+	t.blows += 1; if t.law.has("twin") and t.blows % int(t.law.twin) == 0: waiting.append([t, TWIN])
+static func clear(g: Node3D) -> void:
+	beat = 0.0; pools.clear(); waiting.clear(); echo = null; for t: Tower in g.towers.values(): t.blows = 0; t.felled = 0
+	blessings(g); if not g.quiet: Woes.of(g)
+## Which towers beside it are quicker for this one: those with a hexagon no further than n from one of its own.
+static func helped(g: Node3D, s: Tower, n: int) -> Array: return g.towers.values().filter(func(t): return t != s and t.foot.any(func(u): return s.foot.any(func(v): return Hex.dist(u, v) <= n)))
+## Counted when something is built, chosen or gone. Of several only the strongest helps.
+static func blessings(g: Node3D) -> void:
+	for t: Tower in g.towers.values(): t.blessed = 1.0
+	for s: Tower in g.towers.values(): if s.law.has("bless"): for t: Tower in helped(g, s, s.law.bless[0]): t.blessed = minf(t.blessed, s.law.bless[1])

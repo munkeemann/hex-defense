@@ -1,0 +1,67 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hex defense concepts</title>
+<meta name="claude:search" content="Concept art board, fourth round, for a high fantasy tower defense game on stacked hexagonal land. This round is about the ground: grass, rock, pebbles, waves, waterfall, forest floor, snow and cobble road in a chunky stylized look. A drag slider compares today's game with the painted version of the same valley. Links to rounds 1, 2 and 3.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Grenze:wght@600;700&display=swap">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:12px}
+body{margin:0;background:#171a2b;color:#e9e6dc;font:17px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+img{display:block;width:100%;height:auto}
+h1,h2,h3{font-family:Grenze,Georgia,serif;line-height:1.05;margin:0;font-weight:700;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(34px,5vw,52px)}h3{font-size:25px;font-weight:600;margin-bottom:6px}
+p{margin:0;max-width:66ch}a{color:inherit}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+.top{display:grid;gap:18px}.top nav{display:flex;flex-wrap:wrap;gap:10px}
+.top nav a{padding:10px 18px;text-decoration:none;font-weight:700;color:#10161c;min-height:44px}
+a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.trio img{height:clamp(150px,30vw,440px);object-fit:cover}
+section{background:var(--g);color:var(--i)}
+.lead{font-size:20px;line-height:1.45;margin-top:12px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 40px;margin-top:32px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:24px;margin-top:36px}
+figure{margin:0}figcaption{margin-top:8px;font-size:16px}
+.wide{margin-top:28px}.risk{background:var(--a);color:var(--ai);padding:18px 20px}
+ol{margin:0;padding-left:1.2em}li{margin-bottom:6px}
+.sc{overflow-x:auto}table{border-collapse:collapse;width:100%;margin-top:22px}
+th,td{text-align:left;vertical-align:top;padding:12px 16px 12px 0;border-top:1px solid #4a5866}thead th{border:0;font:600 23px Grenze,serif}
+tbody th{font-weight:700;width:19%}
+@media(max-width:640px){table{font-size:15px}thead{display:none}tr{display:block;border-top:1px solid #4a5866;padding:12px 0}tbody th,td{display:block;border:0;padding:3px 0;width:auto}td::before{content:attr(data-l) ": ";font-weight:700}}
+.hp{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:28px}.hp div{padding:16px}
+@media(max-width:900px){.hp{grid-template-columns:minmax(0,1fr)}}.hp h3{color:inherit}h2+.lead{margin-bottom:0}
+.q li{margin-bottom:12px}.num{font:700 30px Grenze,serif}
+.cmp{position:relative;overflow:hidden;--x:50%}.cmp .top2{position:absolute;inset:0;clip-path:inset(0 0 0 var(--x))}
+.cmp::after{content:"";position:absolute;top:0;bottom:0;left:var(--x);width:4px;margin-left:-2px;background:#fff;box-shadow:0 0 12px #0008;pointer-events:none}
+.cmp .knob{position:absolute;left:var(--x);top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:#fff;color:#17301c;display:grid;place-items:center;font:700 22px/1 "Alegreya Sans",sans-serif;box-shadow:0 2px 14px #0009;pointer-events:none;z-index:2}
+.cmp input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y;z-index:3}.cmp input:focus-visible~.knob{outline:4px solid #f2c14e}
+.cmp b{position:absolute;bottom:14px;padding:6px 14px;background:#12231aee;color:#fff;font-size:16px;z-index:2;pointer-events:none}.cmp b.l{left:14px}.cmp b.r{right:14px;background:#f2c14e;color:#1b2413}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:40px 28px;margin-top:36px}.pair h3{margin:14px 0 4px}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:28px 22px;margin-top:32px}.three h3{margin:12px 0 4px}</style></head><body>
+<header><div class="cmp" id="cmp"><img src="img/t_before.jpg" width="2400" height="1350" alt="The valley as the game looks today, with nearly plain ground"><img class="top2" src="img/t_after.jpg" width="2400" height="1340" style="height:100%;object-fit:fill" alt="The same valley with detailed grass, rock, pebbles and waves"><input type="range" min="0" max="100" value="46" step="0.5" id="split" aria-label="Slide between today's game and the new ground"><span class="knob" aria-hidden="true">&#8596;</span><b class="l">Game today</b><b class="r">New ground</b></div>
+<div class="band" style="background:#17301c;color:#f1f3e4"><div class="in top">
+<h1>The ground, up close</h1>
+<p class="lead">Drag across the picture. It is your real valley from the real game camera, painted over with grass, chipped rock, pebble beaches and moving water. The towers still stand out.</p>
+<p>The painting turned a few hexagons near the river into sand or bare rock. That is the painter's slip, not a change to the map.</p>
+<nav><a href="#grass" style="background:#9cc46a">Grass and rock</a><a href="#water" style="background:#6fd0d8">Pebbles and waves</a><a href="#wild" style="background:#e9e6dc">Forest, snow, road</a><a href="#looks" style="background:#f2c14e">Three looks</a><a href="#rules" style="background:#e58474">Keeping it readable</a></nav></div></div></header>
+
+<section id="grass" style="--g:#dfe9b8;--i:#1c2a14"><div class="band"><div class="in"><h2>Grass and rock</h2>
+<div class="pair"><figure><img src="img/t_meadow.jpg" width="1920" height="1072" loading="lazy" alt="A flower meadow on stepped hexagons with a halfling farmer"><h3>Meadow</h3><p>Thick blades with pale tips, all leaning with the wind. Clover, daisies and buttercups gather in corners, and roots hang from the cut banks.</p></figure><figure><img src="img/t_rock.jpg" width="1920" height="1072" loading="lazy" alt="A tall layered cliff with scree, ferns and a dwarf miner"><h3>Cliff</h3><p>Bands of rust, orange and sand under grey granite. Every slab has chipped edges, and loose stone piles up at the foot, large to small.</p></figure></div></div></div></section>
+
+<section id="water" style="--g:#0d3f5c;--i:#eaf7f8"><img src="img/t_waves.jpg" width="1920" height="1072" loading="lazy" alt="A fast river with curling turquoise waves between stacked rock"><div class="band"><div class="in"><h2>Pebbles and waves</h2>
+<p class="lead">Light shines through the tops of the waves, foam breaks into beads, and boulders wear white collars. The front wave here is bigger than a river in the game would have.</p>
+<div class="pair"><figure><img src="img/t_pebbles.jpg" width="1920" height="1072" loading="lazy" alt="A pebble beach beside clear shallow water"><h3>River shore</h3><p>Wet sand, stones in many sizes and colours, and water so clear that you see the riverbed and the fish.</p></figure><figure><img src="img/t_falls.jpg" width="1920" height="1072" loading="lazy" alt="A waterfall stepping down hexagonal columns into a blue pool"><h3>Waterfall</h3><p>The river drops level by level into a deep pool. This is what two levels of depth can look like.</p></figure></div></div></div></section>
+
+<section id="wild" style="--g:#3a2a1e;--i:#f5ecdc"><div class="band"><div class="in"><h2>Forest, snow and road</h2>
+<div class="pair"><figure><img src="img/t_forest.jpg" width="1920" height="1072" loading="lazy" alt="A forest floor with moss, mushrooms and an elf scout"><h3>Forest floor</h3><p>Moss cushions, curled ferns, mushrooms and fallen leaves. Roots grip the edge of each hexagon and hang down its side.</p></figure><figure><img src="img/t_summit.jpg" width="1920" height="1072" loading="lazy" alt="Snowy hexagonal mountain tops above a green valley"><h3>Summit</h3><p>Wind-carved snow with icicles over cracked granite. Ice fills the cracks, and orange lichen marks the bare rock.</p></figure></div>
+<figure class="wide" style="margin-top:44px"><img src="img/t_road.jpg" width="1920" height="1072" loading="lazy" alt="Three soldiers on a cobble road beside a wheat field"><h3 style="margin:14px 0 4px">Road and wheat</h3><p>Worn cobbles with moss in the joints, cart ruts and a low kerb. The road stays the palest thing on the land, so you always see where the enemy will walk.</p></figure></div></div></section>
+
+<section id="looks" style="--g:#f2c14e;--i:#221a08"><div class="band"><div class="in"><h2>Three looks, one blend</h2>
+<p class="lead">I painted the same ford three ways, then kept the best part of each.</p>
+<div class="three"><figure><img src="img/t_painted.jpg" width="1400" height="782" loading="lazy" alt="Painted look"><h3>Painted</h3><p>Bold brushwork and the best cliffs. The swirling grass fights with the towers.</p></figure><figure><img src="img/t_sculpted.jpg" width="1400" height="782" loading="lazy" alt="Sculpted look"><h3>Sculpted</h3><p>Everything is a chunky solid form. It suits the towers best and is the easiest to build.</p></figure><figure><img src="img/t_crafted.jpg" width="1400" height="782" loading="lazy" alt="Crafted look"><h3>Crafted</h3><p>Fine turf and see-through water. The best river, but the grass is too fine for the game to draw well.</p></figure></div>
+<figure class="wide" style="margin-top:44px"><img src="img/t_ford.jpg" width="1920" height="1072" loading="lazy" alt="The blended look at the ford"><h3 style="margin:14px 0 4px">The blend</h3><p>Sculpted land, crafted water, and cliff colours from the painted one. All the close-ups above follow this picture.</p></figure></div></div></section>
+
+<section id="rules" style="--g:#17301c;--i:#f1f3e4"><div class="band"><div class="in"><h2>Rich, but still readable</h2>
+<p class="lead">You told me before that busy ground bothers you. These rules let us add detail without the clutter.</p>
+<div class="cols"><div><h3>Calm middles</h3><p>Detail lives on rims, corners and shores. The middle of each hexagon stays quiet, because that is where towers stand.</p></div><div><h3>Low grass in front</h3><p>Tall grass grows only along edges where the land drops, below a soldier's waist, and never over the road.</p></div><div><h3>Flowers are rare</h3><p>About one hexagon in three gets a cluster. The rest is plain turf.</p></div><div><h3>Waves follow the river</h3><p>A few loose groups with long calm stretches between them. White is saved for shores, fords and crests.</p></div><div><h3>Hexagons stay sharp</h3><p>Six straight edges and a bright rim on every piece of land, so you can count heights at a glance.</p></div><div><h3>Fades when you zoom out</h3><p>Small blades and pebbles disappear with distance, and only the colour stays.</p></div></div>
+<p style="margin-top:44px">Earlier boards: <a href="round3.html">round 3, the game itself</a>, <a href="round2.html">round 2</a> and <a href="round1.html">round 1</a>.</p></div></div></section>
+<script>{const c=document.getElementById('cmp'),s=document.getElementById('split'),f=()=>c.style.setProperty('--x',s.value+'%');s.addEventListener('input',f);f()}</script></body></html>

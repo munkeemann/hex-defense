@@ -1,0 +1,28 @@
+{"what": "day", "day": 1}
+{"what": "build", "day": 1, "at": [30, 13], "turn": 5, "id": "pikes"}
+{"what": "build", "day": 1, "at": [26, 17], "turn": 3, "id": "pikes"}
+{"what": "build", "day": 1, "at": [28, 18], "turn": 0, "id": "pikes"}
+{"what": "build", "day": 1, "at": [28, 10], "turn": 2, "id": "pikes"}
+{"what": "build", "day": 1, "at": [28, 13], "turn": 2, "id": "pikes"}
+{"what": "horn", "day": 1}
+{"what": "day", "day": 2}
+{"what": "better", "day": 2, "at": [28, 18], "id": "tower"}
+{"what": "better", "day": 2, "at": [26, 17], "id": "tower"}
+{"what": "better", "day": 2, "at": [30, 13], "id": "tower"}
+{"what": "better", "day": 2, "at": [26, 17], "id": "tower"}
+{"what": "better", "day": 2, "at": [28, 18], "id": "tower"}
+{"what": "horn", "day": 2}
+{"what": "day", "day": 3}
+{"what": "build", "day": 3, "at": [15, 23], "turn": 1, "id": "pikes"}
+{"what": "better", "day": 3, "at": [30, 13], "id": "tower"}
+{"what": "build", "day": 3, "at": [19, 27], "turn": 5, "id": "pikes"}
+{"what": "build", "day": 3, "at": [18, 23], "turn": 4, "id": "pikes"}
+{"what": "better", "day": 3, "at": [30, 13], "id": "tower"}
+{"what": "better", "day": 3, "at": [26, 17], "id": "tower"}
+{"what": "better", "day": 3, "at": [28, 18], "id": "tower"}
+{"what": "better", "day": 3, "at": [28, 10], "id": "tower"}
+{"what": "better", "day": 3, "at": [28, 13], "id": "tower"}
+{"what": "better", "day": 3, "at": [15, 23], "id": "tower"}
+{"what": "better", "day": 3, "at": [19, 27], "id": "tower"}
+{"what": "better", "day": 3, "at": [18, 23], "id": "tower"}
+{"what": "horn", "day": 3}

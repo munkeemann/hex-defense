@@ -1,0 +1,6 @@
+Repaint the FIRST picture: the same troll with exactly the same face, the same blue-grey cracked stone skin, violet nose, tusks, ears, the same painting style, the same light and the same turn of the head, with these changes.
+1. The hair: instead of the long falling ponytail he has ONE short, thick, compact plume of bright scarlet red hair, bound at its root with brown leather, that stands straight UP from the top of the skull like the crest of a helmet, and only its tip bends a little to the left, exactly like in the SECOND picture (the rough low-poly game model). Nothing hangs down behind the head.
+2. Zoom out: the whole plume, both whole ears and the whole jaw are inside the picture, with a wide free margin of background above the plume and on both sides.
+3. ONLY the head and a short thick neck: no shoulders, no clothes, no armour.
+4. The skin in the light is brighter, a clear cold blue-grey, and the eyes glow white, so that he reads well when he is very small.
+Behind the figure one perfectly flat, even, pure green (#00FF00) background with no gradient, no shadow, no floor and no glow on it, no green light on the figure. No text, no letters, no frame, no border.

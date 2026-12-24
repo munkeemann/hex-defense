@@ -1,0 +1,19 @@
+{
+ "id": "net_thrower",
+ "name": "Net Thrower",
+ "short": "Net",
+ "text": "Nets slow all in front.",
+ "tier": 1,
+ "cost": {"gold": 70, "wood": 20},
+ "cells": [[0, 0], [1, 0]],
+ "front": 0,
+ "arc": 120,
+ "range": 2,
+ "near": 0,
+ "dmg": 2,
+ "cd": 2.2,
+ "kind": "frost",
+ "slow": 0.5,
+ "slow_for": 1.2,
+ "look": "a low timber frame with a weighted net on a throwing arm"
+}

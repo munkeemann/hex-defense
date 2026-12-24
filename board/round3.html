@@ -1,0 +1,82 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hex defense concepts, round 3</title>
+<meta name="claude:search" content="Concept art board, third round, for a high fantasy tower defense game on hexagonal terrain: Good against Evil. Shows a 24-segment endgame map by day and night, the Build round and Defend round, height levels from -2 to 5, how terrain changes enemy paths and tower range, five colours of commander in the style of a card game colour pie, and the evil army. Full-width painted pictures. Links to rounds 1 and 2.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Grenze:wght@600;700&display=swap">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:12px}
+body{margin:0;background:#171a2b;color:#e9e6dc;font:17px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+img{display:block;width:100%;height:auto}
+h1,h2,h3{font-family:Grenze,Georgia,serif;line-height:1.05;margin:0;font-weight:700;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(34px,5vw,52px)}h3{font-size:25px;font-weight:600;margin-bottom:6px}
+p{margin:0;max-width:66ch}a{color:inherit}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+.top{display:grid;gap:18px}.top nav{display:flex;flex-wrap:wrap;gap:10px}
+.top nav a{padding:10px 18px;text-decoration:none;font-weight:700;color:#10161c;min-height:44px}
+a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.trio img{height:clamp(150px,30vw,440px);object-fit:cover}
+section{background:var(--g);color:var(--i)}
+.lead{font-size:20px;line-height:1.45;margin-top:12px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 40px;margin-top:32px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:24px;margin-top:36px}
+figure{margin:0}figcaption{margin-top:8px;font-size:16px}
+.wide{margin-top:28px}.risk{background:var(--a);color:var(--ai);padding:18px 20px}
+ol{margin:0;padding-left:1.2em}li{margin-bottom:6px}
+.sc{overflow-x:auto}table{border-collapse:collapse;width:100%;margin-top:22px}
+th,td{text-align:left;vertical-align:top;padding:12px 16px 12px 0;border-top:1px solid #4a5866}thead th{border:0;font:600 23px Grenze,serif}
+tbody th{font-weight:700;width:19%}
+@media(max-width:640px){table{font-size:15px}thead{display:none}tr{display:block;border-top:1px solid #4a5866;padding:12px 0}tbody th,td{display:block;border:0;padding:3px 0;width:auto}td::before{content:attr(data-l) ": ";font-weight:700}}
+.hp{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:28px}.hp div{padding:16px}
+@media(max-width:900px){.hp{grid-template-columns:minmax(0,1fr)}}.hp h3{color:inherit}h2+.lead{margin-bottom:0}
+.q li{margin-bottom:12px}.num{font:700 30px Grenze,serif}</style></head><body>
+<header><img src="img/g_armies.jpg" alt="The Alliance of Good faces the horde of Evil across a river valley"><div class="band"><div class="in top">
+<h1>Good against Evil, on ground you can shape</h1>
+<p class="lead">Humans, elves, dwarves and halflings hold the hills. By day you gather and build. At night the horde comes, and the land decides where it can go.</p>
+<nav><a href="#endgame" style="background:#8fb4f5">Endgame map</a><a href="#rounds" style="background:#f2c14e">Two rounds</a><a href="#terrain" style="background:#9cc46a">Terrain</a><a href="#commanders" style="background:#e9e6dc">Commanders</a><a href="#evil" style="background:#e58474">Evil</a><a href="#decide" style="background:#a9b8ea">To decide</a></nav></div></div></header>
+
+<section id="endgame" style="--g:#14204a;--i:#e9eefb"><img src="img/g_big_day.jpg" alt="The 24-segment map by day"><img src="img/g_big_night.jpg" alt="The same map in a night battle"><div class="band"><div class="in"><h2>The endgame: 24 segments, six fronts</h2>
+<p class="lead">Day above, night below. This is a real test map of 3,840 hexes. The computer found all six enemy roads, and every one ends at your city. In play you would zoom in close and pull back to see the whole war.</p>
+<h2 style="margin-top:56px">It starts as one valley</h2>
+<div class="cols"><figure><img src="img/g_gb_grow1.jpg" alt="One segment"><figcaption>1 segment. One road to learn on.</figcaption></figure><figure><img src="img/g_gb_grow8.jpg" alt="Eight segments"><figcaption>8 segments. Roads from several sides, and a river worth holding.</figcaption></figure><figure><img src="img/g_gb_grow24.jpg" alt="Twenty-four segments"><figcaption>24 segments. Too much to defend everywhere, so you choose where to fight.</figcaption></figure></div>
+</div></div></section>
+<section id="rounds" style="--g:#f1e7cb;--i:#25233a"><div class="band"><div class="in"><h2>One map, two rounds</h2>
+<p class="lead">Everything you build by day stands on the same ground the enemy crosses at night.</p>
+<figure class="wide"><img src="img/g_hud_build.jpg" alt="Build round screen"><figcaption>Build round, always by day. Every worker has a job, and the next wave is shown in advance.</figcaption></figure>
+<div class="cols"><div><h3>Gather</h3><p>Terrain decides what you can earn. Wheat grows on the plain, ore is in the rock, timber is on the hills, fish are in the shallows. Rare mana gathers in the lowest valleys.</p></div>
+<div><h3>Build</h3><p>You get one build round before each battle, and each worker does one job in it: gather, raise a tower, open a mine, build a bridge, or dig. Digging moves one hex up or down by one level.</p></div>
+<div><h3>Commit</h3><p>Sound the horn when you are ready, and night falls. Mines and farms outside your walls can be raided, so growing makes you harder to defend.</p></div></div>
+<figure class="wide"><img src="img/g_hud_defend.jpg" alt="Defend round screen"><figcaption>Defend round. The same castle, mine and docks after dark. You fire two commander abilities; the towers do the rest.</figcaption></figure>
+</div></div></section>
+
+<section id="terrain" style="--g:#1d3526;--i:#eef3e4"><div class="band"><div class="in"><h2>The land has eight levels</h2>
+<p class="lead">From two below the plain to five above it. One step up or down is a slope. Two or more is a cliff.</p>
+<figure class="wide"><img src="img/g_steps.jpg" alt="Eight terrain heights from river to summit"><figcaption>Left to right: levels -2, -1, 0, 1, 2, 3, 4 and 5.</figcaption></figure>
+<div class="sc"><table><thead><tr><th></th><th>Land</th><th>Enemies on foot</th><th>What you can build</th></tr></thead><tbody><tr><th class="num">-2</th><td data-l="Land">Deep river or ravine</td><td data-l="Enemies">Nobody on foot</td><td data-l="Build">Bridges only</td></tr><tr><th class="num">-1</th><td data-l="Land">Shallows</td><td data-l="Enemies">Slow to wade, and the only way over a river</td><td data-l="Build">Fishing docks</td></tr><tr><th class="num">0</th><td data-l="Land">Plain</td><td data-l="Enemies">Fast; the main road of any attack</td><td data-l="Build">Farms, large towers</td></tr><tr><th class="num">1</th><td data-l="Land">Low hill</td><td data-l="Enemies">A step up slows them</td><td data-l="Build">Halfling burrows, any tower</td></tr><tr><th class="num">2</th><td data-l="Land">High hill</td><td data-l="Enemies">Walkable if there is a slope</td><td data-l="Build">Lumber camps, archers</td></tr><tr><th class="num">3</th><td data-l="Land">Rock</td><td data-l="Enemies">Often a cliff, so they go around</td><td data-l="Build">Mines</td></tr><tr><th class="num">4</th><td data-l="Land">Crag</td><td data-l="Enemies">Climbers and fliers only, unless there is a slope</td><td data-l="Build">Small towers</td></tr><tr><th class="num">5</th><td data-l="Land">Summit</td><td data-l="Enemies">Climbers and fliers only, unless there is a slope</td><td data-l="Build">One small tower with a huge view</td></tr></tbody></table></div>
+<h2 style="margin-top:56px">It decides where they walk</h2><p class="lead">These two are test maps, not paintings. The computer found the route.</p>
+<div class="two"><figure><img src="img/g_gb_map.jpg" alt="Test map with the enemy route"><figcaption>The horde takes the quickest way it can walk: around the peak, over the ford, down the valley. 18 hexes.</figcaption></figure><figure><img src="img/g_gb_raised.jpg" alt="Test map with one hex raised"><figcaption>Raise one hex of the ford (red) by two levels and the march bends around it. 22 hexes, so your towers get longer to shoot.</figcaption></figure></div>
+<h2 style="margin-top:56px">It decides what a tower can reach</h2><p class="lead">The same tower in two places. It gains one hex of range for each level it stands above its target, and high ground blocks its shots.</p>
+<div class="two"><figure><img src="img/g_gb_range_high.jpg" alt="Range from the summit"><figcaption>On the summit it covers 69 hexes, but it cannot see the slopes right below it.</figcaption></figure><figure><img src="img/g_gb_range_low.jpg" alt="Range from the valley"><figcaption>In the valley below it covers 15.</figcaption></figure></div>
+</div></div></section>
+
+<section id="commanders" style="--g:#262238;--i:#eeeaf6"><div class="band"><div class="in"><h2>Choose a commander, get two colours</h2>
+<p class="lead">Each colour is a way of fighting with its own towers. A commander has two colours, plus abilities that only make sense with that pair.</p>
+<div class="hp"><div style="background:#f3efe2;color:#23233a"><h3>White</h3><p>Order. Walls, knights and healing. Strong when towers stand together.</p></div><div style="background:#3f7fd0;color:#fff"><h3>Blue</h3><p>Knowledge. Frost, lightning and tricks. Long range, slow and stop.</p></div><div style="background:#2b2333;color:#f0e6f5"><h3>Black</h3><p>Bargains. Pays with its own towers, land and the enemy dead.</p></div><div style="background:#c23b27;color:#fff"><h3>Red</h3><p>Fury. Fire and blasts. Huge damage now, nothing held back.</p></div><div style="background:#3e8a3f;color:#fff"><h3>Green</h3><p>Growth. Beasts and living towers that get bigger. Changes the land.</p></div></div>
+<figure class="wide"><img src="img/g_commanders.jpg" alt="Five commanders"><figcaption>Left to right: Red-Green dwarf beast-rider, Red-Black human warlock, White-Blue elven marshal, Green-White halfling mayor, Blue-Black elven exile.</figcaption></figure>
+<h2 style="margin-top:56px">Same map, same enemies, both red</h2>
+<div class="two"><figure><img src="img/g_cmd_rg.jpg" alt="The Red-Green board"><figcaption>Red-Green. A giant bear, a treant and a drake. Three towers do everything, and the hills are overgrown.</figcaption></figure><figure><img src="img/g_cmd_rb.jpg" alt="The Red-Black board"><figcaption>Red-Black. A dozen braziers, one of them exploding. Woods and fields burnt for fuel, lava in a dug-out pit.</figcaption></figure></div>
+<div class="sc"><table><thead><tr><th></th><th>Commander</th><th>How it plays</th></tr></thead><tbody><tr><th>Red-Green</th><td data-l="Commander">Dwarf beast-rider</td><td data-l="Plays">Few, enormous beasts. Raises hills so they can charge down them.</td></tr><tr><th>Red-Black</th><td data-l="Commander">Human warlock</td><td data-l="Plays">A crowd of cheap towers that blow themselves up. Digs pits, burns its own fields.</td></tr><tr><th>White-Blue</th><td data-l="Commander">Elven marshal</td><td data-l="Plays">Walls hold them in the open while spires on the peaks take aim.</td></tr><tr><th>Green-White</th><td data-l="Commander">Halfling mayor</td><td data-l="Plays">The best economy. Many small towers and a village militia.</td></tr><tr><th>Blue-Black</th><td data-l="Commander">Elven exile</td><td data-l="Plays">Turns enemies on each other and lets the dead fight for you.</td></tr></tbody></table></div>
+<p style="margin-top:20px">Five colours make ten pairs, so there is room for ten commanders. Colours are not peoples: there can be a red elf and a blue dwarf.</p>
+</div></div></section>
+
+<section id="evil" style="--g:#4a1a1c;--i:#f7e6de"><img src="img/g_evil.jpg" alt="Six kinds of enemy"><div class="band"><div class="in"><h2>Every enemy asks a question about the land</h2>
+<p class="lead">If they all walked the same road, one good valley would win every game.</p>
+<div class="cols"><div><h3>Goblin climber</h3><p>Goes straight over cliffs two levels high.</p></div><div><h3>Orc soldier</h3><p>Walks the road in numbers. The baseline.</p></div><div><h3>Orc sapper</h3><p>Lowers your raised ground and opens a shorter way in.</p></div><div><h3>Boulder troll</h3><p>Throws rock at towers on low hills, and fills a ravine if it dies in one.</p></div><div><h3>Necromancer</h3><p>Raises whatever died nearby, so a killing ground can turn against you.</p></div><div><h3>Lich</h3><p>Floats over water and freezes it, so the horde behind can cross.</p></div></div>
+</div></div></section>
+
+<section id="decide" style="--g:#171a2b;--i:#e9e6dc"><div class="band"><div class="in"><h2>To decide</h2>
+<p class="lead">You set the two armies, the commanders, the eight levels and the two rounds. The rest here is my proposal, so push back on any of it.</p>
+<div class="cols q"><div><h3>How much can you dig?</h3><p>I suggest little: one level per worker per day. Then the land you are dealt still matters, and moving it feels important.</p></div>
+<div><h3>Can you wall them out completely?</h3><p>I suggest no. If no road is left, the horde breaks through the weakest spot.</p></div>
+<div><h3>How do you win new land?</h3><p>I suggest that you pick one of two or three segments after a battle, seeing its terrain and the enemy road it brings.</p></div></div>
+<p style="margin-top:36px"><a href="index.html">Newest board: the ground up close</a>. Earlier boards: <a href="round2.html">round 2, three high fantasy looks</a> and <a href="round1.html">round 1</a>.</p></div></div></section></body></html>

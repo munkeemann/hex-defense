@@ -1,0 +1,357 @@
+class_name World
+extends RefCounted
+## The valley as rules only (no pictures): heights, what stands where, who can walk where, what a tower can reach.
+const WALLS := ["castle", "forest", "crystal", "rocks", "marshal", "ice", "tarn", "king", "oak", "pier", "ruin", "cutstone", "ore"]        ## nobody walks here
+var land: Land
+var h := {}                 ## cell -> level now, -2..20 (land.h is how it was made)
+var feat := {}              ## cell -> one of WALLS, "portal" or "bridge"
+var occ := {}               ## cell -> the first hexagon of the building that stands on it
+
+func _init(l: Land = null) -> void:
+	land = l if l else Land.from(Valley); _settle(land.h, land)
+	for v in [land.castle] + range(6).map(func(d): return Hex.next(land.castle, d)): feat[v] = "castle"
+	for v in land.spawn: feat[v] = "portal"
+	feat[land.marshal] = "marshal"; _index()
+## The land grows by a piece (see Land.extend). Gives back the new cells; Board.grow() shows them. Only what is new is worked out.
+func extend(piece: Land) -> Array[Vector2i]:
+	var fresh := land.extend(piece); var on := {}; for v in fresh: on[v] = true
+	_settle(on, piece); _index_more(fresh); return fresh
+func _settle(on: Dictionary, from: Land) -> void:
+	for v in on: h[v] = land.h[v]
+	for k in ["forest", "crystal", "rocks", "bridge", "ice", "tarn"]: for v in from.get(k): if on.has(v): feat[v] = k
+	for k: Array in from.kings: for v in [k[0]] + range(6).map(func(d): return Hex.next(k[0], d)): feat[v] = "king"
+	for v in from.spawn: if on.has(v): feat[v] = "portal"
+	for v in from.moor: moor[v] = true
+	for v in from.lawn: lawn[v] = true
+var moor := {}              ## land.moor and land.lawn as sets
+var lawn := {}
+# What only a run knows (run.gd fills it after every change of the land). In the first valley all of it stays empty.
+var kept := {}              ## cell -> why nobody builds or digs there: before their gates, and on the milestones their roads run through
+var loose := false          ## loose rock and old stones feed a mine beside them
+
+# ------------------------------------------------------------------ changing it: only through these, so the ways below stay true
+func set_level(v: Vector2i, l: int) -> void: _dig(v, l); _stale()
+func _dig(v: Vector2i, l: int) -> void:
+	h[v] = l; var i: int = _id[v]; _lv[i] = l; _join(i)
+	for k: int in _steps:
+		_price(k, i)
+		for d in 6: var u := Hex.next(v, d); if _id.has(u): _price(k, _id[u]); if _low.has(u): _price(k, _low[u])
+## A building stands on these hexagons; every one of them remembers the first.
+func build(cells: Array[Vector2i]) -> void:
+	for v in cells: occ[v] = cells[0]; _shut[_id[v]] = -1
+	_stale()
+func clear(cells: Array[Vector2i]) -> void:
+	for v in cells: occ.erase(v); _shut[_id[v]] = -1 if blocked(v) else FAR
+	_stale()
+## Does a big building stand here? Its paving lies on this hexagon.
+func paved(v: Vector2i) -> bool: return occ.has(v) and (occ[v] != v or range(6).any(func(d): return occ.get(Hex.next(v, d)) == v))
+func _stale() -> void: _ways = {}; _guesses = {}; _roads = {}
+## A day starts again: heights as they were, nothing built. Land that came later stays.
+func put_back(heights: Dictionary) -> void: h.merge(heights, true); occ.clear(); _index()
+## Asks something as if these cells were built on, or (dig) as if the first one lay that much higher.
+func what_if(cells: Array[Vector2i], dig: int, ask: Callable) -> Variant:
+	var was: int = h[cells[0]]; var free := cells.map(func(v): return _shut[_id[v]])
+	if dig: _dig(cells[0], was + dig)
+	else: for v in cells: _shut[_id[v]] = -1
+	var out: Variant = ask.call()
+	if dig: _dig(cells[0], was)
+	else: for i in cells.size(): _shut[_id[cells[i]]] = free[i]
+	return out
+## Until suppose() is called again, path() answers as if these cells were built on or dug. What it works out is kept until the land or a building changes.
+func suppose(cells: Array[Vector2i] = [], dig := 0) -> void:
+	_if = cells; _if_dig = dig
+	if cells.is_empty(): return
+	var k := cells.duplicate(); k.sort(); if _guesses.size() > 500: _guesses = {}
+	_if_ways = _guesses.get_or_add([k, dig], {})
+## Would every enemy gate still have a road if these cells were built on or dug? Only ground on the road can close it, and then a look round that ground is enough: no new road is worked out.
+func open_if(cells: Array[Vector2i], dig := 0) -> bool:
+	for s in land.spawn:
+		var road := path(s, land.gate)
+		if road.any(func(v): return v in cells) and not what_if(cells, dig, _gets_past.bind(road, cells)): shut_gate = land.spawn.find(s); return false
+	return true
+var shut_gate := 0                         ## whose road the last "no" of open_if was about
+## From the last step before that ground to any step behind it.
+func _gets_past(road: Array[Vector2i], cells: Array[Vector2i]) -> bool:
+	var a := 0; var b := road.size() - 1
+	while not road[a] in cells: a += 1
+	while not road[b] in cells: b -= 1
+	if a == 0 or b == road.size() - 1: return false
+	var goal := {}; var seen := {}; var open: Array[int] = [_node(road, a - 1)]; seen[open[0]] = true; var steps: PackedInt64Array = _steps[2]
+	for i in range(b + 1, road.size()): goal[_node(road, i)] = true
+	for u in open:          # it grows while it is read
+		for e in range(u * 6, u * 6 + 6):
+			var v := _nb[e]
+			if steps[e] >= FAR or seen.has(v): continue
+			if goal.has(v): return true
+			if _shut[v] > 0: seen[v] = true; open.append(v)
+	return false
+func _node(p: Array[Vector2i], i: int) -> int: return _low[p[i]] if land.under.has(p[i]) and level_on(p, i) == land.under[p[i]] else _id[p[i]]
+
+## What a level looks like: 0 light turf, 1 deep green, 2 golden grass, 3 brown rock, 4 grey crag, 5 snow. High land takes several levels for each.
+static func look(l: int) -> int: return l if l < 0 else Valley.LOOKS[mini(l, Valley.LOOKS.size() - 1)]
+## The same for a cell, and what only some cells are: 6 table top (moor), 7 glacier.
+func skin(v: Vector2i) -> int: return 6 if moor.has(v) else 0 if lawn.has(v) else 7 if feat.get(v, "") == "ice" else look(h[v])
+## Called by its height, not by its colours: the words then agree with what may be built there.
+func name_of(v: Vector2i, dig := 0) -> String:
+	var f: String = feat.get(v, "")
+	return Data.PLACES[f] if f in ["bridge", "tarn", "ice"] else "Table top" if moor.has(v) else "High meadow" if lawn.has(v) and h[v] > 3 else Data.land_name(h[v] + dig)
+## Steep ground carries light towers only; table tops are flat however high they lie.
+func steep(v: Vector2i) -> bool: return skin(v) in [4, 5]
+func footing(v: Vector2i) -> bool: return skin(v) in [3, 4, 5]
+## Rock a mine on v can be driven into: bare rock, or the wall of a table mountain that rises beside it.
+func is_face(u: Vector2i, v: Vector2i) -> bool: return h.has(u) and (footing(u) or moor.has(u) and h[u] > h[v] or loose and feat.get(u, "") in ["rocks", "pier", "ruin", "cutstone", "ore"])
+func faces(v: Vector2i) -> int: return near(v, is_face.bind(v))
+func blocked(v: Vector2i) -> bool: return occ.has(v) or feat.get(v, "") in WALLS
+
+## Height feet stand at on a level. In water people use the stepping stones; floaters glide over it.
+static func foot(l: int) -> float: return l * Hex.LEVEL if l >= 0 else Hex.WATER + 0.05
+func ground(v: Vector2i) -> float: return foot(h[v])
+func pos(v: Vector2i) -> Vector3:
+	var c := Hex.centre(v)
+	return Vector3(c.x, ground(v), c.y)
+
+# ------------------------------------------------------------------ the way on foot
+## Every cell has a number, and so has the ground below each bridge cell: one may walk over the bridge and under it. One search on 1,200 cells takes about a millisecond, and answers are kept until something changes.
+const FAR := 1 << 40
+var _id := {}                              ## cell -> number
+var _low := {}                             ## bridge cell -> number of the ground below it
+var _at: Array[Vector2i] = []
+var _lv := PackedInt32Array()              ## level at each number
+var _nb := PackedInt32Array()              ## 6 per number: the neighbours, -1 where the land ends
+var _shut := PackedInt64Array()            ## FAR where one may walk, -1 where something stands
+var _steps := {}                           ## climb * 2 + floats -> the price of each step, a thousand for a plain one
+var _ways := {}                            ## answers, kept until something changes
+var _if: Array[Vector2i] = []
+var _if_dig := 0
+var _if_ways := {}
+var _guesses := {}                         ## [cells, dig] -> their roads
+func _index() -> void:
+	_id = {}; _low = {}; _at = []; _steps = {}; _stale(); suppose()
+	for v: Vector2i in h: _id[v] = _at.size(); _at.append(v)
+	for v: Vector2i in land.under: _low[v] = _at.size(); _at.append(v)
+	var n := _at.size(); _lv.resize(n); _nb.resize(n * 6); _shut.resize(n)
+	for i in n: var v := _at[i]; _lv[i] = h[v] if i < h.size() else land.under[v]; _shut[i] = -1 if blocked(v) else FAR
+	for i in n: _join(i)
+## The land has grown: the new hexagons get the next numbers, and only their neighbours are joined anew. If anything else has changed unseen, everything is numbered again.
+func _index_more(fresh: Array[Vector2i]) -> void:
+	var n0 := _at.size(); var same := land.under.is_empty() and n0 + fresh.size() == h.size()
+	if same: for i in n0: if _lv[i] != h[_at[i]] or (_shut[i] < 0) != blocked(_at[i]): same = false; break
+	if not same: _index(); return
+	_stale(); suppose(); for v in fresh: _id[v] = _at.size(); _at.append(v)
+	var n := _at.size(); _lv.resize(n); _nb.resize(n * 6); _shut.resize(n); var edge := {}
+	for i in range(n0, n): var v := _at[i]; _lv[i] = h[v]; _shut[i] = -1 if blocked(v) else FAR
+	for i in range(n0, n):
+		_join(i)
+		for d in 6: var j := _nb[i * 6 + d]; if j >= 0 and j < n0: edge[j] = true
+	for j: int in edge: _join(j)
+	for k: int in _steps:
+		var s: PackedInt64Array = _steps[k]; s.resize(n * 6); _steps[k] = s
+		for i in range(n0, n): _price(k, i)
+		for j: int in edge: _price(k, j)
+## Next to a bridge one comes to whichever of its two floors is nearer in height.
+func _join(i: int) -> void:
+	for d in 6:
+		var u := Hex.next(_at[i], d); var j: int = _id.get(u, -1)
+		if _low.has(u) and absi(_lv[_low[u]] - _lv[i]) < absi(_lv[j] - _lv[i]): j = _low[u]
+		_nb[i * 6 + d] = j
+func _price(kind: int, i: int) -> void:
+	var s: PackedInt64Array = _steps[kind]; var climb := kind >> 1; var floats := kind & 1 == 1; var a := maxi(_lv[i], -1)
+	for d in 6:
+		var j := _nb[i * 6 + d]; var b := _lv[j] if j >= 0 else -9; var up := maxi(b, -1) - a
+		s[i * 6 + d] = FAR if j < 0 or (b <= -2 and not floats) or absi(up) > climb else 1000 + 1200 * maxi(up, 0) + (0 if floats or b >= 0 else 1000) + d + (0 if _at[j] in land.high_road else 8)      # d and the liked cells: equal roads are not a matter of luck
+
+## The quickest way. climb: the tallest step it can take (1 = slopes only). float: crosses deep water. The answer is shared: do not change it.
+func path(from: Vector2i, to: Vector2i, climb := 1, floats := false, ignore_blocks := false) -> Array[Vector2i]:
+	var key := [from, to, climb, floats, ignore_blocks]
+	if not _ways.has(key): _ways[key] = _search(from, to, climb * 2 + int(floats), ignore_blocks)
+	if _if.is_empty(): return _ways[key]
+	if not _if_ways.has(key):          # a building that does not stand on the road cannot change it
+		_if_ways[key] = _ways[key] if _if_dig == 0 and not _if.any(func(v): return v in _ways[key]) else what_if(_if, _if_dig, _search.bind(from, to, climb * 2 + int(floats), ignore_blocks))
+	return _if_ways[key]
+func _search(from: Vector2i, to: Vector2i, kind: int, ignore_blocks: bool) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []; var n := _at.size()
+	if not _id.has(from) or not _id.has(to): return out
+	if not _steps.has(kind):
+		var s := PackedInt64Array(); s.resize(n * 6); _steps[kind] = s
+		for i in n: _price(kind, i)
+	var start: int = _id[from]; var goal: int = _id[to]; var nb := _nb; var steps: PackedInt64Array = _steps[kind]; var cost := _shut.duplicate(); var came := PackedInt32Array(); came.resize(n)
+	if ignore_blocks: cost.fill(FAR)
+	cost[goal] = FAR; cost[start] = 0
+	var trays := []; for i in 32: trays.append(PackedInt32Array())          # by whole price: no step costs less than 1, so a tray is final once it is reached, nor more than 31, so they can go round
+	trays[0].append(start); var left := 1; var b := 0
+	while left > 0 and cost[goal] >= b * 1000:
+		var tray: PackedInt32Array = trays[b & 31]; trays[b & 31] = PackedInt32Array(); left -= tray.size()
+		for u in tray:
+			var c := cost[u]; var e := u * 6
+			if c / 1000 != b: continue                 # found a cheaper way meanwhile
+			for i in range(e, e + 6):
+				var p := c + steps[i]
+				if p >= FAR: continue
+				var v := nb[i]
+				if p < cost[v]: cost[v] = p; came[v] = u; trays[(p / 1000) & 31].append(v); left += 1
+		b += 1
+	if cost[goal] >= FAR: return out
+	var w := goal
+	while w != start: out.append(_at[w]); w = came[w]
+	out.append(from); out.reverse(); return out
+## The level a walker has at step i of a path: on a bridge or below it, whichever is nearer to where it came from.
+func level_on(p: Array, i: int) -> int:
+	var v: Vector2i = p[i]
+	if not land.under.has(v) or i == 0: return h[v]
+	var from := level_on(p, i - 1); return land.under[v] if absi(land.under[v] - from) < absi(h[v] - from) else h[v]
+
+# ------------------------------------------------------------------ what a tower can hit
+## Cells a tower can hit from the hexagons it shoots from (guns), and for each how many hexagons further that is than its own reach: 0 = in reach anyway, more = only thanks to its height. +1 cell of range per level it stands above the target, 3 at most; higher ground blocks a straight shot, a bridge only where its stone is.
+## front, arc: it sees only so many degrees round that direction (360 = all round, 0 = one straight row of hexagons). too_near: closer than that to any of its guns it cannot shoot. only: nobody asks about any other hexagon (the bots look at the roads alone).
+func reach(on: Array[Vector2i], base: int, lob := false, guns: Array[Vector2i] = [], front := Vector2.ZERO, arc := 360, too_near := 0, only := {}) -> Dictionary:
+	var out := {}; var from := guns if guns else on; var o := on[0]; var top := -2; for t in from: top = maxi(top, h[t])
+	for c: Array in _fan(on, from, base + clampi(top + 1, 0, 3), front, arc, too_near):
+		var v: Vector2i = o + c[0]; var l: int = h.get(v, -99); if l == -99 or only and not only.has(v): continue
+		l = maxi(l, -1); var low := l
+		if land.under.has(v): low = maxi(land.under[v], -1); var both := low; low = mini(l, low); l = maxi(l, both)          # the ground below a bridge
+		for g: Array in c[1]:          # its guns, the nearest first
+			var t: Vector2i = o + g[0]; var ht: int = h[t]; var d: int = g[1][0]
+			if d > base + clampi(ht - low, 0, 3): continue
+			if lob or d == 1 or d <= base + clampi(ht - l, 0, 3) and _sees(t, v, g[2], g[1], l, on) or low < l and _sees(t, v, g[2], g[1], low, on): out[v] = maxi(d - base, 0); break
+	return out
+## What lies in the fan of a tower before the land has its say: [[step from its first hexagon, [[gun, as a step too, entry of Hex.near, odd column], ... the nearest first]], ...]. Worked out once for each shape, turn and distance.
+static var _fans := {}
+static func _fan(on: Array[Vector2i], from: Array[Vector2i], far: int, front: Vector2, arc: int, too_near: int) -> Array:
+	var o := on[0]; var key := [o.x & 1, far, arc, too_near, roundi(front.x * 99.0), roundi(front.y * 99.0), from.size()]; for t in from: key.append(t - o)
+	for t in on: key.append(t - o)
+	if _fans.has(key): return _fans[key]
+	var eye := Hex.middle(from); var half := deg_to_rad(arc * 0.5) + 0.012; var ahead := 0; var cells := {}
+	for d in 6: if Hex.DIRS[d].dot(front) > Hex.DIRS[ahead].dot(front): ahead = d
+	for t in (from if arc else from.slice(0, 1)):
+		var row := {}; var u := t; if arc == 0: for i in far: u = Hex.next(u, ahead); row[u] = true
+		for q: Array in Hex.near(t.x & 1, far):
+			var v: Vector2i = t + q[1]
+			if q[0] == 0 or v in on or (not row.has(v) if arc == 0 else arc < 360 and absf(front.angle_to(Hex.centre(v) - eye)) > half) or too_near > 1 and from.any(func(g): return Hex.dist(g, v) < too_near): continue
+			if not cells.has(v): cells[v] = []
+			cells[v].append([t - o, q, t.x & 1])
+	var out := []; for v: Vector2i in cells: cells[v].sort_custom(func(a, b): return a[1][0] < b[1][0]); out.append([v - o, cells[v]])
+	var more := _fans.duplicate(); more[key] = out; _fans = more; return out          # threads read this too: the old one is never changed under their eyes
+## Nothing between stands higher than the line from the tower's head to the enemy's chest. The tower's own ground (on) never hides anything from it, however high it stands.
+func _sees(t: Vector2i, v: Vector2i, odd: int, q: Array, level: int, on: Array[Vector2i]) -> bool:
+	if q.size() < 3: q.append(_line(odd, q[1], q[0]))
+	var y0: float = h[t] + 1.35; var dy: float = maxi(level, -1) + 0.75 - y0; var low := 2 if dy < 0.0 else 1; var n: int = q[0] * 4          # (0.05 of it is patience)
+	for m: Array in q[2][0]:
+		var u: Vector2i = t + m[0]
+		if h.get(u, -99) <= y0 + dy * m[low] + HAIR or u in on: continue          # where the line is lowest over this hexagon
+		if not land.under.has(u): return false
+		for i in range(roundi(m[1] * n), roundi(m[2] * n) + 1): if _in_stone(u, y0 + dy * i / n): return false
+	for f: float in q[2][1]:
+		var p := Hex.centre(t).lerp(Hex.centre(v), f); var u := Hex.at(p.x, p.y)
+		if u != t and u != v and h.has(u) and _in_stone(u, y0 + dy * f) and not u in on: return false
+	return true
+## Is a shot at this height in the ground of u? A bridge is open below.
+const HAIR := 1e-6          ## a line that just touches the ground is free: without this the last digit of the computer would decide
+func _in_stone(u: Vector2i, y: float) -> bool: return h[u] > y + HAIR and (not land.under.has(u) or land.under[u] > y or y > h[u] - 0.9)
+## What a straight line passes over, worked out once for each step: [[step to the cell, where the line enters, where it leaves], ...] and the points that lie just between two cells.
+static func _line(odd: int, step: Vector2i, d: int) -> Array:
+	var t := Vector2i(odd, 0); var a := Hex.centre(t); var b := Hex.centre(t + step); var over := {}; var edge := []; var n := d * 4
+	for i in range(1, n):
+		var f := float(i) / n; var p := a.lerp(b, f); var u := Hex.at(p.x, p.y); var r := p.distance_to(Hex.centre(u)); var close := false
+		for k in 6: if p.distance_to(Hex.centre(Hex.next(u, k))) - r < 0.001: close = true
+		if close: edge.append(f)
+		elif u != t and u != t + step:
+			if over.has(u): over[u][2] = f
+			else: over[u] = [u - t, f, f]
+	return [over.values(), edge]
+## A melee tower strikes what stands within so many steps of its ground, one level up or down at most (a giant that reaches further: one more).
+func beside(on: Array[Vector2i], far := 1, front := Vector2.ZERO, arc := 360) -> Dictionary:
+	var out := {}; var eye := Hex.middle(on); var half := deg_to_rad(arc * 0.5) + 0.012
+	for t in on:
+		for q: Array in Hex.near(t.x & 1, far):
+			var v: Vector2i = t + q[1]
+			if q[0] == 0 or not h.has(v) or v in on or out.has(v) or arc < 360 and absf(front.angle_to(Hex.centre(v) - eye)) > half: continue
+			if absi(maxi(h[v], -1) - h[t]) <= far or absi(maxi(land.under.get(v, 99), -1) - h[t]) <= far: out[v] = 0
+	return out
+
+# ------------------------------------------------------------------ room for buildings
+const HOW_MANY := {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven"}
+const WET := "Not in water"
+const STEEP := "Too steep: archers only"
+## What stands or lies here and never makes way, in plain words; "" on free ground.
+func taken(v: Vector2i) -> String:
+	if not h.has(v): return "Out in the mist"
+	if v == land.gate: return "Castle gate: keep clear"
+	if kept.has(v): return kept[v]
+	return {"castle": "Your castle", "portal": "Enemy gate", "marshal": Commanders.ALL[Commanders.now].short + "'s place", "bridge": "Bridge: fixed", "ice": "Not on ice", "tarn": "Mountain lake", "king": "Stone king"}.get(feat.get(v, ""), Wonders.WHY.get(feat.get(v, ""), ""))
+## Why a building may not stand on one hexagon, "" when it may.
+func why_here(id: String, v: Vector2i) -> String:
+	var s := taken(v); var f: String = feat.get(v, "")
+	if s != "": return s
+	if occ.has(v): return "Already built on"
+	if id == "mana_well":
+		if f != "crystal": return Data.WORKS.mana_well.need
+	elif f != "": return {"forest": "Forest: lumber camp beside it", "rocks": "Boulders in the way", "crystal": "Crystal spring: mana well only"}.get(f, "Taken")
+	if h[v] < 0: return WET
+	if id == "farm" and h[v] != 0: return Data.WORKS.farm.need
+	if id == "lumber_camp" and near(v, func(u): return feat.get(u, "") == "forest") == 0: return Data.WORKS.lumber_camp.need
+	if id == "mine" and faces(v) == 0: return Data.WORKS.mine.need
+	if steep(v) and not Data.TOWERS.get(id, {}).get("steep", false): return STEEP
+	return ""
+## The hexagons that keep it from standing on this ground, each with its reason; "why" is the one to tell the player. Empty = it fits.
+func misfits(id: String, on: Array[Vector2i]) -> Dictionary:
+	var bad := {}; var first := ""
+	for v in on:
+		var s := why_here(id, v)
+		if s == "": continue
+		bad[v] = s
+		if first in ["", WET, STEEP]: first = s
+	if on.size() > 1:
+		# all on one level: the one that asks for the least digging
+		var sound := on.filter(func(v): return not bad.has(v)); var dry := on.filter(func(v): return not bad.has(v) or bad[v] in [WET, STEEP]); var want := -9; var least := 99
+		for s: Vector2i in sound:
+			var n := 0
+			for v in dry: n += absi(h[v] - h[s]) * 4 + int(h[v] != h[s])
+			if n < least: least = n; want = h[s]
+		var off := dry.filter(func(v): return h[v] != want) if sound else []
+		for v in off: if not bad.has(v): bad[v] = "level"
+		if off and first in ["", WET, STEEP]:
+			var gap: int = h[off[0]] - want
+			if not off.any(func(v): return h[v] < 0): first = "Needs %s level hexagons" % HOW_MANY.get(on.size(), str(on.size()))
+			if off.size() == 1: first += ". Raise the red one" if gap == -1 else ". Lower the red one" if gap == 1 else ". Red one: %d too %s" % [absi(gap), "high" if gap > 0 else "low"]
+	if bad: bad["why"] = first
+	return bad
+
+func near(v: Vector2i, what: Callable) -> int:
+	var n := 0
+	for d in 6:
+		var u := Hex.next(v, d)
+		if h.has(u) and what.call(u): n += 1
+	return n
+
+## Where someone is while crossing cell i of a path, s = 0..1 from edge to edge. Returns [position, direction (x, z)].
+## All of a road that along() works out for one place, laid ready for a whole crowd: they ask in every frame, and neither land nor roads change by night.
+class Road:
+	var mid := PackedVector2Array()          ## the middle of each hexagon
+	var come := PackedVector2Array()         ## where one steps into it
+	var go := PackedVector2Array()           ## and out of it
+	var y := PackedFloat64Array()            ## how high one walks there
+	var back := PackedFloat64Array()         ## how much higher the one before lies
+	var ahead := PackedFloat64Array()        ## and the next one
+var _roads := {}
+func road_of(p: Array[Vector2i]) -> Road:
+	if _roads.has(p): return _roads[p]
+	var r := Road.new(); var n := p.size(); for i in n: r.mid.append(Hex.centre(p[i])); r.y.append(foot(level_on(p, i)))
+	for i in n:
+		var c := r.mid[i]; r.come.append((r.mid[i - 1] + c) * 0.5 if i > 0 else c); r.go.append((r.mid[i + 1] + c) * 0.5 if i < n - 1 else c)
+		r.back.append(r.y[i - 1] - r.y[i] if i > 0 else 0.0); r.ahead.append(r.y[i + 1] - r.y[i] if i < n - 1 else 0.0)
+	_roads[p] = r; return r
+func along(p: Array[Vector2i], i: int, s: float) -> Array:
+	var v := p[i]
+	var c := Hex.centre(v)
+	var a := (Hex.centre(p[i - 1]) + c) * 0.5 if i > 0 else c
+	var b := (Hex.centre(p[i + 1]) + c) * 0.5 if i < p.size() - 1 else c
+	var q := a.lerp(c, s).lerp(c.lerp(b, s), s)
+	var d := (c - a).lerp(b - c, s)
+	var y := foot(level_on(p, i))
+	var j := i - 1 if s < 0.5 else i + 1
+	if j >= 0 and j < p.size():
+		var up := foot(level_on(p, j)) - y
+		if up > 0.01:
+			var z0 := 0.23 if up < 0.75 else 0.66
+			y += up * clampf((absf(0.5 - s) * 2.0 - z0) / (0.97 - z0), 0, 1)
+	return [Vector3(q.x, y, q.y), d.normalized() if d.length() > 0.01 else Vector2(0, 1)]
