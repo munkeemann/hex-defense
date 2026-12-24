@@ -60,6 +60,7 @@ def knock(p):
 def gold(p): p.dot(0, 0, 0.92); p.dot(0, 0, 0.70, 0); p.dot(0, 0, 0.58); p.line([(0, -0.30), (0, 0.30)], 0.15, 0)
 def mend(p): p.fill(curve([(0, -0.52), (0.42, -0.86), (0.90, -0.52), (0.78, 0.08), (0.0, 0.92), (-0.78, 0.08), (-0.90, -0.52), (-0.42, -0.86)]))
 def twin(p): arrow(p, -0.42, 0.88, -0.62, 0.17, 0.40); arrow(p, 0.42, 0.62, -0.92, 0.17, 0.40)
+def through(p): p.line([(-0.62, -0.12), (0.62, -0.12)], 0.20); p.line([(-0.62, 0.40), (0.62, 0.40)], 0.20); p.line([(0, 0.98), (0, -0.4)], 0.36, 0); arrow(p, 0, 0.95, -1.0, 0.17, 0.44)          # a spear through two ranks
 def finish(p):
     p.line([(-0.42, 0.95), (0.30, -0.90)], 0.17); p.fill(curve([(0.16, -0.72), (0.62, -0.92), (0.96, -0.42), (0.90, 0.22), (0.42, 0.10), (-0.02, -0.18)]))
 def bless(p):
@@ -81,7 +82,7 @@ def paint(m, top, low, rim, edge=16):                      # the shape, lighter 
     out = Image.new("RGBA", (N, N), rim + (0,)); out.putalpha(grow(m, edge)); col = col.convert("RGBA"); col.putalpha(m); return Image.alpha_composite(out, col)
 def rgb(h): return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 def save(i, n, px): i.resize((px, px), Image.LANCZOS).save(os.path.join(OUT, n + ".png"))
-SIGNS = {"dmg": dmg, "wait": wait, "range": rng, "splash": splash, "many": many, "chain": chain, "hotter": hotter, "stagger": stagger, "arc": arcs, "near": near, "sweep": sweep, "slow": slow, "burn": burn, "blaze": blaze, "armor": armor, "mark": mark, "knock": knock, "gold": gold, "mend": mend, "twin": twin, "finish": finish, "bless": bless, "first": first, "freeze": freeze, "air": air, "sight": sight, "big": big}
+SIGNS = {"dmg": dmg, "wait": wait, "range": rng, "splash": splash, "many": many, "chain": chain, "hotter": hotter, "stagger": stagger, "arc": arcs, "near": near, "sweep": sweep, "slow": slow, "burn": burn, "blaze": blaze, "armor": armor, "mark": mark, "knock": knock, "gold": gold, "mend": mend, "twin": twin, "through": through, "finish": finish, "bless": bless, "first": first, "freeze": freeze, "air": air, "sight": sight, "big": big}
 if __name__ == "__main__":
     for n, f in SIGNS.items(): p = Pen(); f(p); save(paint(p.m, rgb("fff6dc"), rgb("f0cf86"), (18, 14, 34)), "sign_" + n, 80)
     for n, f, a, b in (("air", air, "f0d4ff", "c98cf2"), ("armor", armor, "f2f5fa", "aeb9cb"), ("sight", sight, "e2e8ff", "9fb0e6")): p = Pen(); f(p); save(paint(p.m, rgb(a), rgb(b), (12, 14, 34), 20), "mini_" + n, 88)

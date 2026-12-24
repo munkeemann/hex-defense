@@ -1,4 +1,4 @@
-"""The White-Blue elven marshal's towers, castle, barrier and shots.  python art/build.py towers.py --only=archer,castle
+"""The White-Blue elven marshal's towers, castle, barrier and shots.  python art/build.py towers.py --only=knight,castle          (the Archer Tower: art/archer.py)
 Every tower: Base (static), Head (the game turns it; never animated itself), Muzzle under Head, Lv2 (hidden at level 1)."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from craft import *          # kit.py plus the crafted detail; the helpers below belong to the towers not rebuilt with it yet
@@ -93,7 +93,7 @@ def merlon_lo(w, d, h):
         for i in range(4): j = (i+1) % 4; mb.face((a[i], a[j], b[j], b[i]), c, (a[i]+a[j])*V((1,1,0)).x if 0 else V(((a[i]+a[j]).x*(1/w), (a[i]+a[j]).y*(1/d), .1)))
     mb.face(L[3], mix("marble", "snow", .9), (0,0,1)); return mb.obj()
 def slab(sides, prof, color="marble", bevel=.018, **k): return lathe(prof, color=color, sides=sides, bevel=bevel, **k)
-# ================================================================ ARCHER
+# ================================================================ THE ARROW
 def arrow_parts(l=.9, k=1.0):
     """An elven arrow along +Y from y=0: pale shaft, wound nock, steel leaf head with bright edges, three cut feathers. k thickens it."""
     P = [tube([(0, 0, 0), (0, l-.12, 0)], [.017*k, .017*k], "wood_light", 6), tube([(0, l-.2, 0), (0, l-.1, 0)], [.026*k, .022*k], "gold", 6, "metal"), tube([(0, .19*k**.5, 0), (0, .21*k**.5, 0)], [.024*k, .024*k], "gold", 6, "metal")]; mb = MB(); b, t = V((0, l-.14, 0)), V((0, l+.12, 0))
@@ -104,91 +104,6 @@ def arrow_parts(l=.9, k=1.0):
         a = math.radians(90+120*i); n = V((math.cos(a), 0, math.sin(a))); t = n.cross(V((0, 1, 0))); c = "royal" if i else "sky"; q = [n*.012*k+V((0, .2, 0)), n*.07*k+V((0, .15, 0)), n*.082*k+V((0, .09, 0)), n*.055*k+V((0, .075, 0)), n*.075*k+V((0, .055, 0)), n*.078*k+V((0, -.01, 0)), n*.012*k+V((0, .02, 0))]
         for s in (1, -1): f.face([p+t*s*.003 for p in q], [mul(c, .8), c, mul(c, 1.2), mul(c, .6), mul(c, 1.2), mul(c, 1.1), mul(c, .7)], t*s)
     return P+[spare(f.obj())]
-def elf(at=(0, -.25, 1.16), s=1.4):
-    """The archer at the great bow: ivory cloak with real folds, deep green hood and sleeves, long fair hair, pointed ears, quiver."""
-    e = []; mb = MB(); N = 14; CL, GR = "efe5cb", "2f7a3e"; H = [(.0, .128, 1), (.07, .112, .9), (.17, .083, .55), (.25, .072, .2), (.295, .05, 0), (.315, .02, 0)]; F = lambda i, k: 1+.16*k*(1 if i % 2 else -1)
-    G = [[V((math.cos(2*math.pi*i/N)*r*F(i, k), math.sin(2*math.pi*i/N)*r*.86*F(i, k), z)) for i in range(N)] for z, r, k in H]
-    for j in range(len(G)-1):
-        for i in range(N): i2 = (i+1) % N; q = lambda a, b: mul(CL, (1.12 if a % 2 else .74)*(.85+.06*b)); mb.face((G[j][i], G[j][i2], G[j+1][i2], G[j+1][i]), [q(i, j), q(i2, j), q(i2, j+1), q(i, j+1)])
-    for i in range(N):                                  # the mantle over the shoulders, cut in points
-        a0, a1 = 2*math.pi*i/N, 2*math.pi*(i+1)/N; am = (a0+a1)/2; q = lambda a, r, z: V((math.cos(a)*r, math.sin(a)*r*.88, z)); cc = mul(GR, 1.15 if i % 2 else .85)
-        mb.face((q(a0, .112, .2), q(am, .12, .165), q(a1, .112, .2), q(a1, .075, .275), q(a0, .075, .275)), [cc, mul(cc, 1.4), cc, mul(cc, .9), mul(cc, .9)], q(am, 1, 1)); mb.face((q(a0, .075, .275), q(a1, .075, .275), q(a1, .045, .315), q(a0, .045, .315)), mul(cc, 1.1), q(am, 1, 1))
-    e += [spare(mb.obj()), lathe([(.13, .0), (.14, .008), (.13, .024)], color=GR, sides=N, bevel=0)]
-    e += [ball(.062, (0, .012, .368), "skin", (.95, .95, 1.08)), ball(.07, (0, -.008, .388), lambda p, n: mul("wheat", 1.2 if n.z > .3 else .95), (1, 1, .92)), tube([(0, -.03, .41), (0, -.066, .34), (0, -.082, .25), (0, -.084, .17)], [.052, .05, .034, 0], lambda p, n: mul("wheat", 1.15 if n.z > 0 else .88), 7), torus(.069, .007, (0, -.002, .402), rot=(10,0,0), seg=12, sides=4)]
-    e += [aim(lathe([(.026, 0), (.03, .02), (.03, .15), (.034, .16), (.026, .165)], color="leather", sides=7, bevel=0), (.05, -.1, .14), (.35, -.12, 1))]+[tube([(.105+.012*k, -.125, .3), (.125+.016*k, -.13, .37)], [.006, .012], "snow" if k != 1 else "sky", 4) for k in (-1, 0, 1)]
-    f = MB()
-    for t in (-1, 1): f.face([V((t*.024+x*.009, .069, .372+z*.012)) for x, z in ((-1, 0), (0, -1), (1, 0), (0, 1))], "2b4a6b", (0, 1, 0)); f.face([V((t*.024+x*.013, .070, .39+z*.004+x*t*.002)) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))], "wheat_dark", (0, 1, 0)); f.face((V((t*.010, .068, .350)), V((0, .066, .372)), V((0, .083, .354))), mul("skin", 1.05), (t, .5, .2))
-    e.append(spare(f.obj()))
-    for t in (-1, 1): e += [tube([(t*.045, .008, .375), (t*.09, -.012, .405), (t*.118, -.03, .432)], [.02, .014, 0], "skin", 5), tube([(t*.07, 0, .275), (t*.118, .08, .225), (t*.075, .15, .235)], [.036, .034, .026], GR, 7), tube([(t*.105, .1, .228), (t*.06, .175, .24)], [.03, .024], "leather", 7), ball(.024, (t*.045, .195, .243), "skin", detail=1)]
-    for o in e: place(o, at, scale=s)
-    return e
-def archer():
-    R = random.Random(11); hx = lambda r, a, z=0: V((r*math.cos(math.radians(a)), r*math.sin(math.radians(a)), z)); q6 = math.cos(math.pi/6); M = dict(c="f7f2e8", low="marble_shade"); WD = "84572f"
-    # Layout of both levels: door 270, windows 210 330 (90), buttresses on the corners, ivy round the right window, lantern on the deck edge between door and window
-    # ---- the round marble shaft on its wide pale plinth
-    shaft = round_wall(.49, .415, .17, .96, 5, 9, 5, .025, holes=[(253, 287, .60)], **M); foot = plinth(seed=4, moss=(222, 318)); b = [shaft, foot]; sk = Skin(b)
-    b += [at_ang(door(.225, .45, seed=3, fan=True), .492, 270, .18), ring_stones(.405, .93, .055, 13, .055, seed=2), hoop(.425, .872, .05, 15, 15, "iron", seed=3)]
-    for a in (210, 330, 90, 150, 30): b.append(against(window(.12, .26, seed=a), sk.at(a, .40), -.006))
-    for a, z, l, d in ((234, .84, .3, (.15, 0, -1)), (60, .8, .36, (0, 0, -1)), (180, .78, .36, (.1, .2, -1))): b.append(crack(sk, sk.at(a, z), d, l, .014, R.random()))
-    b += [ivy(sk, [(350, .17), (353, .42), (348, .68), (334, .8), (318, .86)], 46, .055, .055, 4), fern(hx(.585, 344, .18), .12, 6, .09, seed=5), moss(sk, sk.at(188, .34), .17, .06, 2)]
-    # ---- the carved timber deck on six curled brackets (the hub closes the middle: the stand rocks when the bow fires)
-    b.append(lathe([(.2, 1.1), (.2, 1.15), (.0, 1.151)], color="7a4f2c", sides=6, bevel=0))
-    for k in range(6):
-        a = 60*k; b.append(at_ang(corbel(.27, .25, .09, "wood", False, k), .435, a, 1.055))
-        p, q = hx(.70, a, 1.095), hx(.70, a+60, 1.095); b += [beam(p, q, .085, .075, WD, cuts=2, rings=False, seed=k)]
-        for j, d in enumerate((.18, .325, .47)): w = .148; L = 2*(d+w/2)*math.tan(math.pi/6)-.02; b.append(at_ang(plank(L, w-.008, .03, "wood_light" if (j+k) % 3 else "b07d4a", 1 if j else 0, 3 if j else 2, k*5+j), d+.012, a+30, 1.125))
-        # breastwork: upright boards with cut tips, a rail lashed to the posts
-        for j in range(5):
-            x = (j-2)*.112; h = .17+R.uniform(-.012, .03); c = tone(R.choice(("wood", "aa7846", "wood_light")), .1, .8, R); m = MB(); t = R.uniform(-.012, .012); P = [(-.05, 0), (.05, 0), (.05, h-.035), (t, h), (-.05, h-.035)]
-            m.face([V((-x_, .016, z)) for x_, z in P], [mul(c, .7), mul(c, .7), c, mul(c, 1.2), c], (0, 1, 0)); m.face([V((-x_, -.012, z)) for x_, z in P], mul(c, .85), (0, -1, 0))
-            for u in range(1, 5): A, B = P[u], P[(u+1) % 5]; m.face([V((-A[0], .016, A[1])), V((-B[0], .016, B[1])), V((-B[0], -.012, B[1])), V((-A[0], -.012, A[1]))], mul(c, 1.45 if u in (2, 3) else .7), (-(A[0]+B[0])/2, 0, .12 if u in (2, 3) else 0))
-            grain(m, lambda a_, b_: V((-b_, .0185, a_)), h*.8, .09, 1, c, R); b.append(at_ang(place(m.obj(), (x, 0, 0)), .70*q6-.03, a+30, 1.13))
-        rl = beam(hx(.675, a, 1.262), hx(.675, a+60, 1.262), .056, .04, "cf9f68", cuts=1, rings=False, seed=k+9); b.append(rl)
-        b += [beam(hx(.695, a, 1.03), hx(.695, a, 1.33), .1, None, WD, hx(1, a), 0, False, k), strap(hx(.695, a, 1.095), UP, .1, None, .075, "iron", hx(1, a)), place(place(cap_stone(.125, .125, .05, "wood_light", "vc"), (0, -.0625, .02)), hx(.695, a, 1.325), (0, 0, a)), place(cone(.055, .06, (0, 0, 0), "wood_light", 4, bevel=0, spin=.5), hx(.695, a, 1.365), (0, 0, a))]
-        # roof posts under the ridges: from the camera side the view between them stays open
-        b += [beam(hx(.40, a, 1.14), hx(.40, a, 2.12), .058, None, WD, hx(1, a), 1, False, k+20), strap(hx(.40, a, 1.2), UP, .058, None, .04, "iron", hx(1, a), False), lash(hx(.40, a, 1.92), UP, .034, 3, .016, 8, True)]
-    # ---- the great blue roof, small and high so the archer shows; a golden arrow for a spire
-    b.append(tiled_roof(.47, 2.09, .54, 6, 6, .15, 1.3, seed=6, rw=.042, chip=.14, slip=.07))
-    b += [lathe([(.06, 2.56), (.04, 2.61), (.02, 2.64), (.018, 2.78)], color="gold", sides=6, bevel=0, kind="metal"), ball(.036, (0, 0, 2.67), "gold", (1, 1, .8), 1, kind="metal"), aim(lathe([(.02, 0), (.065, .035), (0, .18)], color="gold", sides=4, bevel=0, kind="metal"), (0, 0, 2.76), UP)]
-    if "--count" in sys.argv: print("NOTE", sorted(((sum(len(p.vertices)-2 for p in o.data.polygons), o.name) for o in b), reverse=True)[:14])
-    base = strip_down(join(b, "Base"), -.8)
-    # ---- the turning head: ONE great ivory bow on a dark wooden stand, the elf at the grip
-    head = empty("Head", (0, 0, 1.16)); zc = 1.47; dk = "5a3a22"
-    st = [lathe([(.13, 1.15), (.13, 1.18), (.07, 1.21), (.05, 1.3), (.05, zc-.06), (.085, zc-.045)], color=dk, sides=8, bevel=0), lathe([(.05, 1.3), (.07, 1.31), (.07, 1.345), (.05, 1.355)], color="gold", sides=8, bevel=0, kind="metal")]
-    st += [beam((0, -.14, zc-.02), (0, .66, zc-.02), .085, .07, dk, cuts=1, rings=False, seed=2), strap((0, .1, zc-.02), (0, 1, 0), .085, .07, .04, "iron"), strap((0, .47, zc-.02), (0, 1, 0), .085, .07, .04, "iron")]
-    st += [place(hewn(.17, .13, .16, c="gold", rough=.03, ch=.03, seed=1, kind="metal"), (0, .66, zc-.08))]
-    bow = join(st+elf(), "Bow"); parent(bow, head); muz = empty("Muzzle", (0, .85, zc), head); parts = {}; g0 = V((0, .66, zc))
-    K = [V(p) for p in ((0, .66, 0), (.2, .735, 0), (.45, .71, .0), (.68, .55, .0), (.84, .32, .0), (.93, .15, .0), (1.02, .14, .0), (1.05, .25, .0))]
-    def curve(t):          # one smooth line through the points
-        t = max(0, min(len(K)-1.0001, t)); i = int(t); f = t-i; a, b_, c, d = K[max(0, i-1)], K[i], K[i+1], K[min(len(K)-1, i+2)]; return (b_*2+(c-a)*f+(a*2-b_*5+c*4-d)*f*f+(b_*3-a-c*3+d)*f*f*f)*.5
-    rad = lambda t: np.interp(t, (0, .8, 2, 3.5, 4.6, 5.4, 6.4, 7), (.07, .088, .084, .066, .05, .044, .032, .012))
-    for s, nm in ((1, "LimbR"), (-1, "LimbL")):
-        at = lambda t: (lambda p: V((s*p.x, p.y, zc)))(curve(t)); run = lambda a, b_, n, f, cc, kind="vc", sd=8: tube([at(a+(b_-a)*i/n) for i in range(n+1)], [rad(a+(b_-a)*i/n)*f(i/n) for i in range(n+1)], cc, sd, kind); iv = lambda p, n: mul("f3ead6", 1.06 if n.z > .3 else .92 if n.z > -.3 else .72)
-        g = [run(.15, 5.5, 15, lambda f: 1, iv), run(5.3, 7, 6, lambda f: 1.22-.1*f, "gold", "metal", 6), run(1.7, 2.75, 4, lambda f: 1.12+.07*math.sin(math.pi*f), lambda p, n: mul("royal", 1.15 if n.z > .3 else .8))]
-        l = join(g, nm); pivot(l, g0); parent(l, bow); tip = at(5.5); nock = V((0, -.03, zc)); g = join([tube([tip, nock], [.011, .011], "snow", 4)], "String"+nm[-1]); pivot(g, tip); parent(g, l)
-        # released: limbs spring forward by 14 deg, the string straightens
-        dl = 14*s; rt = Matrix.Rotation(math.radians(dl), 3, "Z") @ (tip-g0)+g0; L = (nock-tip).length; want = V((0, rt.y+.0, zc))-rt
-        ang = math.degrees(math.atan2(want.y, want.x)-math.atan2((nock-tip).y, (nock-tip).x)); ang = (ang+180) % 360-180-dl
-        parts[l] = {"rot": [(0, (0,0,0)), (.05, (0,0,dl)), (.1, (0,0,dl*.7)), (.2, (0,0,dl*.85)), (.4, (0,0,0))]}
-        parts[g] = {"rot": [(0, (0,0,0)), (.05, (0,0,ang)), (.1, (0,0,ang*.8)), (.2, (0,0,ang*.85)), (.4, (0,0,0))], "scale": [(0, 1), (.05, want.length/L), (.2, want.length/L), (.4, 1)]}
-    ar = arrow_parts(.98); [place(o, (0, -.02, zc+.055)) for o in ar]; ar = join(ar, "Arrow"); pivot(ar, (0, .3, zc+.04)); parent(ar, bow)
-    parts[ar] = {"loc": [(0, (0,0,0)), (.03, (0,.25,0)), (.04, (0,0,0)), (.4, (0,0,0))], "scale": [(0, 1), (.03, 1), (.04, .001), (.26, .001), (.38, 1), (.4, 1)]}
-    parts[bow] = {"rot": [(0, (0,0,0)), (.05, (5,0,0)), (.16, (-2,0,0)), (.3, (0,0,0)), (.4, (0,0,0))], "loc": [(0, (0,0,0)), (.05, (0,-.07,.01)), (.2, (0,.01,0)), (.4, (0,0,0))]}
-    # ---- level 2: marble buttresses with gold caps, banners from the rail, a gold crown on the eave and a tall lit storey with its own roof
-    L = []
-    for k in range(6):
-        a = 60*k; S = [hewn(.17, .22, .22, (0, .125, .10), "f3ede1", ch=.015, rough=.05, seed=k), hewn(.155, .19, .2, (0, .11, .315), "f7f2e8", ch=.014, rough=.05, seed=k+9), hewn(.14, .15, .16, (0, .085, .51), "f7f2e8", ch=.013, rough=.05, seed=k+20), hewn(.165, .19, .05, (0, .1, .665), "gold", ch=.014, rough=.02, seed=k, kind="metal"), place(cone(.075, .11, (0, 0, 0), "gold", 4, bevel=0, kind="metal", spin=.5), (0, .1, .71))]
-        L.append(at_ang(join(S, "bt"), .47, a, 0))
-        if k != 4: L.append(at_ang(cloth(.3, .44 if k in (0, 1, 2) else .26, seed=k+3, point=.09), .70*q6+.045, a+30, 1.27 if k in (3, 5) else 1.2))
-        L.append(at_ang(crest(.47, .05, .1, 3), .47*q6+.012, a+30, 2.07))
-        L.append(at_ang(window(.13, .27, "gold", seed=k), .262*q6+.012, a+30, 2.33))
-    L += [ring_wall([hx(.262, 60*k)[:2] for k in range(6)], None, 2.2, 2.66, 3, .16, 7, depth=.018, bevel=.009, c="f7f2e8", lo=True), hoop(.27, 2.28, .035, 6, 0, d=.022), tiled_roof(.345, 2.65, .48, 6, 5, .135, 1.3, seed=8, rw=.042)]
-    L += [lathe([(.045, 3.07), (.034, 3.12), (.018, 3.14), (.016, 3.3)], color="gold", sides=6, bevel=0, kind="metal"), ball(.04, (0, 0, 3.16), "gold", (1, 1, .8), 1, kind="metal"), place(star(.12, .042, .045, R2=.08), (0, 0, 3.34))]
-    lv = join(L, "Lv2"); parent(lv, base); pn, idle = pennant((.02, 0, 3.23), .38, .13, 3, lv, ang=20)
-    # ---- one small living thing at level 1: a lantern swinging from an iron arm on the deck edge
-    hk = hx(.70, 290, 1.03); ln = lantern(1.1); place(ln, hk); pivot(ln, hk); parent(ln, base); T = 2.4; idle[ln] = {"rot": [(T*k/8, (9*math.sin(2*math.pi*k/8), 6*math.sin(2*math.pi*k/8+1.1), 0)) for k in range(9)]}
-    clip("idle", T, idle, loop=True); clip("fire", .4, parts)
-    finish("archer", [("", 25, 42, None, 0), ("_game", 0, 50, None, 0), ("_f1", 25, 42, "fire", .06), ("_side", 110, 30, None, 0), ("_top", 205, 55, None, 0)], yaw=24, pitch=24, turn=-140)
 # ================================================================ KNIGHT
 def knight():
     """A giant marble knight on his pedestal, sword raised, that steps out of stillness to strike. Level 2: a crown and great gold-tipped wings raised in a V."""
@@ -432,6 +347,6 @@ def icon_star():
 def castle():
     from castle_parts import build          # its walls, gate, keep and roofs live in art/castle_parts.py
     build()
-ALL = dict(archer=archer, knight=knight, cannon=cannon, spire=spire, frost=frost, proj_arrow=proj_arrow, proj_ball=proj_ball, proj_star=proj_star, barrier=barrier, star=icon_star, castle=castle)
+ALL = dict(knight=knight, cannon=cannon, spire=spire, frost=frost, proj_arrow=proj_arrow, proj_ball=proj_ball, proj_star=proj_star, barrier=barrier, star=icon_star, castle=castle)
 only = next((a[7:].split(",") for a in sys.argv if a.startswith("--only=")), list(ALL))
 for n in only: RND.seed(7); reset(); ALL[n]()

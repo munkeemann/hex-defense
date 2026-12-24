@@ -69,7 +69,7 @@ def report(path):
             t = "land %s" % ("raised" if x["id"] == "raise" else "lowered"); n = int(made[-1].split()[2]) if made and made[-1].startswith(t) else 0
             if n: made[-1] = "%s %d times" % (t, n + 1)
             else: made.append(t + " 1 time")
-        elif w == "better": paid[x["id"]] += sum(x["price"].values()); made.append("%s at %d,%d made better: level %d%s" % (name(x["id"]), *x["at"], x["to"], ", " + picked(x["id"], x["to"] - 2, x["pick"]) if x.get("pick") else "")); steps[tuple(x["at"])] = x["to"] - 1
+        elif w == "better": paid[x["id"]] += sum(x["price"].values()); made.append("%s at %d,%d made better%s: level %d%s" % (name(x["id"]), *x["at"], " by night" if "night" in x else "", x["to"], ", " + picked(x["id"], x["to"] - 2, x["pick"]) if x.get("pick") else "")); steps[tuple(x["at"])] = x["to"] - 1
         elif w == "pick": k = tuple(x["at"]); made.append("%s at %d,%d, free pick: %s" % (name(x["id"]), *k, picked(x["id"], x.get("step", steps[k] + 1) - 1, x["pick"]))); steps[k] += 1
         elif w == "down": made.append("took down %s at %d,%d%s" % (name(x["id"]), *x["at"], " (built the same day)" if x["same_day"] else "")); built.pop(tuple(x["at"]), None)
         elif w == "rank": made.append("raised the castle to rank %d" % x["to"])
@@ -91,7 +91,7 @@ def report(path):
             all_ = sum(t["damage"] for t in x["damage"]) or 1
             for t in x["damage"]: dealt[t["id"]] += t["damage"]; low[(t["id"], tuple(t["at"]))] = low.get((t["id"], tuple(t["at"])), 0) + t["damage"]
             print("   damage: %s" % (", ".join("%s %d,%d %d%%" % (name(t["id"]) + (" " + ["", "", "II", "III", "IV"][t["level"]] if t["level"] > 1 else ""), *t["at"], 100 * t["damage"] / all_) for t in x["damage"][:6]) or "no towers") + (", %d more" % (len(x["damage"]) - 6) if len(x["damage"]) > 6 else ""))
-            fast = sum(v for k, v in x["speeds"].items() if k != "1"); print("   %s on the clock%s, powers: %s" % (spell(x["real_seconds"]), ", %d%% of it faster" % (100 * fast / max(sum(x["speeds"].values()), 0.1)) if fast else "", ", ".join("%d %s" % (n, {"star": "Starfall", "barrier": "Wall of Light", "keg": "Powder Keg", "frenzy": "War Drums"}.get(k, k)) for k, n in collections.Counter(p[0] for p in x["powers"]).items()) or "none"))
+            fast = sum(v for k, v in x["speeds"].items() if k != "1"); print("   %s on the clock%s" % (spell(x["real_seconds"]), ", %d%% of it faster" % (100 * fast / max(sum(x["speeds"].values()), 0.1)) if fast else ""))
             if x.get("thrown"): print("   %s thrown" % many(x["thrown"], "rider"))
             if x.get("hoard"): print("   the hoard: " + ", ".join("%d %s" % (n, k) for k, n in HOARD.get(x["day"] % NIGHTS or NIGHTS, {}).items()))
             if x.get("alarms"): print("   %s" % many(x["alarms"], "gate alarm"))

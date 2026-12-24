@@ -21,7 +21,7 @@ const THICK := 0.72                     ## from here on the snow behind the ridg
 const STEEP := 1.9                      ## and how much it may rise from one point to the next
 const STEP := 4.0                       ## mesh of the country behind the ridges
 const SITE := 38.0                      ## one mountain at most in a square of this size
-const LOOKS := ["turf_a", "rock_a", "crag_d", "snowflat_a", "moor_a", "ice_a", "bed_a"]
+const LOOKS := ["turf_a", Board.EARTH, High.GRANITE, "snowflat_a", High.SAND, "ice_a", "bed_a"]          ## a model whose mean it is, or the colour itself
 const SIDES := ["wall_loam_a", "rust_a", "cliff3_a", "cliff3_a", "cliff3_b", "icewall_a", "bed_a"]
 var extra := {}                         ## what Land has no list for: {"brook": [cells], ...} of all pieces (Grow.Piece.extra)
 var busy := false
@@ -65,7 +65,7 @@ static func prepare() -> void:
 	for k in ResourceLoader.list_directory("res://assets/wonders"): if k.ends_with(".glb"): _early.append("res://assets/wonders/" + k)
 	for p in _early: if ResourceLoader.exists(p): ResourceLoader.load_threaded_request(p, "", true)
 static func model(k: String) -> Mesh:
-	if not _mesh.has(k): _mesh[k] = Board.core_mesh() if k == "core" else Board.mass_mesh() if k == "mass" else Models.mesh("terrain", k)
+	if not _mesh.has(k): _mesh[k] = Board.form(k)
 	return _mesh[k]
 
 # ==================================================================== the board of a growing land
@@ -287,7 +287,7 @@ static func note(x: Dictionary, p: Grow.Piece) -> void:
 
 func setup(board: Board, lamps: Node3D = null) -> void:
 	prepare(); b = board; light = lamps; name = "Scenery"; var l: Land = b.w.land; stand = Vector2(l.stand.x, l.stand.z); ground = Rect2(l.box.position - Vector2(1.0, 0.9), l.box.size + Vector2(2.0, 1.8))
-	for k: String in LOOKS: tones.append(_mean(model(k), true))
+	for k: Variant in LOOKS: tones.append(k.srgb_to_linear() if k is Color else _mean(model(k), true))
 	for k: String in SIDES: var c := _mean(model(k), false); flanks.append(Vector3(c.r, c.g, c.b))
 	far_mat = b.land.material("far"); air_mat = b.land.material("far_air"); for m in [far_mat, air_mat]: m.set_shader_parameter("sides", flanks); m.set_shader_parameter("gravel", load("res://assets/water/gravel.png"))
 	(b as Ground).tones = tones; (b as Ground).fars = fars; field_mat = b.land.material("snowfield"); field_air = b.land.material("snowfield_air", -3)

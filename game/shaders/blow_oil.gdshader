@@ -4,6 +4,7 @@ render_mode world_vertex_coords, unshaded, blend_mix, cull_back, depth_draw_neve
 // INSTANCE_CUSTOM: x = the second it comes down, y = how long it is in the air, z = its size, w = chance
 instance uniform vec3 from = vec3(0.0);
 instance uniform float age = 9.0;
+instance uniform float blue = 0.0;          // mage fire
 varying float k; varying float down; varying float luck; varying float tip;
 void vertex(){
 	vec3 o = MODEL_MATRIX[3].xyz, q = VERTEX - o; luck = INSTANCE_CUSTOM.w; k = clamp((age - INSTANCE_CUSTOM.x + INSTANCE_CUSTOM.y) / INSTANCE_CUSTOM.y, 0.0, 1.0); down = clamp((age - INSTANCE_CUSTOM.x) / (0.55 + 0.35 * luck), 0.0, 1.0);
@@ -19,5 +20,5 @@ void fragment(){
 	float face = clamp(dot(NORMAL, VIEW), 0.0, 1.0), hot = clamp(0.30 + face * 0.55 - tip * 0.55 + luck * 0.25 - down * 0.35, 0.0, 1.0);
 	vec3 oil = mix(vec3(1.25, 0.28, 0.03), vec3(0.42, 0.07, 0.01), smoothstep(0.30, 0.90, face)); oil = mix(oil, vec3(1.5, 0.70, 0.15), smoothstep(0.95, 1.0, face) * luck);          // dark in its heart, burning at its rim
 	vec3 fire = mix(vec3(0.55, 0.05, 0.01), vec3(1.20, 0.22, 0.02), smoothstep(0.05, 0.35, hot)); fire = mix(fire, vec3(1.6, 0.80, 0.18), smoothstep(0.42, 0.85, hot));
-	ALBEDO = mix(oil, fire, smoothstep(0.0, 0.25, down)); ALPHA = mix(1.0, smoothstep(0.05, 0.6, face), step(0.001, down)) * (1.0 - 0.4 * down);
+	vec3 c = mix(oil, fire, smoothstep(0.0, 0.25, down)); ALBEDO = mix(c, vec3(c.b * 0.9 + c.g * 0.25, c.g * 0.9 + c.r * 0.28, c.r * 1.15), blue); ALPHA = mix(1.0, smoothstep(0.05, 0.6, face), step(0.001, down)) * (1.0 - 0.4 * down);
 }

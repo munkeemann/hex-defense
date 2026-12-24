@@ -1,22 +1,31 @@
 shader_type spatial;
 render_mode cull_back;
 // Vertex colours, given life by place in the world (never by hexagon): turf in two close greens with brush strokes leaning in the wind, warm and cool rock, wet banks.
-// INSTANCE_CUSTOM: x = how far it is lost in the mist, y = 1 for road and stairs, z = 1 for the earth inside a column (what shows in the seams), or the heights of a snow or ice hexagon's six corners, four bits each (high.gd), w = 1 for turf of any tint, -1 hewn granite, -2 snow, -3 ice (high.gd).
+// INSTANCE_CUSTOM: x = how far it is lost in the mist, y = 1 for road and stairs, z = 1 for the earth inside a column (what shows in the seams), or the heights of a snow or ice hexagon's six corners, four bits each (high.gd), w = 1 for turf of any tint, -0.25 brown rock: tops, and walls of earth, -1 hewn granite, -2 snow, -3 ice (high.gd). A top of rock (Board.slab_mesh) has in z which of its edges run on into a neighbour: 64 + one bit each, + 128 if it is layered.
 // Vertex alpha 0 = keeps its own colour (moss) above the water, and is a bed of gravel below it.
 global uniform vec4 mist_color : source_color;
 global uniform float mist_light;
 global uniform vec3 sun_dir;
 uniform sampler2D land_map : filter_linear, repeat_disable; uniform vec4 land_area;      // landmap.gd
 uniform sampler2D surface : filter_linear_mipmap, repeat_enable;       // art/surface.py
+uniform sampler2D snowy : filter_linear_mipmap_anisotropic, repeat_enable;       // art/stone.py: drifts, ripples and tracks in the snow, a = where stone shows through
 uniform sampler2D gravel : source_color, filter_linear_mipmap_anisotropic, repeat_enable;       // the same: round pebbles, a = short painted grass
 global uniform float night_amount;
 const float WATER = -0.28;
 #include "rise.gdshaderinc"
+#include "stone.gdshaderinc"
 varying float mist; varying vec3 wp; varying vec3 wn; varying vec3 lp; varying float wet; varying float swell; varying flat vec3 kind;
 float drift(vec2 p){          // the same as High.drift
 	 p = vec2(p.x * 0.8 + p.y * 0.6, p.y * 0.8 - p.x * 0.6) * vec2(0.52, 1.05); p += 0.8 * sin(p.yx * 0.61 + vec2(1.3, 4.1)); return 0.5 + 0.27 * sin(p.x + 0.7 * sin(p.y * 0.8)) + 0.23 * sin(p.y * 1.13 + 1.7); }          // snow as the wind left it, 0 to 1
 vec2 hash2(vec2 p){ return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+bool slab(vec3 k){ return k.y > 63.5 && k.z > -1.5 && k.z < -0.1; }
+float edge_of(vec2 p, int on){          // 1 at a side that does not go on into a neighbour of the same rock, 0 from half a hexagon away
+	float d = 9.0; for (int k = 0; k < 6; k++) if ((on >> k & 1) == 0) { float a = float(k) * PI / 3.0; vec2 e = vec2(cos(a), sin(a)), f = vec2(cos(a + PI / 3.0), sin(a + PI / 3.0)) - e; d = min(d, length(p - e - f * clamp(dot(p - e, f), 0.0, 1.0))); }
+	return smoothstep(0.55, 0.0, d); }
 void vertex(){
+	if (INSTANCE_CUSTOM.z > 63.5 && INSTANCE_CUSTOM.w > -1.5 && INSTANCE_CUSTOM.w < -0.1) {          // a top of rock: where the neighbour goes on at the same height there is no rim, the two are one surface
+		int on = int(INSTANCE_CUSTOM.z), a = int(UV.x + 0.5), b = int(UV.y + 0.5); if ((on >> a & 1) == 1 && (on >> b & 1) == 1) { NORMAL = vec3(0.0, 1.0, 0.0); if (UV2.x > 0.5) { VERTEX.y = max(VERTEX.y, -0.05) * 0.05; VERTEX.xz *= 1.0055; } }
+	}
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; float num = rise_num(INSTANCE_CUSTOM.x); mist = rise_mist(INSTANCE_CUSTOM.x); if (mist > 0.0) { vec3 side = normalize(MODEL_NORMAL_MATRIX * NORMAL); vec2 u = (wp.xz - side.xz * smoothstep(0.7, 0.3, side.y) * (grown > 0.5 ? 0.0 : 0.8) - land_area.xy) / land_area.zw; mist = textureLod(land_map, vec2(u.x, 0.5 + clamp(u.y, 0.002, 0.998) * 0.5), 0.0).b; }          // the mist thickens smoothly, not hexagon by hexagon; a wall belongs to its own hexagon, or low mist would bleach the ridge behind it
 	 kind = INSTANCE_CUSTOM.yzw;
 	 wn = normalize(mat3(MODEL_MATRIX) * NORMAL); lp = VERTEX; swell = 0.0;
@@ -36,13 +45,14 @@ void fragment(){
 	vec3 c = COLOR.rgb; c = max(c, vec3(0.12, 0.10, 0.06) * max(c.r, max(c.g, c.b)));          // on slivers the edge smoothing reads colours from beyond the triangle: never a wrong bright pixel
 	vec2 hq = abs(lp.xz); float rim = max(hq.y, hq.x * 0.8660254 + hq.y * 0.5) / 0.8660254, px = clamp(fwidth(rim), 0.0005, 0.2), afar = smoothstep(0.012, 0.045, px);          // px: how much of a hexagon one pixel covers; afar: too small for bevels and grooves
 	float near = 1.0 - smoothstep(45.0, 85.0, -VERTEX.z), near2 = 1.0 - smoothstep(14.0, 27.0, -VERTEX.z), night = 1.0 - smoothstep(0.04, 0.35, dot(mist_color.rgb, vec3(0.3, 0.5, 0.2)));
+	bool rock = slab(kind); float runs = rock ? float(int(kind.y) >> int(mod(floor(atan(lp.z, lp.x) / (PI / 3.0) + 6.0), 6.0)) & 1) : 0.0;          // runs: this side of the hexagon goes on in the next one
 	float turf = smoothstep(0.74, 0.84, c.g / max(c.r, 0.004)) * (1.0 - smoothstep(0.45, 0.65, c.b / max(c.g, 0.004))) * COLOR.a, green = smoothstep(0.02, 0.10, c.g - max(c.r, c.b)); turf = max(turf, kind.z);
 	float crown = smoothstep(0.55, 0.75, wn.y) * step(-0.115, lp.y) * step(lp.y, 0.06) * (1.0 - step(0.5, kind.x)) * step(-1.5, kind.z) * step(water_y, wp.y);          // the top of a hexagon with its bevels
 	if (kind.z < -0.5 && kind.z > -1.5 && rim < 0.93 && lp.y > -0.115 && lp.y < 0.06) crown = max(crown, afar);          // from afar the steep sides of the cracks too
-	if (kind.y > 0.5 && kind.z > -0.5) { c = wn.y > 0.5 ? c : mix(c * 0.36, vec3(0.050, 0.028, 0.018), turf); turf *= step(0.5, wn.y); crown = 0.0; }          // a seam is a darker tone of the ground beside it, never a black gap
+	if (kind.y > 0.5 && kind.z > -0.1) { c = wn.y > 0.5 ? c : mix(c * 0.36, vec3(0.050, 0.028, 0.018), turf); turf *= step(0.5, wn.y); crown = 0.0; }          // a seam is a darker tone of the ground beside it, never a black gap
 	float seam = crown * (1.0 - smoothstep(0.35, 1.25, (1.0 - rim) / max(0.020, px * 0.80)));          // drawn as wide as a pixel needs it, so it never breaks into dots
 	c /= mix(1.0, mix(1.0, 1.30, smoothstep(0.945, 0.958, rim) * smoothstep(1.03, 0.965, rim)), afar * crown * step(0.5, kind.z));          // from afar the light line on the bevel melts into the turf
-	if (kind.z < -0.5) c = mix(c, c * vec3(1.75, 1.85, 2.0), crown * smoothstep(-0.045, -0.075, lp.y) * max(step(0.5, wn.y), afar));          // cracks: a deeper tone of the slab
+	if (kind.z < -0.5 && !rock) c = mix(c, c * vec3(1.75, 1.85, 2.0), crown * smoothstep(-0.045, -0.075, lp.y) * max(step(0.5, wn.y), afar));          // cracks: a deeper tone of the slab
 	float flat_ = max(smoothstep(0.93, 0.985, wn.y), crown * afar), snow = smoothstep(0.55, 0.75, min(c.r, c.b)), lum = dot(c, vec3(0.3, 0.5, 0.2)), grey = 1.0 - smoothstep(0.06, 0.20, (max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))) / max(lum, 0.02));
 	float big = texture(surface, wp.xz * 0.105).r, small = texture(surface, wp.zx * 0.31 + 0.37).r, stroke = (texture(surface, wp.xz * 0.19).g - 0.5) * 2.0;
 	vec3 g = mix(c, c * vec3(0.80, 0.90, 0.92), green);                                                             // turf: a touch deeper than the models
@@ -59,13 +69,15 @@ void fragment(){
 	r = mix(r, c * mix(vec3(0.93, 0.97, 1.03), vec3(1.0), n), snow);
 	if (kind.z < -0.5) {
 		r = c * mix(vec3(0.95, 0.975, 1.02), vec3(1.05, 1.01, 0.96), smoothstep(0.2, 0.8, n));
-		if (kind.z > -1.5) {                                                                                         // granite: broad worn patches, no grain
-			float steep = 1.0 - smoothstep(0.35, 0.8, wn.y), along = wp.x * 0.9 + wp.z * 0.7; float patch_ = texture(surface, wp.zx * 0.52 + 0.11).r;
-			r *= mix(1.0, mix(0.92, 1.06, smoothstep(0.30, 0.62, texture(surface, vec2(along * 0.8 + wp.y * 0.3, wp.y - along * 0.3) * 0.17).r)), steep);
+		if (rock) r = c; else if (kind.z > -1.5) {                                                                                         // granite: broad worn patches, no grain
+			float patch_ = texture(surface, wp.zx * 0.52 + 0.11).r;
 			r *= mix(1.0, mix(0.90, 1.04, smoothstep(0.28, 0.60, patch_ * 0.6 + small * 0.4)), flat_);                      // worn dark patches on the tops
 		} else if (kind.z > -2.5) {                                                                                  // snow: long soft drifts, laid by the wind over all hexagons alike
 			float h0 = drift(wp.xz), hx = drift(wp.xz + vec2(0.4, 0.0)) - h0, hz = drift(wp.xz + vec2(0.0, 0.4)) - h0, fine = texture(surface, vec2(wp.x * 0.8 + wp.z * 0.6, wp.z * 0.8 - wp.x * 0.6) * vec2(0.03, 0.09)).r;
 			vec3 bent = normalize(wn + vec3(hx, 0.0, hz) * -(0.8 + 4.2 * swell) * flat_); NORMAL = normalize((VIEW_MATRIX * vec4(bent, 0.0)).xyz); r *= mix(vec3(1.0), mix(vec3(0.76, 0.83, 0.97), vec3(0.98, 0.97, 0.96), smoothstep(0.10, 0.66, h0 + (fine - 0.5) * 0.35)), flat_ * (0.30 + 0.70 * swell));
+			// what the wind and the animals wrote into it, one sheet over all hexagons; at the brow the wind lays the stone bare
+			vec4 wind = texture(snowy, wp.xz / 32.0); wind.rgb *= 1.25; r *= mix(vec3(1.0), wind.rgb * mix(vec3(1.0), wind.rgb, 0.5), flat_);
+			r = mix(r, mix(vec3(0.115, 0.115, 0.150), vec3(0.235, 0.230, 0.270), wind.g * smoothstep(0.695, 0.76, wind.a + 0.16 * smoothstep(0.70, 0.98, rim) - 0.12)) * (0.75 + 0.5 * small), flat_ * smoothstep(0.695, 0.715, wind.a + 0.16 * smoothstep(0.70, 0.98, rim) - 0.12) * smoothstep(0.55, 0.85, rim) * (1.0 - smoothstep(0.02, 0.22, swell)));
 		} else if (flat_ > 0.2) {                                                                                    // ice: a few big facets cut across the hexagons, a pale line where two meet
 			vec2 q = wp.xz * vec2(0.27, 0.36) + 0.10 * wp.zx * vec2(1.0, -1.0), id = vec2(0.0); float d1 = 9.0, d2 = 9.0;
 			for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) { vec2 g_ = floor(q) + vec2(float(i), float(j)), to = g_ + 0.15 + 0.7 * hash2(g_) - q; float d = dot(to, to); if (d < d1) { d2 = d1; d1 = d; id = g_; } else if (d < d2) d2 = d; }
@@ -73,6 +85,8 @@ void fragment(){
 			r = mix(vec3(0.56, 0.75, 0.80), vec3(0.72, 0.87, 0.89), hash2(id).x); r = mix(r, vec3(0.80, 0.92, 0.94), 0.40 * (1.0 - smoothstep(0.0, 0.035, sqrt(d2) - sqrt(d1))));
 		}
 	}
+	if (rock) r = stone_top(c, wp.xz, step(127.5, kind.y), smoothstep(0.25, 0.75, big), edge_of(lp.xz, int(kind.y))) * (1.0 + 0.42 * (1.0 - runs) * (1.0 - afar) * smoothstep(0.945, 0.96, rim) * step(0.5, wn.y));
+	else if (kind.z < -0.1 && kind.z > -1.5 && turf < 0.5) r = mix(r, cliff_wall(r, wp, step(kind.z, -0.5)), smoothstep(0.88, 0.62, wn.y));
 	float eve = smoothstep(0.24, 0.42, night_amount) * smoothstep(0.62, 0.50, night_amount);
 	if (kind.z < -0.5 && kind.z > -1.5) r *= mix(vec3(1.0), mix(vec3(0.90, 0.93, 0.98), vec3(0.92, 1.12, 1.42), smoothstep(0.06, 0.20, c.r - c.b)) * mix(vec3(1.0), mix(vec3(0.78, 1.00, 1.09), vec3(0.94, 1.12, 1.06), flat_), grown > 0.5 ? smoothstep(3.0, 7.5, wp.y) : smoothstep(8.0, 24.0, abs(wp.x - 35.0))), eve * max(flat_, grown > 0.5 ? smoothstep(3.0, 7.5, wp.y) : smoothstep(8.0, 24.0, abs(wp.x - 35.0))));          // rose by the sun, blue shade on the near walls
 	if (kind.z > -0.5) r *= mix(vec3(1.0), vec3(0.80, 0.90, 1.02), (1.0 - eve) * flat_ * smoothstep(0.68, 0.58, c.g / max(c.r, 0.001)));          // by day the bare earth stays quiet beside the grass
@@ -81,7 +95,7 @@ void fragment(){
 	g *= mix(mix(vec3(1.06, 0.88, 0.96), vec3(1.00, 0.91, 1.14), eve), vec3(0.86, 0.60, 1.00), night);          // olive, not lime; under the moon it steps back behind rims, windows and falls
 	c = mix(r, g, turf); c *= 1.0 + kind.x * 0.10 * night_amount;
 	if (crown > 0.0) {
-		float line = mix(0.46, 0.20, smoothstep(30.0, 72.0, -VERTEX.z)) * (1.0 - mist) * mix(0.75, 1.0, turf); c *= mix(vec3(1.0), mix(vec3(1.0 - line), vec3(1.0 - line * 1.25, 1.0 - line * 0.80, 1.0 - line), turf), seam);
+		float line = mix(0.46, 0.20, smoothstep(30.0, 72.0, -VERTEX.z)) * (1.0 - mist) * mix(0.75, 1.0, turf) * mix(1.0, 0.74, runs); c *= mix(vec3(1.0), mix(vec3(1.0 - line), vec3(1.0 - line * 1.25, 1.0 - line * 0.80, 1.0 - line), turf), seam);
 		c *= 1.0 + 0.16 * turf * (1.0 - afar) * smoothstep(0.045, 0.028, 1.0 - rim) * (1.0 - seam); NORMAL = normalize(mix(NORMAL, normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz), afar * crown * 0.85));
 	}
 	if (kind.z < -0.5 && kind.z > -1.5 && crown < 0.01) NORMAL = normalize(mix(NORMAL, normalize((VIEW_MATRIX * vec4(wn.x, 0.0, wn.z, 0.0)).xyz + 1e-4), 0.65 * smoothstep(18.0, 46.0, -VERTEX.z) * smoothstep(0.95, 0.75, wn.y)));          // joints between the blocks: from afar no thin glowing lines that flicker

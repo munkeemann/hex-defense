@@ -35,7 +35,7 @@ static func buy(h: Hud, q: Card) -> void:
 	g.sfx.play("rune", -5); g.sfx.play("gold", -12); g.put_aside(); g.refresh_marks()
 	var th: Strand = q.get_parent(); th.fill(g); for n: Card in h.window.get_meta("nodes"): n.paint()
 	h.pop(q, 1.06); q.shine()
-	for t: Tower in g.towers.values(): if q.s.does.has("who") or Skills.FOR_TOWERS.any(func(k): return q.s.does.has(k)): if Data.tier(t.id) <= q.s.does.get("tier", 9): g.fx.ring(t.position, Color(1, 0.85, 0.4), 1.8 * t.wide(), 0.9)          # one sees whom it helps
+	for t: Tower in g.towers.values(): if Skills.FOR_TOWERS.any(func(k): return q.s.does.has(k)): if t.id in q.s.does.who if q.s.does.has("who") else Data.tier(t.id) <= q.s.does.get("tier", 9): g.fx.ring(t.position, Color(1, 0.85, 0.4), 1.8 * t.wide(), 0.9)          # one sees whom it helps
 ## Is there something to buy right now? Then a gentle light runs over the button from time to time.
 static func dress(h: Hud) -> void:
 	var b := h.tree_b; b.visible = can_open(h); b.position.y = 164 if h.trade_b.visible else 116 if h.hire_b.visible else 68

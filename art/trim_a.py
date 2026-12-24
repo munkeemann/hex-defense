@@ -8,9 +8,9 @@ from craft import *
 import humans1 as H1, engines_parts as EP, shapes
 from humans1 import OAK, OAKD, OAKL, OAKM, STEEL, boulder
 ARG = {a[2:].split("=", 1)[0]: a.split("=", 1)[1] if "=" in a else "" for a in sys.argv if a.startswith("--")}
-SHAPE = dict(archer="dot", pikes="pair", mangonel="triangle", ballista="row", frost="chevron", knight="rhombus"); TOP = .13
-SPAN = dict(archer=(3.5, .1, 1.45), pikes=(4.3, .1, .5), mangonel=(4.6, 0, .45), ballista=(6.0, 0, .45), frost=(5.4, .1, .9), knight=(5.8, 0, 1.75))          # how wide a picture, and what it looks at (y, z)
-SWING = dict(archer=(-60, -30, 0, 30, 60), mangonel=(-60, -45, -30, -15, 0))          # where the Head may look, in degrees from how it was made
+SHAPE = dict(archer="dot", pikes="pair", mangonel="triangle", ballista="row", frost="chevron", knight="rhombus", boiling_oil="dot", spear_thrower="dot", drill_ring="ring"); TOP = .13
+SPAN = dict(archer=(3.0, 0, 1.15), pikes=(4.3, .1, .5), mangonel=(4.6, 0, .45), ballista=(6.0, 0, .45), frost=(5.4, .1, .9), knight=(5.8, 0, 1.75), boiling_oil=(3.3, .15, 1.05), drill_ring=(6.4, 0, .5), spear_thrower=(3.6, .1, 1.35))          # how wide a picture, and what it looks at (y, z)
+SWING = dict(mangonel=(-60, -45, -30, -15, 0))          # where the Head may look, in degrees from how it was made
 HOLLY = "f0c04a"; NP = math.pi; D = "deep"
 pol = lambda r, a, z=0.0: V((r*math.cos(math.radians(a)), r*math.sin(math.radians(a)), z))
 LETTERS = (0, 3, 1, 5, 2)          # the carved letters that look least like a sign of today
@@ -63,60 +63,6 @@ def laurel(R=.30, n=8, open_=30, l=.15):
             for k in (.75, -.75): b.append(face(leaf_(l, l*.42), P[i]-t*.02, t+o*k, (0, 1, 0)))
     return b+[place(star(.075, .03, .03, 4, "royal", kind="vc"), (0, .02, -R))]
 # ================================================================ the towers
-def archer(T):
-    P = {}
-    # 1a: two tall yew bows on either side, feet on the ground beside the plinth, tips against the parapet
-    b = []
-    for s in (1, -1):
-        for k, (y, h) in enumerate(((-.13, 1.25), (.11, 1.16))):
-            A = [V((s*(.80+.17*math.sin(NP*t)-.05*math.sin(NP*t*2)*(1 if t > .5 else -1)*.4), y+.03*(t-.5), .01+(h+.10)*t)) for t in (0, .08, .22, .38, .5, .62, .78, .92, 1)]
-            b += [tube(A, [.012, .022, .031, .036, .038, .036, .031, .022, .008], lambda p, n: mul("b5652c", 1.2) if n.x*s > .1 else mul("f0d9a4", 1.05 if n.z > -.3 else .85), 5), tube(A[3:6], [.044, .048, .044], "royal", 6), rod(A[1], A[7], .007, "snow", 3)]
-            b += [tube([A[0], A[1]], [.016, .030], "gold", 5, "metal"), tube([A[7], A[8]], [.030, .012], "gold", 5, "metal")]
-    P["A1"] = b
-    # 1b: a barrel full of arrows on either side, a quiver on the post above it
-    b = []; R = random.Random(3)
-    for s in (1, -1):
-        c = V((s*.825, 0, .10)); b += [place(lathe([(.168, -.02), (.160, .085), (.145, .10), (0, .10)], color=lambda p, n: mul("f3ede1", 1.05 if n.z > .3 else .85), sides=6, bevel=0), (c.x, 0, 0))]+keg(.140, .30, c, 5+s)          # on a stone of its own, for the plinth ends under it
-        for i in range(6): a = 60*i+20; b += arrow(c+pol(.060, a, .22), pol(.20, a)+UP, .42+.06*R.random(), "royal" if i % 2 else "f4f0e4")
-        q = V((s*.775, 0, .90)); d = V((s*.16, 0, 1)).normalized(); b += [tube([q, q+d*.27], [.050, .066], lambda p, n: mul("royal", 1.15 if n.y < -.2 else .85), 7), tube([q+d*.23, q+d*.28], [.072, .074], "gold", 7, "metal")]
-        for i in range(3): b += arrow(q+d*.16+pol(.03, 120*i), d+pol(.12, 120*i), .25, "f4f0e4" if i else "royal")
-    P["B1"] = b
-    # 2a: a large lantern of gold on a hooked arm, high enough for the great bow to pass under it
-    A = [V(p) for p in ((-.22, 0, 2.36), (-.42, 0, 2.56), (-.62, 0, 2.66), (-.78, 0, 2.62), (-.84, 0, 2.52), (-.80, 0, 2.45))]
-    P["A2"] = [tube(A, [.030, .030, .028, .026, .024, .016], "gold", 6, "metal"), rod((-.24, 0, 2.28), (-.55, 0, 2.61), .018, "gold_dark", 5, "metal"), place(lantern(2.5, frame="gold"), (-.80, 0, 2.46)), place(cone(.12, .10, (0, 0, 0), "royal", 6, bevel=0), (-.80, 0, 2.33))]
-    # 2b: a great steel bodkin head hung out as a sign
-    A = [V(p) for p in ((-.22, 0, 2.36), (-.42, 0, 2.56), (-.62, 0, 2.63), (-.80, 0, 2.60))]; b = [tube(A, [.028, .028, .024, .018], "iron", 6, "metal"), rod((-.24, 0, 2.28), (-.55, 0, 2.60), .016, "iron", 5, "metal"), rod((-.76, 0, 2.62), (-.76, 0, 2.44), .010, "iron", 4, "metal")]
-    H = [(0, -.74), (.165, -.40), (.060, -.32), (.055, -.12), (.035, 0), (-.035, 0), (-.055, -.12), (-.060, -.32), (-.165, -.40)]
-    b += [place(blade(H, .07, "dfe7f1"), (-.76, 0, 2.47)), place(blade(H, .07, "dfe7f1"), (-.76, 0, 2.47), (0, 0, 90)), place(cyl(.068, .06, (0, 0, 0), "gold", sides=6, bevel=0, kind="metal"), (-.76, 0, 2.36))]
-    P["B2"] = b
-    # 3a: a white falcon on a gold perch that stands out from the upper roof
-    q = pol(.62, 318, 2.86); b = [tube([pol(.20, 318, 2.50), pol(.42, 318, 2.60), pol(.60, 318, 2.70), q], [.026, .024, .022, .020], "gold", 5, "metal"), rod(q+V((-.13, 0, 0)), q+V((.13, 0, 0)), .022, OAKD, 5)]
-    f = [tube([(0, -.17, .07), (0, -.08, .13), (0, .02, .22), (0, .07, .32), (0, .08, .38)], [.03, .075, .092, .066, .03], lambda p, n: mul("fbf8f0", 1.0 if n.z > -.2 else .8), 8), ball(.062, (0, .095, .395), "fdfbf5", detail=1), aim(lathe([(.026, 0), (.018, .035), (0, .075)], color="gold", sides=4, bevel=0, kind="metal"), (0, .145, .385), (0, 1, -.45))]
-    f += [ball(.013, (s*.045, .135, .415), "black", detail=1) for s in (-1, 1)]+[face(blade([(-.05, 0), (.05, 0), (.075, .24), (0, .27), (-.075, .24)], .02, "ece8dd", "vc"), V((0, -.13, .10)), (0, -1, -.35), (0, -.3, 1))]
-    for s in (-1, 1):          # each wing one broad fan of five feathers, raised and laid back, so that it shows its face to whoever looks down on it
-        F = lambda x, z, y=0: V((s*(.045+x), -.05+.45*z+y, .27+.85*z)); tips = [(.10, .46), (.24, .47), (.36, .41), (.43, .30), (.45, .17)]; root = [(0, .05), (.04, .10), (.09, .11), (.13, .08), (.15, .02), (.06, -.05)]; mb = MB()
-        for k, (x, z) in enumerate(tips):
-            (x0, z0), (x1, z1) = root[k], root[k+1]; u_ = V((x-.07, z-.04, 0)).normalized(); w_ = V((u_.y, -u_.x, 0)); g0, g1 = V((x, z, 0))-u_*.12-w_*.066, V((x, z, 0))-u_*.12+w_*.066; c = "ffffff" if k % 2 == 0 else "e3e6ec"
-            for sg in (1, -1): mb.face([F(*p, sg*.008) for p in ((x0, z0), (g0.x, g0.y), (x, z), (g1.x, g1.y), (x1, z1))], [c, c, "f7f3e6", c, c] if sg < 0 else mul(c, .9), V((0, .8*sg, -.5*sg)))
-        f.append(mb.obj())
-    P["A3"] = b+put(f, q, (0, 0, 0), .80)
-    # 3b: the upper roof in gold, a long pennant of the king on each turret
-    r = tiled_roof(.400, 2.650, .505, 6, 4, .20, 1.25, seed=8, colors=("f5a81e", "e29216", "ffbe3c"), ridges=False, band=False); b = [r]          # painted, and warmer than gold: true gold turns moss green in the light of the moon
-    for c in r.data.color_attributes["Col"].data:          # the board under its tiles is blue in the kit
-        if c.color[2] > c.color[0]: c.color = (*col("b06f12")[:3], 1)
-    for k in range(6): b.append(tube([pol(.400*(1-t)**1.25+.022, 60*k, 2.655+.505*t) for t in (0, .3, .65, .95)], [.026, .024, .020, .014], "ffe08a", 4, "metal"))
-    for a in (240, 300): p = pol(.64, a, 2.30); b += [rod(p, p+UP*.62, .017, "gold", 5, "metal"), place(cone(.035, .10, (0, 0, 0), "gold", 5, bevel=0, kind="metal"), p+UP*.60)]+streamer(p+UP*.56, .44, .17, 8)
-    P["B3"] = b; return P
-def streamer(at, l=.44, h=.17, ang=0, seed=1):
-    """A swallow-tailed pennant that stands in the wind: blue with a gold hem."""
-    at = V(at); d = pol(1, ang); n = V((-d.y, d.x, 0)); N = 5; mb = MB(); q = lambda i, k: at+d*l*i/N+n*.045*math.sin(i*1.5)*i/N*1.6+UP*(k*h*(1-.35*i/N)-h/2-.05*l*i/N)
-    for i in range(N):
-        for k0, k1, c in ((0, .18, "gold"), (.18, .82, "royal"), (.82, 1, "gold")):
-            F = [q(i, k0), q(i+1, k0), q(i+1, k1), q(i, k1)]
-            if i == N-1: e = q(N-1, .5)+d*l*.05; F[1] = F[1].lerp(e, 1-abs(k0-.5)*2); F[2] = F[2].lerp(e, 1-abs(k1-.5)*2)
-            for sg in (1, -1): mb.face([p+n*.003*sg for p in F], mul(c, 1.15 if i % 2 else .92), n*sg)
-    return [spare(mb.obj())]
-MEN = [(-1.14, 13), (-.40, 0), (.40, 0), (1.14, -13)]
 def pikes(T):
     P = {}; A = 30; dk = TOP+.055; y0 = -.21; tn = lambda L: put(L, (0, 0, 0), (0, 0, A)); who = {"L": MEN[:1], "C": MEN[1:3], "R": MEN[3:]}
     # 1a: every pike grows by half an arm: a new length of ash, a broad steel leaf, a tuft of blue. It rides on the pikes, so the thrust carries it
@@ -468,11 +414,15 @@ def check(name, T, parts):
                         c = len(tt[n].overlap(tt[q]))
                         if c > bad.get((n, q), (0,))[0]: bad[(n, q)] = (c, clip_, f, a)
     moment(objs, "fire", 0); print("NOTE cuts", name, *["\nNOTE   %s x %s: %d at %s %d head %d%s" % (n, q, *v, " (stands on it)" if q in fixed else "") for (n, q), v in sorted(bad.items())])
-ALL = dict(archer=archer, pikes=pikes, mangonel=mangonel, ballista=ballista, frost=frost, knight=knight)
+def archer(T): import archer; return archer.archer_trim(T)          # art/archer.py
+def boiling_oil(T): import oil; return oil.oil_trim(T)          # art/oil.py
+def drill_ring(T): import drill; return drill.drill_trim(T)          # art/drill.py
+def spear_thrower(T): import spear; return spear.spear_trim(T)          # art/spear.py
+ALL = dict(archer=archer, pikes=pikes, mangonel=mangonel, ballista=ballista, frost=frost, knight=knight, boiling_oil=boiling_oil, drill_ring=drill_ring, spear_thrower=spear_thrower)
 if __name__ == "__main__":
     for name in (ARG["only"].split(",") if ARG.get("only") else list(ALL)):
         RND.seed(7); reset(); [mat(k) for k in ["vc", "metal"]+["glow_"+g for g in GLOW]]; T = bring(name); made = ALL[name](T); parts = {}
-        for n, L in made.items(): o = join([x for x in L if x], n); strip_down(o, -.93 if n.startswith("A2") and name == "archer" else -.85); parts[n] = o
+        for n, L in made.items(): o = join([x for x in L if x], n); strip_down(o, -.85); parts[n] = o
         for n, o in parts.items(): st = int(key(n)[1]); seen(T, {}, st, ()); bake(o, [t for t in T.values() if t.type == "MESH" and not t.hide_render])
         count = {}
         for n, o in parts.items(): count[key(n)] = count.get(key(n), 0)+sum(len(p.vertices)-2 for p in o.data.polygons)

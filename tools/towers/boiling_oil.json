@@ -1,0 +1,37 @@
+{
+ "id": "boiling_oil",
+ "name": "Boiling Oil",
+ "short": "Hot Pot",
+ "text": "Pours red-hot oil.",
+ "tier": 2,
+ "cost": {
+  "gold": 170,
+  "wood": 30,
+  "stone": 20
+ },
+ "cells": [
+  [
+   0,
+   0
+  ]
+ ],
+ "front": 0,
+ "arc": 30,
+ "near": 0,
+ "range": 1,
+ "dmg": 130,
+ "cd": 4,
+ "kind": "pour",
+ "blaze": [
+  0.243,
+  4.0
+ ],
+ "steep": true,
+ "lamp": [
+  "ff8a40",
+  0.5,
+  2.4,
+  1.1
+ ],
+ "look": "see art/oil.py"
+}

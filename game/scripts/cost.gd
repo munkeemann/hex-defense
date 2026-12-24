@@ -1,9 +1,9 @@
 extends "res://scripts/runshow.gd"
 ## What the pictures of a grown valley cost, scene by scene: tools/cost.sh 7 [--deck]          (run 7 on day 7: --shot=run7_cost7)
-##   --parts        and every part of the picture switched off once, to see what it takes          --only=day,night   some scenes only          --passes   the engine's own list of its passes
+##   --parts        and every part of the picture switched off once, to see what it takes          --only=day,night   some scenes only (brown, grey, snow: close over such ground)          --passes   the engine's own list of its passes
 ##   --pick=msaa,glow   only these parts          --scripts   which scripts take their time          --n=3   so many frames for each number, for the software pictures
 ##   --chip=9       so many times slower the graphics chip of a Deck is taken to be, for the last column
-const SCENES := ["day", "far", "near", "eve", "night", "thick", "choice"]
+const SCENES := ["day", "far", "near", "brown", "grey", "snow", "eve", "night", "thick", "choice"]
 var vp: RID
 var chip := 9.0
 var _begun := 0
@@ -27,6 +27,7 @@ func scene(s: String) -> void:
 	match s:
 		"day": g.light.pass_day(0.0); g.set_night(0.0); g.want = g.home_view(); g.want_zoom = Daylight.PLAY
 		"far": g.light.pass_day(0.3); g.want_zoom = g.farthest(); g.want = g.w.pos(g.w.path(g.w.land.spawn[0], g.w.land.gate)[g.way(0).size() / 2])
+		"brown", "grey", "snow": g.light.pass_day(0.0); g.set_night(0.0); over(s); g.want_zoom = 18.0
 		"near": g.want_zoom = 16.0; g.want = g.towers.values()[0].position
 		"eve": g.light.pass_day(1.0); g.want = g.home_view(); g.want_zoom = g.w.land.stand.w
 		"night", "thick":          # a hundred of them who do not fall, all towers at work; night = the play view on the road's end, thick = close to where most of them are

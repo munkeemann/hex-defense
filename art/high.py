@@ -1,4 +1,4 @@
-"""High rock, snow, table tops and ice: the pillars of the ridges.   python art/build.py high.py [--only=cliff3_a,crag_*] [--shots]
+"""High rock, snow, table tops and ice: the pillars of the ridges.   python art/build.py high.py [--only=cliff3_a,snag_*] [--shots]
 Pieces for one side lie along an edge: the edge at y = +APO, x from -.5 to .5, +Y is out of the hexagon, z = 0 the pillar's top (or the seam they hang from).
 Every side draws back at its ends, the same way in every variant: two sides of one pillar meet in a bevelled corner, two pillars in a dark seam. One course a level, so any pieces stack."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -36,60 +36,8 @@ def cliff(seed, courses, seams, top=False, low=0.0):
     ends(m, -low, seams[-1]); m.obj()
 for i, (n, C, S) in enumerate((("a", ((), (), ()), 0), ("b", ((), (), ()), 1), ("c", ((), (.14,), ()), 0), ("d", ((-.17,), (), ()), 1))): high("cliff3_"+n, ao=.30, reach=.12)(lambda i=i, C=C, S=S: cliff(11+i*4, C, SEAMS[S]))
 for i, n in enumerate("ab"): high("cliffcap_"+n, ao=.26, reach=.12)(lambda i=i: cliff(60+i*5, (((), (-.20,))[i],), (0, -LEVEL), True, .052))
-# ------------------------------------------------------------------ tops: two or three broad cracks, a bright bevelled rim
-def rimline(e=.075, r=.995):
-    out = []
-    for k in range(6):
-        p = [Vector((math.cos(rad(60*j)), math.sin(rad(60*j))))*r for j in (k-1, k, k+1)]; c = p[1]; out += [c+(p[0]-c).normalized()*e, c+(p[2]-c).normalized()*e]
-    return [[p, True] for p in out]
-def near_edge(poly, t):
-    best = (9, 0, 0)
-    for i, (a, _) in enumerate(poly):
-        b = poly[(i+1) % len(poly)][0]; d = b-a; f = max(.08, min(.92, (t-a).dot(d)/max(1e-9, d.dot(d)))); q = (a+d*f-t).length
-        if q < best[0]: best = (q, i, f)
-    return best
-def split(polys, P_, Q_, R, wob=.06, bends=2):
-    """Breaks the plate that holds both points along a crooked line between the places on its edge nearest to them."""
-    P_, Q_ = Vector(P_), Vector(Q_); k = min(range(len(polys)), key=lambda i: near_edge(polys[i], P_)[0]+near_edge(polys[i], Q_)[0]); poly = polys.pop(k); n = len(poly)
-    (_, i, f), (_, j, g) = near_edge(poly, P_), near_edge(poly, Q_)
-    if i > j: i, f, j, g = j, g, i, f
-    A = poly[i][0].lerp(poly[(i+1) % n][0], f); B = poly[j][0].lerp(poly[(j+1) % n][0], g); s = Vector((-(B-A).y, (B-A).x)).normalized(); path = [A.lerp(B, q/(bends+1))+s*(wob*R.uniform(.45, 1)*(1 if q % 2 else -1)) for q in range(1, bends+1)]
-    polys.append([[A, poly[i][1]]]+[poly[q] for q in range(i+1, j+1)]+[[B, False]]+[[p, False] for p in path[::-1]])
-    polys.append([[B, poly[j][1]]]+[poly[q % n] for q in range(j+1, i+n+1)]+[[A, False]]+[[p, False] for p in path])
-def inset_(poly, wf):
-    """Moves every edge inwards by wf(is it the rim)."""
-    n = len(poly); out = []
-    for i in range(n):
-        p = poly[i][0]; d0, d1 = (p-poly[i-1][0]).normalized(), (poly[(i+1) % n][0]-p).normalized(); n0, n1 = Vector((-d0.y, d0.x)), Vector((-d1.y, d1.x)); u, v = wf(poly[i-1][1]), wf(poly[i][1]); det = n0.x*n1.y-n0.y*n1.x
-        q = (n0+n1).normalized()*max(u, v) if abs(det) < .25 else Vector(((u*n1.y-v*n0.y)/det, (v*n0.x-u*n1.x)/det)); w = max(u, v)*1.9; out.append(p+(q if q.length <= w or w == 0 else q*(w/q.length)))
-    return out
-def plates(seed, breaks, tones, light, dark, gap=.004, bev=.014, rimw=.056, rimz=.040, tip=.006, foot=.100, back=.030, rimc=.30):
-    R = rng(seed); m = M(); polys = [rimline()]
-    for b in breaks: split(polys, b[0], b[1], R, bends=b[2] if len(b) > 2 else 2)
-    for k, poly in enumerate(polys):
-        n = len(poly); c = mix(tones[k % len(tones)], "ffffff" if R.random() < .5 else "000000", R.uniform(0, .05)); gx, gy = R.uniform(-tip, tip), R.uniform(-tip, tip); rim = [poly[i][1] or poly[i-1][1] for i in range(n)]
-        T, A, F_ = inset_(poly, lambda r: rimw if r else gap+bev), inset_(poly, lambda r: 0 if r else gap), inset_(poly, lambda r: back if r else gap); q = sum(T, Vector((0, 0)))/n
-        t = [m.v(p.x, p.y, -.004+gx*p.x+gy*p.y-(tip*.6 if not rim[i] else 0)) for i, p in enumerate(T)]; a = [m.v(p.x, p.y, -rimz if rim[i] else -.030) for i, p in enumerate(A)]; w = [m.v(p.x, p.y, -foot if rim[i] else -.085) for i, p in enumerate(F_)]
-        cs = [mix(c, light, R.uniform(0, .10)) if rim[i] else dim(c, .07) for i in range(n)]; ctr = m.v(q.x, q.y, .002+gx*q.x+gy*q.y)
-        for i in range(n): m.f((ctr, t[i], t[(i+1) % n]), [c, cs[i], cs[(i+1) % n]])
-        for i in range(n):
-            j = (i+1) % n; e = poly[i][1]; up, dn = (mix(c, light, rimc), mix(c, light, rimc*.72)) if e else (mix(c, dark, .10), mix(c, dark, .60)); m.f((t[i], a[i], a[j], t[j]), [up, dn, dn, up], smooth=False)
-            if e: m.f((a[i], w[i], w[j], a[j]), [mix(c, dark, .25), mix(c, dark, .7), mix(c, dark, .7), mix(c, dark, .25)], smooth=False)
-    m.f(lay(m, hexring(.93, 1), -.034), mix(tones[0], dark, .66)); return m, R
-CRACKS = ([((-.85, .35), (.80, -.42)), ((.05, .0), (.30, .85), 1), ((.30, -.1), (.10, -.86), 1)], [((-.45, .80), (-.30, -.86)), ((-.35, .05), (.95, .20), 1)], [((-.70, -.62), (.62, .72), 2), ((-.1, .0), (-.80, .45), 1), ((.2, .2), (.72, -.52), 1)])
-TOPC = ("8f878e", "878089", "989095")
-for i, n in enumerate("def"):
-    def f(i=i):
-        m, R = plates(70+i*3, CRACKS[i], TOPC, "f6ece6", DARK)
-        for x, y, r in scatter(R, 1, .024, .040, lambda x, y, r: inhex(x, y, .13) and not inhex(x, y, .30)): stone(m, x, y, 0, r, R, R.choice(("bfb6ba", "958e98")), .6)
-        m.obj()
-    high("crag_"+n, ao=.22, reach=.12)(f)
-# ------------------------------------------------------------------ table tops: golden brown slabs on grey pillars, and what the rain washed down under their rim
+# ------------------------------------------------------------------ the tops themselves are one flat slab (Board.slab_mesh in the game), painted by the ground shader with art/stone.py. Here: the rim of golden brown table tops, and what the rain washed down under their rim
 MOORC = ("a5824a", "9d7b48", "ab8a52"); MOORD = "4a3018"
-MCR = ([((-.88, .20), (.40, -.84))], [((-.55, .75), (.86, -.05), 3)], [((.60, .75), (.05, -.86), 2)])
-for i, n in enumerate("abc"):
-    def f(i=i): m, R = plates(90+i*3, MCR[i], MOORC, "f0d49a", MOORD, gap=.003, bev=.012, rimw=.036, rimz=.026, tip=.004, rimc=.30); m.obj()
-    high("moor_"+n, ao=.20, reach=.12)(f)
 def moorlip(seed):
     """The slab's thick broken edge, and dark tongues of weather down the grey face."""
     R = rng(seed); m = M(); j = R.uniform(-.2, .2); V_ = lambda x, o, z: m.v(*at(x, o, z))
@@ -156,6 +104,43 @@ for i, n in enumerate("cd"):
             o.append(place(hull(w, lambda c_, n_, c=c: mix(c, PALE, max(0, n_.z)*.40) if n_.z > .2 else dim(c, .08*(1-n_.z)), s*.07), (x, APO-d-s*.1, -.03), (0, 0, t)))
         m = M(); [stone(m, R.uniform(-.4, .4), APO-R.uniform(.28, .48), 0, R.uniform(.03, .055), R, R.choice(GRAN), .7) for _ in range(3)]; m.obj(); return o
     high("scree_"+n, ao=.45, reach=.2, ground=True)(f)
+# ------------------------------------------------------------------ what pokes out of the snow: dead trees, tips of rock, dry grass. The foot is sunk deep, for the snow under it swells
+WOODC = ("6a5a52", "85736a", "a89a92")
+def limb(m, p, d, L, r, R, deep, snow=.0):
+    """A bent bough that tapers and forks; snow lies on what leans."""
+    n = 5 if r > .03 else 4 if r > .016 else 3; rows = []; k = 4 if deep == 0 else 3; q = Vector(p); d = Vector(d).normalized(); pts = []
+    for i in range(k+1):
+        t = i/k; pts.append((q.copy(), d.copy(), r*(1-.72*t)*(1.35 if deep == 0 and i == 0 else 1))); d = (d+Vector((R.uniform(-.26, .26), R.uniform(-.26, .26), R.uniform(-.05, .20)))).normalized(); q = q+d*L/k
+    for q, d_, w in pts:
+        a = d_.cross(Vector((.3, .9, .1))).normalized(); b = d_.cross(a); rows.append([m.v(*(q+a*math.cos(2*math.pi*j/n)*w+b*math.sin(2*math.pi*j/n)*w)) for j in range(n)])
+    for i in range(k):
+        for j in range(n):
+            e = (rows[i][j], rows[i][(j+1) % n], rows[i+1][(j+1) % n], rows[i+1][j]); nz = -(math.cos(2*math.pi*(j+.5)/n)*(pts[i][1].cross(Vector((.3, .9, .1))).normalized()).z+math.sin(2*math.pi*(j+.5)/n)*(pts[i][1].cross(pts[i][1].cross(Vector((.3, .9, .1))).normalized())).z); lying = pts[i][1].z < .80
+            up = nz < -.25; c = "f4f7fd" if up and lying and r > .013 else WOODC[2] if up else WOODC[1] if j % 2 else WOODC[0]; m.f(e, c, smooth=False)
+    m.f((rows[-1][0], rows[-1][1], rows[-1][2]), WOODC[0], smooth=False)
+    if deep < 2:
+        for i in range(1, k+1) if deep == 0 else (2, 3):
+            for _ in range(1 if deep else (2 if i > 1 else 1)):
+                a = R.uniform(0, 6.28); u = Vector((math.cos(a), math.sin(a), R.uniform(.25, .75))); limb(m, pts[i][0], u*(.8 if deep == 0 else .55)+pts[i][1]*.55, L*R.uniform(.36, .55)*(1.15-.18*i), pts[i][2]*.66, R, deep+1)
+def mound(m, x, y, r, h, R, z=-.02):
+    """Snow the wind heaped up on one side of what stands in it."""
+    e = [m.v(x+math.cos(2*math.pi*i/9)*r*(1.25 if i in (0, 1, 8) else 1)*R.uniform(.92, 1.06), y+math.sin(2*math.pi*i/9)*r*.82, z) for i in range(9)]; t = [m.v(x+math.cos(2*math.pi*i/9)*r*.45-r*.08, y+math.sin(2*math.pi*i/9)*r*.40, z+h) for i in range(9)]; m.strip(t, e, "ffffff", "dfe8f8"); m.f(t, "ffffff")
+for i, (n, x, y, L, w) in enumerate((("snag_a", -.10, .08, 1.45, .078), ("snag_b", .14, -.02, 1.15, .070))):
+    def f(i=i, x=x, y=y, L=L, w=w):
+        R = rng((411, 427)[i]); m = P(); limb(m, (x, y, -.35), (.10-.22*i, .05, 1), L+.35, w, R, 0); mound(m, x, y, .26, .085, R)
+        if i: limb(m, (x+.34, y+.30, -.12), (.5, -.2, .55), .55, .030, R, 1); mound(m, x+.36, y+.30, .13, .04, R)
+        m.obj()
+    high(n, ao=.25, reach=.25, soft=.6)(f)
+@high("tip_a", ao=.35, reach=.2)
+def _():
+    m = P(True); R = rng(31)
+    for x, y, r, h in ((-.22, .16, .20, .30), (-.02, .05, .12, .16)):
+        w = [Vector((x+math.cos(a)*r*R.uniform(.8, 1.1), y+math.sin(a)*r*.8*R.uniform(.8, 1.1), -.35)) for a in (0, 1.2, 2.4, 3.6, 4.9)]+[Vector((x+math.cos(a)*r*.5, y+math.sin(a)*r*.4, h*R.uniform(.72, 1))) for a in (.4, 2.2, 4.2)]; hull(w, lambda c_, n_: col("f6f9ff" if n_.z > .72 else mix("8d8790", PALE, max(0, n_.z)*.4)), .02)
+        mound(m, x, y, r*1.35, .05, R)
+    clump(m, .34, -.24, 5, .15, R, ("8a7a52", "b8a56e", "e6dcb4"), .05, .016, True); m.obj()
+@high("tip_b", ao=.35, reach=.2)
+def _():
+    m = P(True); R = rng(37); clump(m, .06, .10, 8, .20, R, ("8a7a52", "b8a56e", "e6dcb4"), .07, .017, True); clump(m, -.16, .02, 5, .14, R, ("8a7a52", "b8a56e", "e6dcb4"), .05, .016, True); mound(m, -.03, .05, .20, .04, R); m.obj()
 # ------------------------------------------------------------------
 if __name__ == "__main__":
     only = next((a[7:].split(",") for a in sys.argv if a.startswith("--only=")), ["*"]); only = [k for k in HIGH if any(k == o or (o.endswith("*") and k.startswith(o[:-1])) for o in only)]

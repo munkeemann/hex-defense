@@ -3,6 +3,7 @@
   python tools/sounds.py --check         length, loudness, brightness, strongest tone of every file, and whether the ones of 24 Dec 2026 keep their promises
   python tools/sounds.py --old horn      the horn as it was before (any of: horn die dawn victory upgrade boom quake boulder chain orb hit, or all); --new horn: the new one again
   python tools/sounds.py --fight <file>  how loud each sound is in a real night beside the music and the others; the night comes from tools/soundtest.sh fight
+  python tools/sounds.py --masks [name]  every sound the scripts play in a fight, as loud as they ask for it, against the night of every theme: does it come through in its own pitches?
   python tools/sounds.py --page          out/review/listen.html: old and new beside each other, and two loops that are not in the game"""
 import sys, os, shutil, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, "../game/assets/audio"); OLD = os.path.join(HERE, "../game/assets/audio_old"); ARG = sys.argv[1:]
@@ -78,6 +79,52 @@ def check():
     d = os.path.join(HERE, "../out/review"); os.makedirs(d, exist_ok=True); open(os.path.join(d, "sounds_before_after.txt"), "w", encoding="utf-8").write("\n".join(out) + "\n"); return 1 if bad else 0
 if "--check" in ARG: sys.exit(check())
 NIGHT = -23.1 - 17.0; DAY = -20.5 - 17.0          # the two tracks as the game plays them at Music 3, dB A in the middle (measured with Blender's own reader of mp3 files)
+def track(name, d=None):
+    """a whole music track as numbers (one ear, 22050 a second): Blender itself reads mp3 and ogg"""
+    d = d or os.path.join(HERE, "../out/review"); os.makedirs(d, exist_ok=True); f = next(os.path.join(OUT, name + e) for e in (".ogg", ".mp3") if os.path.exists(os.path.join(OUT, name + e))); p = os.path.join(d, name + "_all.npy")
+    if not os.path.exists(p) or os.path.getmtime(p) < os.path.getmtime(f): exe = os.path.join(BLENDER.split("5.2\\python")[0], "blender.exe"); subprocess.run([exe, "-b", "--factory-startup", "--python-expr", f"import aud, numpy; x = aud.Sound.file({f!r}).data().mean(1); numpy.save({p!r}, x[: len(x) // 2 * 2].reshape(-1, 2).mean(1).astype('float32'))"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300)
+    return np.load(p).astype(float)
+def themes():
+    """the night's track of every theme the player can pick: sfx.gd, THEMES"""
+    import re; s = open(os.path.join(HERE, "../game/scripts/sfx.gd"), encoding="utf-8").read(); return {k: os.path.splitext(v)[0] for k, v in re.findall(r'"(\w+)": \["[^"]*", "[^"]*", "([^"]*)"\]', s[s.index("const THEMES"):].split("\n")[0])}
+MUSIC = -17.0          # sfx.gd, LOUD, with the bus at Music 3
+THIRDS = 50 * 2 ** (np.arange(24) / 3); W = 2048; HOP = 512          # the ear hears in bands of a third of an octave: a sound is covered by what lies in the same band, or a little under it
+def bands(x):
+    """how loud each band is, in dB, every 23 ms"""
+    x = np.concatenate([np.zeros(W // 2), x, np.zeros(W)]); k = (len(x) - W) // HOP + 1; f = np.fft.rfftfreq(W, 1 / R); P = np.concatenate([abs(np.fft.rfft(x[np.arange(i, min(k, i + 2000))[:, None] * HOP + np.arange(W)] * np.hanning(W), axis=1)) ** 2 for i in range(0, k, 2000)]) / (W * W * 0.1875)
+    return 10 * np.log10(np.stack([P[:, (f >= c * 2 ** (-1 / 6)) & (f < c * 2 ** (1 / 6))].sum(1) if ((f >= c * 2 ** (-1 / 6)) & (f < c * 2 ** (1 / 6))).any() else P[:, abs(f - c).argmin()] for c in THIRDS], 1) + 1e-12)
+def cover(x):
+    """what music hides: in its own band, ten dB less in each one above, 25 less in each one below"""
+    m = bands(x); return np.max(np.stack([np.pad(m, ((0, 0), (24, 24)), constant_values=-120)[:, 24 - k:48 - k] - (10 * k if k > 0 else -25 * k) for k in range(-2, 7)]), 0)
+_own = {}
+def clear(name, d, pitch, hides, at, ears="ear"):
+    """how far a sound stands out of the music (dB) where it is best heard, at each of these seconds of the track. Only its own bands count, in its own strong moments: within 12 dB of what the ear hears most of it (ears = "low": only its weight, under 200 Hz)"""
+    key = (name, round(pitch, 2))
+    if key not in _own: x = read(os.path.join(OUT, name + ".wav"))[0]; _own[key] = bands(np.interp(np.arange(0, len(x) - 1, pitch), np.arange(len(x)), x))
+    b = _own[key]; curve = np.where(THIRDS < 210, 0, -200) if ears == "low" else 20 * np.log10(ear(THIRDS) * (small(THIRDS) if ears == "small" else 1)); own = b + curve; own = own > own.max() - 12; out = []
+    for s in at: i = (int(s * R / HOP) + np.arange(len(b))) % len(hides); out.append((b + d - hides[i])[own].max())
+    return np.array(out), THIRDS[own.any(0)]
+def masks(calls, title):
+    """calls: (name, dB, pitch, seconds of the track or None for sixty moments all over it)"""
+    hide = {k: cover(track(f) * amp(MUSIC)) for k, f in themes().items()}; rows = {}; lost = []
+    for n, d, pitch, at in calls:
+        for f in ([n + str(i) for i in (1, 2, 3)] if n == "die" else [n]):
+            for k, h in hide.items():
+                spots = np.linspace(0, len(h) * HOP / R, 60, endpoint=False) if at is None else [at]
+                for e in ("ear", "small", "low"): v, own = clear(f, d, pitch, h, spots, e); rows.setdefault((n if n != "horn" or pitch < 1.3 else "gate alarm", round(d, 1) if at is None else 0, round(pitch, 2) if at is None else 0), {}).setdefault((k, e), []).extend(v); rows[n if n != "horn" or pitch < 1.3 else "gate alarm", round(d, 1) if at is None else 0, round(pitch, 2) if at is None else 0].setdefault("own" + e, own)
+    print(title + ": how far each sound stands out of the night's music in the best of its own bands, dB: in the middle / in the worst tenth of the moments | the same on a Deck | its weight alone, under 200 Hz (a small click has none, and need not). Under 0 it is covered"); print(f"{'':24s}" + "".join(f"{k:>12s}" for k in hide) + "  | " + "".join(f"{k:>12s}" for k in hide) + "  | " + "".join(f"{k:>12s}" for k in hide) + "   its own bands, Hz")
+    for (n, d, pitch), v in sorted(rows.items(), key=lambda a: np.median(a[1][next(iter(hide)), "ear"])):
+        md = lambda k, e: f"{np.median(v[k, e]):6.1f}/{np.percentile(v[k, e], 10):5.1f}"; own = v["ownear"]; print(f"{n:11s}" + (f"{d:6.1f} x{pitch:4.2f} " if d else f"{len(v[next(iter(hide)), 'ear']):6d} times ") + "".join(md(k, "ear") for k in hide) + "  | " + "".join(md(k, "small") for k in hide) + "  | " + "".join(md(k, "low") for k in hide) + f"   {own[0]:.0f} to {own[-1]:.0f}")
+        lost += [f"{n} at {d:g} in {k}" + (" on a Deck" if e == "small" else "") for k in hide for e in ("ear", "small") if np.median(v[k, e]) < 0]
+    if any(c[0] == "drum" for c in calls):          # the music's drum lies between 63 and 100 Hz. A call that is stronger there than its strokes sounds like one of them in the wrong place
+        deep = lambda b: 10 * np.log10((10 ** (b[:, 1:4] / 10)).sum(1) + 1e-12); print("between 63 and 100 Hz, dB. The music's strokes, usual and strongest: " + ", ".join("%s %.0f and %.0f" % (k, *np.percentile(deep(bands(track(f) * amp(MUSIC))), (90, 99))) for k, f in themes().items()) + ". The drum calls: " + ", ".join(f"{d:.0f} x{p:.2f} {deep(_own['drum', round(p, 2)]).max() + d:.0f}" for n, d, p, at in calls if n == "drum"))
+    print("covered more often than not:", ", ".join(lost) or "none")
+def asked():
+    """every play(name, dB, pitch) with plain numbers in the scripts, without the menu's clicks"""
+    import re, glob; s = "\n".join(open(f, encoding="utf-8").read() for f in glob.glob(os.path.join(HERE, "../game/scripts/*.gd"))); num = r"(-?[\d.]+)(?: if [\w.]+ else (-?[\d.]+))?"; out = set()
+    for a, b, d, e, p, q in re.findall(r'sfx\.play\("(\w+)"(?: if \w+ else "(\w+)")?, ' + num + "(?:, " + num + ")?", s): out |= {(a, float(d), float(p or 1)), (b or a, float(e or d), float(q or p or 1))}          # "x" if heavy else "y": both of them
+    return sorted((n, d, p, None) for n, d, p in out if n not in ("click", "sell", "build", "scaffold", "dig", "crumble", "gold", "raise", "wave_clear", "victory", "defeat", "chest") and os.path.exists(os.path.join(OUT, ("die1" if n == "die" else n) + ".wav")))
+if "--masks" in ARG: w = [a for a in ARG if not a.startswith("--")]; masks([c for c in asked() if not w or c[0] in w], "EVERY CALL"); sys.exit()
 def fight(path):
     """the sounds of a night that was really played (tools/soundtest.sh fight) laid over each other, once with the old files and once with the new"""
     import json; q = json.load(open(path)); ev = [e for e in q["sounds"] if e[1]]; dice_ = np.random.default_rng(1); rows = {}; k = int(R * 0.125); flat = amp(NIGHT); total = {}
@@ -96,7 +143,8 @@ def fight(path):
     print(f"{'':12s} times   | loud before  now  | over before  now  | on a Deck: over before  now")
     for n, v in sorted(rows.items(), key=lambda a: -np.median([z[0] for z in a[1]["new", "ear"]])):
         md = lambda w, e, j: np.median([z[j] for z in v[w, e]]); print(f"{n:12s} {len(v['new', 'ear']):5d}   | {md('old', 'ear', 0):8.1f} {md('new', 'ear', 0):7.1f}  | {md('old', 'ear', 1):8.1f} {md('new', 'ear', 1):7.1f}  | {md('old', 'small', 1):8.1f} {md('new', 'small', 1):7.1f}")
-    for w in ("old", "new"): print(f"all together, {w}: middle {total[w, 'ear'][0]:.1f}, loud moments {total[w, 'ear'][1]:.1f}, the loudest {total[w, 'ear'][2]:.1f} dB A; on a Deck {total[w, 'small'][0]:.1f} / {total[w, 'small'][1]:.1f} / {total[w, 'small'][2]:.1f}; the music {NIGHT:.1f}")
+    for w in ("old", "new"): print(f"all together, {w}: middle {total[w, 'ear'][0]:.1f}, loud moments {total[w, 'ear'][1]:.1f}, the loudest {total[w, 'ear'][2]:.1f} dB A; on a Deck {total[w, 'small'][0]:.1f} / {total[w, 'small'][1]:.1f} / {total[w, 'small'][2]:.1f}; the old music {NIGHT:.1f}")
+    print(); masks([(n, d, p, max(ms / 1000 - 2.6, 0)) for ms, n, d, p, hum in ev], "THIS NIGHT, against the themes")          # the night's track begins 2.6 s after the horn
 if "--fight" in ARG: fight(ARG[ARG.index("--fight") + 1]); sys.exit()
 # ------------------------------------------------------------------ the page to listen to, and two loops that are not in the game
 def loops(d):
@@ -114,11 +162,6 @@ def loops(d):
         y = bed + over * amp(under + level(bed) - level(over)); y *= amp(-30.0 - heard(y)); write(os.path.join(d, name + ".wav"), y); step = np.abs(np.diff(y)); k = int(R * 0.2)
         said.append(f"{name}: {len(y) / R:.1f} s, {heard(y):.1f} dB A, peak {abs(y).max():.2f}, over the seam a step of {abs(y[0] - y[-1]):.4f} (the usual step is {np.median(step):.4f}, the largest {step.max():.4f}), before it {db(np.sqrt((y[-k:] ** 2).mean())):.1f} dB, after it {db(np.sqrt((y[:k] ** 2).mean())):.1f} dB")
     print("\n".join(said))
-def track(name, d):
-    """a music track as numbers: Blender itself reads mp3"""
-    p = os.path.join(d, name + ".npy")
-    if not os.path.exists(p): exe = os.path.join(BLENDER.split("5.2\\python")[0], "blender.exe"); subprocess.run([exe, "-b", "--factory-startup", "--python-expr", f"import aud, numpy; numpy.save({p!r}, aud.Sound.file({os.path.join(OUT, name + '.mp3')!r}).data()[:44100 * 40].mean(1).reshape(-1, 2).mean(1).astype('float32'))"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
-    return np.load(p).astype(float)
 def night(path, d, which, start, secs):
     """a piece of a played night with its music, as it was and as it is"""
     import json; q = json.load(open(path)); r_ = np.random.default_rng(1); n = int(R * (start + secs)); mix = np.zeros(n); x = t(start + secs)[:n]; day, dark = (np.resize(track(m, d), n) for m in ("music_crown", "music_grave"))
@@ -129,7 +172,7 @@ def night(path, d, which, start, secs):
         f = k + str(r_.integers(1, 4)) if k == "die" else k; y = read(os.path.join(OLD, WAS[f] + ".wav") if which == "old" and f in WAS else os.path.join(OUT, f + ".wav"))[0]; y = np.interp(np.arange(0, len(y) - 1, pitch), np.arange(len(y)), y) * amp(v); i = int(ms * R / 1000); mix[i:i + len(y)] += y[: max(n - i, 0)]
     mix = mix[int(start * R):]; mix[-R // 2:] *= np.linspace(1, 0, R // 2); return mix * 1.6
 amp_line = lambda x, *p: 10 ** (np.interp(x, [q[0] for q in p], [q[1] for q in p]) / 20)
-MOMENTS = [("Horn", "nightfall, new land, the gate", "horn", ["horn"]), ("Death", "three, by chance", "die", ["die1", "die2", "die3"]), ("Dawn", "a night is held", "dawn", ["wave_clear"]), ("Victory", "the valley is won", "victory", ["victory"]), ("Upgrade", "a tower, the castle", "upgrade", ["raise"]), ("Starfall called", "", "orb", ["orb"]), ("Starfall lands", "the castle falls", "boom", ["boom"]), ("Colossus", "", "quake", ["quake"]), ("Trebuchet", "the stone lands", "boulder", ["boulder"]), ("Lightning", "Wizard Spire", "lightning", ["chain"]), ("Arrow hits", "", "hit", ["hit"])]
+MOMENTS = [("Horn", "nightfall, new land, the gate", "horn", ["horn"]), ("Death", "three, by chance", "die", ["die1", "die2", "die3"]), ("Dawn", "a night is held", "dawn", ["wave_clear"]), ("Victory", "the valley is won", "victory", ["victory"]), ("Upgrade", "a tower, the castle", "upgrade", ["raise"]), ("Angel and wyrm", "they come", "orb", ["orb"]), ("Boom", "the castle falls", "boom", ["boom"]), ("Colossus", "", "quake", ["quake"]), ("Trebuchet", "the stone lands", "boulder", ["boulder"]), ("Lightning", "Wizard Spire", "lightning", ["chain"]), ("Arrow hits", "", "hit", ["hit"])]
 def page():
     import base64, html; d = os.path.join(HERE, "../out/review"); a = os.path.join(d, "audio_try"); os.makedirs(a, exist_ok=True); loops(a); rows = ""
     def player(p, more=""): return f'<audio controls preload="metadata" {more} src="data:audio/wav;base64,{base64.b64encode(open(p, "rb").read()).decode()}"></audio>'
@@ -253,10 +296,8 @@ heavy("chain", put(*bursts, [0, buzz, 0.55]), 8.0)
 dice("orb"); n = 0.62; star = lambda k, late=0.0: np.concatenate([np.zeros(int(late * R)), np.sin(2 * np.pi * np.cumsum(k * (480 + 720 * np.exp(-t(n) / 0.12))) / R) * fade(n, 0.010, 0.10)])[: int(R * n)]
 heavy("orb", put([0, star(1) + 0.6 * star(1.004, 0.03) + 0.45 * star(1.335, 0.05) + 0.25 * star(2.01, 0.02) + 0.15 * star(2.76, 0.07), 0.45], [0, glide(n, 2600, 900, 0.12, 420) * fade(n, 0.02, 0.12), 0.75]), 7.0)          # a falling star: glass and air
 dice("hit"); heavy("hit", put([0, knock(0.12, 520, 0.016), 1.0], [0, norm(band(noise(0.04), 700, 3200)) * fade(0.04, 0.0005, 0.008), 0.45]), 3.4, 0.3)
-# the Red Thane: one stroke on a war drum as wide as a man is tall, and the fuse of his keg
+# the Red Thane: one stroke on a war drum as wide as a man is tall
 dice("drum"); n = 0.62; done("drum", put([0, sweep(n, 128, 66, 0.045) * fade(n, 0.002, 0.15), 1.2], [0, sweep(0.4, 262, 158, 0.03) * fade(0.4, 0.001, 0.055), 0.5], [0, norm(band(noise(0.06), 300, 1700)) * fade(0.06, 0.0005, 0.010), 0.4], [0.004, norm(band(noise(0.4), 90, 420)) * fade(0.4, 0.004, 0.09), 0.35]), -20.0, 1200)
-dice("fuse"); n = 1.5; spit = [[at, norm(band(noise(0.012), 1800, 7500)) * fade(0.012, 0.0004, 0.003), k] for at, k in zip(np.sort(rng.random(34) * 1.35), rng.uniform(0.25, 0.9, 34))]
-done("fuse", put([0, norm(band(noise(n), 2200, 6800)) * line(n, (0, 0), (0.05, 0.9), (0.2, 0.45), (1.2, 0.38), (n, 0)) * (0.8 + 0.2 * np.sin(2 * np.pi * 23 * t(n))), 0.45], *spit), -27.0, 3000)
 # ------------------------------------------------------------------ the weapons of the Thane's towers (fx_forge.gd)
 def fresh(name, x, loud, tail=600): write(os.path.join(OUT, name + ".wav"), shaped(x, loud, tail)); print(f"{name:10s} {len(x) / R:.2f} s, {loud} dB A")
 crackle = lambda n, many, lo=1200, hi=5200, late=0.2: norm(rubble(n, many, lo, hi, late))

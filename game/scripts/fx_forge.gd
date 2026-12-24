@@ -10,6 +10,7 @@ static func of(game: Node3D) -> FxForge:
 const RED := Color(1.0, 0.16, 0.08)
 const GOLD := Color(1.0, 0.60, 0.12)
 const FIRE := Color(1.0, 0.45, 0.10)
+const BLUE := Color(0.22, 0.52, 1.0)          ## mage fire
 const EMBER := Color(1.0, 0.30, 0.06)
 
 ## A batch of small things that fly by themselves: told once where, how fast, how long; after that only the clock moves.
@@ -94,6 +95,10 @@ func begins(x: Variant) -> void:
 		"spit":
 			var far: float = x.far; run_kit(t, "oil", x.from, far / ForgeShots.PACE.spit + 0.95); fx.wave(t, x.from, Color(1.0, 0.34, 0.05, 0.62), ForgeShots.PACE.spit, far, 1.5, 0.55, 0.55)
 			fling(sparks, x.from, 8, 2.0, 0.8, 0.45, 0.16, 5.0, 1.0, 0.10, FIRE, Vector3(t.front().x, 0, t.front().y) * 2.0); puff(x.from + Vector3(0, 0.2, 0), 3, 0.5, 1.0, Color(0.45, 0.42, 0.42, 0.55), 0.1); fx.light(x.from + Vector3(t.front().x, 0.5, t.front().y), FIRE, 4.0, 5.0, 0.6); g.sfx.play("spit", -9)
+		"pour":
+			x.node.visible = false; run_kit(t, "oil2" if x.nr else "oil", x.from, ForgeShots.POURS + 1.05)          # the second pot has a gush of its own
+			var blue: bool = t.law.has("blue"); var c := BLUE if blue else FIRE; var o := Vector3(t.front().x, 0, t.front().y)
+			fling(sparks, x.from, 8, 1.8, 0.7, 0.5, 0.16, 7.0, 0.8, 0.10, c, o * 1.2); puff(x.from + Vector3(0, 0.25, 0), 3, 0.55, 1.1, Color(0.42, 0.40, 0.42, 0.55), 0.0 if blue else 0.1); fx.light(x.from + o * 0.4, c, 3.5, 4.5, 0.6); g.sfx.play("spit", -9, 0.82)
 		"vent":
 			run_kit(t, "crack", x.from, x.far / ForgeShots.PACE.vent + 0.75); run_kit(t, "spout", x.from, x.far / ForgeShots.PACE.vent + 0.95)
 			fling(sparks, x.from + Vector3(0, 0.8, 0), 12, 2.4, 2.0, 0.9, 0.16, 3.0, 0.8, 0.10, FIRE); puff(x.from + Vector3(0, 0.9, 0), 3, 0.8, 1.3); fx.light(x.from + Vector3(0, 1.0, 0), Color(1.0, 0.40, 0.10), 6.0, 7.5, 0.7); fx.shake = maxf(fx.shake, 0.04); g.sfx.play("vent", -10)
@@ -124,6 +129,12 @@ func trail(x: Variant, p: Vector3, dt: float, every: float, drop: Callable) -> v
 func lands(x: Variant, lives: bool) -> void:
 	var at: Vector3 = x.to; var n: Node3D = x.node
 	match x.kind:
+		"pour":
+			n.queue_free(); if not is_instance_valid(x.tower): return
+			var c := BLUE if x.tower.law.has("blue") else FIRE
+			for v: Vector2i in x.cells:
+				var p: Vector3 = g.board.over(v); fling(sparks, p + Vector3(0, 0.15, 0), 9, 2.6, 1.8, 0.75, 0.17, 7.0, 0.8, 0.10, c); puff(p + Vector3(0, 0.4, 0), 2, 0.8, 1.3, Color(0.17, 0.15, 0.17, 0.7), 0.0 if c == BLUE else 0.2); fx.flash(p + Vector3(0, 0.35, 0), Color(0.45, 0.7, 1) if c == BLUE else Color(1, 0.55, 0.18), 1.7, 0.22)
+			fx.light(at + Vector3(0, 0.9, 0), c, 5.0, 5.5, 0.8); g.sfx.play("vent", -13, 1.25)
 		"axe":
 			var to: Vector3 = (x.to - x.from).normalized()
 			if not n.has_meta("mine"): n.queue_free()
@@ -146,6 +157,7 @@ func lands(x: Variant, lives: bool) -> void:
 func struck(x: Variant, f: Foe, away: Vector2) -> void:
 	var at := f.chest()
 	match x.kind:
+		"pour": fling(sparks, at, 5, 1.8, 1.5, 0.6, 0.17, 1.0, 1.0, 0.08, BLUE if x.tower.law.has("blue") else FIRE); fx.jolt(f, away, 0.05, 0.40, 0.34)
 		"spit": fling(sparks, at, 4, 1.6, 1.4, 0.55, 0.17, 1.0, 1.0, 0.08, FIRE); fx.jolt(f, away, 0.04, 0.30, 0.28)
 		"vent": fling(drops, f.position + Vector3(0, 0.1, 0), 4, 1.6, 2.4, 0.6, 0.17, 9.0, 0.3, 0.05, FIRE); fx.jolt(f, away, 0.26, 0.35, 0.34)
 		"flame": fling(sparks, at, 3, 1.8, 1.2, 0.5, 0.18, 0.5, 1.2, 0.10, FIRE, Vector3(away.x, 0, away.y).normalized() * 2.0); fx.jolt(f, away, 0.02, 0.24, 0.24)
@@ -187,7 +199,7 @@ func kit(t: Tower, what: String) -> Node3D:
 		var n: Node3D
 		if what == "breath": n = Breath.new(); n.t = t; n.f = self
 		elif what == "crack": n = MeshInstance3D.new(); n.mesh = fx.sheet(t); n.material_override = fx.paint("crack")
-		else: n = MultiMeshInstance3D.new(); n.multimesh = oil(t) if what == "oil" else spouts(t); n.material_override = fx.paint(what); n.custom_aabb = AABB(Vector3(-24, -6, -24), Vector3(48, 20, 48))
+		else: n = MultiMeshInstance3D.new(); n.multimesh = oil(t) if what.begins_with("oil") else spouts(t); n.material_override = fx.paint(what.trim_suffix("2")); n.custom_aabb = AABB(Vector3(-24, -6, -24), Vector3(48, 20, 48))
 		if n is GeometryInstance3D: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.visible = false; add_child(n); if what != "breath": n.position = t.position
 		k.parts[what] = n
@@ -199,11 +211,15 @@ func run_kit(t: Tower, what: String, from: Vector3, secs: float) -> void:
 	var n := kit(t, what) as GeometryInstance3D; var w := fx.anew(n)
 	if what == "crack":
 		Fx.tell(n, {"from": from, "front": 0.0, "cool": 0.0}); var goes := secs - 0.75; w.tween_method(func(q: float): n.set_instance_shader_parameter("front", q), 0.6, (goes + 0.25) * ForgeShots.PACE.vent, goes + 0.2); w.tween_method(func(q: float): n.set_instance_shader_parameter("cool", q), 0.0, 1.0, 0.45).set_delay(secs - 0.45)
-	else: Fx.tell(n, {"from": from, "age": 0.0}); w.tween_method(func(q: float): n.set_instance_shader_parameter("age", q), 0.0, secs, secs)
+	else: Fx.tell(n, {"from": from, "age": 0.0, "blue": float(t.law.has("blue"))} if what.begins_with("oil") else {"from": from, "age": 0.0}); w.tween_method(func(q: float): n.set_instance_shader_parameter("age", q), 0.0, secs, secs)
 	w.chain().tween_callback(n.hide)
 ## Every drop comes down when the rule says that whoever stands there is struck.
 func oil(t: Tower) -> MultiMesh:
 	var r := RandomNumberGenerator.new(); r.seed = t.cell.x * 83 + t.cell.y; var from := t.eye(); var l := []
+	if t.d.kind == "pour":          # one heavy gush straight down
+		for v: Vector2i in t.cells:
+			for i in 26: var p: Vector3 = g.board.over(v) + Vector3(r.randf_range(-0.66, 0.66), 0.05, r.randf_range(-0.66, 0.66)); l.append([p, ForgeShots.POURS + r.randf_range(-0.16, 0.12), r.randf_range(0.26, 0.40), r.randf_range(0.24, 0.52), r.randf()])
+		return fx.batch(l, t.position)
 	for v: Vector2i in t.cells:
 		for i in 11: var p: Vector3 = g.board.over(v) + Vector3(r.randf_range(-0.68, 0.68), 0.05, r.randf_range(-0.68, 0.68)); var at := Vector2(p.x - from.x, p.z - from.z).length() / ForgeShots.PACE.spit; l.append([p, at, minf(at, r.randf_range(0.22, 0.42)), r.randf_range(0.18, 0.46), r.randf()])
 	return fx.batch(l.slice(0, 220), t.position)

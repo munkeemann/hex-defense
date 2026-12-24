@@ -1,8 +1,9 @@
 extends "res://scripts/demo.gd"
 ## True pictures of a growing valley: tools/shot.sh run4_day1,run4_choice,run4_day3,run4_night3,run4_day7,run4_wide7,run4_end9 (run<seed>_<what><day>)      -> out/hex_run4_day1.png ...
 ##   day<n> | wide<n> (all the way out) | hero<n> (the picture's camera, in the evening) | gate<n> (at the first enemy gate) | piece<n> (the newest land) | split<n> (where a road parts) | tower<n> (a tower picked, one that the land helps if there is one)
-##   tree<n> (the commander's skills: --gold=900 --learnt=ranks,drill) | eve<n> (the sun goes down) | moon<n> (the moon comes up) | night<n> | fight<n> (close to the enemy, --after=40 seconds into the night) | trader<n> | decree<n> (n = 2, 6, 10), decreed<n> (the first one was just picked) | end<n> | won<n>        choice<n>, then chosen, rise40, rise90, rise150, after (the clock of the rising land in hundredths): new land in the morning of day n
+##   tree<n> (the commander's skills: --gold=900 --learnt=ranks,drill) | eve<n> (the sun goes down) | moon<n> (the moon comes up) | night<n> | better<n> (a tower picked in the night) | fight<n> (close to the enemy, --after=40 seconds into the night) | trader<n> | decree<n> (n = 2, 6, 10), decreed<n> (the first one was just picked) | end<n> | won<n>        choice<n>, then chosen, rise40, rise90, rise150, after (the clock of the rising land in hundredths): new land in the morning of day n
 ##   the morning: dawn<n> (night n was held, twelve came through) | morrow<n> (day n after such a night) | calm<n> (nobody came through) | idle<n> (two workers, 200 gold: the tag at the horn), busy<n> (no worker: none) | asked<n> (an upgrade is refused for stone, the trader offers it), poor<n> (the gold is not there) | dig<n> (the hint about high ground) | last<n> (the last enemy of the night falls, --after=5 frames later)      --goods=stone,wood what is missing
+##   brown<n>, grey<n>, snow<n>, earth<n> (over the largest table top, grey crag, snow or brown rock; --zoom=22 --hour=night --south=3 --bare=1)
 ##   foes<n> (the new enemies, each at what he does: foeshow.gd)
 ##   life.gd: birds<n> (the castle by day, --clock=12 seconds later) | glow<n> (the castle by night, fireflies) | hurt<n> (at 40 health, by night) | sore<n> (by day) | fall20, fall60, fall95 (the castle comes down, hundredths of a second after the last blow)
 ##   the commander's great skills (deeds.gd): angel<n> (she strikes), wyrm<n> (--at=2.8 seconds after he was called), shield<n> (the Sanctuary takes a blow)      --close=22: how near; --commander=thane for his
@@ -51,17 +52,20 @@ func run() -> void:
 			"eve": g.workers = 0; g.light.pass_day(1.0)
 			"moon": g.workers = 0; g.light.pass_day(1.0); g.set_night(0.62)
 			"night": g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.state = g.NIGHT; for q in 20 * 45: g.step(0.05)
+			"better": g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.state = g.NIGHT; for q in 20 * 25: g.step(0.05)
 			"fight": g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.state = g.NIGHT; for q in 20 * int(arg("after", "40")): g.step(0.05)
 			"angel", "wyrm", "shield": sky(k)
 			"foes": g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; load("res://scripts/foeshow.gd").stage(g, Array(arg("who", "").split(",", false)), arg("at", "0.55")); g.want_zoom = float(arg("zoom", "20"))          # the new enemies, --who=harpy,wyvern --zoom=30
 			"birds": g.want_zoom = float(arg("zoom", "38"))
 			"glow", "hurt": g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.queue.clear(); g.queue.append([9999.0, "goblin", 0]); g.state = g.NIGHT; g.fly_to(g.home_view()); g.want_zoom = float(arg("zoom", "38")); g.life.look_round(); if k == "hurt": g.hp = 40.0; g.life.struck()
 			"sore": g.hp = 40.0; g.life.fresh()
+			"brown", "grey", "snow", "earth": over(k); g.want_zoom = float(arg("zoom", "22")); g.marks.visible = false; g.hud.root.visible = arg("bare", "") == ""; if arg("hour", "") == "night": g.workers = 0; g.light.pass_day(1.0); g.set_night(1.0); g.light.tilt = 0.0
 			"end", "won":
 				if k == "end": came(true)          # its card names who it was
 				g.finish(k == "won"); g.set_night(0.0 if k == "won" else 1.0); await sleep(1.0)
 		if k in ["birds", "glow", "hurt", "sore"]: g.light.clock = float(arg("clock", "0")); g.light.drift(0.0)
 		if k == "fight" and arg("woes", "") and g.towers: var by: Tower = g.towers.values()[0]; for i in g.foes.size(): var q: Foe = g.foes[i]; q.woes = [{"burn": {1: [0.0, 99, by]}}, {"mark": [1.2, 99.0]}, {}][i % 3]; q.seen = true; if i % 6 == 0: Blows.pools[q.cell] = {1: [0.0, 99, by]}          # --woes=1: every third burns, every third is marked
+		if k == "better": g.hud.visible = true; g.res.gold = 400; g.res.wood = 200; g.res.stone = 200; var t: Tower = g.towers.values().filter(func(x): return x.lvl < 3)[0]; g.fly_to(t.position); g.want_zoom = 22.0; g.pick(t.cell); g.hud.changed(); await sleep(1.0)          # a tower picked in the night: the one thing one can do then
 		if k == "fight" and g.foes: var f: Foe = g.foes[g.foes.size() / 2]; g.fly_to(f.position); g.want_zoom = 22.0
 		g.aim_camera(1.0); await frames(6); await sleep(1.6); g.aim_camera(1.0); await frames(2)
 		if k in ["asked", "poor"]: g.upgrade(g.towers[g.picked]); await frames(2)
@@ -74,6 +78,13 @@ func run() -> void:
 		if k == "decreed": g.hud.decree(); g.hud.decreed(g.run.asked.filter(func(q): return g.towers.values().any(func(t): return Tower.touches(Data.DECREES[q], t.id, g.w.h[t.cell])))[0]); await sleep(0.3)          # the rings round the towers it helps are gone after a second
 		await snap(s); g.hud.root.visible = true
 	bot.free(); get_tree().quit()
+## Over the middle of the largest place whose tops are of one kind and height.
+func over(k: String) -> void:
+	var kind: int = {"brown": 3, "grey": 1, "snow": 2, "earth": 0}[k]; var best := -1.0; var at := Vector2i.ZERO; var here := {}; for v: Vector2i in g.w.h: if High.sort(g.board, v) == kind and (k != "earth" or World.look(g.w.h[v]) == 3): here[v] = true
+	for v: Vector2i in here:
+		var n := 0.0; for x in range(-4, 5): for y in range(-4, 5): var u := v + Vector2i(x, y); if absi(x + y) < 5 and here.has(u): n += 1.0 if g.w.h[u] == g.w.h[v] else 0.4
+		if n > best: best = n; at = v
+	g.fly_to(g.w.pos(at)); g.want.z += float(arg("south", "0")) + g.w.h[at] * Hex.LEVEL * 0.0; print("OVER ", k, " ", at, " level ", g.w.h[at], ", so many of ", here.size(), ": ", best)
 ## A night with a crowd on the last stretch of the road, for the pictures of the great skills.
 func sky(k: String) -> void:
 	var want: String = {"angel": "angel", "wyrm": "wyrm", "shield": "sanctuary"}[k]; if not want in g.skills: g.skills.append(want)
@@ -82,7 +93,7 @@ func sky(k: String) -> void:
 	g.queue = g.queue.filter(func(q): return q[0] > 999.0); g.towers.values().map(func(t): t.cool = 999.0); g.fly_to(g.w.pos(road[road.size() - 17]) if k == "wyrm" else g.castle.position); g.want_zoom = float(arg("close", "34" if k == "wyrm" else "26"))
 func sky_now(k: String) -> void:
 	if k == "angel": await sleep(1.4); g.deeds.angel_in = 0.0; g.deeds.watch_over(g, 0.0); await sleep(float(arg("at", "0.16"))); return
-	if k == "shield": var f: Foe = g.foes[0]; g.foe_hits(f, true); await sleep(float(arg("at", "0.2"))); return
+	if k == "shield": var f: Foe = g.foes[0]; g.foe_hits(f); await sleep(float(arg("at", "0.2"))); return
 	g.deeds.call_wyrm(g, g.deeds.thickest(g)); var n: Node3D = g.get_children().filter(func(q): return q is Heavens.Wyrm)[0]; await until(func(): return n.t >= float(arg("at", "2.8")))
 ## A night that let some of them through, without its fight: a king if it had one, riders, orcs, goblins.
 func came(some: bool) -> void:

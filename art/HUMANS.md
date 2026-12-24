@@ -14,7 +14,7 @@ What his last match showed (six nights held, valley kept in out/owner_match_23de
 
 | tier | id | shape | reach | what it does |
 |---|---|---|---|---|
-| I Militia | archer | dot 1 | 120 deg, 3 | arrows, one enemy |
+| I Militia | archer | dot 1 | all round, 3 | arrows, one enemy; one to four men, each a figure of his own (art/archer.py) |
 | | pikes | pair 2 | its long side, 1 | pikes stab everyone right before the wall |
 | | mangonel | triangle 3 | 60 deg, 2-5 | stones over hills, small group |
 | II Guard | ballista | row 3 | a straight row, 7 | one bolt through everyone in the row |

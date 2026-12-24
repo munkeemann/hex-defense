@@ -32,6 +32,10 @@ var hit_t := 0.0
 var swing := -1.0             ## counts down to the moment a blow lands
 var dead := false
 var at_gate := false
+var duel: Drill.Man           ## a soldier has stopped him: he stands and strikes that one
+func held() -> bool:
+	if is_instance_valid(duel) and duel.foe == self and duel.hp > 0.0: return true
+	duel = null; swing = -1.0; return false
 var cell: Vector2i
 var told := Vector2i(-999, -999)          ## the hexagon the towers know of (Game.entered)
 var at := Vector3.ZERO        ## the same as position, which costs a call each time: for all who look at the whole crowd
@@ -145,18 +149,18 @@ func step(dt: float, g: Node) -> void:
 	seat -= dt
 	var r := 0.0 if frozen > 0.0 else quick if slow <= 0.0 and on == i else rate(); var last := path.size() - 1
 	var gate := i == last and s >= stop
-	var wall: bool = i < last and s > 0.86 and not air and g.walls.has(path[i + 1])
-	if gate or wall:
+	var met := duel != null and held(); if met: gate = false; r = minf(r, 1.0)
+	if gate or met:
 		at_gate = gate; hit_t -= dt * r
 		if hit_t <= 0: hit_t = 1.3; swing = 0.4; now = ""; play("attack")
 		if swing > 0:
 			swing -= dt * r
-			if swing <= 0: g.foe_hits(self, gate)
+			if swing <= 0 and met: Drill.struck(g, self)
+			elif swing <= 0: g.foe_hits(self)
 	else:
 		if now != "walk" and (swing <= -0.99 or hit_t < 0.5) and (now != "thrown" or frozen <= 0.0): play("walk")
 		hit_t -= dt
 		s += dt * speed * r / 1.732
-		if s > 0.86 and i < last and not air and g.walls.has(path[i + 1]): s = 0.87          # he stands at the wall, however large his step was: nobody runs through it at 3x
 		if s >= 1.0 and i < last: s -= 1.0; i += 1; cell = path[i]; r = rate()
 	if cell != told: told = cell; g.entered.append(cell)
 	place(g, dt, r)
@@ -204,6 +208,7 @@ func place(g: Node, dt := 0.0, r := -1.0) -> void:
 	var side := Vector2(-dir.y, dir.x) * lane; var p := Vector3(q.x + side.x, h, q.y + side.y)
 	if p != at: at = p; position = p
 	if at_gate: dir = (Hex.centre(g.w.land.castle) - Vector2(p.x, p.z)).normalized()
+	elif duel != null and is_instance_valid(duel): dir = Vector2(duel.at.x - p.x, duel.at.z - p.z)          # he looks at the soldier who holds him, even one he has already run past
 	var y := atan2(-dir.x, -dir.y)          # Hex.yaw
 	if dt <= 0.0: face = y; model.rotation.y = y
 	elif absf(angle_difference(face, y)) > 0.002: face = lerp_angle(face, y, clampf(dt * 9.0, 0, 1)); model.rotation.y = face          # on a straight stretch it looks ahead already

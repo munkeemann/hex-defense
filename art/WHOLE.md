@@ -5,7 +5,6 @@ Branch d2-whole = d2-sizes-on-first (the valley, towers on one or three hexagons
 d2-first goes on: 2d7be5e and later are looks only and not in here. d2-first in turn lacks the last commit of this branch, the red dots over unhurt foes (game.gd `draw_bars`, bar.gdshader): merge d2-whole there once more.
 
 ## The two testers' faults, 23 December
-- Wall of Light only on a road somebody will still walk (`their_way()`); else "Put it on the road they walk." and it costs nothing. With the wall in the hand that road is outlined.
 - A mine counts the wall of a table mountain as rock: `w.is_face(u, v)`, `w.faces(v)` for the permit, the income and the way it looks.
 - "Damage dealt" stands in the panel all night and counts on (`hud.dealt_num`).
 - Undo gives back every worker of that day (`tower.hands`). An old farm takes its own worker along. "Try this day again" forgets kills, gold and damage of the lost try (`save()` holds stats, hands, dealt).
@@ -39,7 +38,6 @@ d2-first goes on: 2d7be5e and later are looks only and not in here. d2-first in 
 
 ## Pictures
 - `title` first in a call. Day 3 and nights in a call of their own, or they show the day of the picture before. A `hold` picture not first, or its hint sits wrong.
-- `night2sec12wall` / `night2sec12wallbad` = the wall of light in the hand, over their road or beside it. `night3crowd_ford` stays empty here: with all towers of day 3 nobody gets that far.
 - `day2holdknight28_19c3` fits, `day2holdknight19_27c1` is refused, `day2bigfits` / `day2bigbad` find such ground themselves, `day2pickbig` = a big tower chosen, `day3tipfoe`, `day3over22_18`, `hero2` = evening.
 
 ## Checks

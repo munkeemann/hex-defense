@@ -9,7 +9,6 @@ func game(who: String, learnt := []) -> Node3D:
 	g = load("res://scripts/game.gd").new(); g.quiet = true; g.w = World.new(); g.commander = who; g.board = Board.new(); g.board.w = g.w
 	g.fx = Fx.new(); g.fx.quiet = true; g.sfx = Sfx.new(); g.sfx.quiet = true; g.hud = load("res://scripts/bot.gd").Mute.new(); g.castle = Node3D.new(); g.marshal = Node3D.new(); g.marks = Marks.new()
 	for n in [g.board, g.fx, g.sfx, g.hud, g.castle, g.marshal, g.marks]: g.add_child(n)
-	g.power = {}; for k: String in Commanders.powers(): g.power[k] = 0.0
 	g.res = {"gold": 5000, "wood": 5000, "stone": 5000, "mana": 5000}; g.hp = 60.0; g.state = g.BUILD
 	for s: String in learnt: learn(s)
 	return g
@@ -40,17 +39,16 @@ func light() -> void:
 	for i in f.path.size(): if Hex.dist(f.path[i], home) == 6: f.i = i; f.cell = f.path[i]
 	Traits.look(g); ok.call(Hex.dist(f.cell, home) == 6 and not f.hidden, "Vigil: seen six hexagons from the castle")
 	g.skills = []; Traits.look(g); ok.call(f.hidden, "without it he is not")
-	game("marshal", ["wall"]); night(); var o := foe("orc", 6); var v: Vector2i = o.path[o.i + 1]; g.power.barrier = 0.0; ok.call(g.cast("barrier", v) and near(g.walls[v].t, Data.POWERS.barrier.time + 4.0), "Radiant Wall: stands 4 s longer")
-	var far := foe("orc", 12); var full := o.hp; for i in 22: g.deeds.step(g, 0.5)
-	ok.call(near(full - o.hp, 45.0) and far.hp == far.full, "it burns who stands at it: half a star over its whole time (%.1f)" % (full - o.hp))
-	game("marshal", ["dawnstar"]); ok.call(near(g.star_dmg(), 135.0), "Dawnstar: +50% damage"); g.state = g.NIGHT; g.cast("star", g.w.land.gate); ok.call(near(g.power.star, Data.POWERS.star.cd * 0.75), "and sooner again")
+	game("marshal"); var arrow: float = g.bow(); learn("wall"); ok.call(near(g.bow(), arrow * 3.0), "Blessed Arrows: the castle's bowmen strike three times as hard")
+	game("marshal"); var t := tower("archer", Vector2i(6, 8)); var o := foe("troll", 6); var plain := lost(o, 10.0, t); learn("dawnstar"); ok.call(near(lost(o, 10.0, t), plain), "Dawnstar: nothing more on the plain")
+	for k in ["air", "stealth"]: o.bear([k]); ok.call(near(lost(o, 10.0, t), plain * 1.5), "Dawnstar: +50%% on %s" % k)
 	game("marshal", ["angel"]); night(); var bird := foe("goblin", 2); bird.bear(["air"]); var weak := foe("orc", 1); var strong := foe("troll", 3); var out := foe("troll", 14); g.deeds.step(g, 1.1)
 	ok.call(near(strong.full - strong.hp, g.deeds.angel_dmg(g)) and bird.dead and weak.hp == weak.full and out.hp == out.full, "Angel of Dawn: strikes who flies and the strongest, not the others"); var hp: float = strong.hp; g.deeds.step(g, 1.0); ok.call(strong.hp == hp, "and rests"); g.deeds.step(g, 1.6); ok.call(strong.hp < hp, "2.5 s")
 func realm() -> void:
 	game("marshal"); g.next_day(); var plain: float = g.hp; learn("menders"); g.hp = 60.0; g.next_day(); ok.call(near(g.hp, plain + 4.0), "Menders: +4 a dawn")
 	game("marshal"); g.day = 2; var was: int = g.dawn_gift().gold; learn("toll"); ok.call(g.dawn_gift().gold == was + 20 * g.w.land.spawn.size() and Data.DAWN.gold == was, "Road Toll: +20 gold for each gate"); g.day = 0; ok.call(g.toll() == 20 * range(g.w.land.spawn.size()).filter(g.awake).size(), "only those that are open")
-	game("marshal", ["sanctuary"]); night(); for i in 4: g.foe_hits(foe("orc", 0), true)
-	ok.call(g.hp == 60.0 and g.foes.is_empty() and g.through == 4 and g.night_lost == 0.0, "Sanctuary: the first four do no harm"); g.foe_hits(foe("orc", 0), true); ok.call(near(g.hp, 60.0 - Data.FOES.orc.hit), "the fifth does"); g.deeds.clear(g); g.foe_hits(foe("orc", 0), true); ok.call(near(g.hp, 60.0 - Data.FOES.orc.hit), "the next night anew")
+	game("marshal", ["sanctuary"]); night(); for i in 4: g.foe_hits(foe("orc", 0))
+	ok.call(g.hp == 60.0 and g.foes.is_empty() and g.through == 4 and g.night_lost == 0.0, "Sanctuary: the first four do no harm"); g.foe_hits(foe("orc", 0)); ok.call(near(g.hp, 60.0 - Data.FOES.orc.hit), "the fifth does"); g.deeds.clear(g); g.foe_hits(foe("orc", 0)); ok.call(near(g.hp, 60.0 - Data.FOES.orc.hit), "the next night anew")
 	game("marshal"); var f := foe("orc", 2); var r := f.rate(); var there: Vector3 = g.will_be(f, 0.8); learn("peace"); var out := foe("orc", 15); ok.call(near(f.rate(), r * 0.75) and near(out.rate(), 1.0), "King's Peace: a quarter slower near the castle, not elsewhere")
 	ok.call(f.at.distance_to(g.will_be(f, 0.8)) < f.at.distance_to(there), "and stones are thrown where he will be then")
 func fire() -> void:
@@ -58,7 +56,7 @@ func fire() -> void:
 	var a := foe("orc", 5); var b := foe("orc", 5); var c := foe("orc", 9); ok.call(Deeds.leaps(g, a).is_empty(), "no Wildfire yet"); learn("spread"); ok.call(Deeds.leaps(g, a) == [b] and not c in Deeds.leaps(g, a), "Wildfire: leaps to who is near")
 	var k := tower("kettle", Vector2i(3, 3)); Blows.ignite(a, k, 20.0, 3.0); a.hp = 1.0; for i in 6: Blows.step(g, 0.25)
 	ok.call(a.dead or not a in g.foes, "he burns to death"); ok.call(b.woes.has("burn") and b.hp < Data.FOES.orc.hp and not c.woes.has("burn") and near(c.hp, Data.FOES.orc.hp), "his real fire goes on to his neighbour and hurts him, not the one far off")
-	learn("blast"); ok.call(near(Skills.number(g, "keg_dmg", 1.0), 1.6) and Skills.number(g, "keg_wide", 0) == 1, "Big Bang: the numbers the keg reads")
+	var big := tower("rockets", Vector2i(12, 3)); var small := tower("axes", Vector2i(14, 3)); var hit: float = big.dmg(); var wide: float = big.splash(); var blow: float = small.dmg(); learn("blast"); ok.call(near(big.dmg(), hit * 1.2) and near(big.splash(), wide + 0.4), "Big Bang: rockets +20%%, their blast %.1f, then %.1f" % [wide, big.splash()]); ok.call(near(small.dmg(), blow), "Big Bang: no axes")
 	game("thane", ["wyrm"]); var crowd := []; for i in 10: crowd.append([0.0, "orc", 0])
 	night(crowd); var l := []; for i in 10: l.append(foe("orc", 14 + i / 2))
 	var alone := foe("orc", 25); g.queue = [[999.0, "orc", 0]]; g.deeds.step(g, 0.1); ok.call(not g.deeds.flown, "The Old Wyrm waits while the crowd grows")

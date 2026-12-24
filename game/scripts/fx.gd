@@ -212,14 +212,14 @@ func ray(t: Tower) -> void: if not quiet: kit(t, "ray").burn()
 
 ## What flies: "bolt", "stone", "boulder". Until such a model exists, something simple of the same size.
 const SHELLS := {"quarrel": "bolt", "pierce": "bolt"}
-const SIZE := {"pierce": 1.45, "quarrel": 0.95, "stone": 1.4, "boulder": 1.35}          ## a little larger than life: one must see from high above what flies there
+const SIZE := {"spear": 1.0, "pierce": 1.45, "quarrel": 0.95, "stone": 1.4, "boulder": 1.35}          ## a little larger than life: one must see from high above what flies there
 var made := {}
 func shell(kind: String) -> Node3D:
 	var n: String = SHELLS.get(kind, kind)
 	if not made.has(n): made[n] = ResourceLoader.exists("res://assets/towers/proj_%s.glb" % n)
 	var all := Node3D.new(); var m: Node3D
 	if made[n]: m = Models.make("towers", "proj_" + n)
-	elif n == "bolt": m = Models.make("towers", "proj_arrow"); m.scale = Vector3.ONE * 1.9
+	elif n in ["bolt", "spear"]: m = Models.make("towers", "proj_arrow"); m.scale = Vector3.ONE * 1.9
 	else: var k := MeshInstance3D.new(); k.mesh = sphere; k.material_override = matte(Color("8f8a86")); k.scale = Vector3(1.0, 0.86, 0.93) * (0.95 if n == "boulder" else 0.46); m = k
 	all.add_child(m); all.scale = Vector3.ONE * SIZE[kind]; return all
 ## A dark round spot on the ground: the shadow of a stone that is still high up. It hangs on that stone, so it goes when the stone goes.

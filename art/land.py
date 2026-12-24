@@ -121,67 +121,6 @@ def turf(seed):
         A, B, C, D = m.v(p.x, p.y, .002), m.v(p.x+d.x*L*.4-s.x*w, p.y+d.y*L*.4-s.y*w, .010), m.v(p.x+d.x*L, p.y+d.y*L, .020), m.v(p.x+d.x*L*.4+s.x*w, p.y+d.y*L*.4+s.y*w, .010); m.f((A, B, C, D), [mix(c, BASE, .5), c, lite(c, .12), c])
     m.obj()
 for i, n in enumerate("abc"): piece("turf_"+n, ao=0)(lambda i=i: turf(i+1))
-def outline(seed, chips, deep=.035):
-    """The hexagon rim with a few chips knocked out; corners and long straight runs stay."""
-    R = rng(seed); out = []; hit = set(R.sample(range(24), chips))
-    for i, (x, y) in enumerate(hexring(.99, 4)):
-        p = Vector((x, y)); out.append(p*(1-R.uniform(.4, 1)*deep) if i in hit and i % 4 else p)
-    return out
-def slabs(m, seed, sites, tones, light, dark, floor, chips=5, gap=(.004, .022), bev=.016, wob=.035, tone=.05):
-    """A flat top broken into a few big flush plates by long, wandering cracks."""
-    R = rng(seed); polys = cells([Vector(s) for s in sites], outline(seed, chips), 0); key = lambda p: (round(p.x, 3), round(p.y, 3)); count = {}; wide = {}
-    ek = lambda a, b: tuple(sorted((key(a), key(b))))
-    for q in polys:
-        for i, a in enumerate(q): e = ek(a, q[(i+1) % len(q)]); count[e] = count.get(e, 0)+1
-    def g(p): k = key(p); wide.setdefault(k, R.uniform(*gap)); return wide[k]
-    def walk(a, b):
-        """points from a up to b, the same bends whichever side asks"""
-        e = ek(a, b); inner = count[e] == 2
-        if not inner: return [(a, False)]
-        fwd = e[0] == key(a); p, q = (a, b) if fwd else (b, a); r = rng(hash(e)); n = max(1, int((q-p).length/.13)); s = (q-p).normalized(); s = Vector((-s.y, s.x)); L = [(p.lerp(q, i/n)+s*(r.uniform(-wob, wob) if 0 < i < n else 0), g(p)*(1-i/n)+g(q)*i/n) for i in range(n+1)]
-        L = L if fwd else L[::-1]; return [(v, True, w) for v, w in L[:-1]]
-    for q in polys:
-        if len(q) < 3: continue
-        o = []
-        for i, a in enumerate(q): o += walk(a, q[(i+1) % len(q)])
-        N = len(o); c = mix(R.choice(tones), "ffffff" if R.random() < .5 else "000000", R.uniform(0, tone)); T = []; A = []; Wl = []; dz = -R.uniform(0, .006)
-        worn = [R.uniform(.026, .085) for _ in range(N)]
-        for i in range(N):
-            p = o[i][0]; e0, e1 = o[i-1], o[i]; d0, d1 = (p-o[i-1][0]).normalized(), (o[(i+1) % N][0]-p).normalized(); n0, n1 = Vector((-d0.y, d0.x)), Vector((-d1.y, d1.x))
-            w0 = o[i][2] if e0[1] and len(o[i]) > 2 else (g(p) if e0[1] else 0); w1 = (o[i][2] if len(o[i]) > 2 else g(p)) if e1[1] else 0
-            def off(u, v):
-                det = n0.x*n1.y-n0.y*n1.x
-                if abs(det) < .2: return (n0+n1).normalized()*max(u, v) if (n0+n1).length > .2 else n0*u
-                q = Vector(((u*n1.y-v*n0.y)/det, (v*n0.x-u*n1.x)/det)); return q if q.length < 3*max(u, v)+.001 else q*((3*max(u, v)+.001)/q.length)
-            s = off(w0, w1); s2 = off(w0+(bev if e0[1] else worn[i]), w1+(bev if e1[1] else worn[i]))
-            A.append(p+s); T.append(p+s2)
-        t = [m.v(p.x, p.y, dz) for p in T]; a = [m.v(p.x, p.y, dz-bev*.9) for p in A]; w = [m.v(p.x, p.y, -.07) for p in A]
-        m.f(t, [mix(c, light, R.uniform(.0, .22)) for _ in t])
-        rim = [not (o[i][1] and o[i-1][1]) for i in range(N)]; m.strip(t, a, lambda i: mix(c, light, .38 if rim[i] else .25), lambda i: mix(c, light, .60 if rim[i] else .5))
-        for i in range(N): j = (i+1) % N; k = 0 if not o[i][1] else .5; e = dark if o[i][1] else mix(c, dark, .08); m.f((a[i], w[i], w[j], a[j]), [mix(c, dark, k), e, e, mix(c, dark, k)], smooth=False)
-    r0, r1, r2 = lay(m, hexring(.90, 1), -.055), lay(m, hexring(.93, 1), -.030), lay(m, hexring(.99, 1), -.034); m.f(r0, floor); m.strip(r0, r1, floor, mix(tones[2], dark, .45)); m.strip(r1, r2, mix(tones[2], dark, .45), mix(tones[2], light, .2))
-BROWN_T = ["8a5f40", "916646", "82593b"]; GREY_T = ["9d9aa6", "a7a4af", "94919e"]
-RSITES = ([(-.45, .30), (.42, .38), (.05, -.45)], [(-.30, -.42), (.52, -.12), (-.18, .45)], [(-.55, -.10), (.10, .52), (.40, -.38), (-.05, -.62)])
-for i, n in enumerate("abc"):
-    def f(i=i):
-        m = M(); slabs(m, 40+i, RSITES[i], BROWN_T, "c79a6e", "3a2318", "2e1b12", 0, gap=(.002, .011)); R = rng(i+3)
-        for x, y, r in scatter(R, 5, .022, .05, lambda x, y, r: inhex(x, y, .10) and not inhex(x, y, .28)): stone(m, x, y, 0, r, R, R.choice(["b98a5e", "8c6242", "c79c70"]), .6)
-        if i == 2:
-            for _ in range(4): blob(m, .52+R.uniform(-.1, .1), .42+R.uniform(-.1, .08), R.uniform(.05, .1), R, "6f8234")
-        m.obj()
-    piece("rock_"+n, ao=.25, reach=.12)(f)
-CSITES = ([(-.48, .34), (.30, .48), (.46, -.26), (-.28, -.44), (.02, .04)], [(-.52, -.12), (.02, .50), (.50, .10), (.02, -.48)], [(-.42, .46), (.44, .34), (-.36, -.36), (.36, -.50)])
-for i, n in enumerate("abc"):
-    def f(i=i):
-        m = M(); slabs(m, 60+i, CSITES[i], GREY_T, "d2d0da", "2b2935", "24222c", 7, gap=(.003, .015), bev=.02, wob=.04); R = rng(i+9)
-        for _ in range(6):   # moss and lichen gather near the rim, in families
-            a = R.random()*6.28; cx, cy = math.cos(a)*.72, math.sin(a)*.64; c = R.choice(["67762f", "5b6d2b", "747e35"]); tx, ty = -math.sin(a), math.cos(a)
-            for k in range(R.randint(4, 7)):
-                u, r = R.gauss(0, .15), R.uniform(.04, .10)*(1 if k else 1.3); x, y = cx+tx*u+R.gauss(0, .035), cy+ty*u+R.gauss(0, .035)
-                if inhex(x, y, .04+r*.5): blob(m, x, y, r, R, mix(c, "9a9c50", R.uniform(0, .3)), z=.003+k*.0012, n=9, h=.0035, wild=.6)
-        for _ in range(3): x, y = R.uniform(-.5, .5), R.uniform(-.5, .5); blob(m, x, y, R.uniform(.018, .03), R, "c4c2cc", n=5, h=.002)
-        m.obj()
-    piece("crag_"+n, ao=.25, reach=.12)(f)
 def snow(seed):
     """One thick soft pillow: higher in the middle than at the rim, a rounded lip that hangs over unevenly, a few long wind ridges."""
     R = rng(seed); m = P(); n = 6; N = 6*n; dirx = R.uniform(.3, .7); soft = lambda i, k: .55*math.sin(i*2*math.pi/N*2+seed*1.7+k)+.45*math.sin(i*2*math.pi/N*5+seed*3.1+k*2)

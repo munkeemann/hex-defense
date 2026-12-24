@@ -80,7 +80,6 @@ func trace(n: int) -> void:
 		for f in was: if not now.has(f): log_.append("%d %s %s" % [k, was[f], "through" if is_instance_valid(f) and f.at_gate else "slain"])
 		was = now
 		if k % 60 == 0: log_.append("%d hash %d shots %d gold %d castle %.3f" % [k, way, g.shots.size(), g.res.gold, g.hp])
-		if k % 900 == 0: g.power.star = 0.0; if g.foes: g.cast("star", g.foes[0].cell); var f: Foe = g.foes[-1] ; if f.i + 2 < f.path.size(): g.power.barrier = 0.0; g.cast("barrier", f.path[f.i + 1])
 	for t: Tower in g.towers.values(): log_.append("%s %s level %d: %.4f" % [t.id, t.cell, t.lvl, t.dealt])
 	print("TRACE seed %d day %d dice %d%s: %d frames, slain %d of %d, through %d, castle %.2f, gold %d, damage %.3f, sum %d" % [g.run.seed_, n, r, " uneven" if arg("jitter", "") == "1" else "", k, g.slain, g.total, g.through, g.hp, g.res.gold, g.towers.values().reduce(func(a, t): return a + t.dealt, 0.0), hash("\n".join(log_))])
 	if arg("into", ""): FileAccess.open(arg("into", ""), FileAccess.WRITE).store_string("\n".join(log_))

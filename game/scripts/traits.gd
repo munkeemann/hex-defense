@@ -4,7 +4,7 @@ class_name Traits
 static func may(t: Tower, f: Foe) -> bool: return f.plain or (not f.air or t.knows.has("air")) and not f.hidden
 ## May a blow of this tower touch him at all? A blow that strikes a whole place finds the hidden too, but nobody in the air.
 static func meets(t: Tower, f: Foe) -> bool: return t == null or not f.air or t.knows.has("air")
-## What is left of a blow on his armor. t = null: the castle's bowmen (they do not break it) and the commander's powers (whole = true).
+## What is left of a blow on his armor. t = null: the castle's bowmen (they do not break it) and the angel and the wyrm (whole = true).
 static func through(t: Tower, f: Foe, n: float, whole := false) -> float: return n if whole or not f.armored or f.bare_for > 0.0 or t and t.knows.has("armor") else n * Data.ARMOR
 ## Does this tower, as it is built today, have the answer to that trait?
 static func answers(id: String, trait_: String) -> bool: return Data.TOWERS.has(id) and (trait_ in Data.TOWERS[id].get("can", []) or trait_ in Tower.law_of(id).get("can", []))
@@ -25,7 +25,7 @@ static func step(g: Node3D, dt: float) -> void:
 		if not f.casts or f.dead or f.frozen > 0.0 or f.at_gate: continue
 		f.chant += dt; if f.d.has("heals"): heal(g, f, f.d.heals)
 		if f.d.has("raises"): raise(g, f, f.d.raises)
-## Whom of the stealthed somebody sees. All hexagons that are seen are gathered once, then each of them only has to be looked up.
+## Whom of the stealthed somebody sees; a soldier who has bumped into one shows him to all. All hexagons that are seen are gathered once, then each of them only has to be looked up.
 static func look(g: Node3D) -> void:
 	var any := false; for f: Foe in g.foes: if f.sneaks: any = true; break
 	if not any: return
@@ -33,7 +33,7 @@ static func look(g: Node3D) -> void:
 	var home: Vector2i = g.w.land.castle; var far: int = maxi(LAST, int(Skills.number(g, "vigil", 0)))
 	for f: Foe in g.foes:
 		if not f.sneaks: continue
-		var h := not seen.has(f.cell) and Hex.dist(f.cell, home) > far; if h == f.hidden: continue
+		var h := not seen.has(f.cell) and Hex.dist(f.cell, home) > far and f.duel == null; if h == f.hidden: continue
 		f.hidden = h; if g.quiet or not f.model: continue
 		f.cloak(h); if not h: g.fx.flash(f.chest(), Color(0.75, 0.88, 1.0), 1.7 * f.size, 0.22); g.fx.ring(f.position, Color(0.70, 0.84, 1.0, 0.8), 0.9 * f.size + 0.3, 0.4)
 const GREEN := Color(0.32, 1.0, 0.50)

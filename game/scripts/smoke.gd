@@ -40,11 +40,20 @@ func wheel() -> void:
 	press_.call(true); press_.call(false); press_.call(true, true); press_.call(false); await wait(1.2); ok(absf(steep.call() - g.LEAN) < 3.0 and absf(g.yaw) < 0.01, "two clicks: the usual view again")
 	g.want_lean = 67.0; g.keep_view("user://view_test.cfg"); g.want_lean = 30.0; g.swung = false; g.recall_view("user://view_test.cfg"); ok(g.want_lean == 67.0 and g.swung, "the chosen angle is there again in the next game"); DirAccess.remove_absolute(ProjectSettings.globalize_path("user://view_test.cfg")); g.want_lean = g.LEAN; g.lean = g.LEAN
 	ok(not FileAccess.file_exists(g.VIEW) or FileAccess.get_modified_time(g.VIEW) < Time.get_unix_time_from_system() - 20, "a test does not touch the player's view")
+## What a night allows: a picked tower is made better with gold alone, by a click on its card or its key, as soon as the gold is there. Nothing else can be done.
+func by_night() -> void:
+	var h: Hud = g.hud; var rank_: int = g.rank; var had: Dictionary = g.res.duplicate(); g.rank = 4; g.workers = 0; g.pick(g.NOWHERE); await tap(KEY_1); ok(g.tool == "", "1 takes nothing into the hand"); await wait(0.6); ok(not h.deck.visible, "the bar has slid away")
+	var t: Tower = g.towers.values().filter(func(x): return x.lvl == 1)[0]; var c: Dictionary = g.up_cost(t); for k in Data.RES: g.res[k] = 900
+	g.res.gold = 0; h.changed(); g.pick(t.cell); await wait(0.2); ok(h.pick_b.a.disabled and h.pick_b.b.disabled, "no gold: both cards are grey"); g.res.gold = c.gold; await wait(0.2); ok(not h.pick_b.b.disabled, "the gold has come in: they wake up")
+	await mouse(h.pick_b.b.get_global_rect().get_center()); ok(t.lvl == 2 and t.picks == ["b"] and g.res.gold == 0 and g.workers == 0 and scaffolds() == 0, "a click makes it better, for %d gold and no worker" % c.gold)
+	g.res.gold = 900; await wait(0.6); await tap(KEY_1); ok(t.lvl == 3 and t.picks == ["b", "a"], "and so does its key")
+	g.workers = 5; var many: int = g.towers.size(); var free: Vector2i = g.w.h.keys().filter(func(u): return g.w.why_here("archer", u) == "")[0]; ok(not g.use("archer", free) and not g.use("raise", free) and not g.raise_rank() and not g.can_hire() and not g.can_trade() and not SkillTree.can_open(h), "no building, digging, raising, hiring, trading, learning")
+	await tap(KEY_DELETE); g.remove(t.cell); ok(g.towers.size() == many and h.down_b == null, "and nothing is taken down"); g.workers = 0; g.pick(g.NOWHERE); g.rank = rank_; g.res = had; h.changed()
 func upright() -> bool: return g.castle.transform.is_equal_approx(g.life.stands) and g.castle.scale.is_equal_approx(Vector3.ONE) and g.castle.visible
 ## By night: ten blows in one frame do not bend the castle; under 50 health it smokes, mended it does not.
 func walls() -> void:
 	var had: float = g.hp; var gone: int = g.through; g.hp = 55.0; var l := []; for i in 10: g.spawn([0.0, "goblin", 0, 1.0, "", ""]); l.append(g.foes[-1])
-	for f in l: g.foe_hits(f, true)
+	for f in l: g.foe_hits(f)
 	var least := 1.0; var t0 := Time.get_ticks_msec(); while Time.get_ticks_msec() - t0 < 300: await get_tree().process_frame; least = minf(least, g.castle.scale.y)
 	await wait(0.7); ok(least < 0.99 and least > 0.94 and upright(), "ten blows in one moment: the castle gives (%.3f), and a second later it stands as before: %s" % [least, g.castle.scale]); ok(g.hp < 50.0 and g.life.fire.visible and g.life.fire.get_instance_shader_parameter("on") == 1.0, "castle %d: it smokes" % g.hp)
 	g.hp = 50.0; g.life.fresh(); await wait(0.8); ok(not g.life.fire.visible, "mended to 50 it does not"); g.hp = had; g.through = gone
@@ -55,7 +64,7 @@ func hearths() -> void:
 	if l: g.remove(l[0]); g.life.look_round(); ok(g.life.smoke.multimesh.visible_instance_count == mini(l.size() - 1, Life.COLUMNS) * Life.PUFFS, "one is taken down, its smoke goes with it")
 	var m: Dictionary = g.save(); var whole_: float = m.hp; m.hp = 30.0; g.restore(m); await wait(0.8); ok(g.life.fire.visible and upright(), "a day taken up again at 30 health: the castle smokes")
 	m.hp = whole_; g.restore(m); await wait(0.8); ok(not g.life.fire.visible, "and whole again it does not")
-func inside(c: Control) -> bool: return g.hud.root.get_global_rect().encloses(c.get_global_rect())
+func inside(c: Control) -> bool: return g.hud.root.get_global_rect().grow(0.1).encloses(c.get_global_rect())          # (a hair for rounding)
 func press(b: Button) -> void: b.pressed.emit(); await get_tree().process_frame
 ## Where the test puts a big tower ("big": four free, dry, level hexagons below the rock, off every road) and where just one of the four lies a level off ("uneven"): [column, row, turn].
 ## The land may name them in Valley.TRY; if it does not, the nearest ones to the castle that the mouse sees well are taken.
@@ -152,7 +161,7 @@ func ranks() -> void:
 		var c: Dictionary = g.rank_cost(); for k in c: ok(c[k] == int(round(Data.RANKS[r][k] * (Data.RANKS_FIRST if g.run == null else 1.0) / 5.0)) * 5, "%s costs %d %s" % [Data.TIERS[r], c[k], k])
 		var purse: Dictionary = g.res.duplicate(); g.res.gold = c.gold - 1; ok(not g.raise_rank() and g.rank == r - 1 and g.why_not_rank() == "You need 1 more gold.", "one gold short: %s" % g.why_not_rank()); g.res = purse.duplicate(); g.workers = 0; ok(not g.raise_rank() and g.why_not_rank() == "No workers left today", "nobody free: %s" % g.why_not_rank()); g.workers = 3
 		var s: int = g.state; g.state = g.NIGHT; ok(g.why_not_rank() == "Only by day" and not g.raise_rank(), "not by night"); g.state = s
-		if r == 3: g.set_process(false); g.later(g.hud.deal_jobs(true)); g.soon.pop_front().call(); await get_tree().process_frame; await get_tree().process_frame          # the first moment of a day: the old bar is gone, the new one not there yet
+		if r == 3: g.set_process(false); g.later(g.hud.deal_jobs()); g.soon.pop_front().call(); await get_tree().process_frame; await get_tree().process_frame          # the first moment of a day: the old bar is gone, the new one not there yet
 		ok(g.raise_rank() and g.rank == r and g.workers == 2 and c.keys().all(func(k): return g.res[k] == purse[k] - c[k]), "the castle is %s: the price is paid, one worker is busy" % Data.TIERS[r]); ok(open.call().size() == Commanders.towers().filter(func(id): return Data.tier(id) <= r).size(), "and %d towers are open at once" % open.call().size()); g.workers = 3
 		if r == 3: g.set_process(true); ok(g.hud.tabs.size() == 4 and g.hud.tier == 3 and is_instance_valid(g.hud.tier_name), "raised while the bar was still being laid out: it shows the new towers")
 	ok(g.rank_cost().is_empty() and not g.raise_rank() and g.why_not_rank() == "Highest rank already", "higher it does not go"); g.rank = 3; var m: Dictionary = g.save(); g.rank = 1; g.restore(m); await wait(0.2); ok(g.rank == 3, "the day that is tried again knows the rank"); g.restore(kept); await wait(0.3)
@@ -161,7 +170,7 @@ func at_rank(id: String) -> Array: var r: int = g.rank; g.rank = 4; var o := gro
 func choices(b: Button) -> void:
 	await wait(0.1); var h: Hud = g.hud; var a: Button = h.pick_b.a; var t: Tower = g.towers[g.picked]; ok(inside(a) and inside(b) and a.size == b.size and a.global_position.y == b.global_position.y and a.get_global_rect().end.x < b.global_position.x and not h.info.get_global_rect().intersects(h.horn_pic.get_global_rect().grow_individual(0, -26, 0, 0)), "two cards side by side, and the panel keeps off the horn: %s" % h.info.get_global_rect())
 	for q: Button in [a, b]: for l: Label in q.find_children("*", "Label", true, false): if not Rect2(Vector2.ZERO, q.size).encloses(Rect2(l.get_global_rect().position - q.global_position, l.size)): ok(false, "'%s' leaves its card" % l.text)
-	var was: String = h.nexts.wait.text; await aim_at(b); ok(h.nexts.wait.text == "%.1f s" % t.as_if(g.w, 2, ["b"]).wait and h.nexts.wait.text != was, "the pointer on Quick Hands: every %s instead of %s" % [h.nexts.wait.text, was]); await aim_at(a); ok(h.nexts.range.text == "4" and g.marks.gain.mesh != null, "on Longbows: reach 4, and the new ground in green"); await aim_at(h.horn); ok(h.nexts.range.text == "" , "away from them: only what the level brings")
+	var was: String = h.nexts.dmg.text; await aim_at(b); ok(h.nexts.range.text == str(t.base_range() + 1) and g.marks.gain.mesh != null and h.nexts.dmg.text == "%d" % t.as_if(g.w, 2, ["b"]).dmg and h.nexts.dmg.text != was, "the pointer on Longbow: one reach more, the new ground in green, %s an arrow instead of %s" % [h.nexts.dmg.text, was]); await aim_at(a); ok(h.nexts.many.text == "2" and h.nexts.range.text == "" and h.nexts.dmg.text == "%d" % t.as_if(g.w, 2, ["a"]).dmg, "on Second Archer: two of them, %s an arrow" % h.nexts.dmg.text); await aim_at(h.horn); ok(h.nexts.many.text == "" and h.nexts.range.text == "", "away from them: only what the level brings")
 	ok(h.info_box.find_child("Seals", true, false).get_child_count() == g.best_level() - 1 and h.info_box.find_child("Knows", true, false) != null, "a seal for each step, and signs of what it has an answer to")
 func aim_at(c: Control) -> void: var e := InputEventMouseMotion.new(); e.position = get_viewport().get_final_transform() * c.get_global_rect().get_center(); e.global_position = e.position; Input.parse_input_event(e); await wait(0.1)
 ## What the two testers of 22 December found, so that it stays mended.
@@ -259,9 +268,8 @@ func run() -> void:
 		g.day = i if g.day != i else g.day; g.workers = 9
 		for k in Data.RES: g.res[k] += 900
 		load("res://scripts/bot.gd").days(g, "good", RandomNumberGenerator.new()); await wait(1.0); var d: int = g.day; await tap(KEY_SPACE); ok(g.state == g.DUSK, "Space sounds the horn, night %d" % (d + 1)); await wait(2.9); ok(g.state == g.NIGHT, "night has fallen")
-		await tap(KEY_1); ok(g.tool == "barrier", "1 takes the wall of light"); var road: Array = g.w.path(g.w.land.spawn[0], g.w.land.gate); var way: Dictionary = g.roads_tonight(); await click(g.w.h.keys().filter(func(u): return g.w.h[u] >= 0 and not g.w.blocked(u) and not way.has(u) and Hex.dist(u, road[7]) == 3)[0]); ok(g.walls.is_empty() and g.power.barrier <= 0 and g.tool == "barrier" and g.hud.hint.text.begins_with("Only on"), "a wall beside their road costs nothing"); await click(road[7]); ok(g.walls.size() == 1 and g.power.barrier > 0, "the wall stands on the road"); await tap(KEY_2); await click(road[4]); ok(g.power.star > 0, "Starfall is cast"); ok(g.speed == [1.0, 2.0, 3.0][i], "the night runs as fast as the last one: %d" % g.speed); await tap(KEY_TAB); ok(g.speed == [2.0, 3.0, 1.0][i], "Tab: the next speed, %d" % g.speed)
+		await by_night(); ok(g.speed == [1.0, 2.0, 3.0][i], "the night runs as fast as the last one: %d" % g.speed); await tap(KEY_TAB); ok(g.speed == [2.0, 3.0, 1.0][i], "Tab: the next speed, %d" % g.speed)
 		var one: Tower = g.towers.values()[0]; one.dealt = 0.0; g.hold(""); g.pick(one.cell); ok(g.hud.dealt_num != null, "by night the panel counts the damage"); one.dealt += 1234.0; await wait(0.1); ok(g.hud.dealt_num.text.to_int() >= 1234, "and goes on counting: %s" % g.hud.dealt_num.text); g.pick(g.NOWHERE)
-		g.power.star = 0.0; g.hold("star"); ok(g.tool == "star", "aiming a star while the last ones fall")
 		Engine.time_scale = 8.0; var t := 0.0
 		g.want = Vector3(Valley.LOOK.x, 0, Valley.LOOK.y); g.want_zoom = 38.0
 		while g.state == g.NIGHT and t < 40:
@@ -277,6 +285,6 @@ func run() -> void:
 	for v in g.board.outer: if Hex.dist(v, at) <= 3: piece.h[v] = maxi(0, g.board.level(v))
 	var t0 := Time.get_ticks_msec(); var laid: Array = g.grow(piece); print("     %d new hexagons, %d of %d chunks laid again in %d ms" % [piece.h.size(), laid.size(), g.board.chunks.size(), Time.get_ticks_msec() - t0])
 	ok(piece.h.size() > 5 and g.w.h.size() == size + piece.h.size() and laid.size() < g.board.chunks.size() / 2, "a new piece of land joins the valley"); await wait(0.3); await tap(KEY_1); g.workers = 1; g.res.gold = 200; g.res.stone = 99; var spot: Vector2i = piece.h.keys().filter(func(v): return g.why_not("archer", v) == "" and [2, 3, 4].all(func(d): return g.board.level(Hex.next(v, d)) <= g.board.level(v) and g.board.level(Hex.next(Hex.next(v, d), 3)) <= g.board.level(v) + 1)).front()          # one the mouse can see; await click(spot); ok(g.towers.has(spot), "and towers can stand on it"); g.hold("")
-	g.hp = 1; g.hud.close(); g.start_night(); await wait(5); g.pick(g.towers.keys()[0]); g.foe_hits(g.foes[0], true); await wait(2.2); ok(g.state == g.OVER, "the castle can fall"); ok(not g.hud.info.visible and not g.hud.tip.visible, "nothing stands beside the end card")
+	g.hp = 1; g.hud.close(); g.start_night(); await wait(5); g.pick(g.towers.keys()[0]); g.foe_hits(g.foes[0]); await wait(2.2); ok(g.state == g.OVER, "the castle can fall"); ok(not g.hud.info.visible and not g.hud.tip.visible, "nothing stands beside the end card")
 	ok(g.castle.position.y < g.life.stands.origin.y - 1.1 and g.life.fallen, "it has sunk"); ok(g.life.cloud.visible, "into its own dust"); await press(g.hud.main_b); await wait(1.0); ok(g.state == g.BUILD and upright() and g.hp >= 50.0 and not g.life.fire.visible and not g.life.cloud.visible, "and the same day once more shows it upright and without smoke")
 	print("SMOKE failures: ", bad); get_tree().quit(1 if bad else 0)

@@ -1,10 +1,11 @@
 class_name Choices
 ## The two cards of a tower's next step in its panel, the seals of what was picked, and the signs of what it has an answer to (Hud.inspect, Hud.say).
-const LOOKS := ["burn", "blaze", "freeze", "mark", "knock", "mend", "gold", "twin", "finish", "bless", "first", "sunder", "chain", "many", "hotter", "stagger", "arc", "near", "sweep", "splash", "slow", "slow_for", "range", "reach", "wait", "dmg"]          ## of several things a pick does the first of these gives its sign
-const SAME := {"sunder": "armor", "slow_for": "slow", "reach": "range"}
+const LOOKS := ["burn", "blaze", "freeze", "mark", "knock", "mend", "gold", "twin", "finish", "bless", "first", "sunder", "through", "chain", "many", "hotter", "stagger", "arc", "near", "sweep", "splash", "slow", "slow_for", "range", "reach", "horn", "march", "mends", "hp", "again", "wait", "dmg"]          ## of several things a pick does the first of these gives its sign
+const SAME := {"sunder": "armor", "slow_for": "slow", "reach": "range", "horn": "stagger", "march": "wait", "mends": "mend", "hp": "sweep", "again": "wait"}
 const KNOWS := [["air", "Flyers", "Strikes flyers"], ["armor", "Armor", "Breaks armor"], ["sight", "Stealth", "Sees stealthed"]]
 const WIDE := 154.0           ## one card
 const GREEN := Color("8dff9a")
+const LESS := Color("ffb27a")          ## the price of a pick: one archer more, each arrow a little weaker
 ## The picture of a pick: assets/ui/sign_<this>.png (art/signs.py).
 static func sign_of(r: Dictionary) -> String:
 	var d: Dictionary = r.does; if d.has("can"): return d.can[0]
@@ -12,7 +13,7 @@ static func sign_of(r: Dictionary) -> String:
 	for k: String in LOOKS: if d.has(k): return SAME.get(k, k)
 	return "dmg"
 ## Is there something to pick for this tower now?
-static func open(g: Node3D, t: Tower) -> bool: return t != null and g.state == g.BUILD and (t.owes() > 0 or t.lvl < g.best_level())
+static func open(g: Node3D, t: Tower) -> bool: return t != null and g.may_better() and (t.owes() > 0 or t.lvl < g.best_level())
 static func row(t: Tower, pick: String) -> Dictionary:
 	var r := Ups.row(t.id, t.picks.size(), pick); return r if r or pick == "b" else {"name": "Level %d" % (t.lvl + 1), "text": "Stronger", "does": {}}          # a designed tower without choices of its own: one card
 ## A small seal: gold with its sign, or an empty one for a step that is still to come.
@@ -42,7 +43,7 @@ static func plate(look: String) -> StyleBoxFlat:
 	b.bg_color = {"normal": Color("23397c"), "hover": Color("3155ae"), "pressed": Color("1b2c60"), "disabled": Color("222a44")}[look]; b.border_color = {"normal": Color("c99a45"), "hover": Color("ffe39a"), "pressed": Color("ffd169"), "disabled": Color("5d6684")}[look]; return b
 ## Both cards side by side, the price of either below them. Hud.pick_b holds the two buttons.
 static func cards(h: Hud, par: Node, t: Tower) -> void:
-	var g := h.g; var free: bool = t.owes() > 0; var cost: Dictionary = {} if free else g.up_cost(t); var ok: bool = free or g.workers > 0 and g.short_of(cost) == ""
+	var g := h.g; var free: bool = t.owes() > 0; var cost: Dictionary = {} if free else g.up_cost(t); var ok: bool = free or (g.workers > 0 or g.state == g.NIGHT) and g.short_of(cost) == ""
 	var q := h.row(par, 8); q.alignment = BoxContainer.ALIGNMENT_CENTER; var tall := 0.0
 	for p: String in Ups.PICKS:
 		var r := row(t, p); if r.is_empty(): continue
@@ -56,19 +57,22 @@ static func cards(h: Hud, par: Node, t: Tower) -> void:
 	var c := h.row(par, 14); c.alignment = BoxContainer.ALIGNMENT_CENTER; c.custom_minimum_size.y = 30
 	if free: h.text(c, "Free", 22, Hud.GOLD, h.serif); return
 	for k: String in cost: h.afford(h.price(c, k, cost[k], 20, 26), g.res[k] >= cost[k])
-	h.afford(h.price(c, "worker", 1, 20, 28), g.workers > 0)
+	if g.state != g.NIGHT: h.afford(h.price(c, "worker", 1, 20, 28), g.workers > 0)
 ## "+1" stays with the word before it, "4 s" together: no line begins with a lone number.
 static func tied(s: String) -> String: return s.replace("castle +", "castle\u00a0+").replace(" s,", "\u00a0s,").trim_suffix(" s") + ("\u00a0s" if s.ends_with(" s") else "")
 ## Words across a card from y down; where they end.
 static func lay(h: Hud, l: Label, words: String, y: float, f: Font, size: int) -> float:
 	var w := WIDE - 14.0; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.add_theme_constant_override("line_spacing", -2); l.position = Vector2(7, y); var n := f.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_CENTER, w, Hud.px(size)); var one := f.get_height(Hud.px(size)); var rows := maxi(1, roundi(n.y / one)); l.size = Vector2(w, rows * one); return y + rows * (one - 2.0)
+## The numbers in a tower's window, by its kind: [name, word], and how each is written.
+static func numbers(d: Dictionary) -> Array: return [["many", "Soldiers"], ["hp", "Health"], ["dmg", "Damage"], ["again", "Next squad"]] if d.kind == "summon" else [["many", "Archers"], ["dmg", "Each arrow"], ["wait", "Every"], ["range", "Reach"]] if d.has("crew") else [["dmg", "Damage"], ["wait", "Every"], ["range", "Reach"]]
+static func shown(t: Tower, o: Dictionary, k: String) -> String: return "%.0f s" % o[k] if k == "again" else ("%.2f s" if t.d.cd < 0.5 else "%.1f s") % o[k] if k == "wait" else "%d" % o[k]
 ## What the numbers of the panel become: in gold what the level itself brings, in green what the card under the pointer does beyond that, its new reach on the land too.
 static func peek(h: Hud, t: Tower, pick: String) -> void:
 	if not is_instance_valid(t) or h.nexts.is_empty(): return
-	var g := h.g; var to: int = t.lvl + int(t.owes() == 0); var o := t.as_if(g.w, to, t.picks + [pick] if pick else t.picks); var now := t.as_if(g.w, t.lvl, t.picks); var bare := t.as_if(g.w, to, t.picks); var secs := "%.2f s" if t.d.cd < 0.5 else "%.1f s"
+	var g := h.g; var to: int = t.lvl + int(t.owes() == 0); var o := t.as_if(g.w, to, t.picks + [pick] if pick else t.picks); var now := t.as_if(g.w, t.lvl, t.picks); var bare := t.as_if(g.w, to, t.picks)
 	for k: String in h.nexts:
-		var l: Label = h.nexts[k]; var say: String = {"dmg": "%d" % o.dmg, "wait": secs % o.wait, "range": str(o.range)}[k]; var was: String = {"dmg": "%d" % now.dmg, "wait": secs % now.wait, "range": str(now.range)}[k]; var own: bool = say != {"dmg": "%d" % bare.dmg, "wait": secs % bare.wait, "range": str(bare.range)}[k]          # the card itself does it, not only the level
-		l.text = say if say != was else ""; l.add_theme_color_override("font_color", GREEN if own else Hud.GOLD); (l.get_parent().get_child(l.get_index() - 1) as Control).visible = l.text != ""
+		var l: Label = h.nexts[k]; var say := shown(t, o, k); var own: bool = say != shown(t, bare, k)          # the card itself does it, not only the level
+		l.text = say if say != shown(t, now, k) else ""; l.add_theme_color_override("font_color", LESS if own and k == "dmg" and o.dmg < now.dmg - 0.5 else GREEN if own else Hud.GOLD); (l.get_parent().get_child(l.get_index() - 1) as Control).visible = l.text != ""
 	var add := {}
 	if pick:
 		for v in o.cells: if not t.cells.has(v): add[v] = Color(0.45, 1.0, 0.55, 0.34)
@@ -91,14 +95,16 @@ static func good(g: Node3D, t: Tower, pick: String, need: Dictionary) -> float:
 		var share: float = need.get({"sight": "stealth"}.get(x, x), 0.0); if t.knows.has(x): continue
 		var have: int = g.towers.values().filter(func(q): return q.knows.has(x)).size(); o += share * (6.0 / (1.0 + have) + 1.0)
 	for x: String in d.get("vs", {}): o += need.get(x, 0.0) * (d.vs[x] - 1.0) * float(x != "air" or t.knows.has("air"))
-	for x: String in GAIN: o += d.get(x, 0) * GAIN[x]
+	for x: String in GAIN: if not (x in ["arc", "near"] and t.d.has("sees")): o += d.get(x, 0) * GAIN[x]          # a painted range has no fan and no blind spot
 	for x: String in ["burn", "blaze"]: if d.has(x): o += d[x][0] * d[x][1] * 0.7 if d[x][0] > 0.0 else 0.35
-	if d.has("many"): o += d.many / float(t.many())
+	for x: Array in [["hp", 0.5], ["again", -0.6], ["march", 0.1]]: if d.has(x[0]): o += (d[x[0]] - 1.0) * x[1]
+	if d.has("many"): o += d.many / float(t.many()) if not t.d.has("crew") else d.many * t.d.crew / (1.0 + (t.many() - 1) * t.d.crew)          # one archer more: what he adds to the others
 	if d.has("chain"): o += 0.25
+	if d.has("through"): o += d.through / (1.0 - d.through)
 	if d.has("twin"): o += 1.0 / d.twin
 	if d.has("mark"): o += (d.mark[0] - 1.0) * 2.0
 	if d.has("sunder"): o += need.get("armor", 0.0) * 1.2
 	if d.has("slow"): o += (1.0 - d.slow) * 1.2
 	if d.has("bless"): o += (1.0 / d.bless[1] - 1.0) * Blows.helped(g, t, d.bless[0]).size()
-	for x: Array in [["knock", 0.3], ["finish", 0.18], ["first", 0.2], ["freeze", 0.3], ["mend", 0.08 if g.hp > 70.0 else 0.3]]: if d.has(x[0]): o += x[1]
+	for x: Array in [["knock", 0.3], ["finish", 0.18], ["first", 0.2], ["freeze", 0.3], ["mend", 0.08 if g.hp > 70.0 else 0.3], ["horn", 0.15], ["mends", 0.25]]: if d.has(x[0]): o += x[1]
 	return o

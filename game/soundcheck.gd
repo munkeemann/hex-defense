@@ -1,5 +1,5 @@
 extends SceneTree
-## tools/soundtest.sh: what the player can hear, without hearing it. The two volumes, the file they are kept in, a file for every sound the scripts ask for, the deaths, the notes, the quiet after the horn (15 s).
+## tools/soundtest.sh: what the player can hear, without hearing it. The two volumes, the file they are kept in, a file for every sound the scripts ask for, the deaths, the notes, the quiet after the horn, the choice of the theme, the seams of its loops (a minute).
 ##   --fight=11 --into=<file>: a real night of day 11 at 3x, and every sound of it with its time, name, volume and pitch: tools/sounds.py --fight lays them over each other
 var bad := 0
 var heard := []
@@ -9,7 +9,7 @@ func _init() -> void: run.call_deferred()
 func run() -> void:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--fight="): await fight(int(a.get_slice("=", 1))); quit(); return
 	var s := Sfx.new(); root.add_child(s); s.played.connect(func(n: String, db: float, pitch: float): heard.append([Time.get_ticks_msec(), n, db, pitch])); await process_frame
-	volumes(s); files(); await deaths(s); await melodies(s); await hush(s)
+	volumes(s); files(); await deaths(s); await melodies(s); await hush(s); await themes(s); seams()
 	print("SOUND failures: ", bad); quit(mini(bad, 1))
 func bus(n: String) -> String: var i := AudioServer.get_bus_index(n); return "%s: bus %d, %s, %.0f dB, sends to %s" % [n, i, "muted" if AudioServer.is_bus_mute(i) else "open", AudioServer.get_bus_volume_db(i), AudioServer.get_bus_send(i)]
 func volumes(s: Sfx) -> void:
@@ -50,6 +50,34 @@ func hush(s: Sfx) -> void:
 		s.music(1.0); await wait(1.15); var low := s.day.volume_db; await wait(1.15); var still_ := not s.night.playing; await wait(0.6); var up := s.night.playing; await wait(1.5); ok(low < -55.0 and still_ and up and absf(s.night.volume_db - Sfx.LOUD) < 0.1 and not s.day.playing, "     the horn: after 1.15 s the day is at %.0f dB, at 2.3 s silence: %s, at 2.9 s the night plays: %s, then %.0f dB" % [low, still_, up, s.night.volume_db])
 	Engine.time_scale = 1.0; s.music(0.0); await wait(0.3); s.music(1.0); await wait(1.3); ok(s.day.volume_db < -55.0 and s.night.volume_db < -55.0, "a horn in the first moment of the day: the last night still fading %.0f dB, the day %.0f dB" % [s.night.volume_db, s.day.volume_db]); await wait(3.2); ok(s.night.playing and absf(s.night.volume_db - Sfx.LOUD) < 0.1 and not s.day.playing, "     then the night's track %.0f dB" % s.night.volume_db)
 	s.music(0.0); s.music(1.0); s.music(0.0); await wait(2.8); ok(s.day.playing and absf(s.day.volume_db - Sfx.LOUD) < 0.1 and not s.night.playing, "to and fro in one moment: the last word counts"); Engine.time_scale = 1.0
+## The choice of the theme: its name, its file, and that one theme and only one sounds after every switch, also in the middle of another change and while the menu holds the time.
+func sounding(s: Sfx) -> Array: return [s.day, s.night, s.spare].filter(func(p): return p.playing and not p.stream_paused).map(func(p): return p.stream.resource_path.get_file())
+func one(s: Sfx, dark: int, what: String) -> void: var p := s.night if dark else s.day; ok(sounding(s) == [Sfx.THEMES[Sfx.theme][1 + dark]] and absf(p.volume_db - Sfx.LOUD) < 0.1 and peak("Music") > -50.0, "%s: %s at %.0f dB, out come %.0f" % [what, sounding(s), p.volume_db, peak("Music")])
+func themes(s: Sfx) -> void:
+	ok(Sfx.theme == "wheel" and s.theme_says() == "Theme: Mill Wheel", "a new player hears: %s" % s.theme_says()); var seen := []; for i in 3: s.next_theme(); seen.append(s.theme_says())
+	ok(seen == ["Theme: Cloister", "Theme: Old", "Theme: Mill Wheel"], "the button goes round: %s" % [seen]); var mine := "user://theme_check_%d.cfg" % OS.get_process_id(); s.set_theme("cloister"); s.keep(mine); s.set_theme("wheel"); s.recall(mine); ok(Sfx.theme == "cloister", "kept and read again: %s" % Sfx.theme)
+	for x in ["warcamp", 7, null, ["wheel"]]:
+		var c := ConfigFile.new(); c.set_value("sound", "music", 3); if x != null: c.set_value("sound", "theme", x)
+		c.save(mine); s.recall(mine); ok(Sfx.theme == "cloister", "a file that says %s changes nothing: %s" % [x, Sfx.theme])
+	DirAccess.remove_absolute(mine); s.set_theme("wheel"); s.music(0.0); await wait(2.8); one(s, 0, "by day")
+	s.set_theme("cloister"); await wait(0.4); var both := sounding(s).size(); await wait(0.7); ok(both == 2, "they change over"); one(s, 0, "switched by day")
+	s.music(1.0); await wait(4.6); one(s, 1, "its own night"); s.set_theme("wheel"); await wait(1.1); one(s, 1, "switched by night"); s.music(0.0); await wait(2.8); one(s, 0, "and its own day")
+	Engine.time_scale = 0.001; s.set_theme("cloister"); await wait(1.1); one(s, 0, "switched while the menu holds the time"); Engine.time_scale = 1.0
+	for dark in 2:
+		s.music(dark); await wait(4.6); for i in 11: s.next_theme(); await wait(0.03 * (i % 4))
+		await wait(1.1); one(s, dark, "eleven presses, by %s" % ["day", "night"][dark])
+	s.set_theme("wheel"); s.music(0.0); await wait(0.5); s.set_theme("cloister"); await wait(1.1); one(s, 0, "switched while the sun comes up"); s.set_theme("wheel"); s.music(1.0); await wait(1.2); ok(sounding(s).size() < 2 and s.day.volume_db < -55.0 and not s.spare.playing, "switched, and the horn in the same moment: silence after it, too"); await wait(3.4); one(s, 1, "     then")
+	s.music(0.0); await wait(2.8); s.music(1.0); await wait(1.4); s.set_theme("cloister"); var still_ := peak("Music"); await wait(0.6); still_ = maxf(still_, peak("Music")); ok(still_ < -50.0 and not s.night.playing, "switched in the silence after the horn: it stays silent, %.0f dB" % still_); await wait(2.6); one(s, 1, "     then the new one")
+	s.set_theme("wheel"); await wait(0.2); s.play("victory", -4.0); await wait(2.8); one(s, 0, "switched, and the fanfare in the same moment"); for p in s.pool: p.stop()
+	s.day.stop(); s.night.stop(); s.set_theme("cloister"); ok(sounding(s).is_empty(), "where no music plays a switch starts none"); s.set_theme("wheel")
+## What the engine itself plays where a loop begins again: no gap, no step that the music does not make anywhere else, and nothing twice: the second round stands exactly one length after the first (a file plays on a little behind its end, loop_offset skips as much).
+func seams() -> void:
+	for id in ["wheel", "cloister"]: for f: String in Sfx.THEMES[id].slice(1):
+		var st: AudioStream = load("res://assets/audio/" + f); var p := st.instantiate_playback(); var rate := AudioServer.get_mix_rate(); var n := int(rate * 0.5); p.start(st.get_length() - 0.5); var x := p.mix_audio(1.0, n * 2); var q := st.instantiate_playback(); q.start(0.0); var y := q.mix_audio(1.0, n); var steps_ := range(1, x.size()).map(func(i): return (x[i] - x[i - 1]).length()); var at := range(n - 600, n + 600).map(func(i): return steps_[i])
+		var level := func(a: int, b: int) -> float: return linear_to_db(sqrt(range(a, b).reduce(func(z, i): return z + x[i].length_squared(), 0.0) / (b - a)))
+		var off := func(d: int) -> float: return range(5000, 6000).reduce(func(z, i): return z + (x[n + d + i] - y[i]).length_squared(), 0.0)
+		var late: int = range(-60, 61).reduce(func(a, d): return d if off.call(d) < off.call(a) else a, 0); ok(absi(late) < 4 and off.call(late) < 0.01, "%s: the second round begins %d samples beside its place" % [f, late])
+		ok(p.get_loop_count() == 1 and at.max() < 0.5 * maxf(steps_.max(), 0.3) and minf(level.call(n - 1500, n), level.call(n, n + 1500)) > -34.0, "%s, %.2f s: round it goes, the largest step there %.3f (the second around it %.3f), %.0f dB before, %.0f after" % [f, st.get_length(), at.max(), steps_.max(), level.call(n - 1500, n), level.call(n, n + 1500)])
 ## A night as it is played, with everything that is heard.
 func fight(n: int) -> void:
 	change_scene_to_file("res://scenes/main.tscn"); while not current_scene or not current_scene.is_node_ready(): await process_frame
@@ -61,10 +89,9 @@ class Night extends "res://scripts/stepcost.gd":
 		if arg("towers", ""): await arm(n, int(arg("towers", ""))); g.quiet = false
 		else: await day(n, false)
 		g.res = {"gold": 0, "wood": 0, "stone": 0, "mana": 0}; await sleep(3.0); g.speed = float(arg("speed", "3")); var l := []; var t0 := Time.get_ticks_msec(); s.played.connect(func(k, db, pitch): l.append([Time.get_ticks_msec() - t0, k, snappedf(db, 0.01), snappedf(pitch, 0.001), snappedf(s.hum.volume_db, 0.1) if s.is_processing() else -99.0]))
-		g.start_night(); var most := 0; var cast := 0; var frames_ := 0
+		g.start_night(); var most := 0; var frames_ := 0
 		while g.state in [g.DUSK, g.NIGHT] and Time.get_ticks_msec() - t0 < int(arg("secs", "80")) * 1000:
 			await get_tree().process_frame; frames_ += 1; most = maxi(most, g.foes.size()); g.hp = maxf(g.hp, 60.0)
-			if g.state == g.NIGHT and g.foes.size() > 8 and g.power.star <= 0.0 and cast < 3: g.cast("star", g.foes[4].cell) if g.has_method("cast") else null; cast += 1
 		await sleep(2.5); var secs := (Time.get_ticks_msec() - t0) / 1000.0; var many: Dictionary = l.reduce(func(a, x): a[x[1]] = a.get(x[1], 0) + 1; return a, {}); bot.free()
 		print("FIGHT day %d at %sx: %.0f s, %d frames, %d towers of %s, at most %d enemies at once; no room for %d of %d sounds" % [n, g.speed, secs, frames_, g.towers.size(), g.towers.values().map(func(t): return t.id).reduce(func(o, id): o[id] = o.get(id, 0) + 1; return o, {}), most, many.get("", 0), l.size()])
 		print("      ", many); var f := FileAccess.open(arg("into", "user://sound_fight.json"), FileAccess.WRITE); f.store_string(JSON.stringify({"day": n, "speed": g.speed, "secs": secs, "foes": most, "sounds": l})); f.close()

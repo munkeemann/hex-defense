@@ -7,6 +7,8 @@ cd "$(dirname "$0")/.."; D=out/all; mkdir -p $D; rm -f $D/*; T0=$(date +%s); exp
 LIST=("check|1|90|bash tools/check.sh"
 	"rules|1|200|bash tools/rules.sh"
 	"hits|1|0|bash tools/hits.sh check"
+	"blows|1|200|bash tools/blows.sh"
+	"panel|2|300|bash tools/panel.sh"
 	"start|1|420|bash tools/start.sh check"
 	"runtest|1|450|bash tools/runtest.sh check"
 	"barcheck|3|420|bash tools/barcheck.sh"
@@ -14,6 +16,7 @@ LIST=("check|1|90|bash tools/check.sh"
 	"soundtest|1|200|bash tools/soundtest.sh"
 	"padcheck|1|420|bash tools/padcheck.sh"
 	"keptcheck|1|300|bash tools/runtest.sh kept")
+[ -e tools/drill.sh ] && LIST+=("drill|1|200|bash tools/drill.sh")
 [ -e tools/foes.sh ] && LIST+=("foes|2|200|bash tools/foes.sh")
 [ -e tools/towercheck.sh ] && LIST+=("towercheck|0|300|bash tools/towercheck.sh")
 [ -e tools/addtower.py ] && LIST+=("addtower|0|60|python tools/addtower.py tools/towers/sample_net.json --dry")

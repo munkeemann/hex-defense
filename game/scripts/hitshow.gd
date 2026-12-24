@@ -1,13 +1,14 @@
 extends Node
 ## What the blows of the towers look like: tools/hits.sh hits_ballista,hits_cannon   one tower beside a road full of enemies, four moments of its attack in one picture (out/hex_hits_<tower>.png). "hits_all" = all of them.
 ## tools/hits.sh check   (no pictures): every tower strikes the same with and without effects, stones fall where the enemy will be, nothing is left lying about, and what a late night costs.
+## Archer Tower with picks: hits_archer_a (two archers), hits_archer_aaa (four), hits_archer_aab (three, best bow); "_near" behind it = close by, "_far" = as the game shows it at first, "_day" = by day, "_back" = from the other side.
 ## Needs --fixed-fps 60, so that a picture that takes long to draw does not eat the moment after it.
 var g: Node3D
 var out := "/tmp"
 ## Seconds after the blow has left the tower.
 const WHEN := {"archer": [0.0, 0.10, 0.22, 0.32], "pikes": [-0.08, 0.02, 0.08, 0.16], "mangonel": [0.05, 0.45, -1.0, -2.0], "ballista": [0.0, 0.07, 0.16, 0.36], "frost": [0.05, 0.18, 0.32, 0.46], "knight": [-0.10, 0.04, 0.14, 0.28],
 	"trebuchet": [0.10, 0.90, -1.0, -2.0], "spire": [0.0, 0.05, 0.12, 0.22], "cannon": [0.05, 0.16, 0.28, 0.46], "bastion": [0.0, 0.08, 0.16, 0.26], "cathedral": [0.15, 1.2, 2.8, 4.6], "colossus": [0.03, 0.14, 0.28, 0.42],
-	"axes": [0.04, 0.14, 0.32, 0.50], "kettle": [0.12, 0.30, 0.48, 0.80], "hammer": [0.02, 0.09, 0.18, 0.36], "rockets": [0.18, 0.50, 0.86, 1.05], "magma": [0.10, 0.32, 0.56, 0.90], "volcano": [0.30, 0.90, 1.45, 1.95], "dragon": [0.30, 0.55, 0.80, 1.05], "throw": [0.05, 0.22, 0.42, 0.72]}          ## (throw = pikes that take wolf riders out of the saddle)
+	"spear_thrower": [-0.09, 0.03, 0.12, 0.22], "boiling_oil": [-0.05, 0.22, 0.48, 0.80], "drill_ring": [0.10, 1.2, 3.0, 5.0], "axes": [0.04, 0.14, 0.32, 0.50], "kettle": [0.12, 0.30, 0.48, 0.80], "hammer": [0.02, 0.09, 0.18, 0.36], "rockets": [0.18, 0.50, 0.86, 1.05], "magma": [0.10, 0.32, 0.56, 0.90], "volcano": [0.30, 0.90, 1.45, 1.95], "dragon": [0.30, 0.55, 0.80, 1.05], "throw": [0.05, 0.22, 0.42, 0.72]}          ## (throw = pikes that take wolf riders out of the saddle)
 func _ready() -> void: go.call_deferred()
 func frames(n: int) -> void: for i in n: await get_tree().process_frame
 func go() -> void:
@@ -31,7 +32,7 @@ func ground(id: String, about := 0.62, lawful := false, more := 0) -> Array:    
 		for c in 6:
 			var on := Hex.stand(d.shape, v, c); if on.any(func(u): return u in road) or not g.w.misfits(id, on).is_empty(): continue
 			var see := Tower.cells_for(g.w, id, on, c, d.range); var n := 0.0; for i in road.size(): if see.has(road[i]) and see[road[i]] == 0: n += 1.0
-			n += 0.02 * Hex.front(d.shape, c).dot(Vector2(0.6, -0.4)); if n > most and (not lawful or g.w.open_if(on)): most = n; best = [v, c]          # rather away from the eye than towards it
+			n += 0.02 * Hex.front(d.shape, c).dot(Vector2(0.6, -0.4) if d.kind != "pour" else Vector2(2.0, 6.0)); if n > most and (not lawful or g.w.open_if(on)): most = n; best = [v, c]          # rather away from the eye than towards it
 	return best if most > 0.5 or more else ground(id, about, lawful, Data.size(id))
 ## For the pictures: the most level piece of open land, and the tower on it so that its reach lies free and points away from the eye. The road is a line of hexagons right through that reach.
 func meadow(id: String) -> Array:
@@ -48,25 +49,28 @@ func meadow(id: String) -> Array:
 		var n := 0.0; for u in Tower.cells_for(w, id, on, turn, d.range): n += float(plain.call(u, w.h[heart])) - 0.6 * float(absi(w.h[u] - w.h[heart]) > 1)
 		if n > most: most = n; best = [v, turn]
 	var on := Hex.stand(d.shape, best[0], turn); var see := Tower.cells_for(w, id, on, turn, d.range).keys(); w.build(on); var look_ := Hex.front(d.shape, turn); var mid := Hex.middle(on); var far := 0.0; for u in see: far = maxf(far, (Hex.centre(u) - mid).dot(look_))
+	var row: bool = d.arc <= 30 and d.range > 1          # one straight line: they come along it
 	var goal: float = far * (0.62 if d.range > 1 else 0.8); var a: Vector2i = see[0]; var b: Vector2i = see[0]; var side := Vector2(-look_.y, look_.x)
 	var worth := func(u: Vector2i, s: float) -> float: var p := Hex.centre(u) - mid; return s * p.dot(side) - 1.5 * absf(p.dot(look_) - goal) - 9.0 * float(not plain.call(u, w.h[heart]))
 	for u in see: if worth.call(u, -1.0) > worth.call(a, -1.0): a = u
 	for u in see: if worth.call(u, 1.0) > worth.call(b, 1.0): b = u
-	if d.arc == 0: see.sort_custom(func(u, v): return Hex.centre(u).distance_to(mid) > Hex.centre(v).distance_to(mid)); a = see[0]; b = see[-1]
+	if row: see.sort_custom(func(u, v): return Hex.centre(u).distance_to(mid) > Hex.centre(v).distance_to(mid)); a = see[0]; b = see[-1]
 	var way := func(u: Vector2i, v: Vector2i) -> Array: return w.path(u, v).duplicate() if w.h.has(u) and w.h.has(v) else []
-	var out_ := (Hex.centre(a) - Hex.centre(b)).normalized() * 7.0; var a2 := Hex.at(Hex.centre(a).x + out_.x, Hex.centre(a).y + out_.y); if d.arc == 0: out_ = -side * 7.0
+	var out_ := (Hex.centre(a) - Hex.centre(b)).normalized() * 7.0; var a2 := Hex.at(Hex.centre(a).x + out_.x, Hex.centre(a).y + out_.y); if row: out_ = -side * 7.0
 	var b2 := Hex.at(Hex.centre(b).x - out_.x, Hex.centre(b).y - out_.y); road.assign(way.call(a2, a) + way.call(a, b).slice(1) + way.call(b, b2).slice(1) if way.call(a2, a) else way.call(a, b) + way.call(b, b2).slice(1)); w.clear(on); printerr("  ", id, " at ", best, " sees ", see.size(), " hexagons, ", int(most), " of them level, the way: ", road.size()); return best
 var heart := Vector2i(-9, -9)
 func raise(id: String, at: Array, lvl := 1) -> Tower:
 	g.put_tower(id, at[0], true, at[1]); var t: Tower = g.towers[at[0]]; t.lvl = lvl; t.show_level(); t.aim_cells(g.w); return t
 func clear() -> void:
+	Drill.clear(g)
 	for f in g.foes: f.queue_free()
 	for x in g.shots: x.node.queue_free()
 	for v in g.towers.keys(): g.w.clear(g.towers[v].foot); g.towers[v].queue_free()
-	g.foes.clear(); g.shots.clear(); g.towers.clear(); g.hp = 99999.0          # (a castle that falls in the middle would end the fight that is being measured)
+	g.foes.clear(); g.shots.clear(); g.towers.clear(); Blows.clear(g); g.hp = 99999.0          # (a castle that falls in the middle would end the fight that is being measured)
 ## A crowd on that part of the road the tower reaches, a few before and behind it.
 func crowd(t: Tower, n: int, hp := 30.0) -> void:
 	var in_ := []; for i in range(1, maxi(road.size() - 2, 2)): if t.cells.has(road[i]): in_.append(i)
+	if t.d.kind == "summon" and in_: in_ = range(maxi(1, in_[0] - 6), maxi(2, in_[0] - 3))          # whom its soldiers walk towards
 	if in_.is_empty(): return          # nobody comes by here
 	for k in n:
 		var kind: String = ["goblin", "orc", "goblin", "orc", "goblin", "wolf_rider"][k % 6] if k != 3 else "troll"; var f := Foe.new(); g.add_child(f); f.setup(kind, road, hp); f.i = clampi(in_[(k * 7) % in_.size()] - (1 if k % 4 == 1 else 0), 0, road.size() - 2); f.s = fmod(k * 0.37, 1.0); f.cell = road[f.i]; f.place(g); g.foes.append(f)
@@ -75,34 +79,59 @@ func shot() -> Image:
 	if DisplayServer.get_name() == "headless": await frames(2); return Image.create(8, 8, false, Image.FORMAT_RGB8)          # a dry run: nothing is ever drawn
 	RenderingServer.render_loop_enabled = true; for i in 2: await RenderingServer.frame_post_draw
 	RenderingServer.render_loop_enabled = false; return get_viewport().get_texture().get_image()
+## hits_row@spear_thrower: the tower alone by day on open ground, no enemies: at each level and with each part (parts), turned all six ways at the last level with one set of parts and the other (turns).
+func row(id: String) -> void:
+	clear(); await frames(2); if heart.x < 0: meadow(id)
+	var open_ := func(v: Vector2i) -> int: return Hex.near(v.x & 1, 3).filter(func(q): return g.w.h.get(v + q[1], 9) <= g.w.h[v] and not g.w.feat.has(v + q[1])).size()          # nothing high round it
+	var at := Vector2i.ZERO; var most := -1.0; for v: Vector2i in g.w.h: if g.w.h[v] in [0, 1, 2] and Hex.dist(v, heart) < 9 and g.w.misfits(id, Hex.stand(Data.shape(id), v)).is_empty(): var n: float = open_.call(v); if n > most: most = n; at = v
+	for what in ["parts", "turns"]:
+		var how := [[0, 1, []], [0, 3, []], [0, 4, []], [0, 2, ["a"]], [0, 2, ["b"]], [0, 3, ["", "a"]], [0, 3, ["", "b"]], [0, 4, ["", "", "a"]], [0, 4, ["", "", "b"]]] if what == "parts" else range(12).map(func(i): return [i % 6, 4, ["a", "a", "a"] if i < 6 else ["b", "b", "b"]]); var wide_ := 3 if what == "parts" else 6; var all: Image
+		for i in how.size():
+			clear(); await frames(2); var t := raise(id, [at, how[i][0]], how[i][1]); t.picks = how[i][2]; t.show_level(); g.set_night(0.0); g.light.pass_day(0.3); g.set_process(true)
+			g.want = t.position + Vector3(0, 0, -1.1); g.look = g.want; g.want_yaw = 0.0; g.yaw = 0.0; g.want_zoom = 6.4; g.zoom = 6.4; g.aim_camera(1.0); await frames(12); var p := await shot(); var a := Vector2i(int(p.get_height() * 0.9), p.get_height())
+			if not all: all = Image.create(a.x * wide_, a.y * ceili(how.size() / float(wide_)), false, p.get_format())
+			all.blit_rect(p, Rect2i(Vector2i((p.get_width() - a.x) / 2, 0), a), Vector2i(i % wide_ * a.x, i / wide_ * a.y))
+		all.save_png("%s/hex_hits_row_%s.png" % [out, what])
 func strip(id: String) -> void:
-	var scene := id; if id == "throw": id = "pikes"
-	clear(); await frames(2); seed(5); var at := ground(id) if id in ["trebuchet", "bastion"] else meadow(id);          # those two reach so far that no meadow is large enough: they stand beside the real road
+	if id.begins_with("row@"): await row(id.get_slice("@", 1)); return
+	var scene := id; var how := id.get_slice("@", 1) if "@" in id else ""; id = id.get_slice("@", 0); id = {"throw": "pikes", "mage": "boiling_oil"}.get(id, id)          # mage: the blue fire of its picks
+	var words := Array(id.split("_")) if id.begins_with("archer") else []; if words: id = "archer"
+	clear(); await frames(2); seed(5); var at := ground(id) if id in ["trebuchet", "bastion", "boiling_oil", "drill_ring"] else meadow(id);          # those two reach so far that no meadow is large enough: they stand beside the real road
 	if at.is_empty(): print("no ground for ", id); return
-	var t := raise(id, at); crowd(t, 16, 400.0 if id == "cathedral" else 30.0); if id == "cathedral": for f in g.foes: f.frozen = 99.0; f.reels = true          # they stand still, so one sees the ray grow hot
+	var t := raise(id, at)
+	if scene == "mage": t.lvl = 3; t.picks = ["a", "b"]; t.show_level(); t.aim_cells(g.w)
+	if how: t.lvl = int(how[0]); t.picks = Array(how.substr(1).replace("n", "").split("", false)); t.show_level(); t.aim_cells(g.w)          # spear_thrower@4baa: its level and picks; n behind it: from near by
+	for x: String in words.slice(1): if x not in ["near", "far", "day", "back"]: t.lvl = x.length() + 1; t.picks = Array(x.split("")); t.show_level(); t.aim_cells(g.w)
+	if words: var by := 0.0 if "day" in words else 1.0; g.set_night(by); g.light.pass_day(by)
+	crowd(t, 16, 400.0 if id == "cathedral" else 30.0); if id == "cathedral": for f in g.foes: f.frozen = 99.0; f.reels = true          # they stand still, so one sees the ray grow hot
 	if scene == "throw":
 		for f in g.foes: f.queue_free()
 		g.foes.clear(); var l := reach(t); for i in 5: one("wolf_rider", clampi(l[0] - 2 + i, 0, road.size() - 2), 0.4 + 0.1 * (i % 3), 9.0).lane = [-0.2, 0.15, 0.0, 0.2, -0.1][i]
 	var mid := Vector3.ZERO; for f in g.foes: mid += f.position / g.foes.size()
-	mid = mid.lerp(t.position, 0.42 if t.d.range < 7 else 0.5); g.want = Vector3(mid.x, 0, mid.z); g.want_zoom = clampf(8.0 + t.d.range * 1.25, 9.5, 22.0); g.want_yaw = 0.0; g.look = g.want; g.zoom = g.want_zoom; g.yaw = 0.0; g.aim_camera(1.0); g.set_process(true); await frames(30); fight()
-	var moments: Array = WHEN.get(scene, WHEN[WHEN.keys().filter(func(k): return Data.TOWERS.has(k) and Data.TOWERS[k].kind == t.d.kind)[0]] if not WHEN.has(scene) else [])          # a new tower: when its elder with the same weapon is looked at
+	mid = mid.lerp(t.position, 1.0 if "near" in words else 0.8 if t.d.kind == "summon" else 0.42 if t.d.range < 7 else 0.5); g.want = Vector3(mid.x, 0, mid.z); g.want_zoom = clampf(8.0 + t.d.range * 1.25, 9.5 if t.d.kind != "pour" else 7.5, 22.0); g.want_yaw = 0.0; if "near" in words: g.want_zoom = 6.0
+	if "far" in words: g.want_zoom = Daylight.PLAY
+	if "back" in words: g.want_yaw = PI          # from the other side: they aim to the left
+	g.look = g.want; g.zoom = g.want_zoom; g.yaw = g.want_yaw; g.aim_camera(1.0); g.set_process(true); await frames(30); fight()
+	if how.ends_with("n"): g.want = t.position; g.want_zoom = 6.0; g.look = g.want; g.zoom = 6.0; g.aim_camera(1.0)
+	if t.law.has("twin"): t.blows = int(t.law.twin) - 1          # the double blow is the one to see
+	var moments: Array = WHEN.get(scene, WHEN[id] if WHEN.has(id) else WHEN[WHEN.keys().filter(func(k): return Data.TOWERS.has(k) and Data.TOWERS[k].kind == t.d.kind)[0]] if not WHEN.has(scene) else [])          # a new tower: when its elder with the same weapon is looked at
 	printerr("posed ", id, " ", Time.get_ticks_msec()); var pics: Array[Image] = []; var since := -9.0; var was := -1.0; var k := 0; var took := Time.get_ticks_msec(); var last := 0
-	for i in 900:
+	for i in 30000:          # (a fast card draws thousands of empty frames a second)
 		await frames(1)
 		if since < -5.0:
 			if t.wind >= 0.0: since = -t.wind
 			elif was >= 0.0: since = 0.0
 			was = t.wind
-		else: since += 1.0 / 60
+		else: since += get_process_delta_time()          # (a fast graphics card draws more than 60)
 		if since < -5.0: continue
 		var when: float = moments[k]; var down: bool = last > 0 and g.shots.is_empty(); last = g.shots.size()          # -1 = the moment it lands, -2 = a little later
 		if when == -2.0: await frames(8)
 		elif when == -1.0 and not down or since < when: continue
 		pics.append(await shot()); printerr("  drawn %.2f s after the blow: " % since, g.shots.map(func(x): return [x.kind, snappedf(x.gone if x.runs else x.t, 0.01), x.node.global_position.snapped(Vector3.ONE * 0.1), Vector2i(get_viewport().get_camera_3d().unproject_position(x.node.global_position)), x.node.is_visible_in_tree(), x.node.find_children("*", "MeshInstance3D", true, false).size()])); since += 2.0 / 60; k += 1; if k >= moments.size(): break
-	if pics.size() < 4: print("only ", pics.size(), " moments of ", id); if pics.is_empty(): return
+	if pics.size() < 4: print("only ", pics.size(), " moments of ", id, " ", [t.cells.size(), t.target, t.alone, t.cool, t.wind, t.blows, g.foes.size(), g.state, t.dealt]); if pics.is_empty(): return
 	var a := pics[0].get_width(); var b := pics[0].get_height(); var all := Image.create(a * 2 + 6, b * 2 + 6, false, pics[0].get_format()); all.fill(Color.WHITE)
 	for i in pics.size(): all.blit_rect(pics[i], Rect2i(0, 0, a, b), Vector2i((i % 2) * (a + 6), (i / 2) * (b + 6)))
-	all.save_png("%s/hex_hits_%s.png" % [out, scene]); printerr("SHOT ", scene, " at ", at, " ", Time.get_ticks_msec() - took, " ms")
+	all.save_png("%s/hex_hits_%s.png" % [out, scene.replace("@", "_")]); printerr("SHOT ", scene, " at ", at, " ", Time.get_ticks_msec() - took, " ms")
 
 # ------------------------------------------------------------------ the check
 var bad := 0
@@ -120,13 +149,15 @@ func answers() -> void:
 		var a := one("wolf_rider", last, 0.85, 50.0); var b := one("orc", last - 1, 0.1, 50.0); t.d = t.d.duplicate(); t.d.erase("throws"); var full := t.dmg()
 		while t.dealt == 0.0 and g.night_t < 4.0: g.step(1.0 / 60)
 		ok(not t.cells.has(a.cell) and absf(b.full - b.hp - full) < 0.01, "%s: his man rode on, the orc behind him takes the whole blow: %.1f of %.1f" % [id, b.full - b.hp, full])
-	# nobody runs through the Wall of Light, however fast he is and however long a step lasts
-	var ran := 0; var least := 99.0
-	for k in 20:
-		clear(); fight(); var at := road.size() / 3; var f := one("wolf_rider", at, k * 0.05, 50.0); f.haste.resize(road.size()); f.haste.fill(2.6); g.walls[road[at + 2]] = {"t": 99.0, "node": Node3D.new()}
-		for i in 100: g.step(0.1); ran = maxi(ran, f.i - at)
-		least = minf(least, f.s); g.walls[road[at + 2]].node.free(); g.walls.clear()
-	ok(ran == 1 and least > 0.8, "a wall two hexagons ahead stops the fastest rider at every start: he never comes further than the hexagon before it")
+	# whoever is made better in the middle of the night goes on striking, and no worker is asked for
+	for id: String in Data.TOWER_IDS:
+		clear(); var t := raise(id, ground(id)); fight(); var in_ := reach(t); for i in 4: one("troll", in_[in_.size() / 2], 0.2 * i, 50.0)
+		for i in 60: g.step(0.05)
+		var had: float = t.dealt; g.rank = 4; g.workers = 0; for k in Data.RES: g.res[k] = 5000
+		g.upgrade(t, "b"); for i in 200:
+			if i % 60 == 0: one("troll", in_[in_.size() / 2], 0.1, 50.0)          # one is always there to be struck
+			g.step(0.05)
+		ok(t.lvl == 2 and t.picks.size() == 1 and g.workers == 0 and g.res.gold < 5000 and (t.dealt > had or t.d.dmg <= 0.0), "%s, better in the middle of the night: %d damage before, %d after" % [id, had, t.dealt - had])
 	# ice after an earthquake is ice again
 	clear(); fight(); var q := one("orc", road.size() / 3, 0.2, 50.0); q.reels = true; q.frozen = 0.6; g.step(0.05); var shaken := q._tint; for i in 20: g.step(0.05)
 	q.frozen = 1.0; g.step(0.05); ok(shaken == 0 and q._tint == 2, "who has been shaken off his feet wears a crust of ice when he is frozen later")

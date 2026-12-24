@@ -61,7 +61,7 @@ func _init() -> void:
 	# growing: a strip far to the left of column 0 and above row 0, with a hole and a gate of its own
 	g = small([[0, 0, 0], [0, 0, 0]]); var more := small([[0, 0, 0, 0], [0, Land.NONE, 1, 0]], {"AT": Vector2i(-4, -1), "SPAWN": [Vector2i(-4, -1)], "SPAWN_DIR": [2], "FOREST": [Vector2i(-2, 0)]}); var fresh := g.extend(more.land)
 	ok(fresh.size() == 7 and g.h.size() == 13 and not g.h.has(Vector2i(-3, 0)), "land grows to the left and beyond, holes stay holes"); ok(g.feat.get(Vector2i(-2, 0)) == "forest" and g.path(g.land.spawn[0], Vector2i(2, 1)).size() == 7, "its woods and its gate belong to it (%d)" % g.path(g.land.spawn[0], Vector2i(2, 1)).size()); ok(g.land.box.position.x < -5.9, "the camera may go there")
-	loud = false; colds(); grounds(); shapes(); fans(); heights(); room(); same_reach(); speed(); sites(w)
+	loud = false; colds(); grounds(); shapes(); paints(); fans(); heights(); room(); same_reach(); speed(); sites(w)
 	folded()
 	trims()
 	load("res://skilltest.gd").new().all(ok)          # what every skill of the commanders does
@@ -113,7 +113,7 @@ func shapes() -> void:
 	var sizes := {"dot": 1, "pair": 2, "triangle": 3, "row": 3, "chevron": 3, "rhombus": 4, "hook": 4, "propeller": 4, "zigzag": 4, "crescent": 5, "cross": 6, "flower": 7}; ok(sizes.keys().all(func(k): return Hex.SHAPES.has(k) and Hex.SHAPES[k].cells.size() == sizes[k]), "the first twelve shapes"); for k: String in Hex.SHAPES: sizes[k] = Hex.SHAPES[k].cells.size()          # and whatever tools/addtower.py has added
 	var used := {}
 	for id: String in Data.TOWERS: used[Data.shape(id)] = true; ok(Data.SIZES.has(Data.size(id)), "%s: its size is known" % id)
-	ok(same(Data.TOWER_IDS, Data.TOWERS.keys()) and used.size() == Hex.SHAPES.size(), "every tower is in the list, and every shape has a tower that stands on it"); ok(range(1, 5).all(func(t): return Commanders.ORDER.all(func(c): return Commanders.ALL[c].towers.filter(func(id): return Data.tier(id) == t).size() in [2, 3, 4])) and range(1, Data.TOWER_IDS.size()).all(func(i): return Data.tier(Data.TOWER_IDS[i]) >= Data.tier(Data.TOWER_IDS[i - 1])), "two to four towers in each tier for each commander, one tier after the other")
+	ok(same(Data.TOWER_IDS, Data.TOWERS.keys()) and used.size() == Hex.SHAPES.size(), "every tower is in the list, and every shape has a tower that stands on it"); ok(range(1, 5).all(func(t): return Commanders.ORDER.all(func(c): return Commanders.ALL[c].towers.filter(func(id): return Data.tier(id) == t).size() in [2, 3, 4, 5])) and range(1, Data.TOWER_IDS.size()).all(func(i): return Data.tier(Data.TOWER_IDS[i]) >= Data.tier(Data.TOWER_IDS[i - 1])), "two to five towers in each tier for each commander, one tier after the other")
 	for id: String in Data.TOWERS: var d: Dictionary = Data.TOWERS[id]; ok(Tower.KINDS.has(d.kind) and Tower.KINDS[d.kind].needs.all(func(k): return float(d[k][0] if d.get(k) is Array else d.get(k, 0.0)) > 0.0) and d.dmg > 0.0 and d.cd >= 0.2 and d.get("near", 0) < d.range, "%s: its row says all that its kind needs" % id); ok(Data.short(id).length() <= 10, "%s: its name fits on the card" % id)
 	var yards := ["dot", "pair", "triangle", "row", "chevron", "rhombus", "hook", "propeller", "zigzag", "crescent", "cross", "flower"].filter(func(k): return range(6).any(func(c): return Tower.hollow_of(Hex.stand(k, Vector2i(8, 8), c)))); ok(yards == ["crescent"], "of the first twelve only the bastion has a yard: %s" % [yards])
 	for k: String in Hex.SHAPES:
@@ -125,10 +125,36 @@ func shapes() -> void:
 				ok(held.size() == on.size(), "%s, turn %d: all of it hangs together" % [k, t]); ok(range(on.size()).all(func(i): return on[i] == turned(first[i], v, t)), "%s: turn %d is turn 0 swung round by %d degrees" % [k, t, t * 60])
 				ok(Hex.front(k, t).distance_to(Hex.front(k, 0).rotated(t * PI / 3.0)) < 0.001, "%s, turn %d: and it looks that way too" % [k, t]); ok(Hex.guns(k, on).all(func(u): return u in on), "%s: it shoots from its own ground" % k)
 			ok(Hex.stand(k, v, 6) == first and Hex.stand(k, v, -1) == Hex.stand(k, v, 5), "%s: six turns are none, one back is five on" % k)
+## A range painted by hand: the steps turn with their ground, in even and odd columns alike, and the land has its say but height has none.
+const PAINT: Array[Vector2i] = [Vector2i(0, -1), Vector2i(0, -2), Vector2i(1, -2), Vector2i(-1, 0), Vector2i(-2, 1), Vector2i(3, -3), Vector2i(-3, -2), Vector2i(4, 1), Vector2i(0, 5)]
+func paints() -> void:
+	for v: Vector2i in [Vector2i(16, 16), Vector2i(17, 16), Vector2i(-7, -3), Vector2i(-8, -3)]:
+		var first := Hex.at_steps(PAINT, v); ok(same(first, PAINT.map(func(a): var p := Hex.centre(v) + Vector2(1.5 * a.x, Hex.S3 * (a.y + a.x * 0.5)); return Hex.at(p.x, p.y))), "painted at %s: where it was drawn" % v)
+		for t in range(-1, 7): ok(range(PAINT.size()).all(func(i): return Hex.at_steps(PAINT, v, t)[i] == turned(first[i], v, t)), "painted at %s, turn %d: swung round by %d degrees" % [v, t, t * 60])
+	var v := Vector2i(16, 16)
+	for up in [0, 2, 5]:
+		for t in 6:
+			var w := wide(); var on := Hex.stand("chevron", v, t); for u in on: w.set_level(u, 1 + up)
+			var cells := Hex.at_steps(PAINT, v, t); var r := w.painted(on, cells); ok(same(r.keys(), cells.filter(func(u): return not u in on)) and r.values().all(func(n): return n == 0), "painted, %d up, turn %d: exactly these, nothing owed to height" % [up, t])
+	var w := wide(); for x in 34: w.set_level(Vector2i(x, 15), 5)
+	var on: Array[Vector2i] = [v]; var up := Hex.at_steps(PAINT, v); ok(not w.painted(on, up).has(Vector2i(16, 14)) and w.painted(on, up).has(Vector2i(16, 15)) and w.painted(on, up, true).has(Vector2i(16, 14)), "a wall hides what is painted behind it, not from what is lobbed")
+	var edge: Array[Vector2i] = [Vector2i(0, 0)]; ok(wide().painted(edge, Hex.at_steps(PAINT, edge[0])).keys().all(func(u): return flat_.h.has(u)), "what the land does not have is not hit")
+	var rough := 0; var wrong := 0          # against the slow words, on rough land
+	for x: World in lands().slice(0, 6):
+		var keys := x.h.keys()
+		for i in 40:
+			var o: Vector2i = keys[(i * 53) % keys.size()]; var t := i % 6; var foot := Hex.stand("chevron", o, t); if not foot.all(func(u): return x.h.has(u)): continue
+			var seen := {}; for q in foot: seen.merge(old_reach(x, q, 20, false, foot))
+			rough += 1; wrong += int(not same(x.painted(foot, Hex.at_steps(PAINT, o, t)).keys(), Hex.at_steps(PAINT, o, t).filter(func(u): return seen.has(u) and not u in foot)))
+	ok(wrong == 0 and rough > 100, "painted on rough land: %d of %d wrong" % [wrong, rough]); print("painted ranges held against the slow words: ", rough)
 ## The rule in its own slow words (no list worked out before, no short cut), to hold the quick answer against. base = how far.
 func slow_reach(w: World, id: String, v: Vector2i, turn: int, base: int) -> Dictionary:
 	var d: Dictionary = Data.TOWERS[id]; var on := Hex.stand(d.shape, v, turn); var guns := Hex.guns(d.shape, on); var front := Hex.front(d.shape, turn); var eye := Hex.middle(guns); var close: bool = d.kind in Tower.CLOSE; var out := {}; var see := {}
 	if not close: for g in guns: see[g] = old_reach(w, g, base, d.kind in Tower.LOBS, on)
+	if d.has("sees"):          # painted by hand
+		if not close: for g in guns: see[g] = old_reach(w, g, 20, d.kind in Tower.LOBS, on)
+		for a: Vector2i in d.sees: var u := turned(Hex.unaxial(Hex.axial(v) + a), v, turn); if w.h.has(u) and not u in on and (w.h[u] >= 0 and w.h[v] - w.h[u] >= Tower.DROP if d.kind == "pour" else close or guns.any(func(g): return see[g].has(u))): out[u] = 0
+		return out
 	for u: Vector2i in w.h:
 		if u in on: continue
 		var far: int = guns.map(func(g): return Hex.dist(g, u)).min(); var to := Hex.centre(u) - eye; var off := absf(rad_to_deg(front.angle_to(to)))
@@ -137,6 +163,9 @@ func slow_reach(w: World, id: String, v: Vector2i, turn: int, base: int) -> Dict
 		elif d.arc < 360 and off > d.arc * 0.5 + rad_to_deg(0.012): continue          # the same patience as World._fan
 		if far < d.get("near", 0): continue
 		if close:
+			if d.kind == "pour":          # oil runs down only, and never into water
+				if far <= base and w.h[u] >= 0 and w.h[v] - w.h[u] >= Tower.DROP: out[u] = 0
+				continue
 			if far <= base and ([w.h[u], w.land.under[u]] if w.land.under.has(u) else [w.h[u]]).any(func(l): return absi(maxi(l, -1) - w.h[v]) <= base): out[u] = 0
 			continue
 		var l := guns.filter(func(g): return see[g].has(u)).map(func(g): return maxi(Hex.dist(g, u) - base, 0)); if l: out[u] = l.min()
@@ -144,9 +173,9 @@ func slow_reach(w: World, id: String, v: Vector2i, turn: int, base: int) -> Dict
 func plain_reach(w: World, id: String, v: Vector2i, turn: int, more := 0) -> Dictionary: return Tower.cells_for(w, id, Hex.stand(Data.shape(id), v, turn), turn, Data.TOWERS[id].range + more)
 ## On level ground: how much each tower sees, that it turns with its ground, that rows are straight and blind rings blind.
 func fans() -> void:
-	var w := wide(); var many := {"archer": 15, "pikes": 3, "mangonel": 18, "ballista": 7, "frost": 12, "knight": 5, "trebuchet": 42, "spire": 33, "cannon": 18, "bastion": 57, "cathedral": 40, "colossus": 16}; var is_ := {}
+	var w := wide(); var many := {"archer": 18, "pikes": 3, "mangonel": 18, "ballista": 7, "frost": 12, "knight": 5, "trebuchet": 42, "spire": 33, "cannon": 18, "bastion": 57, "cathedral": 40, "colossus": 16}; var is_ := {}
 	for id: String in Data.TOWER_IDS:
-		var d: Dictionary = Data.TOWERS[id]
+		var d: Dictionary = Data.TOWERS[id]; if d.has("sees"): continue          # (paints)
 		for v: Vector2i in [Vector2i(16, 16), Vector2i(17, 16)]:
 			var first := plain_reach(w, id, v, 0); is_[id] = first.size()
 			for t in 6:
@@ -164,10 +193,12 @@ func fans() -> void:
 func heights() -> void:
 	var v := Vector2i(16, 16)
 	for id: String in Data.TOWER_IDS:
+		if Data.TOWERS[id].has("sees"): continue
 		var d: Dictionary = Data.TOWERS[id]; var low := plain_reach(wide(), id, v, 0); var was := low.size()
 		for up in range(1, 6):
 			var w := wide(); var on := Hex.stand(d.shape, v, 0); for u in on: w.set_level(u, 1 + up)
 			var r := plain_reach(w, id, v, 0); var more := mini(up, 3)
+			if d.kind == "pour": ok(r.is_empty() == (up < Tower.DROP) and r == slow_reach(w, id, v, 0, d.range), "%s, %d up: pours %s" % [id, up, "on nobody" if up < Tower.DROP else "down"]); continue
 			if d.kind in Tower.CLOSE: ok(r.is_empty() == (up > d.range), "%s, %d up: strikes %s" % [id, up, "nobody" if up > d.range else "on"]); continue
 			var guns := Hex.guns(d.shape, on); var far := func(u): return guns.map(func(g): return Hex.dist(g, u)).min()
 			ok(r.keys().all(func(u): return far.call(u) <= d.range + more) and (r.size() > was or up > 3 and r.size() == was), "%s, %d up: %d hexagons, before %d" % [id, up, r.size(), was]); ok(low.keys().all(func(u): return r.get(u) == 0), "%s, %d up: what it saw before is not owed to height" % [id, up]); ok(r.keys().all(func(u): return r[u] == maxi(far.call(u) - d.range, 0)), "%s, %d up: the rest is, by as many hexagons as it is further away" % [id, up]); ok(r == slow_reach(w, id, v, 0, d.range), "%s, %d up: the slow words say the same" % [id, up]); was = r.size()
@@ -184,7 +215,7 @@ func heights() -> void:
 		for k in 24:
 			var id: String = Data.TOWER_IDS[(k + i) % Data.TOWER_IDS.size()]; var u: Vector2i = keys[rng.randi() % keys.size()]; var t := rng.randi() % 6; var on := Hex.stand(Data.shape(id), u, t); if not on.all(func(q): return x.h.has(q)): continue
 			var keep := on.map(func(q): return x.h[q]); for q in on: x.set_level(q, x.h[u])          # its own ground is level, as the game wants it
-			var far: int = Data.TOWERS[id].range + k % 2; n += 1; if Tower.cells_for(x, id, on, t, far) != slow_reach(x, id, u, t, far): wrong.append([i, id, u, t])
+			var far: int = Data.TOWERS[id].range + (k % 2 if not Data.TOWERS[id].has("sees") else 0); n += 1; if Tower.cells_for(x, id, on, t, far) != slow_reach(x, id, u, t, far): wrong.append([i, id, u, t])
 			for q in on.size(): x.set_level(on[q], keep[q])
 	ok(wrong.is_empty() and n > 200, "%d towers on rough land: %d see something else than they should: %s" % [n, wrong.size(), wrong.slice(0, 5)]); print("towers on rough land held against the slow words: ", n)
 var flat_: World

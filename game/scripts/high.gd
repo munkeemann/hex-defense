@@ -1,7 +1,7 @@
 class_name High
 ## Lays high rock, snow, table tops and ice (models: art/high.py). Every hexagon is its own pillar: a top, a cap under the rim, three-level pieces below it, brown rock at the foot.
 ## What the ground shader makes of a piece (INSTANCE_CUSTOM.w): -1 hewn granite, -2 snow, -3 ice.
-const KIND := {"crag": -1.0, "cliff3": -1.0, "cliffcap": -1.0, "moor": -1.0, "scree": -1.0, "snowflat": -2.0, "snowlip": -2.0, "ice": -3.0, "icewall": -3.0}
+const KIND := {"slab": -1.0, "slabearth": -0.25, "wall": -0.25, "rust": -0.25, "foot": -0.25, "cliff3": -1.0, "cliffcap": -1.0, "moor": -1.0, "scree": -1.0, "snowflat": -2.0, "snowlip": -2.0, "ice": -3.0, "icewall": -3.0}
 const SEAM := [Color(5.5, 7.0, 6.5), Color(6.6, 12.8, 24.0), Color(17, 40, 84), Color(7.4, 8.8, 6.6), Color(2.5, 14.0, 34.0), Color(6.2, 20.0, 6.6)]        ## what shows between the pillars, by sort (times the core's brown): half as light as the slab, never black
 const GREY := Color(0.98, 0.97, 1.0)
 ## 0 = not high land, 1 grey rock, 2 snow, 3 table top, 4 ice, 5 a lawn up on the rock
@@ -25,9 +25,9 @@ static func lay(b: Board, v: Vector2i, l: int, what: int, out: bool) -> void:
 		if n > 0: drops.append([d, u, n])
 		elif what == 2 and b.level(u) == l and sort(b, u) != 2: b.put("snowlip_a", v, Hex.dir_yaw(d))          # the blanket ends at a lawn or at the ice
 	match what:
-		1: b.put("crag_" + ("d" if out else "def"[t / 6 % 3]), v, yaw, tint)
+		1: slab(b, v, l, what, GRANITE)
 		2: b.put("snowflat_a", v, 0.0, Color.WHITE, NAN, Vector3.ZERO, Vector2i.ZERO, corners(b, v, l, what))
-		3: b.put("moor_" + "abc"[t / 6 % 3], v, yaw, b.shade(v, 3, 0.05))
+		3: slab(b, v, l, what, SAND)
 		5: b.put("turf_" + ("a" if out else "abc"[t / 6 % 3]), v, yaw, b.tints[0] * b.shade(v, 3, 0.035))
 		4: b.put("ice_a", v, 0.0, Color.WHITE, NAN, Vector3.ZERO, Vector2i.ZERO, corners(b, v, l, what))
 	for d: int in walls:
@@ -43,6 +43,21 @@ static func lay(b: Board, v: Vector2i, l: int, what: int, out: bool) -> void:
 	var plinth := -9          # the brown rock at its foot ends at one height all round
 	for q in drops: if stands(b, what, q[1], q[2]): plinth = maxi(plinth, b.level(q[1]))
 	for q in drops: side(b, v, q[0], q[1], q[2], what, tint, out, plinth)
+const GRANITE := Color("8f878e"); const SAND := Color("a5824a")
+## Which of the six edges run on into a top of the same kind and height: one bit each, edge k lies between the corners k and k + 1 (Board.slab_mesh). No rim is seen there.
+static func joined(b: Board, v: Vector2i, l: int, what: int) -> int:
+	var all := 0
+	for d in 6:
+		var u := Hex.next(v, d)
+		if b.known(u) and b.level(u) == l and sort(b, u) == what and not (what == 0 and u in b.w.land.lawn): all |= 1 << posmod(roundi((Hex.centre(u) - Hex.centre(v)).angle() / (PI / 3.0) - 0.5), 6)
+	return all
+## The top of a hexagon of rock (0 brown earth, 1 granite, 3 table top): always laid without a turn and without a tint of its own, so that it is one surface with its neighbours.
+static func slab(b: Board, v: Vector2i, l: int, what: int, c: Color) -> void:
+	b.put("slab" if what else "slabearth", v, 0.0, c.srgb_to_linear(), NAN, Vector3.ZERO, Vector2i.ZERO, 64.0 + joined(b, v, l, what) + (128.0 if what != 1 else 0.0))
+## How high the snow lies in the middle of a hexagon.
+static func middle(b: Board, v: Vector2i) -> float:
+	var all: int = b.heaps.get(v, 0); var sum := 0.0; for k in 6: sum += ((all >> (4 * k)) & 15) / 90.0
+	return sum * (0.22 + 0.8 * drift(Hex.centre(v)))
 ## How many hexagons lie between this one and the nearest lower one (0 = it stands at the brow), up to most.
 static func inland(b: Board, v: Vector2i, most: int) -> int:
 	if b.inland.has(v): return mini(b.inland[v], most)

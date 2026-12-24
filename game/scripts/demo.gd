@@ -74,7 +74,7 @@ func run() -> void:
 		var begin := Time.get_ticks_msec(); var prev := Time.get_ticks_usec(); var slow := []; var n := 0; var dry: Vector2i = g.w.path(g.w.land.spawn[0], g.w.land.gate).filter(func(v): return g.why_not("raise", v) == "")[-3]; var far := g.board.around([dry]).filter(func(v): return not g.board.on_road(v) and g.why_not("archer", v) == "") as Array; g.workers = 30
 		var acts := {1500: func(): g.hold("archer"), 2200: func(): g.pick(Vector2i(Valley.SHOW[0][1], Valley.SHOW[0][2])), 3000: func(): g.hold(""),
 			4000: func(): print("raise the ford ", g.use("raise", Valley.TRY.ford)), 7500: func(): print("raise the road ", dry, g.use("raise", dry)), 11000: func(): print("lower it ", g.use("lower", dry)), 14500: func(): print("build ", far, g.use("archer", far[0])), 17500: func(): g.remove(far[0]), 18500: func(): print("lower the ford ", g.use("lower", Valley.TRY.ford)),
-			22000: func(): g.start_night(), 34000: func(): g.cast("star", g.w.path(g.w.land.spawn[0], g.w.land.gate)[8]), 38000: func(): g.cast("barrier", g.w.path(g.w.land.spawn[0], g.w.land.gate)[10])}
+			22000: func(): g.start_night()}
 		while Time.get_ticks_msec() - begin < 60000:
 			var now := Time.get_ticks_msec() - begin; var what := ""
 			for k in acts.keys(): if now >= k: var t1 := Time.get_ticks_usec(); acts[k].call(); acts.erase(k); what = " (order %d, itself %.1f ms)" % [k, (Time.get_ticks_usec() - t1) / 1000.0]; print("  ", what)
@@ -121,7 +121,7 @@ func run() -> void:
 		if s.begins_with("size"): var wh := s.substr(4).split("x"); get_window().borderless = true; get_window().size = Vector2i(int(wh[0]), int(wh[1])); await frames(4); continue          # size2560x1080 = another screen from here on
 		if g.state == g.DUSK: g.state = g.BUILD; g.hud.day_begins(false)
 		if s == "film":          # the interface in motion, one picture every tenth of a second (needs --fixed-fps 30)
-			g.hud.begin(); g.hud.still = false; g.hud.deal(true); g.hud.slide(g.hud.stores, Vector2(0, -170))
+			g.hud.begin(); g.hud.still = false; g.hud.deal(); g.hud.slide(g.hud.stores, Vector2(0, -170))
 			for k in 36:
 				if k == 8: g.hold("archer")
 				if k == 14: g.hold("spire")
@@ -228,15 +228,7 @@ func run() -> void:
 			while t < secs: g.step(1.0 / 30); t += 1.0 / 30
 			g.quiet = false; print("simulated ", Time.get_ticks_msec())
 			for k in 6: await frames(1)
-			if s.contains("half"): g.power = {"barrier": 9.0, "star": 0.0}; g.hp = 28.0; g.hold("star"); g.hud.tick(0.1)          # one power on its way back, the other in the hand, the castle in danger
-			if s.contains("wall"): g.hold("barrier"); g.hover = g.w.path(g.w.land.spawn[0], g.w.land.gate)[14] if not s.contains("wallbad") else Valley.TRY.farm; g.set_process(false); g.refresh_marks(); g.hud.tick(0.1)          # the wall of light in the hand: over their road, or beside it
-			if s.contains("fight"):
-				var r: Array = g.w.path(g.w.land.spawn[0], g.w.land.gate); g.cast("barrier", r[10]); await frames(3); g.cast("star", r[8]); await frames(1)
-				g.set_process(false); Engine.time_scale = 0.02
-				for k in 40:
-					if g.stars.is_empty(): break
-					g.step(0.03)
-				g.draw_bars(); g.hud.tick(0.1); g.fx.shake = 0.0; g.aim_camera(1.0)
+			if s.contains("half"): g.hp = 28.0; g.hud.tick(0.1)          # the castle in danger
 		if g.commander == "thane": await load("res://scripts/thaneshow.gd").pose(g, s)
 		if g.tool != "" and not g.is_processing(): g.hud.tick(0.02)          # the hint takes its place in the view as it is now
 		print("posed ", s, " ", Time.get_ticks_msec()); await frames(5); print("drawing ", Time.get_ticks_msec()); await snap(s); g.hold(""); g.set_process(true)

@@ -6,7 +6,8 @@ const PACE := {"spit": 9.0, "vent": 8.5, "flame": 18.0}
 ## Seconds something flies: so many before all, and so many for every unit of the way.
 const FLIGHT := {"axe": [0.0, 0.085], "rocket": [0.55, 0.045], "lava": [0.85, 0.07]}
 ## A second blow of the same tower in the same moment (twin) comes so much later, or one would see only one.
-const GAP := {"axe": 0.13, "spit": 0.40, "vent": 0.55, "rocket": 0.38, "lava": 0.55, "flame": 0.10}
+const POURS := 0.42          ## seconds until the oil is down
+const GAP := {"pour": 0.45, "axe": 0.13, "spit": 0.40, "vent": 0.55, "rocket": 0.38, "lava": 0.55, "flame": 0.10}
 const NEXT := {"rocket": 0.09, "lava": 0.14}          ## between two of the same volley
 const BESIDE := 0.87          ## half a hexagon: so far from its middle line the breath still burns
 static func fires(g: Node3D, t: Tower, f: Foe, n: float) -> void:
@@ -16,7 +17,12 @@ static func fires(g: Node3D, t: Tower, f: Foe, n: float) -> void:
 		"rocket", "lava":
 			var l := flock(g, t) if kind == "rocket" else heaps(g, t, f); if l.is_empty(): l = [f]
 			for i in l.size(): flies_to(g, t, l[i], n, i, late + i * NEXT[kind])
+		"pour": var x: Variant = shot(g, t, f, n, t.eye(), late); x.dur = POURS; x.nr = int(Blows.echo == t); x.cells = t.cells; x.to = under(g, t)
 		_: runs_out(g, t, f, n, late)
+## The middle of what the oil falls on.
+static func under(g: Node3D, t: Tower) -> Vector3:
+	var o := Vector3.ZERO; for v: Vector2i in t.cells: o += g.w.pos(v)
+	return o / t.cells.size() if t.cells else t.position
 ## Rockets: whoever flies first, then those nearest to the castle, each rocket another one.
 static func flock(g: Node3D, t: Tower) -> Array:
 	var l: Array = g.foes.filter(func(q): return not q.dead and t.cells.has(q.cell) and Traits.may(t, q)); l.sort_custom(func(a, b): return a.air if a.air != b.air else a.progress() < b.progress()); return l.slice(0, t.many())
@@ -59,11 +65,18 @@ static func fly(g: Node3D, x: Variant, dt: float) -> void:
 	if not x.begun: x.begun = true; if fx: fx.begins(x)
 	if x.runs: run_on(g, x, fx); return
 	var k := minf(x.t / x.dur, 1.0); var lives: bool = is_instance_valid(x.foe) and not x.foe.dead
-	if lives and x.kind != "lava": x.to = x.foe.chest()
+	if lives and not x.kind in ["lava", "pour"]: x.to = x.foe.chest()
 	if fx: fx.carries(x, k, dt)
 	if k < 1.0: return
 	g.shots.erase(x); if fx: fx.lands(x, lives)
 	else: x.node.queue_free()
+	if x.kind == "pour":          # everyone who stands there, and the ground burns on
+		for f: Foe in g.foes.duplicate():
+			if not x.cells.has(f.cell) or f.air or not Traits.meets(x.tower, f): continue
+			if fx: fx.struck(x, f, Vector2(f.at.x - x.from.x, f.at.z - x.from.z))
+			g.strike(f, x.dmg, x.tower)
+		for v: Vector2i in x.cells: Blows.fire_on(x.tower, v, x.dmg)
+		return
 	if x.kind == "axe":
 		if lives: g.strike(x.foe, x.dmg, x.tower)
 		return

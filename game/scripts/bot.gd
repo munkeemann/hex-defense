@@ -3,7 +3,7 @@ extends Node
 ## --bot --skill=none|random|fair|good [--seed=n --runs=n]       the first valley, three days
 ## --bot --replay=<match.jsonl>     a match that was played, night by night, under today's numbers;     --share=0.5 with the first two: so much of the gold into works
 ## --bot --run --skill=fair|good [--seed=n --runs=n]             whole runs in growing valleys (tools/runtest.sh bots). --hard=1.5: all enemies so many times as healthy; --land=random takes any card at any place, --cards=fork a fork whenever one is offered, --cards=nofork never; --long prints every night, --days=4 stops there; skill only-<tower>: a good player who builds nothing else
-## --bot --table --towers=archer,pikes --nights=3,8 [--seed=n --runs=n --level=1]       what a tower is worth for its money: so much gold for this tower alone, on its best places, in one night of a grown valley with a castle that cannot fall (tools/table.sh prints all twelve side by side)
+## --bot --table --towers=archer,pikes --nights=3,8 [--seed=n --runs=n --level=1]       what a tower is worth for its money: so much gold for this tower alone, on its best places, in one night of a grown valley with a castle that cannot fall; --level=3 --picks=ab: with these picks (tools/table.sh prints all twelve side by side)
 ## --skill=only-knight [--purse=700] without --run: the same question in the first valley, three nights
 var g: Node3D
 var rng := RandomNumberGenerator.new()
@@ -83,7 +83,7 @@ func on_for(can: Array) -> Dictionary:
 	var has_ := ["air" in can, "armor" in can, "sight" in can]; if _ons.has(has_): return _ons[has_]
 	var o := {}; var lit := {}; var all := 0.0; var have := [0.0, 0.0, 0.0]
 	for t: Tower in g.towers.values():
-		var n: float = 1.0 * t.dmg() / t.wait() * crowd(t.id, 3.0); all += n; for i in 3: if t.knows.has(["air", "armor", "sight"][i]): have[i] += n
+		var n: float = 1.0 * t.dmg() / t.wait() * crowd(t.id, 3.0) * (t.many() if t.d.has("crew") else 1); all += n; for i in 3: if t.knows.has(["air", "armor", "sight"][i]): have[i] += n
 		if t.knows.has("sight"): lit.merge(t.cells)
 	var share := [0.0, 0.0, 0.0]; for q: Array in _kinds: for i in 3: if q[0][i]: share[i] += q[2]
 	var more := [1.0, 1.0, 1.0]; if wise: for i in 3: if share[i] > 0.0: more[i] = 1.0 + 1.6 * clampf(1.0 - have[i] / maxf(all * share[i] * 1.3, 0.001), 0.0, 1.0)
@@ -107,6 +107,8 @@ static func crowd(id: String, n: float) -> float:
 		"beam": return 0.55 * d.hotter
 		"melee": return 1.0 + d.sweep * (many - 1.0)
 		"pierce", "blast", "quake", "frost", "spit", "vent": return many
+		"pour": return many * (1.0 + 0.7 * d.blaze[0] * d.blaze[1])          # and the ground burns on for whoever comes next
+		"summon": return d.many * 1.7          # they go to meet them and hold them, on a stretch six times as long as the one hexagon that is counted
 		"flame": return minf(4.0, many)          # as many stand on his line of fire, the burning after it counted too (measured beside the others: tools/table.py worth)
 	return 1.0
 ## How much of the night somebody is in reach: they come in waves, and each takes his time to walk through.
@@ -148,7 +150,7 @@ func look(sk: String, ids: Array) -> void:
 		l.sort_custom(func(a, b): return a.worth * a.luck > b.worth * b.luck); _best[id] = l.slice(0, 250)
 ## Every place of a tower from which it hits their road. digs: also those where one hexagon lies a step too high or too low.
 func places(id: String, free: Dictionary, digs: bool) -> Array[Place]:
-	var out: Array[Place] = []; var d: Dictionary = Data.TOWERS[id]; var st := steps(d.shape); var r := Tower.reach_of(id); var close: bool = d.kind in Tower.CLOSE; var lob: bool = d.kind in Tower.LOBS; var near: int = d.get("near", 0); var turns := [0, 1] if d.shape == "propeller" else range(6); var size := Data.size(id); digs = digs and size > 2; var h: Dictionary = g.w.h
+	var out: Array[Place] = []; var d: Dictionary = Data.TOWERS[id]; var st := steps(d.shape); var r := Tower.reach_of(id); var close: bool = d.kind in Tower.CLOSE; var lob: bool = d.kind in Tower.LOBS; var near: int = d.get("near", 0); var turns := [0, 1] if d.shape == "propeller" and not d.has("sees") else range(6); var size := Data.size(id); digs = digs and size > 2; var h: Dictionary = g.w.h
 	for v: Vector2i in free:
 		if _far.get(v, 99) > r + 5: continue
 		var l: int = free[v]; var six: Array = st[v.x & 1]
@@ -162,7 +164,7 @@ func places(id: String, free: Dictionary, digs: bool) -> Array[Place]:
 			if not ok: continue
 			var on: Array[Vector2i] = []; for s: Vector2i in six[t]: on.append(v + s)
 			var was: int = h[off] if off != NONE else 0; if off != NONE: h[off] = l          # as it would lie
-			var see: Dictionary = g.w.beside(on, r, Hex.front(d.shape, t), d.arc) if close else g.w.reach(on, r, lob, Hex.guns(d.shape, on), Hex.front(d.shape, t), d.arc, near, _ever)
+			var see: Dictionary = Tower.painted(g.w, id, on, t, r - int(d.range), _ever) if d.has("sees") else g.w.below(on, r, Hex.front(d.shape, t), d.arc, Tower.DROP) if d.kind == "pour" else g.w.beside(on, r, Hex.front(d.shape, t), d.arc) if close else g.w.reach(on, r, lob, Hex.guns(d.shape, on), Hex.front(d.shape, t), d.arc, near, _ever)
 			if off != NONE: h[off] = was
 			var p := Place.new(); for u in see: if _ever.has(u): p.hits.append(u)
 			if p.hits.is_empty(): continue
@@ -210,7 +212,9 @@ func do(x: Variant) -> bool:
 	return g.use(x.id, x.cell, x.turn)
 ## Which of the two of its next step: the good one thinks (Choices.wise), the fair one takes either, always the same in the same valley.
 var kind := "good"
-func pick_for(t: Tower) -> String: return Choices.wise(g, t) if kind != "fair" else Ups.PICKS[absi(hash([rng.seed, t.id, t.cell, t.picks.size()])) % 2]
+func pick_for(t: Tower) -> String:
+	var told := arg("picks", ""); if t.picks.size() < told.length(): return told[t.picks.size()]          # --picks=aab: these and no others, to weigh one against the other (tools/table.py worth)
+	return Choices.wise(g, t) if kind != "fair" else Ups.PICKS[absi(hash([rng.seed, t.id, t.cell, t.picks.size()])) % 2]
 ## For the tests: the best place now for one of these towers, as [tower, cell, turn], [] if there is none.
 func offer(sk: String, ids: Array) -> Array:
 	look("fair" if sk == "fair" else "plain", ids); for id in ids: _best[id] = _best[id].filter(func(p): return p.dig == NONE)
@@ -255,12 +259,13 @@ func study(sk: String, first: bool) -> void:
 ## What a skill is worth in gold: so much stronger the towers that stand, or what it brings in until the last night (half of it, for it comes late).
 func stronger(id: String) -> float:
 	var d: Dictionary = Commanders.skill(g.commander, id).does; var o := 0.0; var more: float = d.get("dmg", 1.0) / d.get("wait", 1.0) - 1.0 + (d.get("beside", 1.0) - 1.0) * 0.7 + d.get("many", 0.0) * floorf(g.towers.size() / 4.0) + (0.15 if d.has("vs") else 0.0)
-	for t: Tower in g.towers.values(): if Data.tier(t.id) <= d.get("tier", 9): o += more * Data.TOWERS[t.id].cost.gold * (1.0 + 0.7 * (t.lvl - 1))
+	for t: Tower in g.towers.values(): if Data.tier(t.id) <= d.get("tier", 9) and (not d.has("who") or t.id in d.who): o += more * Data.TOWERS[t.id].cost.gold * (1.0 + 0.7 * (t.lvl - 1))
 	var left: int = g.nights() - g.day; var gates: int = g.w.land.spawn.size()
 	if d.has("bounty"): o += 40.0 * left
 	if d.has("toll"): o += 0.5 * d.toll * gates * left
 	if d.has("up_gold"): o += 25.0 * left
-	if d.has("angel") or d.has("wyrm"): o += 120.0 * g.day          # they strike as hard as a star, and that grows with the nights
+	if d.has("angel") or d.has("wyrm"): o += 120.0 * g.day          # they strike harder and harder with the nights
+	if d.has("bow"): o += 25.0 * g.day
 	if d.has("sanctuary"): o += 60.0 * g.day
 	return o
 ## The decree of the morning: a good player takes the one that touches most of the towers he has standing, the Tithe if none does; a fair one takes any, the same for the same seed.
@@ -315,30 +320,20 @@ static func days(g_: Node3D, sk: String, rng_: RandomNumberGenerator) -> void:
 		var cells: Array = g_.w.h.keys(); var ids := Data.TOWER_IDS + Data.WORK_IDS; for i in 200: if g_.workers > 0: g_.use(ids[rng_.randi() % ids.size()], cells[rng_.randi() % cells.size()], rng_.randi() % 6)
 		return
 	var b: Node = load("res://scripts/bot.gd").new(); b.g = g_; b.rng = rng_; b.build(sk); b.free()
-## The Marshal's own two powers: the star into the thickest crowd, the wall before a crowd that stands within reach of the towers. A fair player often forgets them.
-func powers(sk: String) -> void:
-	if sk == "fair" and rng.randf() > 0.04: return
-	if g.commander == "thane": Thane.bot(g, _fire); return
-	if g.commander != "marshal": return
-	var star: float = g.star_dmg()
-	if g.power.star <= 0.0:
-		var at := {}; var best := NONE; var most := 0.0; for f: Foe in g.foes: at[f.cell] = at.get(f.cell, 0.0) + minf(f.hp, star)
-		for v: Vector2i in at:
-			var n: float = at[v]; for d in 6: n += at.get(Hex.next(v, d), 0.0)
-			if n > most: most = n; best = v
-		if best != NONE and most >= (1.67 if g.queue else 0.67) * star: g.cast("star", best)
-	if g.power.barrier <= 0.0:
-		for f: Foe in g.foes:
-			if f.i + 1 >= f.path.size() - 1 or _fire.get(f.cell, 0) < mini(2, g.towers.size()) or g.foes.filter(func(o): return Hex.dist(o.cell, f.cell) <= 2).size() < 3 and f.d.size < 1.5: continue
-			if g.why_not_power("barrier", f.path[f.i + 1]) == "": g.cast("barrier", f.path[f.i + 1]); return
-var _fire := {}              ## how many towers reach a hexagon tonight
+## While the enemies come: what they leave behind goes into better towers, once a second. A good player keeps back what the next rank of the castle takes when that is due in the morning; a fair one looks only now and then.
+func by_night(sk: String) -> void:
+	if sk == "fair" and rng.randf() > 0.05: return
+	var next: Dictionary = g.rank_cost(); var due: bool = sk != "fair" and g.run != null and not next.is_empty() and g.day + 1 >= [0, 0, 1, 3, 6][g.rank + 1]; var x: Variant = best(sk, [])
+	if x is Tower and (not due or g.res.gold - g.up_cost(x).gold >= next.gold): g.upgrade(x, pick_for(x))
 ## One night to its end. Gives back how many seconds it took.
 const STEP := 1.0 / 15
-func fight(sk: String) -> float:
-	g.start_night(); var t := 0.0; var k := 0; _fire.clear(); for x: Tower in g.towers.values(): for v in x.cells: _fire[v] = _fire.get(v, 0) + 1
+## later: upgrades of a match that was really played, each at its second of the night (replay).
+func fight(sk: String, later := []) -> float:
+	g.start_night(); var t := 0.0; var k := 0
 	while g.state == g.NIGHT and t < 500:
 		g.step(STEP); t += STEP; k += 1
-		if k % 8 == 0 and sk != "none" and sk != "random" and sk != "": powers(sk)
+		if k % 15 == 0 and not sk in ["none", "random", ""]: by_night(sk)
+		while later and g.night_t >= later[0].night: better(later.pop_front())
 	return t
 func held() -> String:
 	var o := {}; for x: Tower in g.towers.values(): var k: String = x.id + ("" if x.lvl == 1 else str(x.lvl)); o[k] = o.get(k, 0) + 1
@@ -361,7 +356,10 @@ func first_valley() -> void:
 				if g.state != g.BUILD: break
 			if only: var all := dealt(); print("WORTH %s: %d towers for %d, %d damage in three nights, %d for every 100 paid" % [sk, g.towers.size(), paid, all, all * 100 / maxf(paid, 1)])
 			print("RESULT %s seed %d: %s, %s" % [sk, sd, "WON" if g.hp > 0 and g.state == g.OVER else "LOST", by_tower()]); for l in log_: print("   ", l)
-## --replay=<match.jsonl>[,<match.jsonl>]: the towers and works of a match that was really played, on the same days, under today's numbers (first valley only). What they cost today is paid; what cannot be paid is told. Nights without the two powers. --then=fair: the days after the last one that was played are built by that bot (else nothing new is built); --but=farm,farm: these works as well, on the first day.
+## --replay=<match.jsonl>[,<match.jsonl>]: the towers and works of a match that was really played, on the same days, under today's numbers (first valley only). What they cost today is paid; what cannot be paid is told. Upgrades by night come at their second; the powers that old matches still cast are passed over. --then=fair: the days after the last one that was played are built by that bot (else nothing new is built); --but=farm,farm: these works as well, on the first day.
+func better(q: Dictionary) -> bool:
+	var t: Tower = g.towers.get(Vector2i(int(q.at[0]), int(q.at[1]))); if t == null: return true
+	var was: int = t.lvl; g.upgrade(t, q.get("pick", "a")); return t.lvl > was
 func replay() -> void:
 	for path in arg("replay", "").split(","):
 		var tries := [[]]; var f := FileAccess.open(path, FileAccess.READ); if f == null: print("REPLAY cannot read ", path); continue
@@ -373,18 +371,19 @@ func replay() -> void:
 		for k in tries.size():
 			seed(1); clear(); g.w = World.new(); g.board.w = g.w; g.board.bh = g.w.h.duplicate(); g.fresh(); g.state = g.BUILD; g.morning = g.save(); var log_ := []; var days_ := 0; for q in tries[k]: days_ = maxi(days_, int(q.day))
 			for n in 3:
-				var no := []
+				var no := []; var later := []
 				for q: Dictionary in tries[k].filter(func(x): return int(x.day) == n + 1):
+					if q.has("night"): later.append(q); continue
 					var v := Vector2i(int(q.at[0]), int(q.at[1])) if q.get("at", []) else NONE
 					if q.what in ["build", "dig"] and not g.use(q.id, v, int(q.get("turn", 0))): no.append(q.id)
-					if q.what == "better" and g.towers.has(v): var t: Tower = g.towers[v]; var was: int = t.lvl; g.upgrade(t, q.get("pick", "a")); if t.lvl == was: no.append("better " + q.id)
+					if q.what == "better" and not better(q): no.append("better " + q.id)
 					if q.what == "rank" and not g.raise_rank(): no.append("rank")
 					if q.what == "hire": var hands_: int = g.workers; g.hire(); if g.workers == hands_: no.append("hire")
 					if q.what == "down" and not g.w.occ.has(v): no.append("down")
 					elif q.what == "down": g.remove(v)
 				if n == 0: for id in arg("but", "").split(",", false): var at := spot_for(id); if not g.use(id, at): no.append(id)
-				if n >= days_ and arg("then", ""): rng.seed = 5; days(g, arg("then", ""), rng)
-				var before: float = g.hp; var left: Dictionary = g.res.duplicate(); var t := fight("")
+				if n >= days_ and arg("then", ""): rng.seed = int(arg("dice", "5")); days(g, arg("then", ""), rng)
+				var before: float = g.hp; var left: Dictionary = g.res.duplicate(); var t := fight("", later)
 				log_.append("night %d%s: castle %d->%d in %ds, slain %d/%d [%s] unspent %s%s" % [n + 1, "" if n < days_ else " (day by the bot)" if arg("then", "") else " (nothing new built)", before, g.hp if g.state == g.OVER else g.held_with, t, g.slain, g.total, held(), "/".join(left.values()), " COULD NOT: %s" % ", ".join(no) if no else ""])
 				if g.state != g.BUILD: break
 			print("REPLAY %s try %d: %s" % [path.get_file().trim_suffix(".jsonl"), k + 1, "WON" if g.hp > 0 and g.state == g.OVER else "LOST"]); for l in log_: print("   ", l)
@@ -403,9 +402,7 @@ func clear() -> void:
 	for x in g.foes: x.free()
 	for x in g.shots: x.node.free()
 	for x in g.works.values(): x.node.free()
-	for x in g.stars: x.node.free()
-	for x in g.walls.values(): x.node.free()
-	g.towers.clear(); g.works.clear(); g.foes.clear(); g.shots.clear(); g.stars.clear(); g.walls.clear(); g.queue.clear(); g.stats = {"gold": 0, "slain": 0}
+	g.towers.clear(); g.works.clear(); g.foes.clear(); g.shots.clear(); g.queue.clear(); g.stats = {"gold": 0, "slain": 0}
 
 # ------------------------------------------------------------------ what each tower is worth
 ## In valleys grown as far as that night, one tower at a time. frost is judged by what it does for others: the same battery with it and without.

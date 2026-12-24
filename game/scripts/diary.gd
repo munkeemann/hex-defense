@@ -14,7 +14,6 @@ var since := 0                   ## the day or the night
 var before := {}                 ## at the horn: castle, and what each tower had dealt until then
 var passed := {}                 ## tonight: gate -> {enemy: how many got through}
 var speeds := {}                 ## tonight: speed -> real seconds
-var powers := []
 var hand := {}                   ## today: what was taken in hand how often
 var turns := 0                   ## R, today
 var turned := 0                  ## and since the last order
@@ -117,17 +116,16 @@ func _horn() -> void:
 	var o := {"seconds": snappedf((t - since) / 1000.0, 0.1), "in_menus": snappedf(idle, 0.1), "turned": turns, "refused": refused, "in_hand": hand.duplicate(), "who": g.count(), "ways": come}; o.merge(stand()); if g.run: var p: Dictionary = g.run.plan(g.day + 1); o.merge({"mood": p.mood, "twist": p.twist, "tough": p.tough})
 	thrown = 0; hoard = false
 	if g.hud.tagged(): o.tag = true          # a worker and the means for a tower were left, and the horn said so
-	put("horn", o); by_day = pace.told(); pace.clear(); since = t; idle = 0.0; passed = {}; speeds = {}; powers = []; before = {"castle": g.hp, "dealt": {}}; for v in g.towers: before.dealt[v] = g.towers[v].dealt
+	put("horn", o); by_day = pace.told(); pace.clear(); since = t; idle = 0.0; passed = {}; speeds = {}; before = {"castle": g.hp, "dealt": {}}; for v in g.towers: before.dealt[v] = g.towers[v].dealt
 static func threw() -> void: if me: me.thrown += 1
 static func won_hoard() -> void: if me: me.hoard = true
-static func cast(id: String) -> void: if me: me.powers.append([id, snappedf(me.g.night_t, 0.1)])
 static func through(f: Foe) -> void: if me and not f.has_meta("told"): f.set_meta("told", true); var k: Dictionary = me.passed.get_or_add("gate %d" % (f.from + 1), {}); var n := f.tag if f.tag else f.kind; k[n] = k.get(n, 0) + 1
 ## The night is over, held or not. To be called before the castle is mended.
 static func night(held: bool) -> void: if me and me.began and me.before: me._night(held)
 func _night(held: bool) -> void:
 	var l := []; for v in g.towers: var t: Tower = g.towers[v]; l.append({"id": t.id, "at": at(v), "level": t.lvl, "damage": roundi(t.dealt - before.dealt.get(v, 0.0))})
 	l.sort_custom(func(a, b): return a.damage > b.damage); var secs := {}; for k in speeds: secs[k] = snappedf(speeds[k], 0.1)
-	put("night", {"held": held, "castle_before": snappedf(before.castle, 0.1), "castle_after": snappedf(g.hp, 0.1), "slain": g.slain, "of": g.total, "through": passed.duplicate(true), "seconds": snappedf(g.night_t, 0.1), "real_seconds": snappedf((Time.get_ticks_msec() - since) / 1000.0, 0.1), "speeds": secs, "powers": powers.duplicate(), "damage": l, "stores": g.res.duplicate(), "alarms": g.alarms, "speed": int(g.began_at), "thrown": thrown, "hoard": hoard}); before = {}; put("ran", ran()); pace.clear()
+	put("night", {"held": held, "castle_before": snappedf(before.castle, 0.1), "castle_after": snappedf(g.hp, 0.1), "slain": g.slain, "of": g.total, "through": passed.duplicate(true), "seconds": snappedf(g.night_t, 0.1), "real_seconds": snappedf((Time.get_ticks_msec() - since) / 1000.0, 0.1), "speeds": secs, "damage": l, "stores": g.res.duplicate(), "alarms": g.alarms, "speed": int(g.began_at), "thrown": thrown, "hoard": hoard}); before = {}; put("ran", ran()); pace.clear()
 ## One line at the end of each night, or where one was left: how it ran on this machine.
 func ran() -> Dictionary:
 	var o := pace.told(); var size := DisplayServer.window_get_size(); var k := maxi(pace.n, 1)

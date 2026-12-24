@@ -1,10 +1,10 @@
 class_name Deeds
 extends RefCounted
-## What the commander's skills do beyond a tower's own numbers (Commanders.ALL, does): neighbours, banner, hoard and oath; the burning wall, the King's Peace, the Sanctuary, the Angel of Dawn and the Old Wyrm. One for each game (Game.deeds). The rules are here, what one sees is in heavens.gd.
+## What the commander's skills do beyond a tower's own numbers (Commanders.ALL, does): neighbours, banner, hoard and oath; the King's Peace, the Sanctuary, the Angel of Dawn and the Old Wyrm. One for each game (Game.deeds). The rules are here, what one sees is in heavens.gd.
 var spared := 0               ## leaks that did no harm tonight (sanctuary)
 var angel_in := 0.0           ## seconds until the angel strikes again
 var angel: Node3D             ## Heavens.Angel, null for the bots
-var burn_in := 0.0            ## the wall burns in short beats, and so does the ground behind the wyrm
+var burn_in := 0.0            ## the ground behind the wyrm burns in short beats
 var flown := false            ## the wyrm comes once a night
 var flight := {}              ## while he is here: {cells: the hexagons he burns, t: seconds since he was called, hit: whom his breath has struck}
 var embers := {}              ## hexagon -> seconds it still burns
@@ -12,7 +12,7 @@ var peak := 0.0               ## the thickest crowd of tonight so far,
 var all := 0.0                ## and the whole night, both in health
 var look_in := 0.0
 const NEAR_CASTLE := 5        ## hexagons: the King's Peace
-const ANGEL := {"every": 2.5, "reach": 6, "dmg": 1.5}          ## dmg here and below: so many times a falling star (Game.star_dmg), so they grow with the nights
+const ANGEL := {"every": 2.5, "reach": 6, "dmg": 2.25}          ## dmg here and below: so many times Game.might, so they grow with the nights
 const BEAT := 0.5
 const WYRM := {"road": 12, "comes": 1.7, "pace": 4.5, "dmg": 3.0, "ground": 0.2, "burns": 4.0, "thick": 0.2}          ## hexagons of road, seconds until he is there, hexagons a second, his breath, what burning ground does in a second and how long, and the share of the night that is a crowd
 
@@ -55,21 +55,15 @@ func step(g: Node3D, dt: float) -> void:
 	if Skills.number(g, "angel", 0.0) > 0.0: watch_over(g, dt)
 	if Skills.number(g, "wyrm", 0.0) > 0.0: hunt(g, dt)
 	burn_in -= dt; if burn_in > 0.0: return
-	burn_in = BEAT; burn_wall(g); smoulder(g)
+	burn_in = BEAT; smoulder(g)
 ## The first of a night find a shield of light before the gate. True: this one did no harm.
 func shields(g: Node3D, f: Foe) -> bool:
 	if spared >= int(Skills.number(g, "sanctuary", 0.0)): return false
 	spared += 1; if not g.quiet: Heavens.shield(g, f)
 	return true
-## Whoever stands at the Wall of Light burns: who stays there as long as it stands loses half of what a falling star does.
-func burn_wall(g: Node3D) -> void:
-	var k := Skills.number(g, "wall_burn", 0.0); if k <= 0.0 or g.walls.is_empty(): return
-	var n: float = k * g.star_dmg() * BEAT / (Data.POWERS.barrier.time + Skills.number(g, "wall_time", 0.0))
-	for f: Foe in g.foes.duplicate():
-		if g.walls.has(f.cell) or f.i + 1 < f.path.size() and g.walls.has(f.path[f.i + 1]): g.strike(f, n, null, true); g.fx.sparks(f.chest(), Color(1.0, 0.86, 0.5), 3, 1.8, 0.16)
 
 # ------------------------------------------------------------------ the Angel of Dawn
-func angel_dmg(g: Node3D) -> float: return ANGEL.dmg * g.star_dmg()
+func angel_dmg(g: Node3D) -> float: return ANGEL.dmg * g.might()
 ## Whom she strikes: whoever flies and is closest to the castle, and the strongest of all.
 func angel_picks(g: Node3D) -> Array:
 	var home: Vector2i = g.w.land.castle; var high: Foe = null; var strong: Foe = null
@@ -113,9 +107,9 @@ func breathe(g: Node3D, dt: float) -> void:
 		embers[cells[i]] = WYRM.burns
 		for f: Foe in g.foes.duplicate():
 			if f.dead or flight.hit.has(f) or Hex.dist(f.cell, cells[i]) > 1: continue
-			flight.hit[f] = true; g.strike(f, WYRM.dmg * g.star_dmg(), null, true)
+			flight.hit[f] = true; g.strike(f, WYRM.dmg * g.might(), null, true)
 	if now >= cells.size(): flight = {}
 func smoulder(g: Node3D) -> void:
 	if embers.is_empty(): return
 	for v: Vector2i in embers.keys(): embers[v] -= BEAT; if embers[v] <= 0.0: embers.erase(v)
-	for f: Foe in g.foes.duplicate(): if embers.has(f.cell) and not f.dead and not f.air: g.strike(f, WYRM.ground * g.star_dmg() * BEAT, null, true)
+	for f: Foe in g.foes.duplicate(): if embers.has(f.cell) and not f.dead and not f.air: g.strike(f, WYRM.ground * g.might() * BEAT, null, true)

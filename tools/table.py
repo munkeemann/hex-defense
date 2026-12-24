@@ -1,5 +1,5 @@
 """The balance on one page, played by the bots in parts side by side; no window (while the owner plays: python tools/quiet.py 900 python tools/table.py ...).
-python tools/table.py worth [--seeds=1-4] [--nights=4,9] [--level=1] [--towers=archer,pikes]     damage for every 100 paid, each tower alone on its best places; frost by what it does for others
+python tools/table.py worth [--seeds=1-4] [--nights=4,9] [--level=1] [--towers=archer,pikes] [--picks=aab: these choices at every step]     damage for every 100 paid, each tower alone on its best places; frost by what it does for others
 python tools/table.py runs  [--seeds=1-20] [--skill=good,fair] [--hard=1.0] [--commander=thane] [--long]             whole runs: how many are won, when the castle is raised, what money is left, who does the damage
 worth also says what damage would bring each tower to its place: --base=2000 for tier 1, --step=1.2 for each tier above it; --write puts that into data.gd (half the way with --write=0.5). Then look again: a tower that kills everything in reach cannot show more.
 --at-once=2: so many copies of the game side by side. Every part writes what it says to out/table_<part>.txt."""
@@ -26,7 +26,7 @@ def towers():
 def cold(): return set(re.findall(r'^\t"(\w+)": \{"tier".*"kind": "frost"', open(os.path.join(HERE, "game/scripts/data.gd"), encoding="utf-8").read(), re.M))          # they slow: judged by what they do for others
 def worth():
     T = towers(); S = seeds(A.get("seeds", "1-4")); n = int(A.get("at-once", 2)); jobs = []
-    for i, part in enumerate(S): jobs.append(("worth%d" % part, ["--table", "--seed=%d" % part, "--runs=1", "--nights=" + A.get("nights", "4,9"), "--level=" + A.get("level", "1")] + (["--towers=" + A["towers"]] if "towers" in A else [])))
+    for i, part in enumerate(S): jobs.append(("worth%d" % part, ["--table", "--seed=%d" % part, "--runs=1", "--nights=" + A.get("nights", "4,9"), "--level=" + A.get("level", "1"), "--picks=" + A.get("picks", "")] + (["--towers=" + A["towers"]] if "towers" in A else [])))
     got = collections.defaultdict(lambda: collections.defaultdict(list)); more = collections.defaultdict(list)
     for l in sum(play(jobs, n).values(), []):
         m = re.match(r"WORTH (\w+) night (\d+) seed \d+: (\d+) paid, (-?\d+) damage of \d+, (-?\d+) for every 100 \| (\d+) on (\d+) hexagons, ([\d.]+) of road", l)

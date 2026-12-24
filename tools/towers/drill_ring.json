@@ -1,0 +1,46 @@
+{
+ "id": "drill_ring",
+ "name": "Drill Ring",
+ "short": "Barracks",
+ "text": "Stone military barracks drums up men",
+ "tier": 2,
+ "cost": {
+  "gold": 175,
+  "wood": 20,
+  "stone": 25
+ },
+ "cells": [
+  [
+   0,
+   0
+  ],
+  [
+   1,
+   0
+  ],
+  [
+   0,
+   -1
+  ],
+  [
+   1,
+   -1
+  ],
+  [
+   -1,
+   0
+  ]
+ ],
+ "front": 1,
+ "arc": 30,
+ "near": 0,
+ "range": 1,
+ "dmg": 55,
+ "cd": 1.1,
+ "kind": "summon",
+ "many": 4,
+ "hp": 125,
+ "again": 9,
+ "door": 3,
+ "look": "see art/"
+}

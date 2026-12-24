@@ -32,7 +32,7 @@ func look() -> void:
 		var own := eye.global_transform.affine_inverse() * p; var d := Vector2(own.x, -own.y if own.z < 0.0 else absf(own.y) + absf(own.z) * 0.4).normalized(); if at.is_finite(): d = (at - mid).normalized()
 		if d == Vector2.ZERO: d = Vector2.UP
 		var k := minf(edge.size.x / 2 / maxf(absf(d.x), 0.001), edge.size.y / 2 / maxf(absf(d.y), 0.001)); var q := mid + d * k
-		if q.y > s.y - 225 and (q.x < 505 or q.x > s.x - 200): q.y = s.y - 225          # and of the two powers and the speed below
+		if q.y > s.y - 225 and (q.x < 196 or q.x > s.x - 200): q.y = s.y - 225          # and of the marshal and the speed below
 		var along := Vector2(1 if q.x < mid.x else -1, 0) if absf(d.y) * edge.size.x > absf(d.x) * edge.size.y else Vector2(0, 1 if q.y < mid.y else -1)          # one behind the other along the edge, never on top
 		for _again in 6: for o in signs: if o[0].distance_to(q) < R * 2 + 13: q = o[0] + along * (R * 2 + 14)
 		signs.append([q, d, b[1], b[0].progress() <= NEAR, b[0]])

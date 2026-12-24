@@ -78,6 +78,7 @@ const SHAPES := {
 	"propeller": {"cells": [Vector2i(0, 0), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 1)], "front": 0, "from": [0]},
 	"zigzag": {"cells": [Vector2i(0, 0), Vector2i(-1, 1), Vector2i(1, 0), Vector2i(2, -1)], "front": 0},
 	"crescent": {"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(-1, 2), Vector2i(-1, 1)], "front": 0},
+	"ring": {"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0)], "front": 1},
 	"cross": {"cells": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2), Vector2i(0, 3), Vector2i(1, 1), Vector2i(-1, 2)], "front": 0, "from": [0]},
 	"flower": {"cells": [Vector2i(0, 0), Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0)], "front": 0}}
 static func axial(v: Vector2i) -> Vector2i: return Vector2i(v.x, v.y - (v.x - (v.x & 1)) / 2)
@@ -87,9 +88,11 @@ static func spin(a: Vector2i, turn: int) -> Vector2i:
 	for i in posmod(turn, 6): a = Vector2i(-a.y, a.x + a.y)
 	return a
 ## The hexagons a tower of this shape covers; the first is always v.
-static func stand(shape: String, v: Vector2i, turn := 0) -> Array[Vector2i]:
+static func stand(shape: String, v: Vector2i, turn := 0) -> Array[Vector2i]: return at_steps(SHAPES[shape].cells, v, turn)
+## The hexagons that lie at these steps [q, r] from v, all turned round v: a footprint, or a range that was painted by hand (Data.TOWERS, sees). Turned as steps, so it is the same picture in even and odd columns.
+static func at_steps(steps: Array, v: Vector2i, turn := 0) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []; var o := axial(v)
-	for a: Vector2i in SHAPES[shape].cells: out.append(unaxial(o + spin(a, turn)))
+	for a: Vector2i in steps: out.append(unaxial(o + spin(a, turn)))
 	return out
 ## Where it looks then: a direction (x, z).
 static func front(shape: String, turn := 0) -> Vector2: return Vector2(0, -1).rotated((turn * 2 + int(SHAPES[shape].front)) * PI / 6.0)

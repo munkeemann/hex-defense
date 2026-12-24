@@ -9,8 +9,8 @@ uniform sampler2D gravel : source_color, filter_linear_mipmap_anisotropic, repea
 uniform vec3 sides[7];
 uniform float alone = 0.0;          // 1 = single columns in the snow behind the ridges: their mist is their own, the map does not reach there, and none is carved
 #include "rise.gdshaderinc"
+#include "stone.gdshaderinc"
 varying float mist; varying vec3 wp; varying vec3 wn; varying vec3 lp; varying flat vec3 what; varying float top_y;
-vec2 hash2(vec2 p){ return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
 void vertex(){
 	float going = step(0.5, INSTANCE_CUSTOM.w) * step(INSTANCE_CUSTOM.w, 1.5), thin = alone < 0.5 && going < 0.5 && rise_mist(INSTANCE_CUSTOM.x) < CARVED && !far_off(MODEL_MATRIX[3].xz) ? 0.06 : 0.0;          // near the eye it stands hidden inside the carved column: it throws the shadow, and while land rises nobody looks into open walls
 	if (going > 0.5 && rise.z > 50.0) thin = 1.0;
@@ -28,17 +28,14 @@ void fragment(){
 	if (top) {
 		if (turf) c *= mix(vec3(0.78, 0.86, 0.88), vec3(0.98, 0.98, 0.82), smoothstep(0.36, 0.64, big)) * mix(mix(vec3(1.06, 0.88, 0.96), vec3(1.00, 0.91, 1.14), eve), vec3(0.86, 0.60, 1.00), night);
 		if (turf) { float tuft = (texture(gravel, wp.xz * 0.3125).a - 0.5) * 2.0 * smoothstep(0.30, 0.62, rim + (small - 0.5) * 0.35) * (1.0 - smoothstep(0.93, 0.96, rim)) * (1.0 - smoothstep(60.0, 110.0, -VERTEX.z)); c *= tuft > 0.0 ? mix(vec3(1.0), vec3(1.55, 1.35, 1.12), tuft) : mix(vec3(1.0), vec3(0.52, 0.66, 0.62), -tuft); }
-		else if (what.x < 2.5 || what.x > 3.5 && what.x < 4.5) {          // slabs with cracks between them, a few to each hexagon
-			vec2 q = wp.xz * 0.80, id = vec2(0.0); float d1 = 9.0, d2 = 9.0; for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) { vec2 g_ = floor(q) + vec2(float(i), float(j)), to = g_ + 0.12 + 0.76 * hash2(g_) - q; float d = dot(to, to); if (d < d1) { d2 = d1; d1 = d; id = g_; } else if (d < d2) d2 = d; }
-			float gap = sqrt(d2) - sqrt(d1), pw = clamp(fwidth(q.x) + fwidth(q.y), 0.002, 0.5); c *= mix(1.0, 0.66, (1.0 - smoothstep(0.030, 0.055 + pw, gap)) * mix(1.0, 0.45, smoothstep(0.03, 0.12, pw))) * (0.92 + 0.16 * hash2(id).x);
-		}
+		else if (what.x < 2.5 || what.x > 3.5 && what.x < 4.5) c = stone_top(c, wp.xz, what.x > 1.5 && what.x < 2.5 ? 0.0 : 1.0, smoothstep(0.25, 0.75, big), 0.0);          // the same sheet as near by
 		if (what.x < 2.5 || what.x > 3.5) c *= mix(1.0, 0.70, smoothstep(max(0.10, px * 1.4), 0.0, 1.0 - rim));
 		if (what.z > 1.5) {          // the road: a pale band from the middle to each edge it crosses
 			int ways = int(what.z + 0.5) >> 2; float off = length(lp.xz); for (int k = 0; k < 6; k++) if ((ways >> k & 1) == 1) { float a = (float(k) - 1.5) * PI / 3.0; vec2 to = vec2(cos(a), sin(a)); float t = clamp(dot(lp.xz, to), 0.0, 0.87); off = min(off, length(lp.xz - to * t)); }
 			float pw = clamp(fwidth(off), 0.001, 0.4); c = mix(c, vec3(0.150, 0.100, 0.050), smoothstep(0.42 + pw, 0.40 - pw, off) * 0.7); c = mix(c, vec3(0.50, 0.375, 0.245) * (0.86 + 0.28 * small), smoothstep(0.335 + pw, 0.335 - pw, off));
 		}
 	} else {
-		if (rock || what.x > 2.5 && what.x < 3.5) { if (deep < 0.42 && what.x > 2.5 && what.x < 3.5) c = vec3(0.72, 0.76, 0.86); else { float row = fract(wp.y / 0.7 + 0.35), corner = abs(fract(atan(lp.z, lp.x) * 0.95492966) - 0.5) * 2.0, soft = clamp(fwidth(wp.y) * 1.4, 0.0, 1.0); c *= 1.02 + 0.22 * texture(surface, vec2(wp.x * 0.9 + wp.z * 0.7, wp.y * 0.8) * 0.17).r; c *= mix(mix(0.74, 1.0, smoothstep(0.0, 0.14, row) * smoothstep(1.0, 0.90, row)), 0.94, soft) * mix(1.0, 0.72, smoothstep(0.90, 0.99, corner)); }          // courses of blocks and the joints between columns, as the carved ones have them
+		if (rock || what.x > 2.5 && what.x < 3.5) { if (deep < 0.42 && what.x > 2.5 && what.x < 3.5) c = vec3(0.72, 0.76, 0.86); else { float row = fract(wp.y / 0.7 + 0.35), corner = abs(fract(atan(lp.z, lp.x) * 0.95492966) - 0.5) * 2.0, soft = clamp(fwidth(wp.y) * 1.4, 0.0, 1.0); c = cliff_wall(c * 1.12, wp, 1.0); c *= mix(mix(0.74, 1.0, smoothstep(0.0, 0.14, row) * smoothstep(1.0, 0.90, row)), 0.94, soft) * mix(1.0, 0.72, smoothstep(0.90, 0.99, corner)); }          // courses of blocks and the joints between columns, as the carved ones have them
 		 if (wp.y < what.y) c = sides[1]; }
 		else if (turf && deep < 0.16) c = COLOR.rgb * 0.8;
 		c *= mix(0.80, 1.0, smoothstep(-1.4, 0.6, wp.y));

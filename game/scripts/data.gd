@@ -14,22 +14,27 @@ const SIZES := {
 	7: {"footing": 45, "scale": 2.4, "ring": 2.5, "body": 1.9}}
 ## THE HUMANS (art/HUMANS.md). tier = the rank the castle needs. shape = the ground it takes (Hex.SHAPES), which turns together with its reach.
 ## arc = how wide it sees, in degrees round its front: 360 = all round, 0 = one straight row of hexagons. range = how far, near = how close is too close.
+## sees = a range painted by hand instead: the steps to exactly the hexagons it hits, at turn 0 (Tower.painted). Height adds nothing to it; arc is then only a word, range the furthest of them.
 ## kind: arrow, volley (arrows at so many at once), ball (lobbed over hills, splash = radius), pierce (through everyone in the row), melee (sweep = the share for everyone in reach who was not aimed at), bolt (leaps to chain enemies), frost (slows all in reach: slow = the share of their pace that is left, a boss feels half of it), blast (hits all in reach), beam (hotter the longer it stays on one enemy: up to so many times), quake (all in reach, and they stagger for so many seconds). What each kind needs beside the common numbers: Tower.KINDS.
-## If wanted: short = its name on the card, wind = seconds from the order to the blow (else by its kind), thrust = it stabs instead of sweeping, throws = whom such a stab takes off his feet, and for how many seconds, steep = it fits on crags, anvil = its quake is a smith's blow: sparks instead of leaping stones, slow_for = so many seconds after a pulse the cold holds, lamp = what shines beside it in the evening: [colour, power, reach, height], shell = "stone" or "boulder" (else by its splash).
-## No rule asks for a tower by name: a new one is a row here, its ground in Hex.SHAPES and its name in TOWER_IDS. python tools/addtower.py writes all three. A commander has four of a tier at most (Commanders.ALL, towers).
+## If wanted: short = its name on the card, wind = seconds from the order to the blow (else by its kind), thrust = it stabs instead of sweeping, throws = whom such a stab takes off his feet, and for how many seconds, steep = it fits on crags, anvil = its quake is a smith's blow: sparks instead of leaping stones, slow_for = so many seconds after a pulse the cold holds, lamp = what shines beside it in the evening: [colour, power, reach, height], shell = "stone" or "boulder" (else by its splash), for the plain shooter "spear": it flies flat and may go through (Game.throw_spear).
+## No rule asks for a tower by name: a new one is a row here, its ground in Hex.SHAPES and its name in TOWER_IDS. python tools/addtower.py writes all three. A commander has five of a tier at most (Commanders.ALL, towers).
 ## can = the kinds of enemy it has an answer to: "air" strikes flyers (nobody else can), "armor" breaks armor (all others do only ARMOR of their damage), "sight" sees the stealthed (whom it has in reach, everybody may strike). Its upgrades teach it more (Ups).
+## summon = soldiers who walk up their road and hold them (Drill): many = how many, hp = health of each, dmg and cd = the blows of one, again = seconds until the fallen are replaced, door = which of its hexagons they come out of (counted from 0).
 ## Of the Thane: axe = a thrown axe, spit = burning oil over all in the fan, rocket = many at once with a small splash each, vent = fire out of the ground at all in reach, lava = many lobbed bombs, flame = a stream of fire along the way to one enemy, through all on it. burn = [share of the blow each second, seconds].
 const ARMOR := 0.35
 const TOWERS := {
-	"archer": {"tier": 1, "can": ["air"], "name": "Archer Tower", "text": "Fast arrows.", "cost": {"gold": 60, "wood": 15}, "shape": "dot", "arc": 120, "range": 3, "dmg": 21.0, "cd": 0.8, "kind": "arrow", "short": "Archer", "steep": true, "lamp": ["ffb868", 0.35, 2.0, 1.2]},
+	"archer": {"tier": 1, "can": ["air"], "name": "Archer Tower", "text": "Shoots all round.", "cost": {"gold": 60, "wood": 15}, "shape": "dot", "arc": 360, "range": 2, "dmg": 22.0, "cd": 0.8, "kind": "arrow", "crew": 0.3, "short": "Archer", "steep": true, "lamp": ["ffb868", 0.35, 2.0, 1.2]},
 	"pikes": {"tier": 1, "can": ["sight"], "name": "Pike Wall", "text": "Stabs all who pass.\nThrows wolf riders.", "cost": {"gold": 75, "wood": 20}, "shape": "pair", "arc": 170, "range": 1, "dmg": 10.0, "cd": 1.7, "kind": "melee", "sweep": 1.0, "short": "Pikes", "thrust": true, "throws": {"wolf_rider": 0.9}, "wind": 0.18},
 	"mangonel": {"tier": 1, "can": ["armor"], "name": "Mangonel", "text": "Lobs over hills. Small splash.", "cost": {"gold": 120, "wood": 30, "stone": 10}, "shape": "triangle", "arc": 60, "near": 2, "range": 5, "dmg": 45.0, "cd": 2.6, "kind": "ball", "splash": 1.45, "short": "Mangonel"},
 	"axes": {"tier": 1, "can": ["air", "armor"], "name": "Axe Throwers", "text": "Heavy axes. Short reach.", "cost": {"gold": 65, "wood": 15}, "shape": "dot", "arc": 180, "range": 2, "dmg": 38.0, "cd": 1.2, "kind": "axe", "short": "Axes", "steep": true, "lamp": ["ff9a50", 0.4, 2.0, 1.0]},
 	"kettle": {"tier": 1, "can": ["sight"], "name": "Fire Kettle", "text": "Boiling oil. Burns 3 s.", "cost": {"gold": 85, "wood": 20}, "shape": "pair", "arc": 120, "range": 2, "dmg": 7.5, "cd": 1.6, "kind": "spit", "burn": [0.35, 3.0], "short": "Kettle", "lamp": ["ff7a30", 0.6, 2.6, 0.9]},
+	"spear_thrower": {"tier": 1, "name": "Spear Thrower", "text": "Squire throws spears from a platform", "cost": {"gold": 85, "wood": 15, "stone": 5}, "shape": "dot", "arc": 30, "range": 3, "dmg": 112.0, "cd": 2.4, "kind": "arrow", "short": "Spears", "wind": 0.18, "shell": "spear", "steep": true},
 	"ballista": {"tier": 2, "can": ["armor"], "name": "Ballista", "text": "Pierces a whole row.", "cost": {"gold": 160, "wood": 40, "stone": 15}, "shape": "row", "arc": 0, "range": 7, "dmg": 27.0, "cd": 2.6, "kind": "pierce", "short": "Ballista"},
 	"frost": {"tier": 2, "can": ["air", "sight"], "name": "Frost Crystal", "text": "Slows all in reach.", "cost": {"gold": 150, "mana": 45}, "shape": "chevron", "arc": 180, "range": 2, "slow": 0.67, "dmg": 4.0, "cd": 1.1, "kind": "frost", "slow_for": 1.6, "short": "Frost", "lamp": ["7fd4ff", 0.8, 3.0, 0.9]},
 	"knight": {"tier": 2, "can": ["armor"], "name": "Marble Knight", "text": "Sweeps all before him.", "cost": {"gold": 190, "stone": 55}, "shape": "rhombus", "arc": 180, "range": 1, "dmg": 42.0, "cd": 1.8, "kind": "melee", "sweep": 0.70, "short": "Knight", "lamp": ["9cc8ff", 0.7, 2.6, 1.5]},
 	"hammer": {"tier": 2, "can": ["armor"], "name": "Forge Hammer", "text": "One huge blow. Staggers.", "cost": {"gold": 185, "stone": 50}, "shape": "chevron", "arc": 120, "range": 1, "dmg": 68.0, "cd": 2.4, "kind": "quake", "anvil": true, "stagger": 0.35, "short": "Hammer", "lamp": ["ff8a40", 0.7, 2.6, 1.0]},
+	"boiling_oil": {"tier": 2, "name": "Boiling Oil", "text": "Pours red-hot oil.", "cost": {"gold": 170, "wood": 30, "stone": 20}, "shape": "dot", "arc": 30, "range": 1, "dmg": 130.0, "cd": 4.0, "kind": "pour", "blaze": [0.243, 4.0], "short": "Hot Pot", "steep": true, "lamp": ["ff8a40", 0.5, 2.4, 1.1]},
+	"drill_ring": {"tier": 2, "name": "Drill Ring", "text": "Stone military barracks drums up men", "cost": {"gold": 175, "wood": 20, "stone": 25}, "shape": "ring", "arc": 30, "range": 1, "dmg": 55.0, "cd": 1.1, "kind": "summon", "many": 4, "hp": 125.0, "again": 9.0, "door": 3, "short": "Barracks"},
 	"rockets": {"tier": 2, "can": ["air"], "name": "Rocket Battery", "text": "Three rockets at a time.", "cost": {"gold": 170, "wood": 45}, "shape": "triangle", "arc": 180, "range": 4, "dmg": 34.0, "cd": 1.9, "kind": "rocket", "many": 3, "splash": 0.7, "short": "Rockets"},
 	"trebuchet": {"tier": 3, "can": ["armor"], "name": "Trebuchet", "text": "Huge boulders. Blind up close.", "cost": {"gold": 330, "wood": 75, "stone": 65}, "shape": "hook", "arc": 60, "near": 4, "range": 9, "dmg": 160.0, "cd": 4.4, "kind": "ball", "splash": 2.3, "short": "Trebuchet"},
 	"spire": {"tier": 3, "can": ["air", "sight"], "name": "Wizard Spire", "text": "Lightning leaps to 5.", "cost": {"gold": 300, "mana": 80}, "shape": "propeller", "arc": 360, "range": 3, "dmg": 105.0, "cd": 1.5, "kind": "bolt", "chain": 5, "short": "Spire", "lamp": ["5aa8ff", 1.0, 3.8, 1.5]},
@@ -40,7 +45,7 @@ const TOWERS := {
 	"colossus": {"tier": 4, "can": ["armor"], "name": "King's Colossus", "text": "Its quake staggers all.", "cost": {"gold": 780, "stone": 300}, "shape": "flower", "arc": 180, "range": 2, "dmg": 126.0, "cd": 3.0, "kind": "quake", "stagger": 0.6, "short": "Colossus"},
 	"volcano": {"tier": 4, "can": ["armor"], "name": "Volcano Forge", "text": "Lava bombs. Three at once.", "cost": {"gold": 760, "stone": 260, "mana": 60}, "shape": "flower", "arc": 360, "near": 2, "range": 7, "dmg": 150.0, "cd": 3.4, "kind": "lava", "many": 3, "splash": 1.9, "short": "Volcano", "lamp": ["ff5a20", 1.2, 5.0, 2.2]},
 	"dragon": {"tier": 4, "can": ["air", "sight"], "name": "Iron Dragon", "text": "A row of dragon fire.", "cost": {"gold": 700, "stone": 160, "wood": 60, "mana": 60}, "shape": "crescent", "arc": 60, "range": 6, "dmg": 74.0, "cd": 0.5, "kind": "flame", "burn": [0.2, 2.0], "short": "Dragon", "lamp": ["ff7a30", 0.9, 4.0, 1.6]}}
-const TOWER_IDS := ["archer", "pikes", "mangonel", "axes", "kettle", "ballista", "frost", "knight", "hammer", "rockets", "trebuchet", "spire", "cannon", "magma", "bastion", "cathedral", "colossus", "volcano", "dragon"]
+const TOWER_IDS := ["archer", "pikes", "mangonel", "axes", "kettle", "spear_thrower", "ballista", "frost", "knight", "hammer", "boiling_oil", "drill_ring", "rockets", "trebuchet", "spire", "cannon", "magma", "bastion", "cathedral", "colossus", "volcano", "dragon"]
 const TIERS := ["", "Militia", "Guard", "Crown", "Legends"]
 ## What it costs to raise the castle to that rank (a worker for the day as well): it opens the towers of that tier at once. In the first valley, which has only three days, so much of it.
 const RANKS := [{}, {}, {"gold": 100, "wood": 30, "stone": 40}, {"gold": 280, "wood": 60, "stone": 110, "mana": 30}, {"gold": 480, "wood": 90, "stone": 200, "mana": 50}]
@@ -57,21 +62,22 @@ const TOOLS := {
 	"lower": {"name": "Lower Land", "text": "-1 height\nFloods beside water", "cost": {}, "short": "Lower"}}
 ## What a tower is worth at level 1 to 4 (level 4 only in a run, see RUN.levels); each step is also a choice of two (Ups): damage and seconds between two blows times this, range plus this. cost = gold for that step, as a share of the tower's own price.
 const LEVELS := [{}, {"dmg": 1.0, "range": 0, "cd": 1.0}, {"dmg": 1.35, "range": 0, "cd": 0.94, "cost": 0.6}, {"dmg": 1.9, "range": 1, "cd": 0.88, "cost": 0.9}, {"dmg": 2.8, "range": 1, "cd": 0.78, "cost": 1.4}]
+## hit = what he takes from the castle, blow = from a soldier who stands in his way (Drill).
 const FOES := {
-	"goblin": {"name": "Goblin", "hp": 30.0, "speed": 1.45, "gold": 3, "hit": 2.0, "climb": 2, "size": 0.65, "color": Color("a8dc4a"), "text": "Climbs low cliffs.", "weak": "Mangonel, Cannon"},
-	"orc": {"name": "Orc", "hp": 90.0, "speed": 0.95, "gold": 6, "hit": 4.0, "climb": 1, "size": 0.95, "color": Color("ff7a52"), "text": "Keeps to the road."},
-	"wolf_rider": {"name": "Wolf Rider", "hp": 70.0, "speed": 2.3, "gold": 7, "hit": 4.0, "climb": 1, "parts": [1], "size": 1.15, "color": Color("ff7a52"), "text": "Very fast. Pikes throw him.", "weak": "Pikes, Frost"},
-	"troll": {"name": "Troll", "hp": 520.0, "speed": 0.7, "gold": 30, "hit": 15.0, "climb": 1, "size": 1.75, "traits": ["big"], "color": Color("ff7a52"), "text": "Very tough.", "weak": "Cathedral"},
-	"lich": {"name": "Lich", "hp": 1100.0, "speed": 0.72, "gold": 100, "hit": 25.0, "climb": 1, "float": true, "size": 1.9, "traits": ["big"], "color": Color("5cffb0"), "text": "Crosses deep water."},
+	"goblin": {"name": "Goblin", "hp": 30.0, "speed": 1.45, "gold": 3, "hit": 2.0, "blow": 10.0, "climb": 2, "size": 0.65, "color": Color("a8dc4a"), "text": "Climbs low cliffs.", "weak": "Mangonel, Cannon"},
+	"orc": {"name": "Orc", "hp": 90.0, "speed": 0.95, "gold": 6, "hit": 4.0, "blow": 18.0, "climb": 1, "size": 0.95, "color": Color("ff7a52"), "text": "Keeps to the road."},
+	"wolf_rider": {"name": "Wolf Rider", "hp": 70.0, "speed": 2.3, "gold": 7, "hit": 4.0, "blow": 20.0, "climb": 1, "parts": [1], "size": 1.15, "color": Color("ff7a52"), "text": "Very fast. Pikes throw him.", "weak": "Pikes, Frost"},
+	"troll": {"name": "Troll", "hp": 520.0, "speed": 0.7, "gold": 30, "hit": 15.0, "blow": 60.0, "climb": 1, "size": 1.75, "traits": ["big"], "color": Color("ff7a52"), "text": "Very tough.", "weak": "Cathedral"},
+	"lich": {"name": "Lich", "hp": 1100.0, "speed": 0.72, "gold": 100, "hit": 25.0, "blow": 70.0, "climb": 1, "float": true, "size": 1.9, "traits": ["big"], "color": Color("5cffb0"), "text": "Crosses deep water."},
 	"harpy": {"name": "Harpy", "hp": 60.0, "speed": 1.5, "gold": 6, "hit": 3.0, "climb": 99, "fly": 1.7, "size": 0.9, "color": Color("d9a0ff"), "traits": ["air"], "text": "Flies straight."},
 	"wyvern": {"name": "Wyvern", "hp": 620.0, "speed": 1.0, "gold": 40, "hit": 14.0, "climb": 99, "fly": 2.3, "size": 1.7, "color": Color("d9a0ff"), "traits": ["air", "big"], "text": "Flies straight. Tough."},
-	"sneak": {"name": "Goblin Sneak", "hp": 65.0, "speed": 1.35, "gold": 7, "hit": 3.0, "climb": 2, "size": 0.65, "color": Color("9aa4c8"), "traits": ["stealth"], "text": "Climbs low cliffs."},
-	"shade": {"name": "Shade", "hp": 210.0, "speed": 1.7, "gold": 16, "hit": 7.0, "climb": 1, "float": true, "size": 1.05, "color": Color("9aa4c8"), "traits": ["stealth"], "text": "Fast. Crosses deep water."},
-	"ironclad": {"name": "Ironclad Orc", "hp": 140.0, "speed": 0.8, "gold": 11, "hit": 6.0, "climb": 1, "size": 1.05, "color": Color("c9d2de"), "traits": ["armor"], "text": "Keeps to the road."},
-	"juggernaut": {"name": "Juggernaut", "hp": 900.0, "speed": 0.55, "gold": 55, "hit": 20.0, "climb": 1, "size": 1.8, "color": Color("c9d2de"), "traits": ["armor", "big"], "text": "Very tough. Slow."},
-	"shaman": {"name": "Orc Shaman", "hp": 170.0, "speed": 0.9, "gold": 18, "hit": 4.0, "climb": 1, "size": 1.0, "color": Color("7dffb0"), "traits": [], "heals": {"share": 0.06, "every": 3.0, "near": 2}, "text": "Heals those around him."},
-	"necromancer": {"name": "Necromancer", "hp": 380.0, "speed": 0.7, "gold": 45, "hit": 10.0, "climb": 1, "size": 1.2, "color": Color("7dffb0"), "traits": [], "raises": {"what": "skeleton", "near": 3, "most": 12, "every": 2.5}, "text": "Raises the fallen."},
-	"skeleton": {"name": "Skeleton", "hp": 45.0, "speed": 1.0, "gold": 0, "hit": 1.0, "climb": 1, "size": 0.85, "color": Color("7dffb0"), "traits": [], "text": "Raised by a necromancer."}}
+	"sneak": {"name": "Goblin Sneak", "hp": 65.0, "speed": 1.35, "gold": 7, "hit": 3.0, "blow": 14.0, "climb": 2, "size": 0.65, "color": Color("9aa4c8"), "traits": ["stealth"], "text": "Climbs low cliffs."},
+	"shade": {"name": "Shade", "hp": 210.0, "speed": 1.7, "gold": 16, "hit": 7.0, "blow": 26.0, "climb": 1, "float": true, "size": 1.05, "color": Color("9aa4c8"), "traits": ["stealth"], "text": "Fast. Crosses deep water."},
+	"ironclad": {"name": "Ironclad Orc", "hp": 140.0, "speed": 0.8, "gold": 11, "hit": 6.0, "blow": 24.0, "climb": 1, "size": 1.05, "color": Color("c9d2de"), "traits": ["armor"], "text": "Keeps to the road."},
+	"juggernaut": {"name": "Juggernaut", "hp": 900.0, "speed": 0.55, "gold": 55, "hit": 20.0, "blow": 75.0, "climb": 1, "size": 1.8, "color": Color("c9d2de"), "traits": ["armor", "big"], "text": "Very tough. Slow."},
+	"shaman": {"name": "Orc Shaman", "hp": 170.0, "speed": 0.9, "gold": 18, "hit": 4.0, "blow": 12.0, "climb": 1, "size": 1.0, "color": Color("7dffb0"), "traits": [], "heals": {"share": 0.06, "every": 3.0, "near": 2}, "text": "Heals those around him."},
+	"necromancer": {"name": "Necromancer", "hp": 380.0, "speed": 0.7, "gold": 45, "hit": 10.0, "blow": 25.0, "climb": 1, "size": 1.2, "color": Color("7dffb0"), "traits": [], "raises": {"what": "skeleton", "near": 3, "most": 12, "every": 2.5}, "text": "Raises the fallen."},
+	"skeleton": {"name": "Skeleton", "hp": 45.0, "speed": 1.0, "gold": 0, "hit": 1.0, "blow": 9.0, "climb": 1, "size": 0.85, "color": Color("7dffb0"), "traits": [], "text": "Raised by a necromancer."}}
 ## traits: "air" flies straight over the land and only towers that can "air" strike it. "armor": see ARMOR. "stealth": nobody aims at it unless a tower that can "sight" has it in reach. "big": trolls and all their size. fly = how high above the ground (with climb 99, Flight.FLY).
 const TRAITS := {"air": {"name": "Flying", "text": "Only some towers reach it", "color": Color("d9a0ff")}, "armor": {"name": "Armored", "text": "Takes 35% unless broken", "color": Color("c9d2de")}, "stealth": {"name": "Stealthed", "text": "Hidden until seen", "color": Color("9aa4c8")}}
 ## parts = which ways it takes where a road parts: [1] only the long way round. Without it: whoever climbs or floats takes the quickest, everybody else both in turn (Run.sides).
@@ -155,11 +161,6 @@ const GIFTS := {
 	"oak": {"cd": 0.75, "near": 6},                         ## all towers near the oak
 	"loot": {"gold": 2},                                    ## what the enemies of the second road leave behind
 	"boulders": {}}                                         ## loose rock counts as rock for a mine
-const POWERS := {
-	"barrier": {"name": "Wall of Light", "text": "Blocks 1 road hexagon, 7 s\nFlyers pass over", "cd": 24.0, "time": 7.0},
-	"star": {"name": "Starfall", "text": "Hits 7 hexagons", "cd": 30.0, "dmg": 90.0},
-	"keg": {"name": "Powder Keg", "text": "Explodes on their road", "cd": 20.0, "dmg": 110.0},
-	"frenzy": {"name": "War Drums", "text": "Towers within 2: twice as fast, 6 s", "cd": 28.0, "time": 6.0, "near": 2, "wait": 0.5}}
 const LAND := ["Valley floor", "Low hill", "High hill", "Terrace"]          ## by level; above that it is rock (land_name)
 const PLACES := {"castle": "Your castle", "portal": "Their gate", "forest": "Woods", "crystal": "Crystal spring", "rocks": "Boulders", "king": "Stone king", "marshal": "The Marshal's hill", "tarn": "Mountain lake", "bridge": "Stone bridge", "ice": "Glacier", "oak": "The Golden Oak", "pier": "Giants' bridge", "ruin": "Fallen fortress", "cutstone": "Cut stone", "ore": "Ore rock"}
 
@@ -170,7 +171,7 @@ static func shape(id: String) -> String: return TOWERS[id].shape if TOWERS.has(i
 static func traits(kind: String) -> Array: return FOES[kind].get("traits", [])
 ## "Harpies", "Wolf Riders".
 static func many(kind: String) -> String: return {"lich": "Liches", "harpy": "Harpies"}.get(kind, FOES[kind].name + "s")
-static func short(id: String) -> String: var d: Dictionary = TOWERS.get(id, WORKS.get(id, TOOLS.get(id, POWERS.get(id, {})))); return d.get("short", d.get("name", id))
+static func short(id: String) -> String: var d: Dictionary = TOWERS.get(id, WORKS.get(id, TOOLS.get(id, {}))); return d.get("short", d.get("name", id))
 ## What a king leaves behind, {} if he has nothing; and the same for his tip.
 static func hoard(king: String) -> Dictionary:
 	for b: Dictionary in BOSSES.values(): if b.name == king: return b.get("hoard", {})

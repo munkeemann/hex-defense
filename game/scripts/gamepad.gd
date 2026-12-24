@@ -50,7 +50,7 @@ static func deck() -> bool:
 static func signs() -> bool: return on or deck()
 ## The pad's letter in place of a key's. night: some mean something else then.
 static func letter(k: String, night := false) -> String:
-	return {"R": "X", "U": "Y", "Del": "X", "K": "X", "H": "X", "T": "X", "B": "X", "G": "L3", "Esc": "B", "Enter": "A", "L": "Y", "Q": "LB", "E": "RB", "X": "X", "F": "up", "V": "down", "Tab": "RB" if night else "sides", "1": "X" if night else "", "2": "Y" if night else "", "Space": "Y", "pick a": "left", "pick b": "right"}.get(k, "")
+	return {"R": "X", "U": "Y", "Del": "X", "K": "X", "H": "X", "T": "X", "B": "X", "G": "L3", "Esc": "B", "Enter": "A", "L": "Y", "Q": "LB", "E": "RB", "X": "X", "F": "up", "V": "down", "Tab": "RB" if night else "sides", "Space": "Y", "pick a": "left", "pick b": "right"}.get(k, "")
 func setup(game: Node3D) -> void:
 	g = game; hud = g.hud; me = self; layer = 100; process_mode = Node.PROCESS_MODE_ALWAYS; name = "Gamepad"; arrow.pad = self; arrow.set_anchors_preset(Control.PRESET_FULL_RECT); arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(arrow)
 	pos = hud.root.size * Vector2(0.5, 0.5); if deck() and not Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--shot") or a.begins_with("--smoke")): on = true
@@ -213,27 +213,10 @@ func press(b: String) -> void:
 	elif g.state == g.BUILD: by_day(b)
 func by_night(b: String) -> void:
 	match b:
-		"x": take(Commanders.powers()[0])
-		"y": take(Commanders.powers()[1])
+		"left", "right" when Choices.open(g, g.towers.get(g.picked)): hud.pick_now("a" if b == "left" else "b")
+		"y": if g.towers.has(g.picked): hud.ask_pick()
 		"rb": hud.cycle_speed()
 		"lb": hud.cycle_speed(-1)
-	if b in ["x", "y"] and Data.POWERS.has(g.tool): aim()
-## The pointer goes where the power in the hand does most, if that place can be seen. If there is none it stays.
-func aim() -> void:
-	var from := pos; var box := Rect2(Vector2.ZERO, hud.root.size).grow(-8.0)
-	for v: Vector2i in best_for(g.tool):
-		var to := rest_of(v); if g.cam.is_position_behind(to): continue
-		var p: Vector2 = g.cam.unproject_position(to); if not box.has_point(p): continue
-		move_to(p); if over() == null and g.under_mouse() == v: ground = to; return          # a card may lie over it, or a ridge before it
-	move_to(from)
-## Hexagons of the road, the best first. Starfall: where most of them stand, on it and around it. The Wall of Light and the keg: two steps before the one who is nearest to the castle.
-func best_for(id: String) -> Array:
-	var l: Array = g.foes.filter(func(f): return not f.dead and not f.hidden and not (f.air and id != "star")); l.sort_custom(func(a, b): return a.progress() < b.progress())          # it does not give away whom nobody sees, and nothing on the road stops a flyer
-	if id == "frenzy": return Thane.best(g)
-	if id in ["barrier", "keg"]: return l.filter(func(f): return f.i + 2 < f.path.size()).map(func(f): return f.path[f.i + 2]).filter(func(v): return g.why_not_power(id, v) == "" and not g.walls.has(v))
-	var road: Dictionary = g.roads_tonight(); var n := {}; for f: Foe in l: for d in 7: var v := f.cell if d == 6 else Hex.next(f.cell, d); if road.has(v) or f.air and g.w.h.has(v): n[v] = n.get(v, 0) + 1
-	var out := n.keys(); var at := {}; for i in out.size(): at[out[i]] = i          # as many in two places: those nearer to the castle, who came first
-	out.sort_custom(func(a, b): return n[a] > n[b] if n[a] != n[b] else at[a] < at[b]); return out
 func by_day(b: String) -> void:
 	var some: bool = Data.TOWERS.has(g.tool)
 	match b:

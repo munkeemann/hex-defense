@@ -16,7 +16,7 @@ want = lambda n: not ONLY or any(fnmatch.fnmatch(n, o) for o in ONLY)
 PAD = 24; TOWERS = ["archer", "pikes", "mangonel", "frost", "knight", "ballista", "trebuchet", "spire", "cannon", "bastion", "cathedral", "colossus"]; WORKS = ["farm", "lumber_camp", "mine", "mana_well"]; FOES = ["goblin", "orc", "wolf_rider", "troll", "lich"]
 HORDE = ["harpy", "wyvern", "sneak", "shade", "ironclad", "juggernaut", "shaman", "necromancer", "skeleton"]          # units2.py: faces for the panel, no land of their own
 TOWERS += ["axes", "kettle", "hammer", "rockets"]          # the dwarves
-TOWERS += ["magma", "volcano", "dragon"]
+TOWERS += ["magma", "volcano", "dragon"]; TOWERS += ["boiling_oil", "drill_ring", "spear_thrower"]          # and the Humans' tower for a cliff edge, the squire on his platform
 if ONLY and "towers" in ONLY: ONLY.remove("towers"); ONLY += [k+t for k in ("card_", "top_", "chip_") for t in TOWERS]
 if ONLY: ONLY += ["top_"+o[5:] for o in ONLY if o.startswith("card_")]          # the game lays top_X over card_X: never one without the other
 PXU = 180                                                      # raw pixels per hexagon unit for the pieces of land
@@ -399,10 +399,11 @@ def model():
         tc = nt.nodes.new("ShaderNodeTexCoord"); sp = nt.nodes.new("ShaderNodeSeparateXYZ"); mp = nt.nodes.new("ShaderNodeMapRange"); nt.links.new(tc.outputs["Generated"], sp.inputs[0]); nt.links.new(sp.outputs["Z"], mp.inputs[0]); mp.inputs[1].default_value = -1; mp.inputs[2].default_value = 1
         nt.links.new(ramp(nt, mp.outputs[0], [(0, "4a4038"), (.42, "6d6258"), (.52, "fff3dc"), (.66, "d5e6fb"), (1, "a8cdf5")]), b.inputs[0]); b.inputs[1].default_value = sky; sun((-.62, -.50, -.95), power, (1, .94, .82), .06)
         c = bpy.data.cameras.new("c"); c.type = "ORTHO"; c.ortho_scale = max(w, h); c.clip_end = 5000; o = bpy.data.objects.new("_c", c); p = rad(pitch); d = V3(0, math.cos(p), math.sin(p)); o.location = Vector(center)+d*400; o.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler(); s.collection.objects.link(o); s.camera = o
+    MAN = -64          # where the archer on his card looks: so his bow is seen from its broad side
     LONG = ("pikes", "mangonel", "ballista", "trebuchet", "cannon", "bastion", "cathedral")
     LOOK = dict(archer=20, knight=0, cannon=60, spire=0, frost=0, pikes=20, mangonel=35, ballista=35, trebuchet=48, bastion=24, cathedral=24, colossus=12, farm=0, lumber_camp=0, mine=0, mana_well=0, barrier=0, scaffold=20, keg=20, frenzy=16); UP = V3(0, -math.sin(rad(PITCH)), math.cos(rad(PITCH)))
     LONG += ("magma", "volcano", "dragon"); LOOK.update(magma=24, volcano=12, dragon=-30)          # dwarf_b
-    LONG += ("kettle", "hammer", "rockets"); LOOK.update(axes=20, kettle=24, hammer=205, rockets=118)
+    LONG += ("kettle", "hammer", "rockets", "drill_ring"); LOOK.update(boiling_oil=20, drill_ring=24, spear_thrower=62, axes=20, kettle=24, hammer=205, rockets=118)
     def thing(n):
         """What stands on the piece of land, scaled to fit it."""
         if n in ("raise", "lower"):
@@ -425,6 +426,11 @@ def model():
             return made
         if n in TOWERS and not os.path.exists(file("towers", n)): print("NOTE no model yet, a scaffold stands in for", n); made = bring("terrain", "scaffold", 20)
         else: made = bring("towers" if n in TOWERS+["barrier", "keg", "frenzy"] else "terrain", n, LOOK[n])
+        if n == "archer":          # the man is a model of his own (art/archer.py): on the card he stands in the middle, a little larger than he is
+            men = bring("towers", "archer_man", MAN); more = [o for o in men if "Royal" in o["part"] or o["part"].startswith("BowB")]
+            for o in more: men.remove(o); bpy.data.objects.remove(o)
+            for o in men: o.matrix_world = Matrix.Translation((0, 0, 1.20)) @ Matrix.Diagonal((1.28, 1.28, 1.28, 1)) @ o.matrix_world
+            made += men
         a, b = size(made)
         if n in LONG:          # made for more than one hexagon: its middle on ours, and it may stand out over the rim a little
             for o in made: o.matrix_world = Matrix.Translation((-(a.x+b.x)/2, -(a.y+b.y)/2, 0)) @ o.matrix_world

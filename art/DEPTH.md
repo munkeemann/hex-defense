@@ -1,12 +1,12 @@
 # Depth: skill trees, picks, traits, the Red Thane (24 Dec 2026)
 Asked for by the owner: "Each commander has a unique skill tree that can be built up with resources. For humans the focus is on things from the white color in mtg. Each tower also needs three choices between 2 upgrades. Each option gives it a unique minor visual upgrade too. I'd also like flying, stealthed, and armored enemies that are vulnerable to specific towers. ... plus new enemies, plus a new commander. We'll make this one red themed and he's a redheaded dwarf."
 
-- **Commanders** (`commanders.gd`): the Marshal (white, blue) and the Red Thane (red). The Marshal has 12 towers, the Thane 11, in four tiers; each has two powers and a tree of three branches with four skills. Four towers are shared: mangonel, ballista, trebuchet, cannon.
+- **Commanders** (`commanders.gd`): the Marshal (white, blue) and the Red Thane (red). The Marshal has 12 towers, the Thane 11, in four tiers; each has a tree of three branches with four skills. Four towers are shared: mangonel, ballista, trebuchet, cannon.
 - **Skills** (`skills.gd` what may be learnt, `deeds.gd` what it does, `skill_tree.gd` the window, `heavens.gd` angel, dragon and shields): bought by day, in order down a branch, for the whole game. Marshal: Order, Light, Realm. Thane: Fire, Forge, Greed.
 - **Picks** (`upgrades.gd` table, `choices.gd` cards, `blows.gd` rules, `woes.gd` what one sees): 19 towers, three steps, two picks each, 114 in all. Each has its own part in `assets/upgrades/<tower>.glb` (A1 to B3).
 - **Traits** (`traits.gd`, `flight.gd`, `trait_sign.gd`): `air` is struck only by towers with `can: air`; `armor` takes 35% unless the tower breaks it; `stealth` is aimed at only within reach of a tower with `sight`, or near the castle. A pick can give a tower an answer it lacked.
 - **Eight new enemies**: harpy, wyvern (air), sneak, shade (stealth), ironclad, juggernaut (armor), shaman (heals), necromancer (raises skeletons). Never more than two new kinds in a night.
-- **The Thane's fire** (`forge_shots.gd`, `fx_forge.gd`, `thane.gd`): Powder Keg on their road, War Drums over towers.
+- **The Thane's fire** (`forge_shots.gd`, `fx_forge.gd`): burning, blasts and embers of his towers. `thane.gd` holds only his colours. (Powers cast by hand are gone since 24 December: a night is for watching and for upgrades.)
 
 ## Balance on 24 Dec (24 valleys each, seeds 1 to 24)
 | commander | strong test player | average one |

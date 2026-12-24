@@ -180,18 +180,18 @@ func look() -> void:
 	ok(Run.other_way(g.w, q).is_empty(), "the quick way is really shut, not only made longer than the other one")
 	await wait(0.5); for x in g.marks.routes: if x[0].any(func(v): return q.cut[side].has(v)): print("     an arrow still leads over the shut way: from %s, look %s, is now the way of %s" % [x[0][0], x[1], g.routes_on(g.day).filter(func(k): return g.way.callv(k) == x[0])])
 	var left: Array = g.way(0); ok(not left.any(func(v): return q.cut[side].has(v)), "%d towers across the quick way: all go round now" % put); ok(g.marks.routes.filter(func(r): return r[0].any(func(v): return q.cut[side].has(v)) and not range(g.w.land.spawn.size()).any(func(i): return r[0] == g.way(i, 2))).is_empty(), "and no arrow leads through them, but of those who climb"); ok(g.hud.paths_of("orc").filter(func(p): return p[0] == left[0]).size() == (1 if g.way(0) == g.way(0, 1, false, 1) else 2), "the panel has as many ways for the orcs as are left: %d" % g.hud.paths_of("orc").size())
-	# the night: both groups, the wall of light on either way
+	# the night: both groups
 	for t: Vector2i in g.towers.keys(): g.remove(t)
 	var h: Dictionary = g.morning.h.duplicate(); for v in h: if g.w.h[v] != h[v]: g.w.set_level(v, h[v])
 	g.day = 4; g.run.past.assign(["horde", "column", "waves", "hunt"]); g.begin_day(false); await wait(0.3); g.start_night(); var come := {}; for x in g.queue: var k := "gate %d %s%s" % [x[2] + 1, x[1], " round" if x[6] else ""]; come[k] = come.get(k, 0) + 1
-	print("     tonight: ", come); await wait(0.3); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.state = g.NIGHT; g.set_process(false); var on_two := {}; var on_one := {}; var walls := 0; var b := 0; one = g.way(0); two = g.way(0, 1, false, 1)
-	var mid: Array = two.filter(func(v): return not v in one); ok(mid.size() > 2 and g.why_not_power("barrier", mid[mid.size() / 2]) == "", "a Wall of Light may stand on the long way round"); g.cast("barrier", mid[mid.size() / 2]); walls = g.walls.size()
+	print("     tonight: ", come); await wait(0.3); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.state = g.NIGHT; g.set_process(false); var on_two := {}; var on_one := {}; var b := 0; one = g.way(0); two = g.way(0, 1, false, 1)
+	var mid: Array = two.filter(func(v): return not v in one); ok(mid.size() > 2, "the long way round has hexagons of its own")
 	for i in 20 * 90:
 		g.step(0.05); for f: Foe in g.foes: if f.from == 0 and f.cell in mid: on_two[f.kind] = true
 		for f: Foe in g.foes: if f.from == 0 and not f.cell in two: on_one[f.kind] = true
 		b = maxi(b, g.bands().size()) if i % 20 == 0 else b
 		if g.state != g.NIGHT: break
-	print("     on the long way: %s, on the other: %s, up to %d groups" % [on_two.keys(), on_one.keys(), b]); ok(walls == 1 and on_two.has("wolf_rider") == come.has("gate 1 wolf_rider round") and not on_two.has("goblin") and on_two.has("orc") and on_one.has("orc") and not on_one.has("wolf_rider"), "%s, goblins do not, orcs walk both ways" % ("wolf riders ride round" if on_two.has("wolf_rider") else "no wolf riders came tonight")); g.set_process(true)
+	print("     on the long way: %s, on the other: %s, up to %d groups" % [on_two.keys(), on_one.keys(), b]); ok(on_two.has("wolf_rider") == come.has("gate 1 wolf_rider round") and not on_two.has("goblin") and on_two.has("orc") and on_one.has("orc") and not on_one.has("wolf_rider"), "%s, goblins do not, orcs walk both ways" % ("wolf riders ride round" if on_two.has("wolf_rider") else "no wolf riders came tonight")); g.set_process(true)
 	if g.state == g.NIGHT: g.queue.clear(); for f in g.foes: f.queue_free()
 	g.foes.clear(); await wait(1.0); Run.forget()
 	if Diary.me: var t := Time.get_ticks_usec(); Diary.no("a trial"); var a_ := Time.get_ticks_usec(); Diary.me._night(true) if Diary.me.before else Diary.me._day(); var b_ := Time.get_ticks_usec(); ok(a_ - t < 300 and b_ - a_ < 1500, "a line of the log costs %d us, one about a whole night or day %d us" % [a_ - t, b_ - a_]); await wait(0.3)

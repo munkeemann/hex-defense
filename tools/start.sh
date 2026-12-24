@@ -9,6 +9,7 @@ L=$(ls "${MATCHES:-tools/starts}"/*.jsonl 2> /dev/null | while read f; do grep -
 if [ "$1" != "--run" ] && [ -n "$L" ]; then
 	SECS=75 bash tools/bot.sh "--replay=$L" --then=fair > "$O/0played" 2>&1 &
 	SECS=75 bash tools/bot.sh "--replay=$L" --then=fair --but=farm > "$O/0played+farm" 2>&1 &
+	[ -n "$C" ] && for i in 1 2 3 4; do SECS=100 bash tools/bot.sh "--replay=$L" --then=fair --dice=$i > "$O/0dice$i" 2>&1 & SECS=100 bash tools/bot.sh "--replay=$L" --then=fair --but=farm --dice=$i > "$O/0farm$i" 2>&1 & done          # what the bot does afterwards hangs on dice: five throws, not one
 	SECS=75 bash tools/bot.sh "--replay=$(ls tools/starts/plans/*.jsonl | while read f; do cygpath -am "$f"; done | paste -sd,)" > "$O/0plans" 2>&1 &
 fi
 for sk in fair good; do for s in 0 0.45 0.8; do
@@ -36,9 +37,13 @@ z=games('0plans'); ok(len(z)==6 and all(x[0] for x in z),'all gold into Pike Wal
 p=games('0played'); q=games('0played+farm')
 ok(len(p)==4 and len(q)==4,'four real starts replayed')
 if bad: print('START failures: %d'%bad); sys.exit(1)
-ok(not p[0][0] or p[0][1][-1]<=25,'one archer and three works on the first day are too greedy, it is lost or hangs by a thread: %s'%p[0][1])
+D=[p]+[games('0dice%d'%i) for i in (1,2,3,4)]; after=lambda g:(g[1]+[0,0,0])[1]; low=[after(g[0]) for g in D if g]; high=[after(x) for g in D for x in g[1:]]
+ok(all(len(g)==4 for g in D) and all(g[0][1][0]<=65 for g in D) and sum(low)/len(low)<=sum(high)/len(high)-8,'one archer and three works on the first day are greedy: after the second night the castle is at %d, with two towers at %d (five throws of the dice: %s)'%(sum(low)/len(low),sum(high)/len(high),low))
+ok(all(x[0] for g in D for x in g[1:]),'and whoever builds two towers wins, whatever the dice say: %d of %d'%(sum(x[0] for g in D for x in g[1:]),len(high)))
 ok(all(x[0] and len(x[1])==3 and x[1][1]>=60 for x in p[1:]),'two towers a day hold the second night well and can win: %s'%[x[1] for x in p[1:]])
-ok(mean(q[1:])>mean(p[1:])+5,'one farm on the first day pays: the castle ends at %d instead of %d'%(mean(q[1:]),mean(p[1:])))
+Q=[q]+[games('0farm%d'%i) for i in (1,2,3,4)]; w,n=[sum(mean(g[1:]) for g in G)/len(G) for G in (Q,D)]
+ok(all(len(g)==4 for g in Q) and w>n-10 and all(x[0] for g in Q for x in g[1:]),'one farm on the first day costs nothing by night 3: the castle ends at %d instead of %d, and every match is won (five throws: %s and %s)'%(w,n,[round(mean(g[1:])) for g in Q],[round(mean(g[1:])) for g in D]))          # over twenty throws a farm is worth +1.7, give or take 2.9: three nights are too few to see it pay in walls, so its pay is looked at in gold
+F=re.search(r'"farm": \{.*?"gives": \{"gold": (\d+)\}, "cost": \{"gold": (\d+), "wood": (\d+)\}',Path('game/scripts/data.gd').read_text('utf-8')); ok(F and 2*int(F[1])>=int(F[2])+int(F[3]),'and it has paid for itself after two dawns')
 for sk in ('fair','good'):
     a,b,c=[games('1'+sk+s) for s in ('0','0.45','0.8')]
     ok(len(a)==len(b)==len(c)==runs,'%s: all %d matches of every plan came to an end'%(sk,runs))

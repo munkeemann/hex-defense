@@ -153,7 +153,7 @@ var made: Array[Node3D] = []             ## finished on the thread, to be hung i
 var packs: Array = []                    ## [kind, how many, list for the graphics card]
 static var _mesh := {}
 static func model(k: String) -> Mesh:
-	if not _mesh.has(k): _mesh[k] = core_mesh() if k == "core" else mass_mesh() if k == "mass" else Models.mesh("terrain", k)
+	if not _mesh.has(k): _mesh[k] = form(k)
 	return _mesh[k]
 func open_() -> void:
 	waves.queue_free(); add_child(land); land.setup(self); tile_mat = home_mat(land.material("tile")); plant_mat = home_mat(land.material("plant"))

@@ -11,8 +11,29 @@ func _ready() -> void:
 	for b: String in steps: set_step(b, steps[b])
 	for i in 14: var p := AudioStreamPlayer.new(); p.bus = "Sound"; add_child(p); pool.append(p)
 	hum.bus = "Sound"; add_child(hum); hum.volume_db = -60.0; set_process(false)
-	for m in [[day, "music_crown"], [night, "music_grave"]]:
-		var s: AudioStreamMP3 = load("res://assets/audio/%s.mp3" % m[1]); s.loop = true; m[0].stream = s; m[0].volume_db = -60; m[0].bus = "Music"; add_child(m[0])
+	for m: AudioStreamPlayer in [day, night, spare]: m.volume_db = -60; m.bus = "Music"; add_child(m)
+	for dark in [false, true]: track(dark)
+## The theme the player picks (the pause menu): its name, the day's track, the night's. The first is a new player's.
+const THEMES := {"wheel": ["Mill Wheel", "music_wheel_day.ogg", "music_wheel_night.ogg"], "cloister": ["Cloister", "music_cloister_day.ogg", "music_cloister_night.ogg"], "old": ["Old", "music_crown.mp3", "music_grave.mp3"]}
+static var theme := "wheel"
+static var _tracks := {}                                    ## kept like the sounds: nightfall reads nothing from disk
+static func track(dark: bool) -> AudioStream:
+	var f: String = THEMES[theme][2 if dark else 1]; if not _tracks.has(f): _tracks[f] = load("res://assets/audio/" + f); _tracks[f].loop = true
+	return _tracks[f]
+func theme_says() -> String: return "Theme: %s" % THEMES[theme][0]
+func next_theme() -> void: var all_ := THEMES.keys(); set_theme(all_[(all_.find(theme) + 1) % all_.size()]); keep()
+var spare := AudioStreamPlayer.new()          ## the theme that was left fades out on this one, and is the next to be used
+var leave: Tween
+func set_theme(id: String) -> void:
+	if id == theme or not THEMES.has(id): return
+	theme = id; for dark in [false, true]: track(dark)
+	if quiet or hushed or not (day.playing or night.playing): return          # nothing sounds, or the horn alone: rise() takes the new theme by itself
+	var old := night if dark_ else day; var new := spare; var other := day if dark_ else night; spare = old; if dark_: night = new
+	else: day = new
+	if change: change.kill()
+	if leave: leave.kill()
+	new.stop(); rise(new); new.volume_db = LOUD - 20.0; leave = create_tween().set_ignore_time_scale(); leave.tween_property(old, "volume_db", -60.0, 0.8); leave.tween_callback(old.stop)
+	change = create_tween().set_ignore_time_scale().set_parallel(); change.tween_property(new, "volume_db", LOUD, 0.8); change.tween_property(other, "volume_db", -60.0, 0.8); change.chain().tween_callback(other.stop)
 ## How loud the player wants it (the pause menu): two buses, so every volume in here stays what it is. Kept in a file of its own.
 const CFG := "user://sound.cfg"
 const STEPS := [-80.0, -18.0, -12.0, -6.0, 0.0]          ## in dB; the first is off
@@ -26,10 +47,12 @@ func says(b: String) -> String: return "%s: %s" % [b, steps[b] if steps[b] else 
 func keep(file := CFG) -> void:
 	if file == CFG and not OS.get_cmdline_user_args().is_empty(): return          # tests leave the player's file alone
 	var c := ConfigFile.new(); for b: String in steps: c.set_value("sound", b.to_lower(), steps[b])
+	c.set_value("sound", "theme", theme)
 	c.save(file)
 func recall(file := CFG) -> void:
 	var c := ConfigFile.new(); if c.load(file) != OK: return
 	for b: String in steps: steps[b] = clampi(int(c.get_value("sound", b.to_lower(), steps[b])), 0, STEPS.size() - 1)
+	var t = c.get_value("sound", "theme", theme); if THEMES.has(t): theme = t
 static var _sounds := {}                                    ## kept, so a sound is never read from disk in a fight
 static func sound(n: String) -> AudioStream:
 	if not _sounds.has(n): _sounds[n] = load("res://assets/audio/%s.wav" % n)
@@ -54,7 +77,7 @@ func one_of(n: String) -> String:
 	if not MANY.has(n): return n
 	var k := randi_range(1, MANY[n] - 1) if was.has(n) else randi_range(1, MANY[n]); if k >= was.get(n, 99): k += 1
 	was[n] = k; return n + str(k)
-## Both tracks stand on D. What is a melody keeps to their notes (D E G A), else a horn lies half a tone beside the music.
+## All tracks stand on D. What is a melody keeps to their notes (D E G A), else a horn lies half a tone beside the music.
 const TUNED := ["horn", "wave_clear", "victory", "raise"]
 const SCALE := [0.75, 1.0, 1.1225, 1.3348, 1.4983, 2.0]
 func in_key(pitch: float) -> float: return SCALE.reduce(func(a, b): return b if absf(b - pitch) < absf(a - pitch) else a)
@@ -75,14 +98,17 @@ func _process(dt: float) -> void:
 const LOUD := -11.0          ## with the bus at Music 3, as every player begins, -17: what it always was
 const HUSH := 2.6            ## at the horn the day falls silent, and only so long after it the night begins: the horn sounds alone
 var change: Tween
+var dark_ := false           ## which of the two is wanted
+var hushed := false          ## between the horn and the night's first note
 func music(n: float) -> void:
 	if quiet: return
 	var to := night if n > 0.5 else day; var from := day if n > 0.5 else night; if change: change.kill()
-	change = create_tween().set_ignore_time_scale().set_parallel(); var hush := n > 0.5 and from.playing and not from.stream_paused
+	change = create_tween().set_ignore_time_scale().set_parallel(); var hush := n > 0.5 and from.playing and not from.stream_paused; dark_ = n > 0.5; hushed = hush
 	if hush:
 		if to.playing: change.tween_property(to, "volume_db", -60.0, 1.0)          # the horn comes in the first moments of a day: the last night is still fading, and would hang there under it
 		change.tween_property(from, "volume_db", -60.0, 1.0); change.chain().tween_interval(HUSH - 1.0); change.chain().tween_callback(rise.bind(to)); change.tween_property(to, "volume_db", LOUD, 1.5).from(LOUD - 20.0)
 	else: rise(to); change.tween_property(to, "volume_db", LOUD, 2.5); change.tween_property(from, "volume_db", -60.0, 2.5)
 	change.chain().tween_callback(func(): if from.playing: from.stream_paused = true)          # nobody hears it any more: it waits there and goes on the next time
 func rise(p: AudioStreamPlayer) -> void:
+	hushed = false; var s := track(p == night); if p.stream != s: p.stream = s
 	p.stream_paused = false; if not p.playing: p.play()

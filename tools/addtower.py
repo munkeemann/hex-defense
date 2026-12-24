@@ -8,28 +8,31 @@ tools/towercheck.sh net.tower.json plays the tower in a copy of the game first.
 
 The file (the Tower Workshop's to_game.py writes it, tools/towers/sample_net.json is one):
   id        small letters, digits and _          name, short   short = on the card, at most 10 letters          text   at most six words
-  tier      1 to 4, a commander has four of a tier     cost          {"gold": 70, "wood": 20}, also stone and mana
+  tier      1 to 4, a commander has five of a tier     cost          {"gold": 70, "wood": 20}, also stone and mana
   cells     [[q, r], ...], 1 to 7 hexagons that touch: q = columns to the right, r = down the column. They may lie anywhere
   front     0 to 11, where it looks: 0 = north, then steps of 30 degrees clockwise
   arc       how wide it sees, in degrees: 360 = all round, 0 = one straight row          range, near   in hexagons; near = blind closer than that, 0 = never
   dmg, cd   damage, seconds between two blows     kind          one of Tower.KINDS (arrow = the plain shooter), and the number that kind needs
 If wanted: commander ("marshal" if nothing is said, or "thane"), can ["air", "armor", "sight"] (it strikes flyers, breaks armor, sees the stealthed; [] or nothing = none of it), anvil (true: a quake that is a smith's blow, sparks instead of leaping stones),
   burn [0.35, 3.0] (they burn: so much of the blow each second, so many seconds; spit, vent and flame must have it), slow_for (seconds the cold holds), steep (true: it fits on crags), lamp ["ffb868", 0.7, 2.6, 0.9] (colour, power, reach, height), from [0] (only these of its cells shoot),
-  wind (seconds to the blow), thrust (true: it stabs), throws {"wolf_rider": 0.9} (melee: he is out of the saddle for so many seconds), shell ("stone" or "boulder"), look (words for whoever makes the model; the game does not read them)"""
+  sees [[q, r], ...] (a range painted by hand: exactly these hexagons, on the same paper as cells, 60 at most, none further than 9 from its ground. arc, near and range then only say what it looks like; height adds nothing),
+  wind (seconds to the blow), thrust (true: it stabs), throws {"wolf_rider": 0.9} (melee: he is out of the saddle for so many seconds), shell ("stone" or "boulder", for an arrow "spear"), door (summon: which of its cells the soldiers come out of, counted from 0), crew (arrow: the share of the damage each further archer adds), look (words for whoever makes the model; the game does not read them)"""
 import difflib, json, keyword, math, os, re, subprocess, sys
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); GODOT = os.environ.get("GODOT") or os.path.expanduser("~/OneDrive/Documents/Godot/Godot_v4.7.1-stable_win64_console.exe")
 DATA, WHO, HEX, TOWER, SHAPES, LOOK, UI = "game/scripts/data.gd", "game/scripts/commanders.gd", "game/scripts/hex.gd", "game/scripts/tower.gd", "art/shapes.py", "art/look.py", "art/ui.py"
-GOODS = ("gold", "wood", "stone", "mana"); AROUND = [(0, -1), (1, -1), (1, 0), (0, 1), (-1, 1), (-1, 0)]; MOST = 4          # towers a commander has in a tier
-CANS = ("air", "armor", "sight"); LEADS = {"marshal": "the Marshal", "thane": "the Thane"}
-MUST = ("id", "name", "short", "text", "tier", "cost", "cells", "front", "arc", "range", "near", "dmg", "cd", "kind"); MAY = ("slow_for", "steep", "lamp", "from", "wind", "thrust", "throws", "shell", "look", "commander", "can", "burn", "anvil")
+GOODS = ("gold", "wood", "stone", "mana"); AROUND = [(0, -1), (1, -1), (1, 0), (0, 1), (-1, 1), (-1, 0)]; MOST = 5          # towers a commander has in a tier
+CANS = ("air", "armor", "sight"); SHELLS = {"ball": ("stone", "boulder"), "arrow": ("arrow", "spear")}; LEADS = {"marshal": "the Marshal", "thane": "the Thane"}
+MUST = ("id", "name", "short", "text", "tier", "cost", "cells", "front", "arc", "range", "near", "dmg", "cd", "kind"); MAY = ("slow_for", "steep", "lamp", "from", "wind", "thrust", "throws", "shell", "look", "commander", "can", "burn", "anvil", "sees", "door", "crew"); PAINT = 60; AWAY = 9          # so many painted hexagons at most, so far from its ground
 KIND_SAYS = {"arrow": "one shot at one enemy", "volley": "many shots at once", "ball": "thrown over hills", "pierce": "one bolt through a row", "melee": "a blow by hand", "bolt": "leaping lightning", "frost": "slows", "blast": "fire over its fan", "beam": "a ray that grows hot", "quake": "shakes them", "axe": "a thrown axe", "spit": "burning oil over its fan",
-    "rocket": "many rockets, a small splash each", "vent": "fire out of the ground at all in reach", "lava": "many glowing bombs over hills", "flame": "a stream of fire through all on its way"}
+    "rocket": "many rockets, a small splash each", "vent": "fire out of the ground at all in reach", "lava": "many glowing bombs over hills", "flame": "a stream of fire through all on its way", "pour": "oil poured down on what lies two levels lower", "summon": "soldiers who walk up the road and hold them"}
 ## What the number of each kind means, from, to, and whether it is a whole one.
 NEEDS = {"many": ("how many it shoots at at once", 2, 8, True), "splash": ("how far round the place where it falls it hurts, in hexagons", .3, 5, False), "chain": ("how many enemies the lightning strikes", 2, 12, True), "hotter": ("how many times as hot the ray gets", 1, 20, False),
     "stagger": ("seconds they cannot walk", .05, 5, False), "sweep": ("the share of the damage for those beside the one it aims at", .01, 1, False), "slow": ("the share of their pace that is left", .05, .95, False), "slow_for": ("seconds the cold holds", .1, 20, False),
+    "hp": ("the health of a soldier", 1, 5000, False), "again": ("seconds until the fallen are replaced", 1, 60, False),
+    "blaze": ("the share of the blow the ground burns with each second, and for how many seconds", (.01, .1), (2, 20), False),
     "burn": ("the share of the blow they burn with each second, and for how many seconds", (.01, .1), (2, 20), False)}
 ## Names the game or the interface uses for something else.
-TAKEN = {"castle", "scaffold", "worker", "marshal", "banner", "horn", "speed", "hire", "trader", "rank", "boss", "purse", "barrier", "star", "keg", "frenzy", "thane", "base_3", "icon", "all", "towers", "good", "fair", "none", "random"} | set(GOODS)
+TAKEN = {"castle", "scaffold", "worker", "marshal", "banner", "horn", "speed", "hire", "trader", "rank", "boss", "purse", "thane", "base_3", "icon", "all", "towers", "good", "fair", "none", "random"} | set(GOODS)
 
 # ------------------------------------------------------------------ reading and writing the tables
 class Table:
@@ -66,7 +69,7 @@ class Table:
 def led(text, who): return Table(text, r'^\t"%s": \{(?s:(?!^\t").)*?"towers": (?=\[)' % who)          # the names in his list
 def pair(v): return isinstance(v, list) and len(v) == 2 and all(number(x) for x in v)
 def tables(files):
-    f = files; g = {k: Table(f[DATA], r"^const %s := " % k) for k in ("TOWERS", "TOWER_IDS", "TIERS", "WORKS", "TOOLS", "POWERS", "FOES", "SIZES")}; g["HEX"] = Table(f[HEX], r"^const SHAPES := "); g["KINDS"] = Table(f[TOWER], r"^const KINDS := "); g["CLOSE"] = Table(f[TOWER], r"^const CLOSE := ")
+    f = files; g = {k: Table(f[DATA], r"^const %s := " % k) for k in ("TOWERS", "TOWER_IDS", "TIERS", "WORKS", "TOOLS", "FOES", "SIZES")}; g["HEX"] = Table(f[HEX], r"^const SHAPES := "); g["KINDS"] = Table(f[TOWER], r"^const KINDS := "); g["CLOSE"] = Table(f[TOWER], r"^const CLOSE := ")
     for c in LEADS: g[c] = led(f[WHO], c)
     g["CELLS"] = Table(f[SHAPES], r"^CELLS = "); g["FRONT"] = Table(f[SHAPES], r"^FRONT = "); g["SHAPE"] = Table(f[LOOK], r"^SHAPE = "); g["CARDS"] = Table(f[UI], r"\bTOWERS = (?=\[)"); g["YAW"] = Table(f[UI], r"^ +LOOK = "); return g
 def put(table, name, entry, gap, before=None):
@@ -88,6 +91,10 @@ def settle(cells, front):
     front = (front + 1) % 12 - 1; t = 0
     while front > 1: front -= 2; t += 1
     cells = [spin(c, -t) for c in cells]; q, r = cells[0]; return [(a - q, b - r) for a, b in cells], front
+def painted(cells, front, sees, first=(0, 0)):
+    """A painted range turned and moved as settle() does it with its ground; first = where the first hexagon of the game's shape lies then."""
+    t = max((front + 1) % 12 - 1, 0) // 2; q, r = spin(cells[0], -t); return sorted((a - q - first[0], b - r - first[1]) for a, b in (spin((int(x), int(y)), -t) for x, y in sees))
+def away(cells, v): return min(far(c, v) for c in cells)
 def middle(cells): return sum(1.5 * q for q, _ in cells) / len(cells), sum(3 ** .5 * (r + q / 2) for q, r in cells) / len(cells)
 def far(a, b): q, r = a[0] - b[0], a[1] - b[1]; return max(abs(q), abs(r), abs(q + r))
 def reaches(cells, front, guns, close, arc, near, range_):
@@ -104,14 +111,14 @@ def reaches(cells, front, guns, close, arc, near, range_):
                 out.add(v)
     return len(out)
 def same_ground(shapes, cells, front, guns):
-    """A shape of the game that is just this one, perhaps with its hexagons in another order."""
+    """A shape of the game that is just this one, perhaps with its hexagons in another order, and where its first one lies."""
     flat = lambda l: sorted((q - min(c[0] for c in l), r - min(c[1] for c in l)) for q, r in l)
     for n, s in shapes.items():
         c = [tuple(x) for x in s["cells"]]
         if s["front"] != front or flat(c) != flat(cells): continue
         dq, dr = min(x[0] for x in cells) - min(x[0] for x in c), min(x[1] for x in cells) - min(x[1] for x in c)
-        if {(c[i][0] + dq, c[i][1] + dr) for i in s.get("from") or range(len(c))} == {cells[i] for i in guns or range(len(cells))}: return n
-    return None
+        if {(c[i][0] + dq, c[i][1] + dr) for i in s.get("from") or range(len(c))} == {cells[i] for i in guns or range(len(cells))}: return n, (dq, dr)
+    return None, (0, 0)
 def judge(g, d):
     """Everything that does not fit: a plain line for each. Then what one might like to know."""
     bad = []; note = []; T = g["TOWERS"].value; K = g["KINDS"].value
@@ -135,7 +142,7 @@ def judge(g, d):
         i = d["id"]
         if not isinstance(i, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,23}", i): bad.append("id: %s. Use small letters, digits and _, a letter first, 24 at most." % said(i))
         elif i in T: bad.append("id: the game already has %s, the %s. Choose another id, or change its row in game/scripts/data.gd." % (i, T[i]["name"]))
-        elif i in TAKEN or keyword.iskeyword(i) or i.startswith(("tier", "proj_", "only")) or any(i in g[x].value for x in ("WORKS", "TOOLS", "POWERS", "FOES")): bad.append("id: \"%s\" already means something else in the game. Choose another." % i)
+        elif i in TAKEN or keyword.iskeyword(i) or i.startswith(("tier", "proj_", "only")) or any(i in g[x].value for x in ("WORKS", "TOOLS", "FOES")): bad.append("id: \"%s\" already means something else in the game. Choose another." % i)
         elif isinstance(d.get("name"), str) and any(t["name"].lower() == d["name"].strip().lower() for t in T.values()): bad.append("name: the game already has a %s. Choose another name." % d["name"].strip())
     who = d.get("commander") or "marshal"
     if who not in LEADS: bad.append("commander: %s. \"marshal\" or \"thane\"." % said(who)); who = "marshal"
@@ -166,6 +173,17 @@ def judge(g, d):
             elif twice: bad.append("cells: %s is there twice." % ", ".join(said(list(x)) for x in twice))
             elif len(held) < len(c): bad.append("cells: they do not all touch. %s lies apart from the first." % ", ".join(said(list(x)) for x in c if x not in held))
             else: ground = c
+    drawn = has("sees")          # a range painted by hand: no fan, no blind spot
+    if drawn:
+        s = d["sees"]
+        if not isinstance(s, (list, tuple)) or not all(isinstance(x, (list, tuple)) and len(x) == 2 and all(whole(y) for y in x) for x in s): bad.append("sees: write them like [[0, -1], [0, -2]], whole numbers only.")
+        else:
+            s = [(int(q), int(r)) for q, r in s]; twice = sorted({x for x in s if s.count(x) > 1}); own = [x for x in s if ground and x in ground]; lost = [x for x in s if ground and away(ground, x) > AWAY]; names = lambda l: ", ".join(said(list(x)) for x in l[:4])
+            if not s: bad.append("sees: no hexagon is painted. It would never hit anybody.")
+            elif twice: bad.append("sees: %s is there twice." % names(twice))
+            elif len(s) > PAINT: bad.append("sees: %d hexagons, %d at most." % (len(s), PAINT))
+            elif own: bad.append("sees: %s is its own ground." % names(own))
+            elif lost: bad.append("sees: %s lies more than %d hexagons away." % (names(lost), AWAY))
     front = None
     if has("front"):
         if not whole(d["front"]) or not 0 <= d["front"] <= 11: bad.append("front: %s. 0 to 11: 0 = north, 3 = east, 6 = south, 9 = west." % said(d["front"]))
@@ -174,6 +192,7 @@ def judge(g, d):
     if has("arc"):
         a = d["arc"]
         if not whole(a) or not 0 <= a <= 360: bad.append("arc: %s. 0 (one straight row) to 360 degrees (all round), whole ones." % said(a))
+        elif drawn: arc = int(a)
         elif d.get("kind") == "pierce" and a: bad.append("arc: a bolt through a row needs arc 0, not %d." % a)
         elif a == 0 and close: bad.append("arc: a blow by hand needs a fan, 60 degrees or more. Now it is 0.")
         elif a == 0 and front is not None and front % 2: bad.append("front: one straight row (arc 0) runs over the edges of the hexagons, so front must be even: %d or %d." % (front - 1, (front + 1) % 12))
@@ -184,6 +203,7 @@ def judge(g, d):
         else: range_ = int(d["range"])
     n = d.get("near") or 0
     if not whole(n) or n < 0: bad.append("near: %s. A whole number of hexagons, 0 = never blind." % said(n))
+    elif drawn: near = 0
     elif n and close: bad.append("near: a blow by hand is never blind to what is close. Make it 0.")
     elif range_ is not None and n >= range_: bad.append("near: it is blind closer than %d but reaches only %d. near must be smaller than range." % (n, range_))
     else: near = int(n)
@@ -198,8 +218,8 @@ def judge(g, d):
         for x in K[k]["needs"] + [y for y in ("slow_for", "burn") if d.get(y) is not None and y not in K[k]["needs"]]:
             say, low, high, int_ = NEEDS.get(x, ("a number", 0, 9999, False)); v = d.get(x)
             if v is None: bad.append("kind: %s needs \"%s\": %s." % (k, x, say))
-            elif x == "burn":
-                if not pair(v) or not all(low[i] <= v[i] <= high[i] for i in (0, 1)): bad.append("burn: write it like [0.35, 3.0]: %s, %s to %s and %s to %s." % (say, low[0], high[0], low[1], high[1]))
+            elif x in ("burn", "blaze"):
+                if not pair(v) or not all(low[i] <= v[i] <= high[i] for i in (0, 1)): bad.append("%s: write it like [0.35, 3.0]: %s, %s to %s and %s to %s." % (x, say, low[0], high[0], low[1], high[1]))
             elif not (whole(v) if int_ else number(v)) or not low <= v <= high: bad.append("%s: %s. %s, %s to %s%s." % (x, said(v), say[0].upper() + say[1:], low, high, ", a whole number" if int_ else ""))
         if cd and cd <= (wind if wind is not None else K[k]["wind"]): bad.append("cd: %s seconds, but the blow itself takes %s. Make cd longer." % (cd, wind if wind is not None else K[k]["wind"]))
         if k == "quake" and cd and number(d.get("stagger")) and d["stagger"] >= cd * .78: bad.append("stagger: %s seconds with a blow every %s: nobody could ever walk on. Make it shorter." % (d["stagger"], cd))
@@ -207,36 +227,42 @@ def judge(g, d):
         if d.get("thrust") and k != "melee": note.append("thrust is only for melee, I leave it out.")
         if d.get("throws") and k != "melee": note.append("throws is only for melee, I leave it out.")
         if d.get("anvil") and k != "quake": note.append("anvil is only for quake, I leave it out.")
-        if d.get("shell") is not None and k != "ball": note.append("shell is only for ball, I leave it out.")
+        if d.get("shell") is not None and k not in SHELLS: note.append("shell is only for ball and arrow, I leave it out.")
     for x in ("steep", "thrust", "anvil"):
         if has(x) and not isinstance(d[x], bool): bad.append("%s: it must be true or false." % x)
     if has("throws") and not (isinstance(d["throws"], dict) and list(d["throws"]) == ["wolf_rider"] and number(d["throws"]["wolf_rider"]) and 0.1 <= d["throws"]["wolf_rider"] <= 3): bad.append("throws: write it like {\"wolf_rider\": 0.9}, 0.1 to 3 seconds. Nobody else rides.")
-    if has("shell") and d["shell"] not in ("stone", "boulder"): bad.append("shell: \"stone\" or \"boulder\".")
+    if has("crew") and not (isinstance(d["crew"], (int, float)) and not isinstance(d["crew"], bool) and 0 < d["crew"] <= 1): bad.append("crew: what each further archer adds, above 0 and at most 1.")
+    if has("door") and not (whole(d["door"]) and ground and 0 <= d["door"] < len(ground)): bad.append("door: which of its cells the soldiers come out of, counted from 0.")
+    if has("shell") and k in SHELLS and d["shell"] not in SHELLS[k]: bad.append("shell: %s." % " or ".join("\"%s\"" % x for x in SHELLS[k]))
     if has("lamp"):
         l = d["lamp"]
         if not isinstance(l, list) or len(l) != 4 or not isinstance(l[0], str) or not re.fullmatch(r"#?[0-9a-fA-F]{6}", l[0]) or not all(number(x) and 0 < x <= 12 for x in l[1:]): bad.append("lamp: write it like [\"ffb868\", 0.7, 2.6, 0.9]: colour, power, reach, height.")
     guns = d.get("from") or []
     if not isinstance(guns, list) or ground and not all(whole(x) and 0 <= x < len(ground) for x in guns) or len(set(map(str, guns))) != len(guns): bad.append("from: which of its cells shoot, counted from 0, like [0]."); guns = None
-    if ground and front is not None and arc is not None and range_ and near is not None and guns is not None and has("kind") and not reaches(ground, front, guns, close, arc, near, range_): bad.append("arc: with %d degrees and range %d it reaches no hexagon at all. Make one of them larger." % (arc, range_))
+    if ground and not drawn and front is not None and arc is not None and range_ and near is not None and guns is not None and has("kind") and not reaches(ground, front, guns, close, arc, near, range_): bad.append("arc: with %d degrees and range %d it reaches no hexagon at all. Make one of them larger." % (arc, range_))
     return bad, note
 
 # ------------------------------------------------------------------ into the tables
 def add(files, d):
     """The files with this tower in them, and what to say about it."""
-    g = tables(files); T = g["TOWERS"].value; i = d["id"]; k = d["kind"]; tier = int(d["tier"]); guns = [int(x) for x in d.get("from") or []]; cells, front = settle([(int(q), int(r)) for q, r in d["cells"]], int(d["front"])); near = int(d.get("near") or 0); name = d["name"].strip(); short = (d.get("short") or name).strip()
+    g = tables(files); T = g["TOWERS"].value; i = d["id"]; k = d["kind"]; tier = int(d["tier"]); guns = [int(x) for x in d.get("from") or []]; cells, front = settle([(int(q), int(r)) for q, r in d["cells"]], int(d["front"])); near = 0 if d.get("sees") else int(d.get("near") or 0); name = d["name"].strip(); short = (d.get("short") or name).strip()
     who = d.get("commander") or "marshal"; can = [x for x in CANS if x in (d.get("can") or [])]
-    old = same_ground(g["HEX"].value, cells, front, guns); shape = old or (i if i not in g["HEX"].value and i not in g["CELLS"].value else i + "_ground"); row = ['"tier": %d' % tier] + (['"can": [%s]' % ", ".join('"%s"' % x for x in can)] if can else []) + ['"name": %s' % said(name), '"text": %s' % said(d["text"].strip()), '"cost": {%s}' % ", ".join('"%s": %d' % (x, d["cost"][x]) for x in GOODS if d["cost"].get(x)), '"shape": "%s"' % shape, '"arc": %d' % d["arc"]]
+    old, first = same_ground(g["HEX"].value, cells, front, guns); shape = old or (i if i not in g["HEX"].value and i not in g["CELLS"].value else i + "_ground"); row = ['"tier": %d' % tier] + (['"can": [%s]' % ", ".join('"%s"' % x for x in can)] if can else []) + ['"name": %s' % said(name), '"text": %s' % said(d["text"].strip()), '"cost": {%s}' % ", ".join('"%s": %d' % (x, d["cost"][x]) for x in GOODS if d["cost"].get(x)), '"shape": "%s"' % shape, '"arc": %d' % d["arc"]]
     if near: row.append('"near": %d' % near)
-    row += ['"range": %d' % d["range"], '"dmg": %s' % real(d["dmg"]), '"cd": %s' % real(d["cd"]), '"kind": "%s"' % k]
-    burn = lambda: '"burn": [%s]' % ", ".join(real(x) for x in d["burn"])
-    row += [burn() if x == "burn" else '"%s": %s' % (x, int(d[x]) if NEEDS.get(x, (0, 0, 0, False))[3] else real(d[x])) for x in g["KINDS"].value[k]["needs"] + (["slow_for"] if k == "frost" and d.get("slow_for") is not None else [])]
+    range_ = int(d["range"]); sees = []
+    if d.get("sees"): sees = painted([(int(q), int(r)) for q, r in d["cells"]], int(d["front"]), d["sees"], first); own = [(q - first[0], r - first[1]) for q, r in cells]; range_ = max(away(own, v) for v in sees)          # what its window says: as far as the furthest one
+    row += ['"range": %d' % range_] + (['"sees": [%s]' % ", ".join("Vector2i(%d, %d)" % v for v in sees)] if sees else []) + ['"dmg": %s' % real(d["dmg"]), '"cd": %s' % real(d["cd"]), '"kind": "%s"' % k]
+    burn = lambda x="burn": '"%s": [%s]' % (x, ", ".join(real(y) for y in d[x]))
+    row += [burn(x) if x in ("burn", "blaze") else '"%s": %s' % (x, int(d[x]) if NEEDS.get(x, (0, 0, 0, False))[3] else real(d[x])) for x in g["KINDS"].value[k]["needs"] + (["slow_for"] if k == "frost" and d.get("slow_for") is not None else [])]
     if d.get("burn") and "burn" not in g["KINDS"].value[k]["needs"]: row.append(burn())
     if d.get("anvil") and k == "quake": row.append('"anvil": true')
+    if d.get("crew") and k == "arrow": row.append('"crew": %s' % real(d["crew"]))
     row.append('"short": %s' % said(short))
     if d.get("wind") is not None: row.append('"wind": %s' % real(d["wind"]))
     if d.get("thrust") and k == "melee": row.append('"thrust": true')
     if d.get("throws") and k == "melee": row.append('"throws": {"wolf_rider": %s}' % real(d["throws"]["wolf_rider"]))
-    if d.get("shell") and k == "ball": row.append('"shell": "%s"' % d["shell"])
+    if d.get("shell") and k in SHELLS: row.append('"shell": "%s"' % d["shell"])
+    if d.get("door") and k == "summon": row.append('"door": %d' % d["door"])
     if d.get("steep"): row.append('"steep": true')
     if d.get("lamp"): row.append('"lamp": ["%s", %s]' % (d["lamp"][0].lstrip("#").lower(), ", ".join(real(x) for x in d["lamp"][1:])))
     new = dict(files); after = next((x for x in g["TOWER_IDS"].value if T[x]["tier"] > tier), None)          # it goes behind the others of its tier
@@ -252,9 +278,9 @@ def add(files, d):
     # read back what was written: it must be there, and nothing else may have changed
     h = tables(new); t = h["TOWERS"].value.get(i, {}); wrong = [x for x in ("TOWERS", "HEX", "CELLS", "SHAPE", "YAW", "FRONT") if {a: b for a, b in h[x].value.items() if a not in (i, shape)} != {a: b for a, b in g[x].value.items() if a not in (i, shape)}]
     wrong += [c for c in LEADS if [x for x in h[c].value if x != i] != g[c].value or (i in h[c].value) != (c == who)]
-    if wrong or t.get("name") != name or t.get("dmg") != float(real(d["dmg"])) or h["TOWER_IDS"].value != list(h["TOWERS"].value) or [tuple(c) for c in h["HEX"].value[shape]["cells"]] != ([tuple(c) for c in g["HEX"].value[old]["cells"]] if old else cells) or h["CELLS"].value.get(shape) is None or i not in h["CARDS"].value: raise SystemExit("addtower.py could not write %s cleanly (%s). Nothing was changed." % (i, ", ".join(wrong) or "its row"))
-    same = [x["name"] for x in T.values() if x["shape"] == old] if old else []; close = k in g["CLOSE"].value; n = reaches(cells, front, guns, close, int(d["arc"]), near, int(d["range"])); key = [x for x in h["TOWER_IDS"].value if x in h[who].value and h["TOWERS"].value[x]["tier"] == tier].index(i)
-    return new, "%s: %s, tier %d (%s), key %s, on %d hexagon%s, reaches %d of level ground.%s" % (name, LEADS[who], tier, g["TIERS"].value[tier], "1238"[key], len(cells), "" if len(cells) == 1 else "s", n, " It stands on the same ground as the %s." % " and the ".join(same) if same else "")
+    if wrong or t.get("name") != name or t.get("dmg") != float(real(d["dmg"])) or t.get("sees", []) != sees or h["TOWER_IDS"].value != list(h["TOWERS"].value) or [tuple(c) for c in h["HEX"].value[shape]["cells"]] != ([tuple(c) for c in g["HEX"].value[old]["cells"]] if old else cells) or h["CELLS"].value.get(shape) is None or i not in h["CARDS"].value: raise SystemExit("addtower.py could not write %s cleanly (%s). Nothing was changed." % (i, ", ".join(wrong) or "its row"))
+    same = [x["name"] for x in T.values() if x["shape"] == old] if old else []; close = k in g["CLOSE"].value; n = len(sees) or reaches(cells, front, guns, close, int(d["arc"]), near, int(d["range"])); key = [x for x in h["TOWER_IDS"].value if x in h[who].value and h["TOWERS"].value[x]["tier"] == tier].index(i)
+    return new, "%s: %s, tier %d (%s), key %s, on %d hexagon%s, %s.%s" % (name, LEADS[who], tier, g["TIERS"].value[tier], "12389"[key], len(cells), "" if len(cells) == 1 else "s", "hits %d painted ones" % n if sees else "reaches %d of level ground" % n, " It stands on the same ground as the %s." % " and the ".join(same) if same else "")
 def load():
     out = {}
     for p in (DATA, WHO, HEX, TOWER, SHAPES, LOOK, UI):
@@ -283,6 +309,14 @@ def sample(g, who="marshal"):
     free = room(g, who); net["tier"] = free or 1; net["commander"] = who
     if net["id"] in g["TOWERS"].value or any(x["name"] == net["name"] for x in g["TOWERS"].value.values()): net["id"] = "net_for_the_test"; net["name"] = "Net for the Test"
     return net, free
+def turned_row(g, files, m, k):
+    """What becomes of this painted tower if it is drawn turned by k: its hexagons and its range as the game gets them, None unless they are the same picture, only turned as one."""
+    p = dict(m, cells=[[q + 5, r - 3] for q, r in (spin(tuple(c), k) for c in m["cells"])], sees=[[q + 5, r - 3] for q, r in (spin(tuple(c), k) for c in m["sees"])], front=(m["front"] + 2 * k) % 12)
+    if judge(g, p)[0]: return None
+    h = tables(add(files, p)[0]); t = h["TOWERS"].value["painted"]; s = h["HEX"].value[t["shape"]]; new = lambda l, n: sorted(spin(tuple(c), n) for c in l)
+    return (s["cells"], s["front"], t["sees"]) if any(new(s["cells"], n) == new(m["cells"], 0) and new(t["sees"], n) == new(m["sees"], 0) and (s["front"] + 2 * n - m["front"]) % 12 == 0 for n in range(6)) else None
+def painted_sample(net):          # the same tower with a range painted by hand: two arms and a lone hexagon far off
+    return dict(net, sees=[[0, -1], [0, -2], [1, -2], [-1, 0], [-2, 1], [2, -1], [3, -2], [3, -3], [0, -5]], range=5, near=0)
 def test():
     files = load(); bad = 0
     def ok(c, what): nonlocal bad; bad += not c; print(("ok   " if c else "FAIL ") + what)
@@ -298,6 +332,9 @@ def tried(ok, files, g, ids, net, free, who):
         grounds = set()          # the same tower, drawn elsewhere on the page and turned
         for k in range(6): m = dict(net, cells=[[q + 5, r - 3] for q, r in (spin(tuple(c), k) for c in net["cells"])], front=(net["front"] + 2 * k) % 12); u = tables(add(files, m)[0]); s = u["HEX"].value[u["TOWERS"].value[net["id"]]["shape"]]; grounds.add((tuple(map(tuple, s["cells"])), s["front"])); ok(judge(g, m)[0] == [], "drawn elsewhere, turned by %d: it fits" % (60 * k))
         ok(len(grounds) == 1 and next(iter(grounds))[0][0] == (0, 0), "and it is the same ground each time: %s" % grounds)
+        m = dict(painted_sample(net), id="painted", name="Painted")          # a painted range goes with it, whichever way it was drawn
+        for at in (0, 1, 11): m["front"] = at; l = [turned_row(g, files, m, k) for k in range(6)]; ok(all(l) and len(set(map(str, l))) <= 1 + at % 2, "a painted range (front %d), drawn elsewhere and turned six ways: %s" % (at, l[0]))          # a front between two edges has two ways to look north
+        a = dict(m, cells=[[0, 0], [-1, 1], [1, 0]], sees=[[0, -1], [1, -1], [2, -4]], front=0); b = dict(a, cells=[[1, 0], [0, 0], [-1, 1]]); t = [tables(add(files, x)[0])["TOWERS"].value["painted"] for x in (a, b)]; ok(t[0] == t[1] and t[0]["shape"] == "chevron" and t[0]["sees"] == [(0, -1), (1, -1), (2, -4)] and t[0]["range"] == 4, "on a ground the game has, its hexagons in another order: %s" % t[1]["sees"])
         for i in ids:          # every tower of the game would fit again under another name, on its own ground
             x = g["TOWERS"].value[i]
             if i not in g[who].value: continue
@@ -313,12 +350,13 @@ def tried(ok, files, g, ids, net, free, who):
         f = judge(g, dict(net, short=g["TOWERS"].value[ids[0]]["short"])); ok(not f[0] and len(f[1]) == 1 and "another short name" in f[1][0], "two cards of one name: %s" % f[1])
 def broken(ok, g, ids, net):
     l = [("eight hexagons", {"cells": [[q, 0] for q in range(8)]}), ("a gap", {"cells": [[0, 0], [1, 0], [3, 0]]}), ("a hexagon twice", {"cells": [[0, 0], [1, 0], [1, 0]]}), ("an unknown weapon", {"kind": "laser"}), ("a ball without its splash", {"kind": "ball"}), ("a volley at nine", {"kind": "volley", "many": 9}), ("a tower of the game", {"id": ids[0]}), ("a workplace", {"id": "farm"}), ("capitals", {"id": "Net"}), ("no name", {"name": ""}),
-        ("a long card", {"short": "Net Thrower"}), ("a long line", {"text": "It throws nets over everyone who comes by."}), ("tier five", {"tier": 5}), ("no gold", {"cost": {"wood": 20}}), ("iron", {"cost": {"gold": 5, "iron": 2}}), ("front 12", {"front": 12}), ("arc 400", {"arc": 400}), ("a row over a corner", {"arc": 0, "front": 1}), ("a bolt with a fan", {"kind": "pierce"}), ("blind to all", {"near": 2}), ("no damage", {"dmg": 0}), ("next to none", {"dmg": .001}), ("too quick", {"cd": .1}), ("quicker than its blow", {"kind": "melee", "sweep": .5, "cd": .3}), ("half a hexagon", {"range": 2.5}), ("a word for a number", {"dmg": "2"}), ("no reach", {"range": None}), ("slow 1.5", {"slow": 1.5}), ("a lamp without height", {"lamp": ["ffb868", 1, 2]}), ("it sees nothing", {"kind": "melee", "sweep": .5, "range": 1, "arc": 10, "front": 2}), ("a third commander", {"commander": "king"}), ("an answer nobody knows", {"can": ["water"]}), ("oil that does not burn", {"kind": "spit"}), ("a burn without its time", {"kind": "vent", "burn": [.4]}), ("a burn of five blows", {"burn": [5, 3]}), ("a dragon without breath", {"kind": "flame"})]
+        ("a long card", {"short": "Net Thrower"}), ("a long line", {"text": "It throws nets over everyone who comes by."}), ("tier five", {"tier": 5}), ("no gold", {"cost": {"wood": 20}}), ("iron", {"cost": {"gold": 5, "iron": 2}}), ("front 12", {"front": 12}), ("arc 400", {"arc": 400}), ("a row over a corner", {"arc": 0, "front": 1}), ("a bolt with a fan", {"kind": "pierce"}), ("blind to all", {"near": 2}), ("no damage", {"dmg": 0}), ("next to none", {"dmg": .001}), ("too quick", {"cd": .1}), ("quicker than its blow", {"kind": "melee", "sweep": .5, "cd": .3}), ("half a hexagon", {"range": 2.5}), ("a word for a number", {"dmg": "2"}), ("no reach", {"range": None}), ("slow 1.5", {"slow": 1.5}), ("a lamp without height", {"lamp": ["ffb868", 1, 2]}), ("it sees nothing", {"kind": "melee", "sweep": .5, "range": 1, "arc": 10, "front": 2}), ("a third commander", {"commander": "king"}), ("an answer nobody knows", {"can": ["water"]}), ("oil that does not burn", {"kind": "spit"}), ("a burn without its time", {"kind": "vent", "burn": [.4]}), ("a burn of five blows", {"burn": [5, 3]}), ("a dragon without breath", {"kind": "flame"}),
+        ("nothing painted", {"sees": []}), ("painted twice", {"sees": [[0, -1], [0, -1]]}), ("its own ground painted", {"sees": [[0, 0]]}), ("painted too far away", {"sees": [[0, -10]]}), ("too much paint", {"sees": [[q, r] for q in range(-4, 5) for r in range(-9, -1)]}), ("half a hexagon painted", {"sees": [[0, .5]]}), ("words for paint", {"sees": "all"})]
     for what, x in l: f = judge(g, dict(net, **x))[0]; ok(len(f) == 1, "%s: %s" % (what, " | ".join(f) or "NOBODY MINDS"))
 def main():
     sys.stdout.reconfigure(encoding="utf-8"); names = [a for a in sys.argv[1:] if not a.startswith("--")]; dry = "--dry" in sys.argv
     if "--test" in sys.argv: return 1 if test() else 0
-    if "--sample" in sys.argv: net, free = sample(tables(load()), "thane" if "--thane" in sys.argv else "marshal"); print(json.dumps(net) if free else ""); return 0          # for tools/towercheck.sh
+    if "--sample" in sys.argv: net, free = sample(tables(load()), "thane" if "--thane" in sys.argv else "marshal"); net = dict(painted_sample(net), id="painted_net", name="Painted Net") if "--painted" in sys.argv else net; print(json.dumps(net) if free else ""); return 0          # for tools/towercheck.sh
     if not names or [a for a in sys.argv[1:] if a.startswith("--") and a != "--dry"]: print(__doc__); return 1
     was = load(); files = was; bad = 0; said_ = []; ids = []
     for n in names:

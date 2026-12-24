@@ -17,13 +17,13 @@ func go() -> void:
 		if Data.TOWERS.has(id): await one(id)
 		else: ok(false, "there is no tower called %s" % id)
 	print("TOWERCHECK failures: ", bad); get_tree().quit(1 if bad else 0)
-## Every tier: up to four cards, whole, side by side, between the marshal and the horn, and nothing beside them moves.
+## Every tier: up to five cards, whole, side by side, between the marshal and the horn, and nothing beside them moves.
 func bar() -> void:
-	var h: Hud = g.hud; h.deal(true); h.changed(); await frames(3); var farm: Vector2 = h.cards.farm.b.global_position; var least := 1.0; var wide_: float = h.deck.get_global_rect().size.x; var free: float = h.horn.get_global_rect().position.x - (10.0 if h.small else h.portrait.get_global_rect().end.x)
+	var h: Hud = g.hud; h.deal(); h.changed(); await frames(3); var farm: Vector2 = h.cards.farm.b.global_position; var least := 1.0; var wide_: float = h.deck.get_global_rect().size.x; var free: float = h.horn.get_global_rect().position.x - (10.0 if h.small else h.portrait.get_global_rect().end.x)
 	ok(wide_ <= free and h.deck.get_global_rect().end.x <= h.horn.get_global_rect().position.x, "the bar is %.0f wide, there are %.0f beside the horn; it is drawn at %d%%" % [wide_, free, roundi(h.deck.scale.x * 100)])
 	for t in range(1, 5):
 		h.show_tier(t); await frames(2); var purse: Dictionary = g.res.duplicate(); for k in g.res: g.res[k] = 0          # with an empty purse every number sits on its red plate: wider it never gets
-		h.changed(); await frames(2); var l := Hud.tower_ids(t); ok(l.size() in [2, 3, 4] and h.cards.farm.b.global_position == farm and h.cards.farm.kl.text == "4", "tier %d: %d towers, the farm stays where it is, on 4" % [t, l.size()]); var end := -INF; var says := []
+		h.changed(); await frames(2); var l := Hud.tower_ids(t); ok(l.size() in [2, 3, 4, 5] and h.cards.farm.b.global_position == farm and h.cards.farm.kl.text == "4", "tier %d: %d towers, the farm stays where it is, on 4" % [t, l.size()]); var end := -INF; var says := []
 		for id: String in l + ["farm"]:
 			var c: Dictionary = h.cards[id]; var r: Rect2 = c.b.get_global_rect(); var key: Rect2 = c.key.get_global_rect(); var room: float = c.b.size.x; var words: float = c.label.get_theme_font("font").get_string_size(c.label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, c.label.get_theme_font_size("font_size")).x; var pays: float = c.row.get_combined_minimum_size().x
 			if words > room - 2 or pays > room + 1: ok(false, "%s: its name is %.0f wide, its price %.0f, the card %.0f" % [id, words, pays, room])
@@ -40,6 +40,7 @@ func one(id: String) -> void:
 	if g.pad:          # the buttons LB and RB walk along the bar
 		g.pad.last = ""; var seen := {}; for n in 20: g.pad.cycle(1); seen[g.tool] = true
 		ok(Commanders.towers().all(func(k): return seen.has(k)), "LB and RB come by every tower"); g.hold("")
+	if d.has("sees"): painted(id)
 	var show = load("res://scripts/hitshow.gd").new(); show.g = g; var at := []
 	for part in [0.62, 0.5, 0.75, 0.38, 0.86, 0.26]:          # along the road, until there is a place from which it reaches the road
 		if at.is_empty(): at = show.ground(id, part, true); if at and not Tower.cells_for(g.w, id, Hex.stand(d.shape, at[0], at[1]), at[1], Tower.reach_of(id)).keys().any(func(v): return v in show.road): at = []
@@ -58,3 +59,22 @@ func one(id: String) -> void:
 	await frames(60); g.pick(at[0]); await frames(3); ok(h.info.visible and h.info_box.find_children("*", "Label", true, false).any(func(l): return l.text == d.name), "upgraded to level %d, its window opens" % t.lvl); g.pick(g.NOWHERE); show.free()
 	var b := StreamPeerBuffer.new(); b.put_var(g.save()); b.seek(0); var kept: Dictionary = b.get_var(); g.remove(at[0]); await frames(2); ok(not g.towers.has(at[0]), "taken down again"); g.restore(kept); await frames(20)          # through bytes, as a kept valley is
 	var again: Tower = g.towers.get(at[0]); ok(again and again.id == id and again.side == at[1] and again.lvl == g.best_level() and kept.towers.any(func(x): return x[0] == id and is_equal_approx(x[7], again.dealt)) and again.foot.size() == Data.size(id), "the kept morning brings it back as it was"); await rich()
+## A range painted by hand (sees): the same picture at every turn, in even and odd columns; exact, however high it stands; and the picture, the level and the bots know it.
+func painted(id: String) -> void:
+	var d: Dictionary = Data.TOWERS[id]; var pour: bool = d.kind == "pour"; var l := Land.new(); for x in 40: for y in 40: l.h[Vector2i(x, y)] = 0
+	var w := World.new(l); var wrong := []; var r: int = d.range; var many: int = d.sees.size(); var pic := {}
+	for v: Vector2i in [Vector2i(20, 20), Vector2i(21, 20)]: for t in 6: for up in [Tower.DROP, 5]:
+		var on := Hex.stand(d.shape, v, t); for u in on: w.set_level(u, up)
+		var see := Tower.cells_for(w, id, on, t, r); var o := Hex.centre(v); var want := {}
+		for a: Vector2i in d.sees: var p := o + Vector2(1.5 * a.x, Hex.S3 * (a.y + a.x * 0.5)).rotated(t * PI / 3.0); want[Hex.at(p.x, p.y)] = true
+		if see.size() != many or not want.has_all(see.keys()) or see.values().any(func(n): return n != 0): wrong.append([v, t, up])
+		for u in on: w.set_level(u, 0)
+	ok(wrong.is_empty(), "its %d painted hexagons, turned six ways in even and odd columns, two and five levels up: %s" % [many, "exactly these" if wrong.is_empty() else str(wrong)])
+	for t in 6: var g_ := Glyph.drawn(id, t, r); pic[g_.sees.size()] = true; if not g_.blind.is_empty() or g_.round: pic[-1] = true
+	ok(pic.keys() == [many], "the little picture shows them all, with an arrow and nothing blind")
+	var v := Vector2i(20, 20); var on := Hex.stand(d.shape, v); for u in on: w.set_level(u, Tower.DROP)
+	var see := Tower.cells_for(w, id, on, 0, r); var wide := Tower.cells_for(w, id, on, 0, r + 1); ok(wide.size() > many and wide.has_all(see.keys()) and wide.keys().all(func(u): return see.has(u) or range(6).any(func(k): return see.has(Hex.next(u, k)) or Hex.next(u, k) in on)), "one more range: the ring of its neighbours, %d hexagons" % wide.size())
+	ok(Tower.cells_for(w, id, on, 0, r - 1, {"arc": 60, "near": -2}).size() == many, "fog and a wider fan change nothing"); if pour: for u in on: w.set_level(u, 1)
+	if pour: ok(Tower.cells_for(w, id, on, 0, r).is_empty(), "one level is not enough for oil")
+	var b = load("res://scripts/bot.gd").new(); b.g = g; b.look("good", [id]); var all: Array = b._all[id]; var odd := all.filter(func(p): var see_ := Tower.cells_for(g.w, id, Hex.stand(d.shape, p.cell, p.turn), p.turn, r).keys().filter(func(u): return b._ever.has(u)); return p.dig == b.NONE and (see_.size() != p.hits.size() or not see_.all(func(u): return u in p.hits)))
+	ok(all.size() > 0 and odd.is_empty(), "the bots find %d places for it, %d of them wrong" % [all.size(), odd.size()]); b.free()

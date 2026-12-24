@@ -50,7 +50,7 @@ The game must be **started without any word behind `--`** on the Deck: words the
 
 | Button | What it does |
 |---|---|
-| X / Y | takes the Wall of Light / Starfall in the hand and brings the pointer to the best place in the picture: two steps before the first enemy / where most of them are. A casts it, B or the same button puts it away. Meanwhile time runs at a third |
+| A on a tower, then left / right | makes it better with the gold that has come in, no worker needed. Nothing else can be built or changed by night |
 | RB / LB | the night runs faster / slower (1, 2, 3 times), also the next one. After "At the gate!" either of them gives the chosen speed back |
 | L3 | flies to the enemies nearest to the castle, then to the next group. Held: back to the castle |
 | all others | as by day |

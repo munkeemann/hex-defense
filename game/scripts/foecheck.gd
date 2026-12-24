@@ -22,27 +22,27 @@ func strikes(id: String, kind: String, secs := 9.0) -> float:
 	return lost(f)
 func in_the_air() -> void:
 	for id: String in Commanders.ALL.marshal.towers if Commanders.ALL.marshal.has("towers") else Data.TOWER_IDS:
-		if Data.TOWERS[id].kind in ["axe", "spit", "rocket", "vent", "lava", "flame"]: continue          # (the forge has checks of its own)
+		if Data.TOWERS[id].kind in ["axe", "spit", "rocket", "vent", "lava", "flame", "pour", "summon"]: continue          # (the forge has checks of its own)
 		var can: bool = Traits.answers(id, "air"); var a := strikes(id, "harpy"); var o := strikes(id, "orc"); ok(o > 0.0 and (a > 0.0) == can, "%s and a harpy: %.0f, an orc %.0f" % [id, a, o])
 	# what strikes a whole place: the harpy over the orc is not even shaken
 	for id in ["mangonel", "trebuchet", "knight", "colossus", "ballista"]:
 		fresh(); var t := raise(id, ground(id)); var in_ := reach(t); var at: int = in_[in_.size() / 2]; var o := one("orc", at, 0.5, 100.0); o.frozen = 1e9; var h := up("harpy", road[at]); h.frozen = 0.0; h.speed = 0.0; g.quiet = false; g.fx.quiet = false; g.fx.jolts.clear(); var cold := false
 		for i in 160: g.step(0.05); cold = cold or h.frozen > 0.0 or h.slow > 0.0 or g.fx.jolts.has(h.get_instance_id())
 		g.quiet = true; g.fx.quiet = true; ok(lost(o) > 0.0 and lost(h) == 0.0 and not cold, "%s shakes the orc and leaves the harpy above him alone" % id)
-## One whole flight: straight, over a ridge, over a hole, through a wall of light.
+## One whole flight: straight, over a ridge, over a hole.
 func over_all() -> void:
 	fresh(); g.night_t = 0.0; var way: Array = g.way(0, Flight.FLY); var steps := range(1, way.size()).all(func(i): return Hex.dist(way[i - 1], way[i]) == 1); var a := Hex.centre(way[0]); var b := Hex.centre(way[-1]); var off := 0.0
 	for v in way: off = maxf(off, absf((Hex.centre(v) - a).cross((b - a).normalized())))
 	ok(steps and off < 1.1 and Hex.dist(way[-1], g.w.land.castle) == 2, "%d hexagons in a row, never more than %.2f beside the line, up to the walls" % [way.size(), off])
-	g.queue = [[INF, "harpy", 0]]; ok(g.their_way().is_empty() and not g.routes_on(0).any(func(k): return k[1] == Flight.FLY), "no road of theirs lies on the ground")
+	g.queue = [[INF, "harpy", 0]]; ok(not g.routes_on(0).any(func(k): return k[1] == Flight.FLY), "no road of theirs lies on the ground")
 	var kept: Dictionary = g.w.h.duplicate(); var hole: Vector2i = way[way.size() / 3]; var ridge: Vector2i = way[way.size() / 2]; g.w.h.erase(hole); g.w.h[ridge] = 6; g.w._ways.clear()
-	Foe.bare = false; var f := Foe.new(); g.add_child(f); f.setup("harpy", g.way(0, Flight.FLY), 100.0); f.place(g); g.foes.append(f); g.walls[way[5]] = {"t": 99.0, "node": Node3D.new()}
+	Foe.bare = false; var f := Foe.new(); g.add_child(f); f.setup("harpy", g.way(0, Flight.FLY), 100.0); f.place(g); g.foes.append(f)
 	var least := INF; var jump := 0.0; var was := f.at; var crossed := {}; var hp: float = g.hp; var t := 0.0
 	while g.foes and t < 90.0:
 		g.step(0.05); t += 0.05; if f.dead: break
 		crossed[f.cell] = true; var y: float = maxf(g.w.h.get(Hex.at(f.at.x, f.at.z), -1) * Hex.LEVEL, Hex.WATER); least = minf(least, f.at.y - y); jump = maxf(jump, absf(f.at.y - was.y)); was = f.at
 	ok(crossed.has(hole) and crossed.has(ridge) and least > 1.2, "over the hole and over the ridge, never lower than %.2f above the ground" % least); ok(jump < 0.30, "and softly up and down: %.2f at most in a twentieth of a second" % jump)
-	ok(g.through == 1 and near_(hp - g.hp, Data.FOES.harpy.hit) and t < way.size() * 1.75 / 1.5 + 4.0, "it strikes the castle after %.0f s, no wall stops it" % t); g.walls[way[5]].node.free(); g.walls.clear(); g.w.h = kept; g.w._ways.clear(); g.through = 0
+	ok(g.through == 1 and near_(hp - g.hp, Data.FOES.harpy.hit) and t < way.size() * 1.75 / 1.5 + 4.0, "it strikes the castle after %.0f s" % t); g.w.h = kept; g.w._ways.clear(); g.through = 0
 	# a tower in their way: over its roof, and down again
 	fresh(); way = g.way(0, Flight.FLY); var spot: Array = []
 	for v in way.slice(4, way.size() - 4): if spot.is_empty() and g.w.why_here("archer", v) == "": spot = [v, 0]
@@ -68,7 +68,7 @@ func unseen_() -> void:
 	t = (Time.get_ticks_usec() - t) / 100; ok(t < 400, "a hundred sneaks and %d towers that see: %d us a step" % [spots.size(), t])
 func armor() -> void:
 	fresh(); var f := one("ironclad", 5, 0.5, 1000.0); var t := raise("archer", ground("archer")); g.strike(f, 100.0, t); ok(near_(lost(f), 35.0), "armor leaves %.0f of 100" % lost(f)); g.strike(f, 100.0, null); ok(near_(lost(f), 70.0), "the castle's bowmen do not break it")
-	g.strike(f, 100.0, null, true); ok(near_(lost(f), 170.0), "a star does"); t.knows.armor = true; g.strike(f, 100.0, t); ok(near_(lost(f), 270.0), "Bodkin Points do"); t.knows.erase("armor"); f.bare_for = 1.0; g.strike(f, 100.0, t); ok(near_(lost(f), 370.0), "and while it hangs open everybody does"); idle(1.2); var was := lost(f); g.strike(f, 100.0, t); ok(near_(lost(f) - was, 35.0), "then it is closed again")
+	g.strike(f, 100.0, null, true); ok(near_(lost(f), 170.0), "the angel does"); t.knows.armor = true; g.strike(f, 100.0, t); ok(near_(lost(f), 270.0), "Bodkin Points do"); t.knows.erase("armor"); f.bare_for = 1.0; g.strike(f, 100.0, t); ok(near_(lost(f), 370.0), "and while it hangs open everybody does"); idle(1.2); var was := lost(f); g.strike(f, 100.0, t); ok(near_(lost(f) - was, 35.0), "then it is closed again")
 	# what still waits for somebody along his way is reckoned for his sort
 	fresh(); raise("archer", ground("archer")); raise("pikes", ground("pikes")); g.waits.clear(); var got := []; for k in ["orc", "ironclad", "harpy"]: got.append(g.what_waits(up(k, road[1]) if k == "harpy" else one(k, 0))[2][0] * Data.FOES[k].speed / Data.FOES.orc.speed)
 	ok(got[0] > 0.0 and near_(got[1], got[0] * Data.ARMOR, got[0] * 0.02) and got[2] == 0.0, "archers and pikes before them: %.0f for an orc, %.0f for an ironclad, %.0f for a harpy" % got); g.waits.clear()
@@ -103,18 +103,10 @@ func seen_() -> void:
 	var s: Array = g.foes.filter(func(x): return x.hidden); ok(s.size() == 2 and s.all(func(x): return x.skin.all(func(m): return m.material_override == Foe.unseen)) and g.foes.filter(func(x): return not x.hidden).all(func(x): return x.skin.all(func(m): return m.material_override != Foe.unseen)), "%d hidden ones are air, all others are not" % s.size())
 	for x: Tower in g.towers.values(): x.knows.sight = true; for f: Foe in s: x.cells[f.cell] = 0
 	g.step(0.05); ok(s.all(func(x): return not x.hidden and x.skin.all(func(m): return m.material_override == null) and x.skin.any(func(m): return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON)), "seen again they are solid, with a shadow")
-	pointer(); warned()
+	warned()
 	for x: Foe in g.foes.duplicate(): x.hurt(1e9, g)
 	for i in 90: await frames(1)
 	clear(); await frames(3); g.quiet = true
-## The gamepad's pointer gives nobody away, and offers no wall against somebody in the air.
-func pointer() -> void:
-	fresh(); g.state = g.NIGHT; g.power = {"barrier": 0.0, "star": 0.0}; var pad: Node = g.pad; var far := road.size() / 3; var f := one("sneak", far, 0.5, 100.0); g.step(0.05)
-	ok(f.hidden and pad.best_for("star").is_empty() and pad.best_for("barrier").is_empty(), "the pad does not point at a sneak nobody sees"); var h := up("harpy", road[far + 4])
-	ok(pad.best_for("barrier").is_empty() and h.cell in pad.best_for("star"), "against a harpy it offers the star and no wall")
-	# a wall on the road under a flyer does not put off the gate's alarm
-	fresh(); var way: Array[Vector2i] = g.way(0, Flight.FLY); h = Foe.new(); g.add_child(h); h.setup("harpy", way, 100.0); h.i = way.size() - 4; h.cell = way[h.i]; h.place(g); g.foes.append(h); var before: int = g.leaking().size()
-	g.walls[way[-2]] = {"t": 99.0, "node": Node3D.new()}; ok(before == 1 and g.leaking().size() == 1, "a wall under a harpy does not quiet the alarm: %d, %d" % [before, g.leaking().size()]); g.walls[way[-2]].node.free(); g.walls.clear()
 ## By day: what is missing stands under the faces, also in the first valley, and goes when the tower stands; and who answers a trait is one of this commander's.
 func warned() -> void:
 	clear(); var day: int = g.day; g.day = 2; g.state = g.BUILD; g.hud.foes_panel(); var text_ := func() -> String: return " ".join(g.hud.says_box.get_children().map(func(c): return c.text if c is Label else ""))

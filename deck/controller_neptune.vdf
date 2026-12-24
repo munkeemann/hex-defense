@@ -50,7 +50,7 @@
 					{
 						"bindings"
 						{
-							"binding"		"xinput_button X, Turn it or Wall of Light, , "
+							"binding"		"xinput_button X, Turn it, , "
 						}
 					}
 				}
@@ -63,7 +63,7 @@
 					{
 						"bindings"
 						{
-							"binding"		"xinput_button Y, Upgrade or horn (hold) or Starfall, , "
+							"binding"		"xinput_button Y, Upgrade or horn (hold), , "
 						}
 					}
 				}

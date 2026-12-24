@@ -3,7 +3,7 @@ extends "res://scripts/hitshow.gd"
 var t: Tower
 func go() -> void:
 	g = get_parent(); await frames(3); g.hud.begin(); g.begin_day(false); await frames(5); g.set_process(false); loud(false)
-	numbers(); fire(); stops(); again(); spoils(); neighbours(); wise(); same(); await seen()
+	numbers(); archers(); await seen_archers(); fire(); oil(); spear(); squire(); stops(); again(); spoils(); neighbours(); wise(); same(); await seen()
 	print("BLOWS failures: ", bad); get_tree().quit(mini(bad, 1))
 func loud(on: bool) -> void: g.quiet = not on; g.fx.quiet = not on
 func near_(a: float, b: float, much := 0.01) -> bool: return absf(a - b) < much
@@ -19,7 +19,7 @@ func idle(secs: float) -> void:
 	for x: Tower in g.towers.values(): x.cool = 99.0; x.wind = -1.0
 	for i in roundi(secs * 20): g.step(0.05)
 func numbers() -> void:
-	stand("archer", ["a", "a", "a"]); ok(near_(hit(foe()), 10) and near_(hit(foe("harpy")), 20), "vs: Falconers strike flyers twice as hard, nobody else"); ok(t.base_range() == 5 and t.knows.has("sight"), "Longbows reach one further, the lantern sees")
+	stand("archer", ["b", "a", "b"]); ok(near_(hit(foe()), 10) and near_(hit(foe("harpy")), 20), "vs: the Falcon Bow strikes flyers twice as hard, nobody else"); ok(t.base_range() == int(Data.TOWERS.archer.range) + 2 and t.knows.has("sight"), "the Longbow reaches one further, the Lookout sees"); hit(foe("ironclad")); ok(near_(hit(foe("ironclad")), 3.5), "without Bodkin Bows armor holds"); stand("archer", ["b", "b"]); ok(near_(hit(foe("ironclad")), 10), "with them it does not")
 	stand("ballista", ["a", "b", "a"]); var king := foe("orc"); king.tag = "boss"; ok(near_(hit(foe("troll")), 20) and near_(hit(king), 20) and near_(hit(foe()), 10), "vs: Giant Slayer knows trolls and any king")
 	var f := foe(); hit(f); ok(near_(f.rate(), 0.75) and near_(f.slow, 1.5) and f.woes.has("tar"), "slow without frost: Barbed Bolts leave %d%% of his pace for %.1f s, and no crust of ice" % [roundi(f.rate() * 100), f.slow])
 	stand("ballista", ["a", "a", "b"]); f = foe(); ok(near_(hit(f), 20) and near_(hit(f), 10) and near_(hit(foe()), 20), "first: only the first blow on each counts twice"); f = foe(); f.shield = 1; hit(f); ok(near_(hit(f), 20), "and one that a shield has stopped was none")
@@ -35,6 +35,63 @@ func numbers() -> void:
 	stand("knight", ["a"]); f = foe(); var o: Foe = null; for i in reach(t): if road[i] != f.cell and not o: o = one("orc", i, 0.5, 100.0)
 	t.target = f; g.tower_fires(t); ok(o and near_(lost(o), lost(f)), "sweep: Broad Sweep, all the same")
 	stand("colossus", []); sees = t.cells.size(); learn(t, ["a"]); ok(t.cells.size() > sees, "reach: Long Stride, %d hexagons instead of %d" % [t.cells.size(), sees])
+## Arrows of one order until all have left and landed; nobody else shoots.
+func volley_() -> void: t.target = null; t.cool = 99.0; t.wind = -1.0; t.target = t.choose(g); g.tower_fires(t); idle(2.5)
+## One to four archers on one tower: all round, each with an enemy of his own, and no more damage than the panel says.
+func archers() -> void:
+	var on := Hex.stand("dot", Vector2i.ZERO); var all := Tower.cells_for(Glyph.flat(), "archer", on, 0, 3); ok(Data.TOWERS.archer.arc == 360 and all.size() == 36, "archers see all round: %d hexagons of level ground" % all.size())
+	for p: Array in [[], ["a"], ["a", "a"], ["a", "a", "a"], ["b", "b", "a"], ["b", "a", "a"], ["b", "b", "b"]]:
+		stand("archer", p); var n: int = 1 + p.count("a"); var f := foe("orc", 9999.0); volley_(); ok(t.many() == n and near_(lost(f), n * t.dmg()) and near_(t.dealt, lost(f)), "%s: %d on one enemy, %.1f each, %.1f together" % ["".join(p) if p else "new", t.many(), t.dmg(), lost(f)])
+		var l := [f]; for i in 3: var o := foe("orc", 9999.0); l.append(o)
+		for x: Foe in l: x.hp = x.full
+		volley_(); ok(l.filter(func(x): return near_(lost(x), t.dmg())).size() == n and l.filter(func(x): return lost(x) == 0.0).size() == 4 - n, "     four enemies: each archer has one of his own")
+	stand("archer", ["a", "a", "a"]); g.yard = {}; var all_: float = g.fire_tonight()[0].get(road[reach(t)[0]], 0.0); g.yard_of = Vector2i(-99, -99); ok(near_(all_, 4 * t.dmg() / t.wait()), "the gate alarm reckons with all four: %.0f a second" % all_)
+	stand("archer", ["a", "a", "a"]); ok(t.gap() * 3.0 < t.wait() * 0.65, "the last arrow leaves long before the next order"); var a := foe("orc", 1.0); a.i += 1; a.cell = road[a.i]; var b := foe("orc", 9999.0); t.target = t.choose(g); t.aims = [a, a, a, a]; t.late = [[0.05, 1, 10.0], [0.10, 2, 10.0]]; a.hp = 0.0; a.dead = true; idle(2.0); ok(near_(lost(b), 20.0), "who has nobody left to shoot at takes the next one: %.0f" % lost(b))
+	t.late = [[0.5, 1, 10.0]]; Blows.clear(g); ok(t.late.is_empty(), "no arrow is left for the next night"); var plain: float = Data.TOWERS.archer.dmg; var sum := 0.0; t.law = {}; t.lvl = 1; sum = t.dmg(); ok(near_(sum, plain), "one alone does all of his damage")
+## The men one sees. The real models if they are there, else plain stand-ins with the same parts.
+func seen_archers() -> void:
+	var was: Dictionary = Models._scenes.duplicate(); var t0: Node3D = Models.make("towers", "archer"); if not Archers.here(t0): stand_ins()
+	t0.free(); var wrong := []; var close := 9.0
+	for x in 27:
+		var p := []; for k in [x % 3, x / 3 % 3, x / 9]: if k: p.append("ab"[k - 1])
+		stand("archer", p); t.show_level(); var men := t.men.men; var bow := 0; for i in p.size(): if p[i] == "b": bow = i + 1
+		if men.size() != t.many(): wrong.append([p, "men", men.size()])
+		for i in men.size():
+			var m: Archers.Man = men[i]; for k in 4: var q := m.node.find_child(Archers.BOWS[k], true, false) as Node3D; if q and q.visible != (k == bow): wrong.append([p, i, Archers.BOWS[k]])
+			for part in ["Cloak", "Hood"]: var c := m.node.find_child(part + "Royal", true, false) as Node3D; var c0 := m.node.find_child(part, true, false) as Node3D; if c and (c.visible != (m.step == 3) or c0.visible == c.visible): wrong.append([p, i, part])
+			for j in i: close = minf(close, m.node.position.distance_to(men[j].node.position))
+		if p.size() == 3 and p[2] == "a" and not men.any(func(m): return m.step == 3): wrong.append([p, "no royal archer"])
+	ok(wrong.is_empty(), "every pick shows its men, their bows and the royal cloak: %s" % [wrong.slice(0, 4)]); ok(close > 0.25, "nobody stands in another: %.2f apart" % close)
+	stand("archer", ["a", "a", "a"]); t.show_level(); var men := t.men.men; var l := reach(t); var foes := []; for i in 4: foes.append(one("orc", l[i * (l.size() - 1) / 3], 0.5, 9999.0))
+	t.target = t.choose(g); t.pair(g); t.men.draw(t.gap()); var starts := []; var on := 0.0
+	for k in 60: t.men._process(1.0 / 60); on += 1.0 / 60; for i in 4: if i >= starts.size() and men[i].ap and men[i].ap.current_animation == "fire": starts.append(on)
+	var off := range(4).map(func(i): var p := men[i].node.global_position; var f := t.whom(i); return absf(angle_difference(men[i].node.global_rotation.y, Hex.yaw(Vector2(f.position.x - p.x, f.position.z - p.z)))))
+	ok(range(4).all(func(i): return range(i).all(func(j): return t.aims[i] != t.aims[j])) and off.max() < 0.05, "four archers look at four enemies (%.3f off at most)" % off.max()); ok(starts.size() == 4 and range(3).all(func(i): return starts[i + 1] > starts[i] + 0.04), "and draw one after the other: %s" % [starts.map(func(s): return snappedf(s, 0.01))]); ok(men.all(func(m): return m.busy <= 0.0 and m.ap.current_animation == "idle"), "then they stand at ease again")
+	var whom_ := t.aims.duplicate(); for f: Foe in foes: f.dead = true
+	for k in 30: t.men._process(1.0 / 60)
+	ok(range(4).all(func(i): return absf(angle_difference(men[i].node.global_rotation.y, Hex.yaw(Vector2(whom_[i].position.x - men[i].node.global_position.x, whom_[i].position.z - men[i].node.global_position.z)))) < 0.05), "his enemy has fallen: he looks after his arrow for a moment"); for k in 150: t.men._process(1.0 / 60)
+	var ways := men.map(func(m): return m.node.rotation.y); ok(range(4).all(func(i): return range(i).all(func(j): return absf(angle_difference(ways[i], ways[j])) > 0.2)), "nobody comes: they look out in different directions")
+	if men[0].grip:          # wherever he looks, the eye sees a bow and no line: his bow never points at it
+		var worst := 1.0; for k in 16:
+			var m := men[0]; m.node.rotation.y = k * TAU / 16; t.men.eye = m.node.global_position + Vector3(0, 30.0, 23.4); for i in 3: t.men.lean(m, 1.0)
+			var v: Vector3 = m.node.global_basis.orthonormalized().inverse() * (t.men.eye - m.node.global_position).normalized(); worst = minf(worst, absf(sin(Vector2(v.x, v.y).angle_to(Vector2(0, 1).rotated(m.grip.rotation.z)))))
+		ok(worst > 0.5, "wherever an archer looks, one sees his bow from the side: %.2f of it at least" % worst)
+	var them := t.men; clear(); await frames(2); ok(not is_instance_valid(them) and men.all(func(m): return not is_instance_valid(m.node)), "nobody is left behind when the tower is gone")
+	# what twelve towers of four cost a frame: half of them shooting, half looking about. The best of five, for the computer may be busy
+	fight(); g.quiet = true; var on_: Array = g.w.h.keys().filter(func(v): return g.w.why_here("archer", v) == "" and not v in road).slice(0, 12); var all: Array[Tower] = []; for v in on_: var x := raise("archer", [v, 0]); learn(x, ["a", "a", "a"]); x.show_level(); all.append(x)
+	for i in 30: one("orc", 1 + i * (road.size() - 3) / 30, 0.5, 1e7)
+	for x in all: x.target = x.choose(g); if x.target: x.pair(g)
+	var least := INF; for r in 5:
+		for i in all.size(): if i % 2: all[i].men.draw(0.09)
+		var us := Time.get_ticks_usec(); for k in 30: for x in all: x.men._process(1.0 / 60)
+		least = minf(least, (Time.get_ticks_usec() - us) / 30.0)
+	ok(all.size() == 12 and least < 3000.0, "twelve towers of four archers: %d us a frame (about 270 on a computer at rest; more than 3000 is a mistake)" % least); g.quiet = false; clear(); Models._scenes = was
+func stand_ins() -> void:
+	var a := Node3D.new(); var places := ["Stand"]; for n in [2, 3, 4]: for i in n: places.append("Ring%d_%d" % [n, i + 1])
+	for s: String in places: var q := Node3D.new(); q.name = s; a.add_child(q); q.owner = a; q.position = Vector3(0, 1.6, 0); if s != "Stand": q.position += Vector3(0, 0, -0.36).rotated(Vector3.UP, int(s[-1]) * TAU / int(s[4]))
+	var m := Node3D.new(); for s: String in Archers.BOWS + ["Cloak", "CloakRoyal", "Muzzle"]: var q := Node3D.new(); q.name = s; m.add_child(q); q.owner = m; q.position = Vector3(0, 0.6, -0.3)
+	var ap := AnimationPlayer.new(); m.add_child(ap); ap.owner = m; var lib := AnimationLibrary.new(); for k in [["idle", 2.0], ["fire", 0.5]]: var an := Animation.new(); an.length = k[1]; an.loop_mode = Animation.LOOP_LINEAR if k[0] == "idle" else Animation.LOOP_NONE; lib.add_animation(k[0], an)
+	ap.add_animation_library("", lib); for x: Array in [["archer", a], ["archer_man", m]]: var s := PackedScene.new(); s.pack(x[1]); Models._scenes["res://assets/towers/%s.glb" % x[0]] = s; x[1].free()
 func fire() -> void:
 	stand("axes", ["a", "b"]); var f := foe(); hit(f); idle(1.5); ok(near_(lost(f), 10 + 3.0) and f.woes.has("burn"), "burn: a fifth of the blow each second"); idle(2.0); ok(near_(lost(f), 16.0) and not f.woes.has("burn"), "for 3 s, then it is out: %.2f" % lost(f)); ok(near_(t.dealt, 16.0), "and it is the tower's doing: %.2f" % t.dealt)
 	f = foe(); hit(f); idle(1.0); hit(f); idle(3.5); ok(near_(lost(f), 28.0), "the same tower renews it: %.2f" % lost(f))
@@ -44,20 +101,74 @@ func fire() -> void:
 	stand("axes", ["a", "b"]); f = foe(); f.woes.mark = [1.2, 1.2]; hit(f); idle(3.5); ok(near_(lost(f), 12 + 2 * 1.2 + 4 * 1.0), "a marked one burns worse as long as the mark holds, no longer: %.2f" % lost(f))
 	stand("trebuchet", ["a", "a", "a"]); f = foe(); f.frozen = 9.0; hit(f); ok(Blows.pools.has(f.cell), "blaze: where the boulder falls the ground burns"); idle(1.0); ok(near_(lost(f), 11.2), "whoever stands there: %.2f" % lost(f)); var o := foe("harpy"); o.cell = f.cell; idle(0.5); ok(near_(lost(o), 0.0), "not who flies over it"); idle(4.0); ok(Blows.pools.is_empty(), "for 4 s")
 	Blows.fire_on(t, f.cell, 10.0); ok(Blows.pools.has(f.cell), "also where it hits nobody"); Blows.clear(g); ok(Blows.pools.is_empty(), "nothing burns on into the next night")
+## Oil down a wall: only from two levels above, only on what lies before it, and the ground burns on.
+func oil() -> void:
+	clear(); road = g.way(0); var w: World = g.w; var v := Vector2i(-99, 0); var side := 0
+	for r in road.slice(3, road.size() - 6):
+		for c in 6: var u := Hex.next(r, c); if v.x == -99 and w.h.has(u) and not u in road and w.why_here("boiling_oil", u) == "" and w.h[r] >= 0: v = u; side = range(6).filter(func(k): return Hex.next(u, k) == r)[0]
+	var at := Hex.next(v, side); var was: int = w.h[v]; var on := Hex.stand("dot", v, side); w.land.under[at] = w.h[at] - 3; ok(w.below(on, 1, Hex.front("dot", side), 30, 99).is_empty() and w.below(on, 1, Hex.front("dot", side), 30, w.h[v] - w.h[at] + 1).is_empty(), "of a bridge the deck counts, not the ground below"); var dry: int = w.h[at]; w.h[at] = -1; ok(w.below(on, 1, Hex.front("dot", side), 30, 0).is_empty(), "no oil into water"); g.workers = 9; g.rank = 4; for k in g.res: g.res[k] = 9999
+	var s0: int = g.state; g.state = g.BUILD; w.h[v] = 2; var says: String = g.why_not("boiling_oil", v, side); ok(says == "Front must be dry land", "and it says so: " + says); w.h[v] = was; g.state = s0; w.h[at] = dry; w.land.under.erase(at); g.workers = 9; g.rank = 4; for k in g.res: g.res[k] = 9999
+	var state_: int = g.state; g.state = g.BUILD; w.h[v] = w.h[at] + 1; ok(g.why_not("boiling_oil", v, side) == "Front must be 2 lower" and g.red.has(v), "oil: one level above the road is not enough"); w.h[v] = w.h[at] + 2; var why: String = g.why_not("boiling_oil", v, side); ok(why != "Front must be 2 lower", "two are: '%s'" % why); g.state = state_
+	t = raise("boiling_oil", [v, side]); learn(t, []); Blows.clear(g); fight(); ok(t.cells.keys() == [at], "it reaches one hexagon, the one before it"); var i := road.find(at)
+	var f := one("orc", i, 0.5, 500.0); f.frozen = 1e9; f.reels = true; var far := one("orc", i + 2, 0.5, 500.0); far.frozen = 1e9; var up_ := one("harpy", i, 0.5, 500.0); up_.frozen = 1e9; up_.cell = at
+	t.target = f; g.tower_fires(t); ok(lost(f) == 0.0, "the oil is still falling"); idle(0.6); ok(lost(f) >= 130.0 and lost(far) == 0.0 and lost(up_) == 0.0 and Blows.pools.keys() == [at], "it strikes whoever stands below, nobody else, no flyer: %.1f" % lost(f)); idle(4.5); ok(near_(lost(f), 130.0 * (1.0 + 0.243 * 4.0), 0.5) and Blows.pools.is_empty(), "then the ground burns for 4 s: %.2f" % lost(f)); ok(near_(lost(far), 0.0), "and nobody two hexagons on feels it")
+	for u in [Hex.next(v, side - 1), Hex.next(v, side + 1)]: if w.h.has(u): w.h[u] = w.h[at]
+	learn(t, ["a", "a", "a"]); ok(t.cells.size() == 3 and near_(t.blaze()[1], 8.0), "Great Cauldron: %d hexagons, Long Burn: %.0f s" % [t.cells.size(), t.blaze()[1]]); f = one("orc", i, 0.5, 5000.0); hit(f); ok(near_(f.rate(), 0.6), "Sticky Oil: %d%% of his pace" % roundi(f.rate() * 100))
+	learn(t, ["b", "b", "b"]); ok(near_(t.wait(), 4.0 * 0.78 * 0.6) and t.knows.has("armor") and t.law.get("blue", false), "Tipping Winch, Mage Fire"); clear(); g.w.h[v] = was
+## The squire: one straight line of three hexagons, one spear for one enemy, and what each of his six picks does.
+func spear() -> void:
+	var flat := func(law: Dictionary, r: int) -> Array: return Tower.cells_for(Glyph.flat(), "spear_thrower", Hex.stand("dot", Vector2i.ZERO), 0, r, law).keys()
+	var row: Array = flat.call({}, 3); ok(row.size() == 3 and row.all(func(v): return v.x == 0 and v.y < 0), "spear: three hexagons straight before him: %s" % [row]); ok(flat.call({"arc": 60}, 3).size() > 6, "Wide Deck: %d" % flat.call({"arc": 60}, 3).size())
+	stand("spear_thrower", []); var base: float = t.d.dmg; var l := reach(t); var f := one("orc", l[0], 0.5, 900.0); f.frozen = 1e9; var o := one("orc", l[0], 0.55, 900.0); o.frozen = 1e9; t.target = f; g.tower_fires(t); var x: Variant = g.shots[0]; var top := 0.0; ok(g.shots.size() == 1 and lost(f) == 0.0, "the spear is on its way"); var secs := 0.0
+	while x in g.shots and secs < 2.0: g.fly_shots(0.01); secs += 0.01
+	top = x.from.distance_to(x.to) * x.arc; ok(near_(lost(f), base) and lost(o) == 0.0, "one spear, one enemy: %d" % lost(f)); ok(secs < 0.45 and top < 0.3, "flat and quick: %.2f s, %.2f high" % [secs, top])
+	learn(t, ["a", "a", "a"]); ok(near_(t.dmg(), base * 2.8 * 1.3, 0.1) and t.knows.has("armor") and t.law.twin == 2, "Heavy Spears, Barbed Heads, Second Squire"); f = foe("ironclad", 900.0); ok(near_(hit(f), 10.0), "barbs go through armor")
+	learn(t, ["b"]); ok(t.base_range() == 4 and near_(t.dmg(), base * 1.35 * 1.15, 0.1), "Long Throw: one further and harder"); learn(t, ["a", "b", "b"]); ok(t.arc() == 90 and near_(t.wait(), 2.4 * 0.78 * 0.75), "Wide Deck: a fan of 90, a quarter faster")
+	# straight through: everyone on the line, nobody beside it
+	for show in [false, true]:
+		loud(show); clear(); t = raise("spear_thrower", ground("spear_thrower")); learn(t, ["a", "b", "b"]); Blows.clear(g); fight(); for i in reach(t): for s in [0.1, 0.4, 0.7]: one("orc", i, s, 900.0).frozen = 1e9
+		f = t.choose(g); t.target = f; var from := t.eye(); g.tower_fires(t); for i in 80: g.fly_shots(0.01)
+		var a := Vector2(from.x, from.z); var way := (Vector2(f.at.x, f.at.z) - a).normalized(); var right := 0; var struck := 0; var rest := []
+		for q: Foe in g.foes: var u := Vector2(q.at.x, q.at.z) - a; var on: bool = q == f or u.dot(way) > 0.0 and absf(u.cross(way)) <= g.LINE; right += int((lost(q) > 0.0) == on); struck += int(lost(q) > 0.0); if q != f and on: rest.append(lost(q))
+		rest.sort(); rest.reverse(); ok(near_(lost(f), t.dmg()) and right == g.foes.size() and struck > 1 and g.shots.is_empty() and range(rest.size()).all(func(i): return near_(rest[i], t.dmg() * pow(0.3, i + 1))), "Straight Through: %d of %d struck, all on his line, each less than the one before%s" % [struck, g.foes.size(), " (with effects)" if show else ""])
+	loud(false); clear()
+## All eight ways to choose his picks, played: with and without effects, in small steps and in large ones (3x speed); then flyers, armor, a hill, the second squire, his roof, a kept game and his sale.
+func squire() -> void:
+	var said := []; var wrong := []
+	for k in 8:
+		var p := [["a", "b"][k & 1], ["a", "b"][k >> 1 & 1], ["a", "b"][k >> 2]]; var sums := []; var cliff := 0
+		for how in [[false, 0.0167], [true, 0.0167], [false, 0.05]]:
+			seed(7); loud(how[0]); stand("spear_thrower", p); g.hp = 90.0; crowd(t, 12, 40.0); for f in g.foes: f.frozen = 1e9; f.reels = true
+			for i in roundi(12.0 / how[1]):
+				g.step(how[1]); for x: Variant in g.shots: if x.runs: var e: Vector2 = Vector2(x.from.x, x.from.z) + (Vector2(x.to.x, x.to.z) - Vector2(x.from.x, x.from.z)).normalized() * (x.far - 0.3); cliff += int(not t.cells.has(Hex.at(e.x, e.y)) and x.far > Vector2(x.to.x - x.from.x, x.to.z - x.from.z).length() + 1.1)
+			sums.append(t.dealt)
+		if sums[0] != sums[1] or absf(sums[2] / sums[0] - 1.0) > 0.12 or cliff: wrong.append([p, sums, cliff])
+		said.append("%s %d" % ["".join(p), sums[0]])
+	loud(false); ok(wrong.is_empty(), "squire: 12 s with all eight sets of picks, the same with and without effects, nearly so in large steps, no spear beyond his reach: %s %s" % [", ".join(said), wrong])
+	stand("spear_thrower", ["a", "b", "a"]); var l := reach(t); var fly := one("harpy", l[0], 0.5, 900.0); fly.frozen = 1e9; ok(t.choose(g) == null, "he throws at no flyer"); var f := one("ironclad", l[0], 0.5, 900.0); f.frozen = 1e9; t.target = f; g.tower_fires(t); for i in 60: g.fly_shots(0.01)
+	ok(lost(fly) == 0.0 and near_(lost(f), t.dmg() * Data.ARMOR, 0.1), "nor through one, and armor stops two thirds without the barbs: %.1f" % lost(f))
+	t.blows = 1; ok(t.both(), "every second throw is one for two"); f = one("orc", l[0], 0.2, 900.0); f.frozen = 1e9; Blows.waiting.clear(); g.shots.clear(); t.target = f; g.tower_fires(t); Blows.step(g, 0.2); ok(g.shots.size() == 2 and g.shots[0].from.distance_to(t.eye()) < 0.01 and g.shots[1].from.distance_to(t.mouth(1)) < 0.01 and t.mouths.size() == 2 and t.eye().distance_to(t.mouth(1)) > 0.3, "one spear from the hand of each: %s" % [g.shots.map(func(x): return x.from.snapped(Vector3.ONE * 0.1))])
+	var turned := []; for c in 6: t.side = c; t.show_level(); turned.append(is_equal_approx(absf((t.model.find_child("Lee", true, false) as Node3D).rotation.y), PI))
+	ok(turned == [false, false, true, true, true, false], "his roof always stands on the far side"); var low := t.cells.size(); var at := t.cell; var h0: int = g.w.h[at]; t.side = 0; t.aim_cells(g.w); low = t.cells.size(); g.w.h[at] = 6; t.aim_cells(g.w); ok(t.cells.size() >= low, "from a hill he sees %d instead of %d" % [t.cells.size(), low]); g.w.h[at] = h0
+	# a kept game and his sale
+	stand("spear_thrower", ["b", "a", "a"]); var v := t.cell; var side := t.side; g.state = g.BUILD; t.day = g.day; t.spent = {"gold": 200, "wood": 30, "stone": 5}; for f_ in g.foes: f_.queue_free()
+	g.foes.clear(); var m: Dictionary = g.save(); g.restore(m); t = g.towers.get(v); ok(t and t.id == "spear_thrower" and t.picks == ["b", "a", "a"] and t.lvl == 4 and t.side == side and t.base_range() == 5 and t.trimmed.keys() == ["B1", "A2", "A3"] and g.save().towers == m.towers, "kept and taken up again: the same tower, parts and all")
+	if t: g.state = g.BUILD; var gold: int = g.res.gold; g.remove(v); ok(g.res.gold == gold + 200 and not g.towers.has(v) and not g.w.occ.has(v), "taken down the same day: all is paid back")
+	clear()
 func stops() -> void:
 	stand("cannon", ["a", "a", "a"]); var f := foe(); var held := 0.0; var most := 0.0; var ice := false
 	for i in 200: hit(f, 0.01); g.step(0.05); most = maxf(most, f.frozen); ice = ice or f.frozen > 0.0 and not f.reels; held += float(f.frozen > 0.0) * 0.05; for x: Tower in g.towers.values(): x.cool = 99.0
 	ok(most < 0.61 and held < 2.8 and held > 1.8, "stagger: struck without a pause for 10 s he stands still for %.1f s of them, he can always walk 2 s between" % held); ok(not ice, "shaken, not frozen")
 	stand("frost", ["a", "a", "a"]); f = foe(); f.path = road; var cold := []; for i in 8: t.target = f; f.frozen = 0.0; f.woes.erase("free"); g.tower_fires(t); cold.append(f.frozen > 0.0)
 	ok(cold == [false, false, false, true, false, false, false, true] and not f.reels, "freeze: every 4th pulse: %s" % [cold.map(func(x): return int(x))])
-	stand("spire", ["a", "a", "b"]); f = foe(); f.frozen = 1.6; g.step(0.05); f.frozen = 0.0; hit(f, 0.01); ok(f.frozen <= 0.0, "after a star he can walk too"); f.woes.erase("free"); hit(f, 0.01); ok(near_(f.frozen, 0.4), "two seconds later Static holds him")
+	stand("spire", ["a", "a", "b"]); f = foe(); f.frozen = 1.6; g.step(0.05); f.frozen = 0.0; hit(f, 0.01); ok(f.frozen <= 0.0, "thawed he can walk too"); f.woes.erase("free"); hit(f, 0.01); ok(near_(f.frozen, 0.4), "two seconds later Static holds him")
 	stand("colossus", ["a", "b", "a"]); ok(near_(t.stagger(), 1.2), "Crushing Weight holds them 1.2 s"); f = foe(); f.woes.free = 2.0; t.target = f; g.tower_fires(t); for i in 30: for x: Tower in g.towers.values(): x.cool = 99.0; if i < 29 and f.frozen <= 0.0: g.step(0.05)
 	ok(f.frozen > 0.9, "a quake holds them every time, as ever")
 	stand("knight", ["b", "b"]); f = foe("orc"); f.i += 1; f.cell = road[f.i]; f.lane = 0.0; var at := f.i + f.s; hit(f); var least := at; for i in 8: idle(0.05); least = minf(least, f.i + f.s)
 	ok(least < at - 0.8 and f.cell == road[f.i], "knock: back by a hexagon (%.2f to %.2f)" % [at, least]); var now := f.i + f.s; hit(f); idle(0.2); ok(f.i + f.s >= now, "but not again at once"); f.woes.erase("again"); f.i = 0; f.s = 0.2; f.cell = road[0]; hit(f); idle(0.05); idle(0.05); ok(f.i == 0 and f.s >= 0.0 and not f.woes.has("push"), "nor out of the land")
 	stand("axes", ["a", "a", "b"]); f = foe(); f.hp = f.full * 0.2; hit(f, f.full * 0.06); ok(f.dead, "finish: Headsman fells below 15%"); f = foe(); f.tag = "boss"; f.hp = f.full * 0.1; hit(f, 0.1); ok(not f.dead, "but no king"); f = foe(); f.hp = f.full * 0.2; hit(f, 0.1); ok(not f.dead, "nor anybody above")
 func again() -> void:
-	for q in [["archer", ["a", "a", "b"], 3], ["mangonel", ["a", "a", "a"], 2], ["colossus", ["a", "a", "a"], 3], ["axes", ["a", "a", "a"], 2], ["rockets", ["a", "a", "a"], 3], ["magma", ["a", "a", "a"], 4]]:
+	for q in [["mangonel", ["a", "a", "a"], 2], ["colossus", ["a", "a", "a"], 3], ["axes", ["a", "a", "a"], 2], ["spear_thrower", ["a", "a", "a"], 2], ["rockets", ["a", "a", "a"], 3], ["magma", ["a", "a", "a"], 4]]:
 		stand(q[0], q[1]); var n := 0
 		for i in q[2] * 2: var f := foe("orc", 9999.0); t.target = f; g.tower_fires(t); n += Blows.waiting.size(); g.step(0.2); for x: Tower in g.towers.values(): x.cool = 99.0; x.wind = -1.0
 		ok(n == 2 and Blows.waiting.is_empty() and t.blows == q[2] * 2, "twin: %s, every %d. blow is two: %d in %d" % [t.d.name, q[2], n, t.blows])

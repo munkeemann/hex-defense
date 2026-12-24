@@ -5,7 +5,7 @@ import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 import shapes
 A = {a[2:].split("=", 1)[0]: a.split("=", 1)[1] if "=" in a else "1" for a in sys.argv if a.startswith("--")}
-SHAPE = dict(archer="dot", pikes="pair", mangonel="triangle", ballista="row", frost="chevron", knight="rhombus", trebuchet="hook", spire="propeller", cannon="zigzag", bastion="crescent", cathedral="cross", colossus="flower")
+SHAPE = dict(archer="dot", pikes="pair", mangonel="triangle", ballista="row", frost="chevron", knight="rhombus", trebuchet="hook", spire="propeller", cannon="zigzag", bastion="crescent", cathedral="cross", colossus="flower", boiling_oil="dot", drill_ring="ring", spear_thrower="dot")
 SHAPE.update(axes="dot", kettle="pair", hammer="chevron", rockets="triangle")
 SHAPE.update(magma="propeller", volcano="flower", dragon="crescent")
 S3 = 3**.5
@@ -39,6 +39,8 @@ def bring(name, clip_=None, t=0.0, lvl=1, keep=()):
 def trims(name, tops, picks):
     """Hangs the chosen parts of assets/upgrades/<name>.glb on a model just brought, as Tower.trim does: ^aba = the picks of the three steps."""
     old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(ASSETS, "upgrades", name+".glb")); new = [o for o in bpy.data.objects if o not in old]; want = [p.upper()+str(i+1) for i, p in enumerate(picks) if p in "ab"]; mine = [c for o in tops for c in [o]+list(o.children_recursive)]
+    for c in mine:          # what a choice takes the place of (NotB2), as Tower.trim hides it
+        if c.name.split(".")[0] in ["Not"+w for w in want]: c.hide_render = True
     for o in new:
         n = o.name.split(".")[0]
         if o.type != "MESH" or n.lstrip("H").split("_")[0] not in want:
@@ -58,6 +60,12 @@ def main():
         f0 = 30*shapes.FRONT.get(SHAPE.get(name), 0)
         for o in trims(name, bring(name, clip_, T, lvl), picks) if picks else bring(name, clip_, T, lvl):
             o.parent = e
+        if name == "archer":          # the tower is one model, the man on it another (art/archer.py): one stands there
+            a = empty("man"); a.parent = e; a.location = next(c for c in e.children_recursive if c.name.split(".")[0] == "Stand").matrix_world.translation; a.rotation_euler.z = -math.radians(float(aim_)); keep = "Bow"+"".join(p.upper()+str(i+1) for i, p in enumerate(picks) if p == "b")[-2:]
+            for o in bring("archer_man", clip_, T):
+                o.parent = a
+                for c in o.children_recursive:
+                    if c.name.startswith("Bow") and c.name.split(".")[0] not in (keep, "BowArm") or c.name.startswith("CloakRoyal"): c.hide_render = True; [setattr(x, "hide_render", True) for x in c.children_recursive]
         for o in [c for x in e.children_recursive for c in [x] if c.name.split(".")[0] == "Head"]:
             if f0 or float(aim_):
                 h = empty("swing"); h.parent = o.parent; h.location = o.location; h.rotation_euler.z = -math.radians(f0+float(aim_))

@@ -1,5 +1,5 @@
 extends Node
-## Plays a growing valley with a gamepad alone, real events, no window: tools/padcheck.sh. Title, building, turning, digging, the castle's orders, trader, horn, both powers, speed, pause, help, new land, a lost match, and at the end mouse and keys again.
+## Plays a growing valley with a gamepad alone, real events, no window: tools/padcheck.sh. Title, building, turning, digging, the castle's orders, trader, horn, an upgrade in the night, speed, pause, help, new land, a lost match, and at the end mouse and keys again.
 static var step := 0
 static var bad := 0
 var g: Node3D
@@ -100,32 +100,24 @@ func first_day() -> void:
 ## The two volumes stand side by side: up to one, right to the other, A goes one step on and round again.
 func volumes() -> void:
 	var mute := func(b: String) -> bool: return AudioServer.is_bus_mute(AudioServer.get_bus_index(b))
+	ok(await go_to("Theme", JOY_BUTTON_DPAD_UP) and lit() == "Theme: Mill Wheel", "the pad comes to: %s" % lit()); var all_ := []; for i in Sfx.THEMES.size(): await tap(JOY_BUTTON_A); await frames(1); all_.append(lit())
+	ok(all_ == ["Theme: Cloister", "Theme: Old", "Theme: Mill Wheel"], "A goes through the themes: %s" % [all_]); var w_: Rect2 = g.hud.window.get_global_rect(); ok(Rect2(Vector2.ZERO, g.hud.root.size).encloses(w_), "the menu with all its buttons lies in the picture: %s in %s" % [w_, g.hud.root.size])
 	for q in [["Music", JOY_BUTTON_DPAD_UP, 3], ["Sound", JOY_BUTTON_DPAD_RIGHT, 4]]:
 		ok(await go_to(q[0], q[1]) and lit() == "%s: %d" % [q[0], q[2]], "the pad comes to: %s" % lit()); var seen := []; var still_ := []
 		for i in 5: await tap(JOY_BUTTON_A); await frames(1); seen.append(lit().get_slice(": ", 1)); still_.append(mute.call(q[0]))
 		ok(seen == range(1, 6).map(func(i): return str((q[2] + i) % 5) if (q[2] + i) % 5 else "off") and range(5).all(func(i): return still_[i] == (seen[i] == "off")), "A, five times: %s" % [seen])
 	await tap(JOY_BUTTON_DPAD_LEFT); var one := lit(); await tap(JOY_BUTTON_DPAD_RIGHT); ok(one == "Music: 3" and lit() == "Sound: 4", "one press goes across, never to Quit above them: %s, %s" % [one, lit()])
 	for y: float in [0.45, -0.45]: lean(JOY_AXIS_LEFT_Y, y); await push(JOY_AXIS_LEFT_X, -0.85, 0.1); one = lit(); lean(JOY_AXIS_LEFT_Y, y); await push(JOY_AXIS_LEFT_X, 0.85, 0.1); lean(JOY_AXIS_LEFT_Y, 0.0); await frames(2); ok(one == "Music: 3" and lit() == "Sound: 4", "nor with a crooked thumb: %s, %s" % [one, lit()])
-	ok(await go_to("Rumble"), "and down again: %s" % lit())
+	await tap(JOY_BUTTON_DPAD_DOWN); ok(lit() == "Theme: Mill Wheel", "below both of them the theme: %s" % lit()); ok(await go_to("Rumble"), "and down again: %s" % lit())
 func first_night() -> void:
-	ok(await until(func(): return g.state == g.NIGHT, 6.0), "night"); await wait(0.6); var road: Array = g.way(0); var v: Vector2i = road[road.size() / 2]
-	await tap(JOY_BUTTON_X); ok(g.tool == "barrier", "X takes the Wall of Light"); for i in range(4, road.size() - 5, 2): v = road[-i]; await to_place(v); if g.hover == v: break          # not one that lies behind a rock
-	await tap(JOY_BUTTON_A); ok(g.walls.size() == 1 and g.tool == "", "A sets it on their road: %s" % g.why)
-	await tap(JOY_BUTTON_Y); ok(g.tool == "star", "Y takes Starfall"); await steer(spot.bind(v)); await tap(JOY_BUTTON_A); ok(g.stars.size() == 1 or g.power.star > 0.0, "A lets it fall"); await tap(JOY_BUTTON_RIGHT_SHOULDER); await tap(JOY_BUTTON_RIGHT_SHOULDER); ok(g.speed == 3.0, "RB, RB: three times as fast"); await tap(JOY_BUTTON_LEFT_SHOULDER); ok(g.speed == 2.0 and Engine.time_scale == 2.0, "LB: slower")
-	await aims()
-	await until(func(): return g.foes.size() > 0, 8.0); await tap(JOY_BUTTON_LEFT_STICK); ok(g.band_seen == 0, "L3 flies to the enemies"); pad.shook = -9999; pad.trail.clear(); var f: Foe = g.foes[0]; g.foe_hits(f, true); ok("shake" in pad.trail, "the castle is struck, the pad shakes")
+	ok(await until(func(): return g.state == g.NIGHT, 6.0), "night"); await wait(0.6)
+	await tap(JOY_BUTTON_X); ok(g.tool == "", "X takes nothing into the hand"); await tap(JOY_BUTTON_Y); ok(g.tool == "", "nor does Y")
+	var way: Array = g.way(0); var mid: Vector2i = way[way.size() / 2]; var free: Array = g.w.h.keys().filter(func(u): return Hex.dist(u, mid) in [2, 3] and g.w.why_here("archer", u) == ""); g.put_tower("archer", free[0], true); await wait(0.6)
+	var t: Tower = g.towers[free[0]]; var rank_: int = g.rank; g.rank = 4; rich(); g.workers = 0; var l_: int = t.lvl; await see(t.position); await to_place(t.cell); await tap(JOY_BUTTON_A); ok(g.picked == t.cell and not g.hud.pick_b.is_empty(), "A on a tower shows its two upgrades: %s" % g.picked)
+	await tap(JOY_BUTTON_DPAD_RIGHT); ok(t.lvl == l_ + 1 and t.picks[-1] == "b" and g.workers == 0, "right takes the second one, in the middle of the night"); await wait(0.6); await tap(JOY_BUTTON_DPAD_LEFT); ok(t.lvl == l_ + 2 and t.picks[-1] == "a", "left the first of the next"); await tap(JOY_BUTTON_B); ok(g.picked == g.NOWHERE, "B lets it go"); g.rank = rank_
+	await tap(JOY_BUTTON_RIGHT_SHOULDER); await tap(JOY_BUTTON_RIGHT_SHOULDER); ok(g.speed == 3.0, "RB, RB: three times as fast"); await tap(JOY_BUTTON_LEFT_SHOULDER); ok(g.speed == 2.0 and Engine.time_scale == 2.0, "LB: slower")
+	await until(func(): return g.foes.size() > 0, 8.0); await tap(JOY_BUTTON_LEFT_STICK); ok(g.band_seen == 0, "L3 flies to the enemies"); pad.shook = -9999; pad.trail.clear(); var f: Foe = g.foes[0]; g.foe_hits(f); ok("shake" in pad.trail, "the castle is struck, the pad shakes")
 	await over_with()
-## X and Y bring the pointer to the best place for that power, if it is in the picture.
-func aims() -> void:
-	var road: Array = g.way(0); var mid: int = road.size() / 2; g.queue.push_front([g.night_t + 9999.0, "goblin", 0, 1.0, "", ""]); g.queue = g.queue.slice(0, 1); for f: Foe in g.foes.duplicate(): f.queue_free()
-	g.foes.clear(); g.walls.clear(); await see(g.w.pos(road[mid])); var at: Vector2 = pad.pos; g.power = {"barrier": 0.0, "star": 0.0}; await tap(JOY_BUTTON_Y); ok(g.tool == "star" and pad.pos.distance_to(at) < 60.0, "nobody there: Y leaves the pointer where it is, %d away" % pad.pos.distance_to(at)); await tap(JOY_BUTTON_B)
-	for i in 7: g.spawn([0.0, "goblin", 0, 1.0, "", ""]); var f: Foe = g.foes[-1]; f.i = mid + [2, 2, 1, 1, 2, -3, -4][i]; f.cell = f.path[f.i]; f.frozen = 99.0; f.place(g)
-	g.set_process(true); await push(JOY_AXIS_RIGHT_X, 1.0, 0.15); await tap(JOY_BUTTON_Y); await frames(4); var n := func(v: Vector2i) -> int: return g.foes.filter(func(f): return Hex.dist(f.cell, v) <= 1).size()
-	var box := Rect2(Vector2.ZERO, g.hud.root.size); var most := 0
-	for v: Vector2i in g.roads_tonight(): if not g.cam.is_position_behind(g.w.pos(v)) and box.has_point(spot(v)): most = maxi(most, n.call(v))
-	ok(g.tool == "star" and most == 5 and n.call(g.hover) == most and g.roads_tonight().has(g.hover) and pad.pos.distance_to(spot(g.hover)) < 2.0, "Y: the pointer stands where most of them are, %d of %d at %s" % [n.call(g.hover), most, g.hover]); ok(is_equal_approx(Engine.time_scale, 0.35), "and time runs slowly")
-	await tap(JOY_BUTTON_Y); ok(g.tool == "" and Engine.time_scale == 2.0, "Y again puts it away"); await tap(JOY_BUTTON_X); await frames(4); ok(g.tool == "barrier" and g.hover == g.foes[0].path[mid + 4], "X: two steps before the first of them: %s" % g.hover); await tap(JOY_BUTTON_B); ok(g.tool == "" and Engine.time_scale == 2.0, "B puts it away")
-	await tap(JOY_BUTTON_Y); await tap(JOY_BUTTON_A); ok(g.stars.size() == 1 and n.call(g.stars[0].cell) == 5 and g.tool == "" and Engine.time_scale == 2.0, "Y, A: it falls there"); for f: Foe in g.foes: f.frozen = 0.0
 ## The pointer is on the skills' button: A opens the window, the light stands on the first skill, right and down go through what is open, A buys, B leaves. At the end the pointer is on the trader again.
 func skills() -> void:
 	await tap(JOY_BUTTON_A); await frames(4); ok(g.hud.modal() and g.hud.window.has_meta("skills") and pad.lit == g.hud.first_b, "A opens the skills"); await wait(0.4); ok(Rect2(Vector2.ZERO, g.hud.root.size).encloses(g.hud.window.get_global_rect()), "the window fits: %s" % g.hud.window.get_global_rect())
@@ -160,7 +152,7 @@ func new_land() -> void:
 	await tap(JOY_BUTTON_START); await frames(3); ok(g.hud.modal(), "Menu pauses here too"); await tap(JOY_BUTTON_B); await frames(2); ok(not g.hud.modal() and c.pick == 1, "and B keeps the card"); await tap(JOY_BUTTON_RIGHT_SHOULDER); await until(func(): return c.fresh == [null, null, null], 20.0); await wait(0.6)
 	var had: int = g.w.h.size(); await held(JOY_BUTTON_A, 0.9); ok(await until(func(): return g.growth.choice == null and g.state == g.BUILD, 40.0) and g.w.h.size() > had and g.run.added() == 1, "A held adds the land: %d hexagons more" % (g.w.h.size() - had))
 func lost() -> void:
-	await wait(0.6); await tap(JOY_BUTTON_LEFT_STICK); await held(JOY_BUTTON_Y, 1.2); await until(func(): return g.state == g.NIGHT, 6.0); await until(func(): return g.foes.size() > 0, 8.0); g.hp = 1.0; g.foe_hits(g.foes[0], true); ok(g.state == g.OVER, "the castle falls"); ok(await until(func(): return g.hud.modal(), 6.0), "the end card"); await frames(4)
+	await wait(0.6); await tap(JOY_BUTTON_LEFT_STICK); await held(JOY_BUTTON_Y, 1.2); await until(func(): return g.state == g.NIGHT, 6.0); await until(func(): return g.foes.size() > 0, 8.0); g.hp = 1.0; g.foe_hits(g.foes[0]); ok(g.state == g.OVER, "the castle falls"); ok(await until(func(): return g.hud.modal(), 6.0), "the end card"); await frames(4)
 	ok(pad.lit == g.hud.main_b, "the light is on: %s" % lit()); await tap(JOY_BUTTON_B); ok(g.hud.modal(), "B does not close the end"); await tap(JOY_BUTTON_A)
 func mouse(p: Vector2) -> void: var e := InputEventMouseMotion.new(); e.position = get_viewport().get_final_transform() * p; e.global_position = e.position; e.relative = get_viewport().get_final_transform().basis_xform(Vector2(9, 0)); Input.parse_input_event(e); await frames(2)
 func press(p: Vector2, b := MOUSE_BUTTON_LEFT) -> void: for d in [true, false]: var e := InputEventMouseButton.new(); e.position = get_viewport().get_final_transform() * p; e.global_position = e.position; e.button_index = b; e.pressed = d; Input.parse_input_event(e); await frames(2)
@@ -222,14 +214,14 @@ func monkey(first: int) -> void:
 		if dice.randf() < 0.08: rich()
 		if g.state == g.BUILD and not g.hud.modal() and dice.randf() < 0.03: last_.append("horn"); await tap(JOY_BUTTON_B); await tap(JOY_BUTTON_B); await held(JOY_BUTTON_Y, 1.05)
 		if g.state == g.NIGHT and dice.randf() < 0.25: await over_with()
-		if g.state == g.NIGHT and g.foes and dice.randf() < 0.004: g.hp = 1.0; g.foe_hits(g.foes[0], true)
+		if g.state == g.NIGHT and g.foes and dice.randf() < 0.004: g.hp = 1.0; g.foe_hits(g.foes[0])
 		await frames(3); seen_["%s%s" % [["title", "build", "dusk", "night", "dawn", "over", "land"][mini(g.state, 6)] if g.state is int else g.state, " window" if g.hud.modal() else ""]] = seen_.get("%s%s" % [["title", "build", "dusk", "night", "dawn", "over", "land"][mini(g.state, 6)] if g.state is int else g.state, " window" if g.hud.modal() else ""], 0) + 1; sane()
 	print("     seen: ", seen_, "   day ", g.day); print("PADCHECK failures: ", bad); Run.forget(); get_tree().quit(mini(bad, 1))
 func sane() -> void:
 	if pad.held.values().any(func(q): return not q.is_empty()): lost_it("a button hangs: %s" % pad.held); pad.held.clear()
 	if pad.tilts or pad.above: lost_it("the view hangs"); pad.tilts = false; pad.above = false
 	var h: Hud = g.hud; if not h.modal() and g.state in [g.BUILD, g.DUSK, g.DAWN] and absf(Engine.time_scale - 1.0) > 0.001: lost_it("time runs %.4f" % Engine.time_scale); Engine.time_scale = 1.0
-	var runs: float = 0.35 if g.tool in ["star", "barrier"] else 1.0 if g.alarm else g.speed          # reckoned here once more: asking the game would prove nothing
+	var runs: float = 1.0 if g.alarm else g.speed          # reckoned here once more: asking the game would prove nothing
 	if not h.modal() and g.state == g.NIGHT and absf(Engine.time_scale - runs) > 0.001: lost_it("the night runs %.4f, not %s" % [Engine.time_scale, runs]); g.pace()
 	if h.modal() and g.state in [g.BUILD, g.NIGHT] and Engine.time_scale > 0.01 and not is_instance_valid(h.first_b): lost_it("a window is open and time runs")
 	if Gamepad.on and not pad.by_mouse:

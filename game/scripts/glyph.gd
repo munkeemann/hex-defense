@@ -28,14 +28,14 @@ func _process(dt: float) -> void:
 static func flat() -> World:
 	if not _flat:
 		var l := Land.new(); for x in range(-14, 15): for y in range(-15, 16): l.h[Vector2i(x, y)] = 0
-		_flat = World.new(l)
+		_flat = World.new(l); _flat.plain = true
 	return _flat
 ## Where everything lies, in hexagon units round the middle of its ground: {on, sees, blind, front, tip, box}.
 static func drawn(k: String, t: int, r: int, more_ := {}) -> Dictionary:
 	var key := [k, t, r, more_.get("arc", 0), more_.get("near", 0)]; if _plans.has(key): return _plans[key]
 	var d: Dictionary = Data.TOWERS[k]; var on := Hex.stand(d.shape, Vector2i.ZERO, t); var m := Hex.middle(on); var f := Hex.front(d.shape, t); var out := 0.0; var at := func(v: Vector2i) -> Vector2: return Hex.centre(v) - m
 	for v in on: for i in 6: out = maxf(out, (at.call(v) + Vector2.from_angle(i * PI / 3)).dot(f))
-	var o := {"on": on.map(at), "sees": [], "blind": [], "front": f, "tip": f * (out + 0.16), "round": d.arc + more_.get("arc", 0) >= 360}
+	var o := {"on": on.map(at), "sees": [], "blind": [], "front": f, "tip": f * (out + 0.16), "round": Tower.fan_of(d, more_) >= 360}
 	if r > 0:
 		o.sees = Tower.cells_for(flat(), k, on, t, r, more_).keys().map(at)
 		if d.get("near", 0) > 1: o.blind = blind_of(flat(), k, on, t, r, more_).keys().map(at)
@@ -44,7 +44,7 @@ static func drawn(k: String, t: int, r: int, more_ := {}) -> Dictionary:
 	o.box = b; _plans[key] = o; return o
 ## What it would hit if it were not blind to what is close.
 static func blind_of(w: World, k: String, on: Array[Vector2i], t: int, r: int, more := {}) -> Dictionary:          ## more: what its picks change (Tower.law)
-	var d: Dictionary = Data.TOWERS[k]; var out := {}; if d.get("near", 0) + more.get("near", 0) < 2: return out
+	var d: Dictionary = Data.TOWERS[k]; var out := {}; if d.has("sees") or d.get("near", 0) + more.get("near", 0) < 2: return out          # what was not painted is not blind, it is not meant
 	var seen := Tower.cells_for(w, k, on, t, r, more); var all := w.reach(on, int(d.near) + more.get("near", 0), d.kind in Tower.LOBS, Hex.guns(d.shape, on), Hex.front(d.shape, t), mini(360, d.arc + more.get("arc", 0)))
 	for v in all: if all[v] == 0 and not seen.has(v): out[v] = 0
 	return out

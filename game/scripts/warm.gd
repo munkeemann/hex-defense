@@ -7,7 +7,7 @@ var jobs: Array[Callable] = []
 
 func setup(game: Node) -> void:
 	g = game
-	for pair in [["units", Data.FOES.keys() + ["worker", {"marshal": "angel", "thane": "wyrm"}[g.commander]]], ["towers", Data.TOWERS.keys() + ["base_3", "proj_arrow"] + (["barrier", "proj_star"] if g.commander == "marshal" else ["keg", "frenzy"]) + ["bolt", "stone", "boulder"].filter(func(k): return ResourceLoader.exists("res://assets/towers/proj_%s.glb" % k)).map(func(k): return "proj_" + k)], ["terrain", Data.WORKS.keys() + ["scaffold"]]]:
+	for pair in [["units", Data.FOES.keys() + ["worker", {"marshal": "angel", "thane": "wyrm"}[g.commander]]], ["towers", Data.TOWERS.keys() + ["base_3", "proj_arrow", "archer_man"] + (["drill_soldier"] if g.commander == "marshal" and ResourceLoader.exists("res://assets/towers/drill_soldier.glb") else []) + ["bolt", "spear", "stone", "boulder"].filter(func(k): return ResourceLoader.exists("res://assets/towers/proj_%s.glb" % k)).map(func(k): return "proj_" + k)], ["terrain", Data.WORKS.keys() + ["scaffold"]]]:
 		for n in pair[1]: jobs.append(show_one.bind(pair[0], n))
 	for f in DirAccess.get_files_at("res://assets/audio"):
 		var n := f.trim_suffix(".import").trim_suffix(".remap")
@@ -16,7 +16,7 @@ func setup(game: Node) -> void:
 	jobs.append(func(): words())
 	jobs.append(func(): Woes.of(g))
 	if g.life: jobs.append(func(): g.life.rehearse(g.board.over(Hex.at(spot().x, spot().z)) - Vector3(0, 1.3, 0)))          # smoke, birds and fireflies
-	for n in Commanders.powers().map(func(k): return "card_" + k) + Commanders.powers().map(func(k): return "top_" + k) + ["rim_big", "key", "hang_night", "ribbon", "ribbon_night", "hint_red", "window_red", "fast", "fast_off", "tick", "rule"] + Data.FOES.keys().map(func(k): return "foe_" + k): jobs.append(func(): Nine.pic(n))
+	for n in ["key", "hang_night", "ribbon", "ribbon_night", "hint_red", "window_red", "fast", "fast_off", "tick", "rule"] + Data.FOES.keys().map(func(k): return "foe_" + k): jobs.append(func(): Nine.pic(n))
 	for l in ["big", "big_sub"]: jobs.append(func(): var t: Label = (g.hud.get(l) as Label).duplicate(); t.text = "Night 123 Dawn Defend the castle"; t.visible = true; t.modulate.a = 0.004; g.hud.root.add_child(t); get_tree().create_timer(0.5).timeout.connect(t.queue_free))          # the large letters are drawn once now
 func spot() -> Vector3: return g.look
 func show_one(folder: String, n: String) -> void:

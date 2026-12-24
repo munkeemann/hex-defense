@@ -204,8 +204,14 @@ func level_on(p: Array, i: int) -> int:
 ## Cells a tower can hit from the hexagons it shoots from (guns), and for each how many hexagons further that is than its own reach: 0 = in reach anyway, more = only thanks to its height. +1 cell of range per level it stands above the target, 3 at most; higher ground blocks a straight shot, a bridge only where its stone is.
 ## front, arc: it sees only so many degrees round that direction (360 = all round, 0 = one straight row of hexagons). too_near: closer than that to any of its guns it cannot shoot. only: nobody asks about any other hexagon (the bots look at the roads alone).
 func reach(on: Array[Vector2i], base: int, lob := false, guns: Array[Vector2i] = [], front := Vector2.ZERO, arc := 360, too_near := 0, only := {}) -> Dictionary:
-	var out := {}; var from := guns if guns else on; var o := on[0]; var top := -2; for t in from: top = maxi(top, h[t])
-	for c: Array in _fan(on, from, base + clampi(top + 1, 0, 3), front, arc, too_near):
+	var from := guns if guns else on; var top := -2; for t in from: top = maxi(top, h[t])
+	return _struck(on, _fan(on, from, base + clampi(top + 1, 0, 3), front, arc, too_near), base, lob, only)
+## A range painted by hand: exactly these hexagons, as far as the land has them. No height makes it wider, and nothing is owed to height. lob: whatever stands between does not matter, else one of its guns must see the hexagon, as in reach().
+func painted(on: Array[Vector2i], cells: Array[Vector2i], lob := false, guns: Array[Vector2i] = [], only := {}) -> Dictionary: return _struck(on, _strokes(on, guns if guns else on, cells), 99, lob, only)
+## What the land leaves of a fan (_fan, _strokes).
+func _struck(on: Array[Vector2i], fan: Array, base: int, lob: bool, only: Dictionary) -> Dictionary:
+	var out := {}; var o := on[0]
+	for c: Array in fan:
 		var v: Vector2i = o + c[0]; var l: int = h.get(v, -99); if l == -99 or only and not only.has(v): continue
 		l = maxi(l, -1); var low := l
 		if land.under.has(v): low = maxi(land.under[v], -1); var both := low; low = mini(l, low); l = maxi(l, both)          # the ground below a bridge
@@ -231,6 +237,14 @@ static func _fan(on: Array[Vector2i], from: Array[Vector2i], far: int, front: Ve
 			cells[v].append([t - o, q, t.x & 1])
 	var out := []; for v: Vector2i in cells: cells[v].sort_custom(func(a, b): return a[1][0] < b[1][0]); out.append([v - o, cells[v]])
 	var more := _fans.duplicate(); more[key] = out; _fans = more; return out          # threads read this too: the old one is never changed under their eyes
+## The same list for hexagons somebody has painted.
+static func _strokes(on: Array[Vector2i], from: Array[Vector2i], cells: Array[Vector2i]) -> Array:
+	var o := on[0]; var key := ["painted", o.x & 1, on.map(func(t): return t - o), from.map(func(t): return t - o), cells.map(func(v): return v - o)]; if _fans.has(key): return _fans[key]
+	var out := []
+	for v in cells:
+		if v in on: continue
+		var l := from.map(func(t): return [t - o, [Hex.dist(t, v), v - t], t.x & 1]); l.sort_custom(func(a, b): return a[1][0] < b[1][0]); out.append([v - o, l])
+	var more := _fans.duplicate(); more[key] = out; _fans = more; return out
 ## Nothing between stands higher than the line from the tower's head to the enemy's chest. The tower's own ground (on) never hides anything from it, however high it stands.
 func _sees(t: Vector2i, v: Vector2i, odd: int, q: Array, level: int, on: Array[Vector2i]) -> bool:
 	if q.size() < 3: q.append(_line(odd, q[1], q[0]))
@@ -268,10 +282,21 @@ func beside(on: Array[Vector2i], far := 1, front := Vector2.ZERO, arc := 360) ->
 			if absi(maxi(h[v], -1) - h[t]) <= far or absi(maxi(land.under.get(v, 99), -1) - h[t]) <= far: out[v] = 0
 	return out
 
+## What lies at least so many levels below it, right before it: for oil that is poured down a wall. Of a bridge the deck counts: that is where it falls.
+func below(on: Array[Vector2i], far: int, front: Vector2, arc: int, drop: int) -> Dictionary:
+	var out := {}; var eye := Hex.middle(on); var half := deg_to_rad(arc * 0.5) + 0.012
+	for t in on:
+		for q: Array in Hex.near(t.x & 1, far):
+			var v: Vector2i = t + q[1]
+			if q[0] == 0 or not h.has(v) or v in on or arc < 360 and absf(front.angle_to(Hex.centre(v) - eye)) > half: continue
+			if h[v] >= 0 and h[t] - h[v] >= drop: out[v] = 0          # never into water, a ford neither
+	return out
+var plain := false          ## level ground without end, only for the little pictures (Glyph.flat)
+
 # ------------------------------------------------------------------ room for buildings
 const HOW_MANY := {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven"}
 const WET := "Not in water"
-const STEEP := "Too steep: archers only"
+const STEEP := "Too steep: small towers only"
 ## What stands or lies here and never makes way, in plain words; "" on free ground.
 func taken(v: Vector2i) -> String:
 	if not h.has(v): return "Out in the mist"

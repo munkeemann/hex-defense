@@ -1,0 +1,28 @@
+{
+ "id": "spear_thrower",
+ "name": "Spear Thrower",
+ "short": "Spears",
+ "text": "Squire throws spears from a platform",
+ "tier": 1,
+ "cost": {
+  "gold": 85,
+  "wood": 15,
+  "stone": 5
+ },
+ "cells": [
+  [
+   0,
+   0
+  ]
+ ],
+ "front": 0,
+ "arc": 30,
+ "near": 0,
+ "range": 3,
+ "dmg": 112,
+ "cd": 2.4,
+ "kind": "arrow",
+ "wind": 0.18,
+ "shell": "spear",
+ "steep": true
+}

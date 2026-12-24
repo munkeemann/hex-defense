@@ -17,7 +17,7 @@ func run() -> void:
 		6: await title_asks()
 		7: await new_one(); await mist()
 		8: await drag()
-		9: await clock(); await star(); await gate_alarm(); await won()
+		9: await clock(); might(); await gate_alarm(); await won()
 		10: await won_later()
 		11: await beyond()
 		12: await decree()
@@ -82,9 +82,9 @@ func skills() -> void:
 	g.res.gold = 10; for q in l: q.paint()
 	await click_on(l[1].b); ok(g.skills.size() == 1 and g.res.gold == 10, "too little gold: refused"); await tap(KEY_B); ok(not g.hud.modal(), "B closes it"); await wait(0.3); await tap(KEY_B); ok(g.hud.modal() and g.hud.window.has_meta("skills"), "and opens it"); await tap(KEY_ESCAPE); ok(not g.hud.modal(), "Escape closes it"); await wait(0.3)
 	await click_on(g.hud.portrait); ok(g.hud.modal() and g.hud.window.has_meta("skills"), "so does a click on his portrait"); await click_on(g.hud.window.find_children("*", "Button", true, false)[0]); ok(not g.hud.modal(), "a click on Esc closes it")
-	if g.commander == "marshal":          # the words beside the castle and the star know what he has learnt
+	if g.commander == "marshal":          # the words beside the castle know what he has learnt
 		var says_ := func(id: String) -> String: g.hud.say(id, g.hud.hp_medal); var t := " ".join(g.hud.tip_box.find_children("*", "Label", true, false).map(func(q): return q.text)); g.hud.unsay(); return t
-		g.skills = ["menders", "dawnstar"]; ok(says_.call("castle").contains("Repairs %d a dawn" % (Data.RUN.mend + 4)), "the castle's sign counts the Menders: %s" % says_.call("castle")); ok(says_.call("star").contains("%d s" % roundi(Data.POWERS.star.cd * 0.75)), "the star's sign its shorter rest"); g.skills = [tree[0].id]
+		g.skills = ["menders", "dawnstar"]; ok(says_.call("castle").contains("Repairs %d a dawn" % (Data.RUN.mend + 4)), "the castle's sign counts the Menders: %s" % says_.call("castle")); g.skills = [tree[0].id]
 	Heavens.wyrm(g, g.way(0).slice(0, 12)); await wait(0.1); g.deeds.clear(g); await wait(0.1); ok(not g.get_children().any(func(q): return q is Heavens.Wyrm), "a day that begins again finds no dragon in the air")
 	var m: Dictionary = g.save(); g.skills = []; g.restore(m); await wait(0.1); ok(g.skills == [tree[0].id], "kept with the day"); g.skills = []; g.uphold(); g.res = own; g.hud.changed(); await wait(0.2)
 func faces() -> void:
@@ -103,7 +103,7 @@ func faces() -> void:
 	g.run.seed_ = me; g.run.past = old; g.run._plans.clear(); ok(firsts.size() >= 8 and twos.size() >= 20 and threes.values().max() <= 20, "forty seeds: %d openings, %d ways through nights 3 to 5, no kind of third night more than %d times" % [firsts.size(), twos.size(), threes.values().max()]); ok(few < 65 and lots > 95, "late nights of %d to %d enemies" % [few, lots])
 	ok(less.is_empty(), "one gate more brings more enemies on every night of every seed: %s" % [less.slice(0, 6)])
 	var own: int = g.run.seed_; while range(7, 12).all(func(n): return g.run.twist_of(n) != "fog"): g.run.seed_ += 1; g.run._plans.clear()
-	for n in range(7, 12): if g.run.plan(n).twist == "fog": g.day = n - 1; g.run.weather(); ok(Tower.fog == 1 and Commanders.towers().all(func(id): return Tower.reach_of(id) == Data.TOWERS[id].range - int(not Data.TOWERS[id].kind in Tower.CLOSE)), "in fog all who shoot reach one hexagon less, already by day")
+	for n in range(7, 12): if g.run.plan(n).twist == "fog": g.day = n - 1; g.run.weather(); ok(Tower.fog == 1 and Commanders.towers().all(func(id): return Tower.reach_of(id) == Data.TOWERS[id].range - int(not Data.TOWERS[id].kind in Tower.CLOSE and not Data.TOWERS[id].has("sees"))), "in fog all who shoot reach one hexagon less, already by day")
 	g.run.seed_ = own; g.day = d; g.run.past = ["horde"]; g.run._plans.clear(); g.run.weather(); g.hud.day_begins(false); ok(Tower.fog == 0, "and the fog lifts")
 func words() -> void:
 	var d: int = g.day; g.day = 8; ok(g.hud.still_to_come(false).ends_with("New land after night 10"), "day 9: %s" % g.hud.still_to_come(false)); g.day = 10; ok(g.hud.still_to_come(false).ends_with("No more new land\nThe Lich King: night 12"), "day 11: %s" % g.hud.still_to_come(false)); g.day = d
@@ -137,30 +137,18 @@ func drag() -> void:
 	await wait(0.4); right_hand(true); await wait(0.1); ok(g.dragging, "the right button moves the view"); morning(2); await until(func(): return g.growth.choice != null and not g.growth.choice.busy); right_hand(false); await wait(0.1); var c: Choose = g.growth.choice; c.choose(0); await until(func(): return not c.busy and c.fresh == [null, null, null]); c.add_it(); await until(func(): return g.growth.choice == null, 40.0)
 	await wait(1.0); var at: Vector3 = g.want; var e := InputEventMouseMotion.new(); e.position = Vector2(700, 400); e.relative = Vector2(120, 60); Input.parse_input_event(e); await wait(0.2); ok(not g.dragging and g.want.distance_to(at) < 0.1, "let go during the choice, it is let go afterwards"); ok(g.hover != g.NOWHERE, "and the mouse finds the ground: %s" % g.hover); bad_ = bad; g.anew({"seed": 2003})
 func right_hand(down: bool) -> void: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_RIGHT; e.pressed = down; e.button_mask = MOUSE_BUTTON_MASK_RIGHT if down else 0; e.position = Vector2(760, 420); Input.parse_input_event(e)
-## The clock belongs to the player: the speed of one night is the speed of the next, a power in the hand slows it, and days, dusk and dawn run as always.
+## The clock belongs to the player: the speed of one night is the speed of the next, and days, dusk and dawn run as always.
 func runs(x: float) -> bool: return is_equal_approx(Engine.time_scale, x) and is_equal_approx(g.pace_now(), x)
 func clock() -> void:
 	await wait(0.4); ok(g.speed == 1.0 and runs(1.0) and g.state == g.BUILD, "the first day, time runs as it does"); await tap(KEY_SPACE); ok(g.state == g.DUSK and runs(1.0), "dusk: 1x")
 	await until(func(): return g.state == g.NIGHT, 6.0); g.queue.append([9999.0, "goblin", 0, 1.0, "", ""]); await tap(KEY_TAB); await tap(KEY_TAB); ok(g.speed == 3.0 and runs(3.0) and g.hud.speed_num.text == "3×", "Tab, Tab: 3x")
 	await tap(KEY_ESCAPE); ok(g.hud.modal() and runs(0.0001), "Esc stops the world"); await tap(KEY_ESCAPE); ok(runs(3.0), "and lets it go on at 3x")
-	for way_ in [["Esc", KEY_ESCAPE], ["its own key", KEY_2], ["the right button", KEY_NONE]]:
-		g.power = {"barrier": 0.0, "star": 0.0}; await tap(KEY_2); ok(g.tool == "star" and runs(0.35), "a power in the hand: 0.35x")
-		if way_[1] == KEY_NONE: await put_back() 
-		else: await tap(way_[1])
-		ok(g.tool == "" and runs(3.0), "put away with %s: 3x again" % way_[0])
-	await tap(KEY_1); ok(g.tool == "barrier" and runs(0.35), "the Wall of Light the same"); await wait(0.3); ok(g.hud.aim_rect.modulate.a == 1.0, "a pale edge says so"); g.click(g.way(0)[6]); ok(g.walls.size() == 1 and g.tool == "" and runs(3.0), "cast: 3x again"); await wait(0.3); ok(g.hud.aim_rect.modulate.a == 0.0, "and the edge is gone")
+	await tap(KEY_1); await tap(KEY_2); ok(g.tool == "" and runs(3.0), "1 and 2 take nothing into the hand")
 	empty(); g.step(0.05); ok(g.state == g.DAWN and runs(1.0), "dawn: 1x"); await until(func(): return g.state == g.BUILD, 20.0); await wait(0.2); ok(g.state == g.BUILD and runs(1.0) and g.speed == 3.0, "the next day: 1x, and the speed is remembered"); plain()
 	await tap(KEY_SPACE); ok(g.state == g.DUSK and runs(1.0) and g.hud.speed_num.text == "3×", "dusk again: 1x, the button says what will come"); await until(func(): return g.state == g.NIGHT, 6.0); await wait(2.0); ok(g.state == g.NIGHT and g.speed == 3.0 and runs(3.0) and g.began_at == 3.0, "two seconds into the second night: 3x without a press")
 	g.speed = 2.0; g.keep_view("user://pace_test.cfg"); g.speed = 1.0; g.recall_view("user://pace_test.cfg"); ok(g.speed == 2.0, "and the next game knows it too"); DirAccess.remove_absolute(ProjectSettings.globalize_path("user://pace_test.cfg")); g.speed = 3.0; g.pace()
-func put_back() -> void:
-	for d in [true, false]: right_hand(d); await get_tree().process_frame; await get_tree().process_frame
-## Starfall grows with them.
-func star() -> void:
-	var d: int = g.day; var own: int = g.run.seed_; empty(); g.queue.append([9999.0, "goblin", 0, 1.0, "", ""]); g.run.seed_ = 4; g.run._plans.clear(); g.day = 0; ok(is_equal_approx(g.star_dmg(), 90.0), "night 1: a star does %d" % g.star_dmg())
-	g.day = 8; var at: Vector2i = g.way(0)[9]
-	for i in 6: g.spawn([0.0, "goblin", 0, 1.0, "", ""]); var f: Foe = g.foes[-1]; f.i = 8 + i % 3; f.cell = f.path[f.i]; f.place(g)
-	var hp: float = g.foes[0].hp; var full: Array = g.foes.duplicate(); g.power.star = 0.0; ok(g.cast("star", at), "Starfall on six goblins of night 9"); g.stars[0].t = 0.0; g.fly_shots(0.01); ok(full.all(func(f): return not is_instance_valid(f) or f.dead), "it kills them all: %d damage, they have %d" % [g.star_dmg(), hp])
-	await g.hud.say("star"); var words_: Array = g.hud.tip_box.find_children("*", "Label", true, false).map(func(l): return l.text); ok(str(roundi(g.star_dmg())) in words_ and "1.6 s" in words_, "its tip says what it does tonight: %s" % [words_]); g.hud.unsay(); g.power.star = 0.0; g.hud.cards.star.pose = -1; g.hud.move_cards(0.01); ok(g.hud.cards.star.cd.text == "%d damage" % roundi(g.star_dmg()), "and its card: %s" % g.hud.cards.star.cd.text); g.run.seed_ = own; g.run._plans.clear(); g.day = d
+## The angel's and the wyrm's blow grows with them.
+func might() -> void: var d: int = g.day; g.day = 0; var first: float = g.might(); g.day = 8; ok(is_equal_approx(first, 90.0) and g.might() > 1.5 * first, "night 1: %d, night 9: %d" % [first, g.might()]); g.day = d
 ## A king who is slain leaves his hoard, one who comes through does not.
 func hoards() -> void:
 	empty(); g.queue.append([9999.0, "goblin", 0, 1.0, "", ""]); var hp: float = g.hp; var many: int = g.slain; var past: int = g.through
@@ -180,10 +168,9 @@ func gone() -> void:
 	for f: Foe in g.foes.duplicate(): f.shield = 0; f.rises = 0; f.hurt(99999.0, g)
 	await get_tree().process_frame; await get_tree().process_frame
 func gate_alarm() -> void:
-	empty(); g.queue.append([9999.0, "goblin", 0, 1.0, "", ""]); g.hp = 100.0; g.power = {"barrier": 0.0, "star": 9.0}; g.speed = 3.0; g.pace(); await get_tree().process_frame; ok(g.alarms == 0 and runs(3.0), "nobody near: 3x")
+	empty(); g.queue.append([9999.0, "goblin", 0, 1.0, "", ""]); g.hp = 100.0; g.speed = 3.0; g.pace(); await get_tree().process_frame; ok(g.alarms == 0 and runs(3.0), "nobody near: 3x")
 	await riders(1.0); ok(g.alarm.is_empty() and runs(3.0), "six near the gate whom the castle's bowmen will stop: no alarm"); await gone()
 	await riders(); ok(g.alarm.size() == 6 and runs(1.0) and g.speed == 3.0, "six wolf riders whom nobody stops: 1x at once"); ok(g.hud.speed_num.text == "1×" and g.hud.speed_arrows.all(func(a): return a.texture == Nine.pic("fast")) and g.hud.big_sub.text == "At the gate!", "the button says 1x, its arrows still 3x, and a shout says why")
-	await tap(KEY_1); ok(runs(0.35), "a power in the hand is slower still"); await tap(KEY_ESCAPE); ok(runs(1.0), "and back")
 	await tap(KEY_ESCAPE); ok(g.hud.modal() and runs(0.0001), "the menu stops an alarm too"); await tap(KEY_ESCAPE); ok(g.alarm.size() == 6 and runs(1.0), "and it is still on afterwards")
 	await gone(); ok(g.alarm.is_empty() and runs(3.0) and g.hud.speed_num.text == "3×", "they are dead: 3x again")
 	await riders(); ok(runs(1.0) and g.alarms == 2, "a second group: once more"); await gone(); await riders(); ok(runs(3.0) and g.alarms == 2, "a third one: no alarm"); await gone()

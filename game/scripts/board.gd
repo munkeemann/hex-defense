@@ -4,15 +4,15 @@ extends Node3D
 ## Everything lies in batches per piece of the map (chunk), so what is off screen or changed is handled alone.
 const RING := 7                         ## rings of misty land outside the valley
 const CHUNK := 12                       ## hexagons along each side of a piece of the map: larger = fewer draw calls, but more to lay again after digging
-const TOPS := ["turf_", "turf_", "turf_", "rock_"]        ## everything higher is laid by High
+const EARTH := Color("86614a")          ## the brown rock below the grey one; everything higher is laid by High
 const TURF := ["97b950", "6d9943", "98a046"]        ## light valley floor, deep green, olive gold: tints of the one turf
 const GREEN := ["a", "b", "c", "d", "a", "c", "f", "b", "g", "e"]
 enum {GROUND, PAVING, NATURE}
-const PLANTS := ["fringe", "green", "straw", "dry", "reeds", "wood", "floor", "rocks"]      ## moved by the wind
-const SHADOW := ["mass", "wood", "rocks", "stairs"]        ## the land itself throws the shadow of plain columns ("mass"), its hundred pieces need not
+const PLANTS := ["fringe", "green", "straw", "dry", "reeds", "wood", "floor", "rocks", "snag", "tip"]      ## moved by the wind
+const SHADOW := ["mass", "wood", "rocks", "stairs", "snag"]        ## the land itself throws the shadow of plain columns ("mass"), its hundred pieces need not
 const GRASSY := ["turf", "lip"]        ## painted with grass, whatever the tint
 const PAVED := ["road", "stairs", "ford"]        ## the way of the foes: it keeps a little light at night
-const SMALL := {"fringe": 46.0, "green": 44.0, "straw": 44.0, "dry": 42.0, "floor": 40.0, "scree": 52.0}        ## gone beyond this distance
+const SMALL := {"fringe": 46.0, "green": 44.0, "straw": 44.0, "dry": 42.0, "floor": 40.0, "scree": 52.0, "tip": 56.0}        ## gone beyond this distance
 var w: World
 var bh := {}                            ## heights as SHOWN (the ground moves a moment after the order)
 var lift := {}                          ## cell -> height offset while it is moving
@@ -118,7 +118,7 @@ static func key_of(v: Vector2i) -> int: return (v.y + 4096) * 8192 + v.x + 4096
 func batch(ch: Vector3i, set_: Dictionary, k: String) -> MultiMesh:
 	if set_.has(k): set_[k].visible = true; return set_[k].multimesh
 	var head := k.get_slice("_", 0); var mi := MultiMeshInstance3D.new(); mi.multimesh = MultiMesh.new(); mi.multimesh.transform_format = MultiMesh.TRANSFORM_3D; mi.multimesh.use_colors = true; mi.multimesh.use_custom_data = true
-	mi.multimesh.mesh = core_mesh() if k == "core" else mass_mesh() if k == "mass" else Models.mesh("terrain", k); mi.material_override = plant_mat if head in PLANTS else tile_mat
+	mi.multimesh.mesh = form(k); mi.material_override = plant_mat if head in PLANTS else tile_mat
 	if not head in SHADOW or ch.z == 1: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	elif k == "mass": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	if SMALL.has(head): mi.visibility_range_end = SMALL[head]; mi.visibility_range_end_margin = 2.0
@@ -201,11 +201,12 @@ func ground_in(v: Vector2i) -> void:
 	if l < 0:
 		put(("deep_" + ab) if l < -1 else ("bed_" + abc), v, t % 6 * PI / 3.0); banks(v, l, out); return
 	var c := Hex.centre(v); var tall := l * Hex.LEVEL + 2.7 - (0.095 if f > 3 else 0.06 if f > 2 else 0.03); var high := High.sort(self, v)
-	if not (high in [2, 4] and High.inland(self, v, 2) > 1): _lists.get_or_add("core", []).append([Transform3D(Basis.from_scale(Vector3(1, tall, 1)), Vector3(c.x, -2.7, c.y)), High.SEAM[high] if high or f > 2 else Color(7.4, 24.0, 7.8) * tint, v, mist.get(v, 0.0), 1.0])          # the seam in the turf: its own dark green
+	if not (high in [2, 4] and High.inland(self, v, 2) > 1) and not ((high in [1, 3] or high == 0 and f == 3) and High.joined(self, v, l, high) == 63): _lists.get_or_add("core", []).append([Transform3D(Basis.from_scale(Vector3(1, tall, 1)), Vector3(c.x, -2.7, c.y)), High.SEAM[high] if high or f > 2 else Color(7.4, 24.0, 7.8) * tint, v, mist.get(v, 0.0), 1.0])          # the seam in the turf: its own dark green
 	if not out: _lists.get_or_add("mass", []).append([Transform3D(Basis.from_scale(Vector3(1, l * Hex.LEVEL + (2.62 if high else 2.66), 1)), Vector3(c.x, -2.7, c.y)), Color.WHITE, v, 0.0, 0.0])
 	if high: High.lay(self, v, l, high, out); return
 	var sandy := not out and f < 2 and sandbank(v); if sandy: tint = shade(v, 3, 0.03)
-	put("sand_" + ab if sandy else TOPS[f] + abc, v, t % 6 * PI / 3.0, tint)
+	if f == 3: High.slab(self, v, l, 0, EARTH)
+	else: put("sand_" + ab if sandy else "turf_" + abc, v, t % 6 * PI / 3.0, tint)
 	var tone := shade(v, 5, 0.04); var top := maxi(l, was.get(v, l))
 	for d in 6:
 		var u := Hex.next(v, d)
@@ -264,6 +265,21 @@ static func mass_mesh() -> ArrayMesh:
 		var a := i * PI / 3.0; var b := (i + 1) * PI / 3.0; var p := Vector3(cos(a), 0, sin(a)) * 0.945; var q := Vector3(cos(b), 0, sin(b)) * 0.945; var up := Vector3.UP
 		for v in [p, q + up, q, p, p + up, q + up, up, q + up, p + up]: st.add_vertex(v)
 	return st.commit()
+## The top of rock, whatever its kind: a flat slab without any mark of its own, with a bevelled rim. The ground shader paints cracks and layers by the place in the world, and draws the
+## rim up flush where a neighbour of the same kind and height goes on (High.joined). UV: the edges (0 to 5) that must all be joined for a corner to come up, UV2.x = 1 for the lower ones.
+static func slab_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_color(Color.WHITE); var at := [0.0, 0.05, 0.5, 0.95, 1.0]
+	for k in 6:
+		var a := Vector3(cos(k * PI / 3.0), 0, sin(k * PI / 3.0)); var b := Vector3(cos((k + 1) * PI / 3.0), 0, sin((k + 1) * PI / 3.0)); var out := (a + b).normalized()
+		var set_ := func(t: float, r: float, y: float, up: Vector3, low: float) -> void: st.set_normal(up); st.set_uv(Vector2(k, (k + 5) % 6 if t == 0.0 else (k + 1) % 6 if t == 1.0 else k)); st.set_uv2(Vector2(low, 0)); st.add_vertex(a.lerp(b, t) * r + Vector3(0, y, 0))
+		for i in 4:
+			var t: float = at[i]; var u: float = at[i + 1]; var up := Vector3.UP; var lean := (out * 0.55 + up).normalized(); var side := (out + up * 0.1).normalized()
+			set_.call(0.5, 0.0, 0.0, up, 0.0); set_.call(t, 0.955, 0.0, up, 0.0); set_.call(u, 0.955, 0.0, up, 0.0)
+			for q in [[t, 0.955, 0.0, 0.0], [t, 0.995, -0.036, 1.0], [u, 0.995, -0.036, 1.0], [t, 0.955, 0.0, 0.0], [u, 0.995, -0.036, 1.0], [u, 0.955, 0.0, 0.0]]: set_.call(q[0], q[1], q[2], lean, q[3])
+			for q in [[t, 0.995, -0.036], [t, 0.965, -0.10], [u, 0.965, -0.10], [t, 0.995, -0.036], [u, 0.965, -0.10], [u, 0.995, -0.036]]: set_.call(q[0], q[1], q[2], side, 1.0)
+	st.index(); return st.commit()
+## The form of one kind of piece.
+static func form(k: String) -> Mesh: return core_mesh() if k == "core" else mass_mesh() if k == "mass" else slab_mesh() if k.begins_with("slab") else Models.mesh("terrain", k)
 static func hexagon(r: float) -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_normal(Vector3.UP)
 	for i in 6:
@@ -330,6 +346,7 @@ func nature(where: Array = []) -> void:
 			things[v].position = spot(v)
 func nature_in(v: Vector2i) -> void:
 	var f: String = w.feat.get(v, ""); var l := 0 if v in w.land.lawn else World.look(level(v)); var t := turn(v, 7); var yaw := t % 6 * PI / 3.0; var out := not bh.has(v); var way: Array = ways.get(v, [])
+	if High.sort(self, v) == 2 and f == "" and not way and not w.occ.has(v) and mist.get(v, 0.0) < 0.4 and not Wonders.coated(w, v): snowy(v); return
 	if out:
 		if bh.has(v + Vector2i(0, -1)) or bh.has(v + Vector2i(0, -2)): return          # nothing tall between the player and the valley
 		if v.y < 0 and w.land.vista and absf(Hex.centre(v).x - w.land.notch.x) < 17.5:          # the way to the kings: open ground, one group of trees
@@ -353,6 +370,13 @@ func nature_in(v: Vector2i) -> void:
 	elif l < 2 and t % 100 < 52: put("green_" + (GREEN[posmod(t / 100 % 3 + chunk_of(v).x * 3 + chunk_of(v).y * 5, 10)] if t % 100 < 24 else "ef"[t / 100 % 2]), v, yaw)
 	elif l == 2 and t % 100 < 40: put("straw_" + "abc"[t / 100 % 3], v, yaw)
 	elif l == 3 and t % 100 < 40: put("dry_a", v, yaw)
+## Now and then a dead tree, a tip of rock or dry grass pokes out of the snow. Most of it lies bare. They stand on the snow as it swells (High.corners).
+func poked(v: Vector2i) -> String:
+	var t := turn(v, 17) % 1000; var few := noise.get_noise_2d(v.x * 0.9 + 70.0, v.y * 0.9 + v.x * 0.45)
+	return "snag_" + "ab"[turn(v, 18) % 2] if t < (75 if few > 0.12 else 12) else "tip_" + "ab"[turn(v, 19) % 2] if t > 925 else ""
+func snowy(v: Vector2i) -> void:
+	var k := poked(v)
+	if k: put(k, v, turn(v, 20) % 360 * PI / 180.0, Color.WHITE, NAN, Vector3(0, High.middle(self, v), 0), Vector2i(-99, -99), 0.0, 0.85 + turn(v, 21) % 40 / 100.0)
 ## Grass leans over edges where the land drops, on two or three edges at most and never over the road; stones gather under cliffs.
 func verge(v: Vector2i, l: int, way: Array, f: String) -> void:
 	var drops := []; var h := turn(v, 31)
@@ -380,12 +404,13 @@ func verge(v: Vector2i, l: int, way: Array, f: String) -> void:
 func shift(v: Vector2i, done: Callable) -> void:
 	var from := y_of(v); var old: int = bh[v]; bh[v] = w.h[v]; was[v] = maxi(old, was.get(v, -9))
 	var gap: float = from - bh[v] * Hex.LEVEL; lift[v] = gap; trace(); var near := around([v]); var all := drifts(near)
-	for g in [GROUND, PAVING, NATURE]: relay(g, all if g == GROUND else near)
+	var props := near + all.filter(func(u): return not u in near and poked(u) != "")          # what stands in the snow goes up and down with it
+	for g in [GROUND, PAVING, NATURE]: relay(g, all if g == GROUND else props if g == NATURE else near)
 	settle(v, near); drawn = bh.hash(); var tw := create_tween(); moving = moving.filter(func(t): return t.is_running()); moving.append(tw)
 	tw.tween_method(func(x: float): ride(v, x); done.call(false), gap, 0.0, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(func():
 		lift.erase(v); was.erase(v); movers.erase(v); settle(v, near); done.call(true)
-		for g in [GROUND, PAVING, NATURE]: tidy.append([g, all if g == GROUND else near]))          # nothing looks different: the spare pieces below its rim go away one frame after another
+		for g in [GROUND, PAVING, NATURE]: tidy.append([g, all if g == GROUND else props if g == NATURE else near]))          # nothing looks different: the spare pieces below its rim go away one frame after another
 func stop() -> void:
 	for t: Tween in moving: t.kill()
 	moving.clear(); lift.clear(); was.clear(); movers.clear(); tidy.clear()

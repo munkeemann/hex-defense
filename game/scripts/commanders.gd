@@ -1,10 +1,10 @@
 class_name Commanders
-## Who leads: his towers, his two powers and his own tree of skills. A run keeps its commander (Run.commander); the skills are bought by day with what the stores hold and last until the run ends.
+## Who leads: his towers and his own tree of skills. A run keeps its commander (Run.commander); the skills are bought by day with what the stores hold and last until the run ends.
 ## tree: three branches of four, each skill needs the one before it. The last of a branch is its great one. from = the first day it can be bought.
 ## does, for towers (as in Data.DECREES: who, tier, high; dmg, wait, range, splash, slow, vs, can): Tower.laws. For the rest: Run.skill(name) gives the number.
 const ALL := {
 	"marshal": {"name": "The White-Blue Marshal", "short": "The Marshal", "say": "Order. Light. Stone.", "color": Color("9cc8ff"), "colors": ["white", "blue"], "unit": "marshal",
-		"towers": ["archer", "pikes", "mangonel", "ballista", "frost", "knight", "trebuchet", "spire", "cannon", "bastion", "cathedral", "colossus"], "powers": ["barrier", "star"],
+		"towers": ["archer", "pikes", "mangonel", "spear_thrower", "ballista", "frost", "knight", "boiling_oil", "drill_ring", "trebuchet", "spire", "cannon", "bastion", "cathedral", "colossus"],
 		"tree": {
 			"order": {"name": "Order", "skills": [
 				{"id": "ranks", "name": "Close Ranks", "text": "Towers side by side: +12% damage", "cost": {"gold": 90, "wood": 20}, "does": {"beside": 1.12}},
@@ -13,8 +13,8 @@ const ALL := {
 				{"id": "legion", "name": "The Legion", "text": "Militia and Guard: 25% faster", "cost": {"gold": 480, "wood": 90, "stone": 90}, "does": {"tier": 2, "wait": 0.75}}]},
 			"light": {"name": "Light", "skills": [
 				{"id": "vigil", "name": "Vigil", "text": "Castle spots stealth within 6 hexagons", "cost": {"gold": 80, "mana": 25}, "does": {"vigil": 6}},
-				{"id": "wall", "name": "Radiant Wall", "text": "Wall of Light: +4 s, burns", "cost": {"gold": 130, "mana": 45}, "does": {"wall_time": 4.0, "wall_burn": 0.5}},
-				{"id": "dawnstar", "name": "Dawnstar", "text": "Starfall: +50% damage, 25% sooner", "cost": {"gold": 240, "mana": 80}, "does": {"star_dmg": 1.5, "star_cd": 0.75}},
+				{"id": "wall", "name": "Blessed Arrows", "text": "Castle archers: 3x damage", "cost": {"gold": 130, "mana": 45}, "does": {"bow": 3.0}},
+				{"id": "dawnstar", "name": "Dawnstar", "text": "Flyers and stealthed: +50% damage", "cost": {"gold": 240, "mana": 80}, "does": {"vs": {"air": 1.5, "stealth": 1.5}}},
 				{"id": "angel", "name": "Angel of Dawn", "text": "An angel fights at night", "cost": {"gold": 450, "mana": 150}, "does": {"angel": 1}}]},
 			"realm": {"name": "Realm", "skills": [
 				{"id": "menders", "name": "Menders", "text": "Castle: +4 health a dawn", "cost": {"gold": 80, "stone": 30}, "does": {"mend": 4}},
@@ -22,12 +22,12 @@ const ALL := {
 				{"id": "sanctuary", "name": "Sanctuary", "text": "First 4 leaks a night: no harm", "cost": {"gold": 250, "stone": 110}, "does": {"sanctuary": 4}},
 				{"id": "peace", "name": "King's Peace", "text": "Enemies near the castle: 25% slower", "cost": {"gold": 450, "stone": 180, "mana": 40}, "does": {"peace": 0.75}}]}}},
 	"thane": {"name": "The Red Thane", "short": "The Thane", "say": "Fire. Iron. Gold.", "color": Color("ff7a42"), "colors": ["red"], "unit": "thane",
-		"towers": ["axes", "kettle", "mangonel", "hammer", "rockets", "ballista", "magma", "cannon", "trebuchet", "volcano", "dragon"], "powers": ["keg", "frenzy"],
+		"towers": ["axes", "kettle", "mangonel", "hammer", "rockets", "ballista", "magma", "cannon", "trebuchet", "volcano", "dragon"],
 		"tree": {
 			"fire": {"name": "Fire", "skills": [
 				{"id": "tinder", "name": "Tinder", "text": "Burning: +40% damage", "cost": {"gold": 80, "wood": 35}, "does": {"burn_dmg": 1.4}},
 				{"id": "spread", "name": "Wildfire", "text": "Slain while burning: fire spreads", "cost": {"gold": 150, "wood": 60}, "does": {"spread": 1.6}},
-				{"id": "blast", "name": "Big Bang", "text": "Powder Keg: +60% damage, wider", "cost": {"gold": 240, "wood": 80, "mana": 30}, "does": {"keg_dmg": 1.6, "keg_wide": 1}},
+				{"id": "blast", "name": "Big Bang", "text": "Splash towers: wider, +20% damage", "cost": {"gold": 240, "wood": 80, "mana": 30}, "does": {"who": ["mangonel", "rockets", "trebuchet", "volcano"], "splash": 0.4, "dmg": 1.2}},
 				{"id": "wyrm", "name": "The Old Wyrm", "text": "A red dragon burns a road each night", "cost": {"gold": 460, "wood": 100, "mana": 120}, "does": {"wyrm": 1}}]},
 			"forge": {"name": "Forge", "skills": [
 				{"id": "anvil", "name": "Good Steel", "text": "All towers: +10% damage", "cost": {"gold": 110, "stone": 30}, "does": {"dmg": 1.1}},
@@ -43,7 +43,6 @@ const ORDER := ["marshal", "thane"]
 static var now := "marshal"          ## who leads in this scene (Game._ready)
 static var picked := "marshal"       ## whom the title has chosen for the next one
 static func towers() -> Array: return Data.TOWER_IDS.filter(func(id): return id in ALL[now].towers)
-static func powers() -> Array: return ALL[now].powers
 static func has(id: String) -> bool: return ALL.has(id)
 static func skills(id: String) -> Array:
 	var o := []; for b: String in ALL[id].tree: o.append_array(ALL[id].tree[b].skills)
