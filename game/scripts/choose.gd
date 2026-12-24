@@ -316,6 +316,7 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo: k = e.keycode
 	elif e is InputEventJoypadButton and e.pressed: k = {JOY_BUTTON_A: KEY_ENTER, JOY_BUTTON_B: KEY_ESCAPE, JOY_BUTTON_X: KEY_X, JOY_BUTTON_Y: KEY_L, JOY_BUTTON_LEFT_SHOULDER: KEY_Q, JOY_BUTTON_RIGHT_SHOULDER: KEY_E, JOY_BUTTON_DPAD_LEFT: KEY_LEFT, JOY_BUTTON_DPAD_RIGHT: KEY_RIGHT, JOY_BUTTON_DPAD_UP: KEY_TAB, JOY_BUTTON_DPAD_DOWN: KEY_TAB}.get(e.button_index, 0)
 	else: return
+	if k == KEY_F11: Screen.fill(not Screen.full); g.keep_view()
 	if k in [0, KEY_F11, KEY_F4, KEY_ALT]: return
 	get_viewport().set_input_as_handled(); if busy or sure: return
 	if around:

@@ -1,11 +1,11 @@
 """Pictures of finished towers as the game shows them, without the graphics card (Cycles on the processor): what is in the .glb, on green hexagons, seen from the south at 52 degrees.
-  python art/build.py look.py --out=name "--put=ballista@0,0*0;archer@3,-1*2+3;castle@-5,2" [--anim=fire@.1] [--times=0,.1,.3] [--at=x,y] [--span=9] [--size=900x600] [--pitch=52] [--night]
+  python art/build.py look.py --out=name "--put=ballista@0,0*0;archer@3,-1*2+3;castle@-5,2" [--anim=fire@.1] [--times=0,.1,.3] [--at=x,y] [--span=9] [--size=900x600] [--pitch=52] [--yaws=0,90,180,270] [--night]
 put: tower @ hexagon q,r * turn (steps of 60 degrees clockwise, as R does) + level ^ picks (aba, needs assets/upgrades) ~ degrees its head looks beside the front. span = how many units the picture is wide. Goes to art/shots/<name>.png"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 import shapes
 A = {a[2:].split("=", 1)[0]: a.split("=", 1)[1] if "=" in a else "1" for a in sys.argv if a.startswith("--")}
-SHAPE = dict(archer="dot", pikes="pair", mangonel="triangle", ballista="row", frost="chevron", knight="rhombus", trebuchet="hook", spire="propeller", cannon="zigzag", bastion="crescent", cathedral="cross", colossus="flower", boiling_oil="dot", drill_ring="ring", spear_thrower="dot")
+SHAPE = dict(archer="dot", pikes="pair", mangonel="triangle", ballista="row", frost="chevron", knight="rhombus", trebuchet="hook", spire="propeller", cannon="zigzag", bastion="crescent", cathedral="cross", colossus="flower", boiling_oil="dot", drill_ring="ring", spear_thrower="dot", little_trebuchet="little_trebuchet")
 SHAPE.update(axes="dot", kettle="pair", hammer="chevron", rockets="triangle")
 SHAPE.update(magma="propeller", volcano="flower", dragon="crescent")
 S3 = 3**.5
@@ -16,6 +16,7 @@ def cells(shape, at, turn):
         out.append((q+at[0], r+at[1]))
     return out
 spot = lambda c: Vector((1.5*c[0], -S3*(c[1]+.5*c[0]), 0))
+SHOT = "ShotPig"          # what lies in the sling of the little trebuchet: its first step decides (see main)
 def bring(name, clip_=None, t=0.0, lvl=1, keep=()):
     """One .glb with the kit's materials, posed; returns its top objects."""
     old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(ASSETS, "units" if name in ("goblin", "orc", "worker", "troll") else "towers", name+".glb")); new = [o for o in bpy.data.objects if o not in old]
@@ -34,6 +35,7 @@ def bring(name, clip_=None, t=0.0, lvl=1, keep=()):
     def off(o): o.hide_render = True; [off(c) for c in o.children]
     for o in new:
         n = o.name.split(".")[0]
+        if n in ("ShotPig", "ShotCow", "ShotGoat") and n != SHOT: off(o)
         if n == "Lv2" and lvl < 2 or n == "Lv3" and lvl < 3: off(o)
     return [o for o in new if o.parent is None]
 def trims(name, tops, picks):
@@ -53,11 +55,13 @@ def trims(name, tops, picks):
         else: tops.append(o)
     return tops
 def main():
+    global SHOT
     reset(); [mat(k) for k in ["vc", "metal"]+["glow_"+g for g in GLOW]]; s = bpy.context.scene; clip_, t = (A["anim"].split("@")+["0"])[:2] if "anim" in A else (None, 0); taken = set(); T = float(t)
     for p in A["put"].split(";"):
         head = p.split("@"); name = head[0]; rest = head[1] if len(head) > 1 else "0,0"; picks = rest.split("^")[1].split("~")[0] if "^" in rest else ""; rest = rest.replace("^"+picks, ""); rest, aim_ = (rest.split("~")+[A.get("aim", "0")])[:2]; lvl = int(rest.split("+")[1]) if "+" in rest else 1; rest = rest.split("+")[0]; turn = int(rest.split("*")[1]) if "*" in rest else 0; q, r = (int(x) for x in rest.split("*")[0].split(","))
         on = cells(SHAPE.get(name, "dot"), (q, r), turn); m = sum((spot(c) for c in on), Vector())/len(on); taken |= set(on); e = empty("at"); e.location = m; e.rotation_euler.z = -math.radians(60*turn)
         f0 = 30*shapes.FRONT.get(SHAPE.get(name), 0)
+        SHOT = {"a": "ShotCow", "b": "ShotGoat"}.get(picks[:1], "ShotPig")
         for o in trims(name, bring(name, clip_, T, lvl), picks) if picks else bring(name, clip_, T, lvl):
             o.parent = e
         if name == "archer":          # the tower is one model, the man on it another (art/archer.py): one stands there
@@ -84,7 +88,12 @@ def main():
     w = bpy.data.worlds.new("w"); s.world = w; w.use_nodes = True; b = next(n for n in w.node_tree.nodes if n.type == "BACKGROUND"); b.inputs[0].default_value = (.07, .10, .24, 1) if night else (.60, .74, .98, 1); b.inputs[1].default_value = .5 if night else .62
     l = bpy.data.lights.new("l", "SUN"); l.energy = .9 if night else 3.1; l.color = (.6, .75, 1) if night else (1, .93, .80); l.angle = .02; o = bpy.data.objects.new("_l", l); o.rotation_euler = [math.radians(a) for a in (40, 0, -48)]; s.collection.objects.link(o)
     pitch, yaw = math.radians(float(A.get("pitch", 52))), math.radians(float(A.get("yaw", 0))); c = bpy.data.cameras.new("c"); c.sensor_fit = "VERTICAL"; c.angle = math.radians(24); o = bpy.data.objects.new("_c", c); s.collection.objects.link(o); s.camera = o
-    dist = span*h_/w_/2/math.tan(math.radians(12)); at = Vector((ax, ay, float(A.get("z", .5)))); o.location = at+Vector((math.sin(yaw)*math.cos(pitch), -math.cos(yaw)*math.cos(pitch), math.sin(pitch)))*dist; o.rotation_euler = (at-o.location).to_track_quat("-Z", "Y").to_euler()
+    dist = span*h_/w_/2/math.tan(math.radians(12)); at = Vector((ax, ay, float(A.get("z", .5))))
+    def stand(yaw): o.location = at+Vector((math.sin(yaw)*math.cos(pitch), -math.cos(yaw)*math.cos(pitch), math.sin(pitch)))*dist; o.rotation_euler = (at-o.location).to_track_quat("-Z", "Y").to_euler()
+    stand(yaw)
+    for y in A["yaws"].split(",") if "yaws" in A else []:          # the same thing from several sides: <name>_0.png, <name>_90.png ...
+        stand(math.radians(float(y))); path = os.path.join(SHOTS, A.get("out", "look")+"_"+y+".png"); s.render.filepath = path; bpy.ops.render.render(write_still=True); print("OK", path)
+    if "yaws" in A: return
     for i, t in enumerate(A["times"].split(",") if "times" in A else [None]):          # several moments of one clip: <name>0.png, <name>1.png ...
         if t: s.frame_set(round(float(t)*FPS)+1)
         path = os.path.join(SHOTS, A.get("out", "look")+(str(i) if t else "")+".png"); s.render.filepath = path; bpy.ops.render.render(write_still=True); print("OK", path)

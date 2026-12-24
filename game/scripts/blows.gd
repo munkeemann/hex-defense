@@ -1,6 +1,6 @@
 class_name Blows
 ## What the picks (Ups) and some rows (Data.TOWERS, burn) do beside the plain damage of a blow. Rules only; what one sees of it is in woes.gd.
-## What an enemy bears stands in Foe.woes:  burn = {tower: [damage a second, ticks left, tower]}, mark = [so many times the damage, seconds], free = seconds until he can be staggered or frozen again, again = until he can be knocked back, push = steps he still flies back, first = {tower: true}, tar = it is not frost that slows him.
+## What an enemy bears stands in Foe.woes:  burn = {tower: [damage a second, ticks left, tower]}, mark = [so many times the damage, seconds], free = seconds until he can be staggered or frozen again, again = until he can be knocked back, push = steps he still flies back, sick = one of those that burn him is a sickness, first = {tower: true}, tar = it is not frost that slows him.
 const TICK := 0.5             ## fire bites twice a second
 const FREE := 2.0             ## whoever stood still walks so long before anybody can stop him again (Roar, Static, Heart of Winter; a quake always can)
 const KNOCK := 4.0            ## and so long before he is thrown back again
@@ -9,6 +9,7 @@ const PICKED := ["burn", "sunder", "mark", "knock", "finish", "first", "blaze", 
 static var beat := 0.0
 static var pools := {}        ## burning ground: hexagon -> {tower: [damage a second, ticks left, tower]}
 static var waiting := []      ## second blows on their way: [tower, seconds]
+static var rim := false       ## just now somebody is hit who stands at the edge of a splat: that does not move him
 static var echo: Tower        ## the one who strikes a second time just now
 
 ## How much a blow is worth before armor.
@@ -28,7 +29,7 @@ static func after(g: Node3D, t: Tower, f: Foe, n: float) -> void:
 	if l.has("first"): f.woes.get_or_add("first", {})[t.get_instance_id()] = true
 	if l.has("sunder"): f.bare_for = maxf(f.bare_for, l.sunder)
 	if l.has("mark") and l.mark[0] >= f.woes.get("mark", [1.0])[0]: f.woes.mark = [l.mark[0], l.mark[1]]
-	if l.has("knock"): shove(f, l.knock)
+	if l.has("knock") and not rim: shove(f, l.knock)
 	if t.d.kind == "quake": f.woes.free = t.stagger() + FREE
 	elif t.stagger() > 0.0: hold(f, t.stagger(), true)
 	if l.has("freeze") and (t.blows + 1) % int(l.freeze[0]) == 0: hold(f, l.freeze[1], false)
@@ -39,7 +40,9 @@ static func after(g: Node3D, t: Tower, f: Foe, n: float) -> void:
 	var b := t.burn(); if b[0] > 0.0: ignite(f, t, raw * b[0], b[1])
 	if l.has("blaze") and t.d.kind != "pour": fire_on(t, f.cell, raw)          # (oil burns wherever it falls: ForgeShots)
 ## He burns: rate = damage a second before armor. The same tower renews its fire, that of another burns beside it.
-static func ignite(f: Foe, t: Tower, rate_: float, secs: float) -> void: f.woes.get_or_add("burn", {})[t.get_instance_id()] = [rate_, roundi(secs / TICK), t]
+static func ignite(f: Foe, t: Tower, rate_: float, secs: float) -> void:
+	if t.law.has("sick"): f.woes.sick = true          # one of his fires is none (Woes looks closer then)
+	f.woes.get_or_add("burn", {})[t.get_instance_id()] = [rate_, roundi(secs / TICK), t]
 ## The ground of this hexagon burns after a blow of n.
 static func fire_on(t: Tower, v: Vector2i, n: float) -> void:
 	if t and t.blaze()[0] > 0.0: var b := t.blaze(); pools.get_or_add(v, {})[t.get_instance_id()] = [n * b[0], roundi(b[1] / TICK), t]
@@ -89,7 +92,7 @@ static func step(g: Node3D, dt: float) -> void:
 		if w.has("tar") and f.slow <= 0.0: w.erase("tar")
 		if bites and w.has("burn"):
 			for k: int in w.burn.keys(): var b: Array = w.burn[k]; sear(g, b[2], f, b[0] * TICK * mini(bites, b[1])); b[1] -= bites; if b[1] <= 0: w.burn.erase(k)
-			if w.burn.is_empty(): w.erase("burn")
+			if w.burn.is_empty(): w.erase("burn"); w.erase("sick")
 	if bites: for v: Vector2i in pools.keys():
 		for k: int in pools[v].keys(): pools[v][k][1] -= bites; if pools[v][k][1] <= 0: pools[v].erase(k)
 		if pools[v].is_empty(): pools.erase(v)

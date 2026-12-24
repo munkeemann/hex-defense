@@ -18,7 +18,7 @@ Opening="*res://scripts/opening.gd"
 [display]
 window/size/viewport_width=1600
 window/size/viewport_height=900
-window/size/mode=2
+window/size/mode=3
 window/size/mode.linux=3
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"

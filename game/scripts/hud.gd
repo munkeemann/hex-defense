@@ -348,6 +348,7 @@ func swing_says() -> String: return by("Hold mouse wheel: tilt, turn", "Hold R3:
 func more_choices(c: VBoxContainer) -> void:
 	if not is_instance_valid(c) or c.is_queued_for_deletion(): return
 	volumes(c)
+	if Screen.asks(): var f := button(c, Screen.says(), 24, "slim"); f.pressed.connect(func(): Screen.fill(not Screen.full); f.text = Screen.says(); g.keep_view())
 	var h := button(c, by("Keys and mouse", "Buttons"), 24, "slim"); h.pressed.connect(help); if not Gamepad.signs(): return
 	var words_ := func() -> String: return "Rumble: on" if Gamepad.shakes else "Rumble: off"
 	var s := button(c, words_.call(), 24, "slim"); s.pressed.connect(func(): Gamepad.shakes = not Gamepad.shakes; s.text = words_.call(); g.keep_view(); if g.pad: g.pad.shake(0.4, 0.3, 0.15))
@@ -358,7 +359,7 @@ func volumes(c: VBoxContainer) -> void:
 	var t := button(c, g.sfx.theme_says(), 24, "slim"); t.pressed.connect(func(): g.sfx.next_theme(); t.text = g.sfx.theme_says())
 const PAD_HELP := [["LS", "Move view"], ["RS", "Move pointer"], ["R3", "Held: turn, tilt"], ["LT RT", "Zoom out, in"], ["A", "Select, place"], ["B", "Cancel, back"], ["menu", "Pause"], ["L3", "To the enemy. Held: castle"],
 	["LB RB", "Towers, works"], ["sides", "Tower tiers"], ["ends", "Raise, lower land"], ["X", "Turn tower"], ["X", "Else: castle, hire, trader, skills"], ["X", "Selected tower, held: take down"], ["sides", "Selected tower: upgrade"], ["Y", "Else, held: sound the horn"],
-	["sides", "Night: upgrade, gold only"], ["LB RB", "Night: slower, faster"]]
+	["sides", "Night: upgrade"], ["LB RB", "Night: slower, faster"]]
 const KEY_HELP := [["W A S D", "Move view. Also: right-drag"], ["Wheel", "Zoom. Held: tilt, turn"], ["Q E", "Turn view"], ["C", "Held: top view"], ["G", "To the enemy"], ["Home", "To the castle"], ["Esc", "Cancel, back, pause"], ["F11", "Full screen"],
 	["1 to 7", "Towers, works"], ["Tab", "Tower tiers"], ["F V", "Raise, lower land"], ["R", "Turn tower"], ["1 2", "Selected tower: upgrade"], ["Del", "Take down"], ["K", "Raise castle"], ["H T", "Hire, trader"], ["B", "Skills"], ["Space", "Sound the horn"],
 	["1 2", "Night: upgrade, no worker"], ["Tab", "Night: speed"]]

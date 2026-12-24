@@ -4,7 +4,7 @@ class_name Commanders
 ## does, for towers (as in Data.DECREES: who, tier, high; dmg, wait, range, splash, slow, vs, can): Tower.laws. For the rest: Run.skill(name) gives the number.
 const ALL := {
 	"marshal": {"name": "The White-Blue Marshal", "short": "The Marshal", "say": "Order. Light. Stone.", "color": Color("9cc8ff"), "colors": ["white", "blue"], "unit": "marshal",
-		"towers": ["archer", "pikes", "mangonel", "spear_thrower", "ballista", "frost", "knight", "boiling_oil", "drill_ring", "trebuchet", "spire", "cannon", "bastion", "cathedral", "colossus"],
+		"towers": ["archer", "pikes", "mangonel", "spear_thrower", "little_trebuchet", "ballista", "frost", "knight", "boiling_oil", "drill_ring", "trebuchet", "spire", "cannon", "bastion", "cathedral", "colossus"],
 		"tree": {
 			"order": {"name": "Order", "skills": [
 				{"id": "ranks", "name": "Close Ranks", "text": "Towers side by side: +12% damage", "cost": {"gold": 90, "wood": 20}, "does": {"beside": 1.12}},

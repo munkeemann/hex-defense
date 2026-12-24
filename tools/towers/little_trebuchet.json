@@ -1,0 +1,28 @@
+{
+ "id": "little_trebuchet",
+ "name": "Little Trebuchet",
+ "short": "Small Treb",
+ "text": "Small trebuchet",
+ "tier": 1,
+ "cost": {
+  "gold": 110,
+  "wood": 20,
+  "stone": 15
+ },
+ "cells": [
+  [0, 0],
+  [0, 1],
+  [-1, 1],
+  [-1, 2]
+ ],
+ "front": 1,
+ "arc": 30,
+ "near": 2,
+ "range": 5,
+ "dmg": 23,
+ "cd": 2.6,
+ "kind": "ball",
+ "splash": 2.35,
+ "shell": "animal",
+ "look": "Trebuchet centered on all 4 hexes. Dead pigs on one side, a worker loads the trebuchet with them. Launches dead cows and pigs at enemies: whoosh, then a splat."
+}

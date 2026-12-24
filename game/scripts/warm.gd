@@ -7,7 +7,7 @@ var jobs: Array[Callable] = []
 
 func setup(game: Node) -> void:
 	g = game
-	for pair in [["units", Data.FOES.keys() + ["worker", {"marshal": "angel", "thane": "wyrm"}[g.commander]]], ["towers", Data.TOWERS.keys() + ["base_3", "proj_arrow", "archer_man"] + (["drill_soldier"] if g.commander == "marshal" and ResourceLoader.exists("res://assets/towers/drill_soldier.glb") else []) + ["bolt", "spear", "stone", "boulder"].filter(func(k): return ResourceLoader.exists("res://assets/towers/proj_%s.glb" % k)).map(func(k): return "proj_" + k)], ["terrain", Data.WORKS.keys() + ["scaffold"]]]:
+	for pair in [["units", Data.FOES.keys() + ["worker", {"marshal": "angel", "thane": "wyrm"}[g.commander]]], ["towers", Data.TOWERS.keys() + ["base_3", "proj_arrow", "archer_man"] + (["drill_soldier"] if g.commander == "marshal" and ResourceLoader.exists("res://assets/towers/drill_soldier.glb") else []) + ["bolt", "spear", "stone", "boulder", "pig", "cow", "goat"].filter(func(k): return ResourceLoader.exists("res://assets/towers/proj_%s.glb" % k)).map(func(k): return "proj_" + k)], ["terrain", Data.WORKS.keys() + ["scaffold"]]]:
 		for n in pair[1]: jobs.append(show_one.bind(pair[0], n))
 	for f in DirAccess.get_files_at("res://assets/audio"):
 		var n := f.trim_suffix(".import").trim_suffix(".remap")

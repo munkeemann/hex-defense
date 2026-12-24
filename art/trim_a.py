@@ -8,8 +8,8 @@ from craft import *
 import humans1 as H1, engines_parts as EP, shapes
 from humans1 import OAK, OAKD, OAKL, OAKM, STEEL, boulder
 ARG = {a[2:].split("=", 1)[0]: a.split("=", 1)[1] if "=" in a else "" for a in sys.argv if a.startswith("--")}
-SHAPE = dict(archer="dot", pikes="pair", mangonel="triangle", ballista="row", frost="chevron", knight="rhombus", boiling_oil="dot", spear_thrower="dot", drill_ring="ring"); TOP = .13
-SPAN = dict(archer=(3.0, 0, 1.15), pikes=(4.3, .1, .5), mangonel=(4.6, 0, .45), ballista=(6.0, 0, .45), frost=(5.4, .1, .9), knight=(5.8, 0, 1.75), boiling_oil=(3.3, .15, 1.05), drill_ring=(6.4, 0, .5), spear_thrower=(3.6, .1, 1.35))          # how wide a picture, and what it looks at (y, z)
+SHAPE = dict(archer="dot", pikes="pair", mangonel="triangle", ballista="row", frost="chevron", knight="rhombus", boiling_oil="dot", spear_thrower="dot", drill_ring="ring", little_trebuchet="little_trebuchet"); TOP = .13
+SPAN = dict(archer=(3.0, 0, 1.15), pikes=(4.3, .1, .5), mangonel=(4.6, 0, .45), ballista=(6.0, 0, .45), frost=(5.4, .1, .9), knight=(5.8, 0, 1.75), boiling_oil=(3.3, .15, 1.05), drill_ring=(6.4, 0, .5), spear_thrower=(3.6, .1, 1.35), little_trebuchet=(6.0, 0, .8))          # how wide a picture, and what it looks at (y, z)
 SWING = dict(mangonel=(-60, -45, -30, -15, 0))          # where the Head may look, in degrees from how it was made
 HOLLY = "f0c04a"; NP = math.pi; D = "deep"
 pol = lambda r, a, z=0.0: V((r*math.cos(math.radians(a)), r*math.sin(math.radians(a)), z))
@@ -418,7 +418,8 @@ def archer(T): import archer; return archer.archer_trim(T)          # art/archer
 def boiling_oil(T): import oil; return oil.oil_trim(T)          # art/oil.py
 def drill_ring(T): import drill; return drill.drill_trim(T)          # art/drill.py
 def spear_thrower(T): import spear; return spear.spear_trim(T)          # art/spear.py
-ALL = dict(archer=archer, pikes=pikes, mangonel=mangonel, ballista=ballista, frost=frost, knight=knight, boiling_oil=boiling_oil, drill_ring=drill_ring, spear_thrower=spear_thrower)
+def little_trebuchet(T): import littletreb; return littletreb.treb_trim(T)          # art/littletreb.py
+ALL = dict(archer=archer, pikes=pikes, mangonel=mangonel, ballista=ballista, frost=frost, knight=knight, boiling_oil=boiling_oil, drill_ring=drill_ring, spear_thrower=spear_thrower, little_trebuchet=little_trebuchet)
 if __name__ == "__main__":
     for name in (ARG["only"].split(",") if ARG.get("only") else list(ALL)):
         RND.seed(7); reset(); [mat(k) for k in ["vc", "metal"]+["glow_"+g for g in GLOW]]; T = bring(name); made = ALL[name](T); parts = {}

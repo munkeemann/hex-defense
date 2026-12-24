@@ -3,17 +3,17 @@
 #   tools/start.sh                     the first valley           tools/start.sh --run      the first six nights of growing valleys
 #   (tools/starts/plans: six made-up starts of somebody who puts everything into Pike Walls and Mangonels; they give more orders than they can pay for, on purpose)
 #   tools/start.sh check               does the first valley still hold what it promises? (half a minute)
-#   MATCHES=<folder> tools/start.sh    other matches to replay    RUNS=6 DAYS=6
-cd "$(dirname "$0")/.."; O=$(mktemp -d); trap 'rm -rf "$O"' EXIT; R=${RUNS:-6}; C=""; [ "$1" = check ] && { C=1; shift; }
+#   MATCHES=<folder> tools/start.sh    other matches to replay    RUNS=6 DAYS=6    SLOW=4: so many times as long for each match, for a computer that is busy
+cd "$(dirname "$0")/.."; O=$(mktemp -d); trap 'rm -rf "$O"' EXIT; R=${RUNS:-6}; S=${SLOW:-1}; C=""; [ "$1" = check ] && { C=1; shift; }
 L=$(ls "${MATCHES:-tools/starts}"/*.jsonl 2> /dev/null | while read f; do grep -q "the first valley" "$f" && cygpath -am "$f"; done | tail -n 8 | paste -sd,)
 if [ "$1" != "--run" ] && [ -n "$L" ]; then
-	SECS=75 bash tools/bot.sh "--replay=$L" --then=fair > "$O/0played" 2>&1 &
-	SECS=75 bash tools/bot.sh "--replay=$L" --then=fair --but=farm > "$O/0played+farm" 2>&1 &
-	[ -n "$C" ] && for i in 1 2 3 4; do SECS=100 bash tools/bot.sh "--replay=$L" --then=fair --dice=$i > "$O/0dice$i" 2>&1 & SECS=100 bash tools/bot.sh "--replay=$L" --then=fair --but=farm --dice=$i > "$O/0farm$i" 2>&1 & done          # what the bot does afterwards hangs on dice: five throws, not one
-	SECS=75 bash tools/bot.sh "--replay=$(ls tools/starts/plans/*.jsonl | while read f; do cygpath -am "$f"; done | paste -sd,)" > "$O/0plans" 2>&1 &
+	SECS=$((75*S)) bash tools/bot.sh "--replay=$L" --then=fair > "$O/0played" 2>&1 &
+	SECS=$((75*S)) bash tools/bot.sh "--replay=$L" --then=fair --but=farm > "$O/0played+farm" 2>&1 &
+	[ -n "$C" ] && for i in 1 2 3 4; do SECS=$((100*S)) bash tools/bot.sh "--replay=$L" --then=fair --dice=$i > "$O/0dice$i" 2>&1 & SECS=$((100*S)) bash tools/bot.sh "--replay=$L" --then=fair --but=farm --dice=$i > "$O/0farm$i" 2>&1 & done          # what the bot does afterwards hangs on dice: five throws, not one
+	SECS=$((75*S)) bash tools/bot.sh "--replay=$(ls tools/starts/plans/*.jsonl | while read f; do cygpath -am "$f"; done | paste -sd,)" > "$O/0plans" 2>&1 &
 fi
 for sk in fair good; do for s in 0 0.45 0.8; do
-	SECS=110 bash tools/bot.sh $1 --days=${DAYS:-6} --long --skill=$sk --share=$s --runs=$R > "$O/1$sk$s" 2>&1 &
+	SECS=$((110*S)) bash tools/bot.sh $1 --days=${DAYS:-6} --long --skill=$sk --share=$s --runs=$R > "$O/1$sk$s" 2>&1 &
 	[ $(jobs -r | wc -l) -ge 6 ] && wait -n
 done; done; wait
 [ -z "$C" ] && { for f in "$O"/*; do echo "== $(basename $f | cut -c2-)"; cat "$f"; done; exit; }

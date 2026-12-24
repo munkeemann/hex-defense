@@ -80,7 +80,8 @@ const SHAPES := {
 	"crescent": {"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(-1, 2), Vector2i(-1, 1)], "front": 0},
 	"ring": {"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0)], "front": 1},
 	"cross": {"cells": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2), Vector2i(0, 3), Vector2i(1, 1), Vector2i(-1, 2)], "front": 0, "from": [0]},
-	"flower": {"cells": [Vector2i(0, 0), Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0)], "front": 0}}
+	"flower": {"cells": [Vector2i(0, 0), Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0)], "front": 0},
+	"little_trebuchet": {"cells": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 2)], "front": 1}}
 static func axial(v: Vector2i) -> Vector2i: return Vector2i(v.x, v.y - (v.x - (v.x & 1)) / 2)
 static func unaxial(a: Vector2i) -> Vector2i: return Vector2i(a.x, a.y + (a.x - (a.x & 1)) / 2)
 ## A step turned clockwise by so many times 60 degrees.

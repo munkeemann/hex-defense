@@ -63,6 +63,7 @@ func setup(k: String, v: Vector2i, w: World, corner := 0) -> void:
 	var all := look(k, v, corner); add_child(all); model = all.get_child(0); head = model.find_child("Head", true, false); muzzle = model.find_child("Muzzle", true, false); mouths.assign(parts("Muzzle")); heads.assign(parts("Head"))
 	if head: head_rest = rest_of(head, model)
 	aps = model.find_children("*", "AnimationPlayer", true, false); if d.kind == "arrow" and not Foe.bare and Archers.here(model): men = Archers.put(self)
+	for a: AnimationPlayer in aps: a.animation_changed.connect(func(_was, n): if n == "idle": a.speed_scale = 1.0)          # hurried only while it loads
 	show_level(); play("idle"); turn = Hex.yaw(front()); swivel(1.0); tall = height(self, model); if men: tall = maxf(tall, men.top())
 static func rest_of(n: Node3D, up: Node3D) -> Transform3D:
 	var o := n.transform; var q := n.get_parent() as Node3D; while q and q != up: o = q.transform * o; q = q.get_parent() as Node3D
@@ -102,7 +103,11 @@ func show_level() -> void:
 	elif lvl > 3 and head: head.scale = Vector3.ONE * 1.12          # no part of its own for level 3 yet: it stands a little taller
 	var lee := model.find_child("Lee", true, false) as Node3D          # a roof over half the deck: it stands behind the men, wherever they look, or it would hide them from the player
 	if lee: lee.rotation.y = PI if side in [2, 3, 4] else 0.0
+	if d.get("shell", "") == "animal": for k: String in BEASTS: var q := model.find_child("Shot" + k.capitalize(), true, false) as Node3D; if q: q.visible = k == beast()
 	trim(); if men: men.fit()
+## What a thrower of animals has in its sling: the parts ShotPig, ShotCow, ShotGoat of its model, and proj_pig and so on in the air.
+const BEASTS := ["pig", "cow", "goat"]
+func beast() -> String: return Ups.learnt(id, picks).reduce(func(a, r): return r.get("beast", a), "pig")
 ## The small thing each choice adds to it (assets/upgrades/<tower>.glb, parts A1 B1 A2 B2 A3 B3; HA1 and so on turn with the Head). Made in the place of the tower's own model, so it needs no moving.
 var trimmed := {}             ## "A1" -> its nodes
 func trim() -> void:
@@ -312,6 +317,7 @@ func step(dt: float, g: Node) -> void:
 		wind -= dt
 		if wind < 0:
 			g.tower_fires(self)
+			if d.get("shell", "") == "animal": for a in aps: if a.current_animation == "fire": a.speed_scale = maxf(1.0, (a.current_animation_length - KINDS.ball.wind) / maxf(wait() - KINDS.ball.wind - 0.1, 0.1))          # a quicker one loads quicker, and is ready for its next throw
 			for a in aps: if a.has_animation("fire2"): a.speed_scale = maxf(1.0, (a.get_animation("fire2").length - d.wind) / maxf(wait() - d.wind, 0.1))          # with less time between two throws the squires hurry back to the rack
 	elif cool <= 0:
 		if alone: for v: Vector2i in g.entered: if cells.has(v): alone = false; break

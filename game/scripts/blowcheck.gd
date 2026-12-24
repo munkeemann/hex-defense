@@ -3,7 +3,7 @@ extends "res://scripts/hitshow.gd"
 var t: Tower
 func go() -> void:
 	g = get_parent(); await frames(3); g.hud.begin(); g.begin_day(false); await frames(5); g.set_process(false); loud(false)
-	numbers(); archers(); await seen_archers(); fire(); oil(); spear(); squire(); stops(); again(); spoils(); neighbours(); wise(); same(); await seen()
+	numbers(); archers(); await seen_archers(); fire(); oil(); spear(); squire(); animals(); stops(); again(); spoils(); neighbours(); wise(); same(); await seen()
 	print("BLOWS failures: ", bad); get_tree().quit(mini(bad, 1))
 func loud(on: bool) -> void: g.quiet = not on; g.fx.quiet = not on
 func near_(a: float, b: float, much := 0.01) -> bool: return absf(a - b) < much
@@ -155,6 +155,65 @@ func squire() -> void:
 	g.foes.clear(); var m: Dictionary = g.save(); g.restore(m); t = g.towers.get(v); ok(t and t.id == "spear_thrower" and t.picks == ["b", "a", "a"] and t.lvl == 4 and t.side == side and t.base_range() == 5 and t.trimmed.keys() == ["B1", "A2", "A3"] and g.save().towers == m.towers, "kept and taken up again: the same tower, parts and all")
 	if t: g.state = g.BUILD; var gold: int = g.res.gold; g.remove(v); ok(g.res.gold == gold + 200 and not g.towers.has(v) and not g.w.occ.has(v), "taken down the same day: all is paid back")
 	clear()
+## The little trebuchet: its narrow view, its splat, what each of its six picks does, all eight ways to choose them played with and without effects, a kept game.
+func animals() -> void:
+	var id := "little_trebuchet"; var on := Hex.stand(Data.shape(id), Vector2i.ZERO); var law := {}; var flat := func(r: int) -> Dictionary: return Tower.cells_for(Glyph.flat(), id, on, 0, r, law)
+	var steps := on.map(func(v): return Hex.axial(v)); ok(steps == [Vector2i(0, 0), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 2)] and Hex.front(Data.shape(id)).distance_to(Vector2(0.5, -sqrt(0.75))) < 0.001, "little trebuchet: four hexagons, it looks along the long way of them")
+	var sees: Array = flat.call(5).keys(); var mid := Hex.middle(on); var off := sees.map(func(v): return absf(rad_to_deg((Hex.centre(v) - mid).angle_to(Hex.front(Data.shape(id)))))); var far := sees.map(func(v): return on.map(func(u): return Hex.dist(u, v)).min())
+	ok(sees.size() == 8 and off.max() <= 16.0 and far.min() == 2 and far.max() == 5, "level ground: %d hexagons within %.0f degrees, %d to %d away, a Mangonel has 18" % [sees.size(), off.max(), far.min(), far.max()])
+	# one pig: a high arc, all within the splat, those near the middle harder
+	stand(id, []); var base: float = t.d.dmg; var l := reach(t); var i: int = l[l.size() / 2]; var f := one("orc", i, 0.5, 900.0); for q: Array in [[0, 0.1], [1, 0.0], [1, 0.4], [2, 0.5], [-1, 0.2], [-2, 0.5]]: one("orc", i + q[0], q[1], 900.0)
+	var fly := one("harpy", i, 0.5, 900.0); for o: Foe in g.foes: o.frozen = 1e9
+	t.target = f; g.tower_fires(t); var x: Variant = g.shots[0]; ok(g.shots.size() == 1 and x.kind == "pig" and x.from.distance_to(x.to) * x.arc > 2.0, "a pig, thrown %.1f high" % (x.from.distance_to(x.to) * x.arc)); while g.shots: g.fly_shots(0.02)
+	var wrong: Array = g.foes.filter(func(o): var r := Vector2(o.at.x - x.to.x, o.at.z - x.to.z).length(); return not near_(lost(o), 0.0 if o == fly or r >= 2.35 else base if r < 2.35 * 0.52 else base * 0.65)); ok(wrong.is_empty() and near_(lost(f), base), "its splat: %s, no flyer" % [g.foes.map(func(o): return roundi(lost(o)))])
+	# cows: harder, and whoever stands near the middle is thrown back
+	learn(t, ["a"]); ok(t.beast() == "cow" and near_(t.dmg(), base * 1.35 * 1.35, 0.1), "Cows: %.1f" % t.dmg()); for o: Foe in g.foes: o.woes.clear()
+	t.target = f; g.tower_fires(t); x = g.shots[0]; while g.shots: g.fly_shots(0.02)
+	var moved: Array = g.foes.filter(func(o): return o.woes.has("push")); ok(x.kind == "cow" and f in moved and moved.all(func(o): return Vector2(o.at.x - x.to.x, o.at.z - x.to.z).length() < 2.35 * 0.52) and moved.size() < g.foes.size() - 1 and near_(f.woes.push, 0.5), "and %d of %d are thrown back half a hexagon, nobody at the edge" % [moved.size(), g.foes.size()])
+	# goats: two at once, a little apart
+	learn(t, ["b"]); for o: Foe in g.foes: o.hp = o.full
+	t.target = f; g.tower_fires(t); var two: Array = g.shots.duplicate(); ok(two.size() == 2 and two.all(func(s): return s.kind == "goat") and near_(Vector2(two[0].to.x - two[1].to.x, two[0].to.z - two[1].to.z).length(), g.APART) and two[1].dur > two[0].dur, "Goats: two, %.1f apart" % g.APART); while g.shots: g.fly_shots(0.02)
+	ok(near_(lost(f), t.dmg() * 2.0, 0.1), "who stands between them gets both: %d" % lost(f))
+	# sick, ripe, long arm, second loader
+	learn(t, ["a", "a"]); f = foe("orc", 900.0); hit(f, 100.0); f.speed = 0.0; ok(f.woes.has("burn") and t.law.sick, "Diseased"); var b := t.burn(); idle(b[1] + 0.6); ok(near_(lost(f), 100.0 * (1.0 + b[0] * b[1]), 0.5) and f.woes.get("burn", {}).is_empty(), "sick for %.0f s: %.0f more" % [b[1], lost(f) - 100.0])
+	learn(t, ["a", "b"]); ok(near_(t.splash() / 2.35, 1.4), "Ripened: %.1f times as wide" % (t.splash() / 2.35)); var r0 := t.base_range(); learn(t, ["a", "b", "a"]); ok(t.base_range() == r0 + 1, "Long Arm: one further"); learn(t, ["a", "b", "b"]); ok(near_(t.wait(), 2.6 * 0.78 * 0.75), "Second Loader: every %.2f s" % t.wait())
+	var said := []; wrong = []
+	for k in 8:
+		var p := [["a", "b"][k & 1], ["a", "b"][k >> 1 & 1], ["a", "b"][k >> 2]]; var sums := []
+		for how in [[false, 0.0167], [true, 0.0167], [false, 0.05]]:
+			seed(7); loud(how[0]); stand(id, p); g.hp = 90.0; crowd(t, 12, 40.0); for i_ in roundi(12.0 / how[1]): g.step(how[1])
+			sums.append(t.dealt)
+		if sums[0] != sums[1] or absf(sums[2] / sums[0] - 1.0) > 0.15: wrong.append([p, sums])
+		said.append("%s %d" % ["".join(p), sums[0]])
+	loud(false); ok(wrong.is_empty(), "12 s with all eight sets of picks, the same with and without effects, nearly so in large steps: %s %s" % [", ".join(said), wrong])
+	stand(id, ["b", "a", "a"]); var v := t.cell; var side := t.side; g.state = g.BUILD; t.day = g.day; t.spent = {"gold": 200, "wood": 30, "stone": 5}; for f_ in g.foes: f_.queue_free()
+	g.foes.clear(); var m: Dictionary = g.save(); g.restore(m); t = g.towers.get(v); ok(t and t.id == id and t.beast() == "goat" and t.side == side and g.w.occ.values().count(v) == 4 and g.save().towers == m.towers, "kept and taken up again, on all four hexagons")
+	g.state = g.BUILD; t.day = g.day; var gold: int = g.res.gold; var foot := t.foot.duplicate(); g.remove(v); ok(g.res.gold == gold + 200 and foot.all(func(u): return not g.w.occ.has(u)), "undone the same day: all is paid back, the ground is free"); clear()
+	# all six ways it can stand: the same fan, turned; its models too: the right animal in the sling, what flies looks along its way and ends on its back, near whom it was meant for
+	var n0 := []; for c in 6: var on6 := Hex.stand(Data.shape(id), Vector2i.ZERO, c); n0.append([Tower.cells_for(Glyph.flat(), id, on6, c, 5, {}).size(), on6.size()])
+	ok(n0.all(func(q): return q == n0[0]), "turned all six ways: %s" % [n0]); wrong = []; var off_ := []
+	for c in 6:
+		for p: Array in [[], ["a"], ["b"]]:
+			loud(true); clear(); road = g.way(0); var best := []; for i_ in range(2, road.size() - 2): for q: Array in Hex.near(road[i_].x & 1, 7): if best.is_empty(): var v_: Vector2i = road[i_] + q[1]; var on_ := Hex.stand(Data.shape(id), v_, c); if on_.all(func(u): return g.w.h.has(u) and u not in road) and g.w.misfits(id, on_).is_empty() and Tower.cells_for(g.w, id, on_, c, 5).has(road[i_]): best = [v_, c]
+			if best.is_empty(): wrong.append([c, "no ground"]); continue
+			t = raise(id, best); learn(t, p); t.show_level(); fight(); f = foe("troll", 900.0); f.speed = 0.0; f.frozen = 1e9; t.target = f; g.tower_fires(t); x = g.shots[0]; var way: Vector3 = g.way_dir(x.from, x.to); var kind: String = ["pig", "cow", "goat"][["", "a", "b"].find("".join(p))]
+			if x.kind != kind or absf(x.node.basis.x.normalized().dot(Vector3(-way.z, 0, way.x))) < 0.97: wrong.append([c, p, x.kind])
+			for k: String in Tower.BEASTS: var q := t.model.find_child("Shot" + k.capitalize(), true, false) as Node3D; if not q or q.visible != (k == kind): wrong.append([c, p, "sling", k])
+			var up := Vector3.UP; var node_: Node3D = x.node; while g.shots.has(x): up = node_.basis.y.normalized(); g.fly_shots(0.0167)
+			if up.y > -0.9: wrong.append([c, p, "lands with its back at", up])
+			while g.shots: g.fly_shots(0.0167)
+			off_.append(lost(f) / t.dmg())
+	loud(false); ok(wrong.is_empty() and off_.all(func(q): return q >= 0.99), "six ways, three animals: %s" % [wrong]); clear()
+	# from a height it sees further; armor takes its share; who walks is still hit; three times as fast is the same fight
+	stand(id, []); f = foe("ironclad", 900.0); f.frozen = 1e9; t.target = f; g.tower_fires(t); while g.shots: g.fly_shots(0.02)
+	ok(near_(lost(f), base * Data.ARMOR), "armor leaves %.1f of %.0f" % [lost(f), base]); var all_f: Foe = null; wrong = []
+	for q: String in ["goblin", "orc", "wolf_rider", "troll"]:
+		stand(id, []); l = reach(t); all_f = one(q, l[0], 0.1, 900.0); t.target = all_f; g.tower_fires(t); while g.shots: g.step(0.0167)
+		if lost(all_f) < base * 0.99: wrong.append([q, lost(all_f)])
+	ok(wrong.is_empty(), "whoever walks on is hit squarely: %s" % [wrong]); clear()
+	var plain := Glyph.flat(); var low: int = Tower.cells_for(plain, id, on, 0, 5, {}).size(); for u in on: plain.h[u] += 2
+	var high: int = Tower.cells_for(plain, id, on, 0, 5, {}).size(); for u in on: plain.h[u] -= 2
+	ok(high >= low and high > 0, "from two steps up: %d hexagons instead of %d" % [high, low]); clear()
 func stops() -> void:
 	stand("cannon", ["a", "a", "a"]); var f := foe(); var held := 0.0; var most := 0.0; var ice := false
 	for i in 200: hit(f, 0.01); g.step(0.05); most = maxf(most, f.frozen); ice = ice or f.frozen > 0.0 and not f.reels; held += float(f.frozen > 0.0) * 0.05; for x: Tower in g.towers.values(): x.cool = 99.0
@@ -202,6 +261,7 @@ func same() -> void:
 func seen() -> void:
 	loud(true); stand("axes", ["a", "b"]); var f := foe(); f.woes.mark = [1.2, 2.0]; hit(f); Blows.pools[f.cell] = {1: [1.0, 4, t]}; f.seen = true; var x := Woes.of(g); await frames(2); x._process(0.6); x._process(0.1); ok(x.fires.multimesh.visible_instance_count == 8 and x.cracks.multimesh.visible_instance_count == 1, "three flames on him, five on the ground, one shard above him: %d, %d" % [x.fires.multimesh.visible_instance_count, x.cracks.multimesh.visible_instance_count])
 	idle(3.5); x._process(0.1); ok(x.fires.multimesh.visible_instance_count == 0 and x.cracks.multimesh.visible_instance_count == 0, "and then they are out")
+	g.foes.clear(); t = raise("little_trebuchet", ground("little_trebuchet")); learn(t, ["a", "a"]); f = foe(); f.seen = true; hit(f, 1.0); x._process(0.1); ok(x.sicks.multimesh.visible_instance_count == 4 and x.fires.multimesh.visible_instance_count == 0 and f.woes.has("sick"), "sick: four green puffs and no flame: %d, %d" % [x.sicks.multimesh.visible_instance_count, x.fires.multimesh.visible_instance_count]); idle(4.6); x._process(0.1); ok(x.sicks.multimesh.visible_instance_count == 0 and not f.woes.has("sick"), "and well again")
 	g.foes.clear(); for i in 120: one(["orc", "goblin"][i % 2], 2 + i % 9, 0.3, 50.0).woes = {"burn": {}, "mark": [1.1, 9.0]}
 	for q: Foe in g.foes: q.seen = true; q.woes.burn[1] = [0.0, 99, t]
 	var us := Time.get_ticks_usec(); for i in 100: x._process(0.016)

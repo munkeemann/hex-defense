@@ -53,6 +53,7 @@ func accidents() -> void:
 	for i in 2: await mouse(low, true); await mouse(low, false); await nap(0.1)
 	await nap(0.6); ok(c.pick == 1 and heard.is_empty() and c.fly < 0, "a double click on the lowest row of a card only chooses it"); ok(c.add_b.get_global_rect().has_point(low + Vector2(0, 20)) and c.add_b.visible, "though the gold button is there now")
 	await mouse(low + Vector2(0, 20), true); await nap(0.2); await mouse(low, false); await nap(0.4); ok(heard.is_empty() and c.nag > 0.0 and c.tip.visible, "a short press on it adds nothing and says: %s" % c.tip_l.text)
+	await tap(KEY_F11); ok(not Screen.full, "F11 works here too"); await tap(KEY_F11); ok(Screen.full, "and back")
 	await tap(KEY_1); await tap(KEY_ENTER); await tap(KEY_ENTER); await nap(0.4); ok(c.pick == 0 and heard.is_empty(), "1, Enter, Enter in a hurry adds nothing")
 	await move(middle(c.faces[2])); await nap(0.2); ok(c.front() == 0 and c.ghost.want[1] == c.now(0).piece, "with one chosen, another card under the mouse only lights up: the land still shows the chosen one"); var was: Array = c.at.duplicate(); await tap(KEY_E); await tap(KEY_X); ok(c.at[2] == was[2], "and turning and mirroring stay with it"); await move(home); await tap(KEY_ESCAPE); ok(c.pick < 0 and heard.is_empty(), "Esc lets it go"); c.chosen.disconnect(ear)
 ## The land that is promised: its water, its words, and the look over all of it.

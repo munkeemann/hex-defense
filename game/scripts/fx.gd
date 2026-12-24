@@ -212,7 +212,7 @@ func ray(t: Tower) -> void: if not quiet: kit(t, "ray").burn()
 
 ## What flies: "bolt", "stone", "boulder". Until such a model exists, something simple of the same size.
 const SHELLS := {"quarrel": "bolt", "pierce": "bolt"}
-const SIZE := {"spear": 1.0, "pierce": 1.45, "quarrel": 0.95, "stone": 1.4, "boulder": 1.35}          ## a little larger than life: one must see from high above what flies there
+const SIZE := {"spear": 1.0, "pierce": 1.45, "quarrel": 0.95, "stone": 1.4, "boulder": 1.35, "pig": 1.25, "cow": 1.25, "goat": 1.25}          ## a little larger than life: one must see from high above what flies there
 var made := {}
 func shell(kind: String) -> Node3D:
 	var n: String = SHELLS.get(kind, kind)
@@ -220,6 +220,9 @@ func shell(kind: String) -> Node3D:
 	var all := Node3D.new(); var m: Node3D
 	if made[n]: m = Models.make("towers", "proj_" + n)
 	elif n in ["bolt", "spear"]: m = Models.make("towers", "proj_arrow"); m.scale = Vector3.ONE * 1.9
+	elif n in Tower.BEASTS:
+		m = Node3D.new(); var legs := range(4).map(func(i): return [Vector3(0.12 * (i % 2 * 2 - 1), -0.28, 0.2 * (i / 2 * 2 - 1)), Vector3(0.09, 0.34, 0.09)])
+		for q: Array in [[Vector3.ZERO, Vector3(0.42, 0.42, 0.72)], [Vector3(0, 0.06, -0.42), Vector3.ONE * 0.28]] + legs: var k := MeshInstance3D.new(); k.mesh = sphere; k.material_override = matte(Color({"pig": "eda9a0", "cow": "f2ece0", "goat": "b9a78c"}[n])); m.add_child(k); k.position = q[0]; k.scale = q[1]
 	else: var k := MeshInstance3D.new(); k.mesh = sphere; k.material_override = matte(Color("8f8a86")); k.scale = Vector3(1.0, 0.86, 0.93) * (0.95 if n == "boulder" else 0.46); m = k
 	all.add_child(m); all.scale = Vector3.ONE * SIZE[kind]; return all
 ## A dark round spot on the ground: the shadow of a stone that is still high up. It hangs on that stone, so it goes when the stone goes.
@@ -238,6 +241,28 @@ func crash(at: Vector3, r: float, heavy: bool, wet := false) -> void:
 func rest(n: Node3D) -> void:
 	if quiet: n.queue_free(); return
 	var t := n.create_tween(); t.tween_property(n, "position:y", n.position.y - 0.12, 0.08); t.tween_interval(0.55); t.tween_callback(func(): chips(n.position + Vector3(0, 0.3, 0), Color("8f8a86"), 8)); t.tween_property(n, "scale", Vector3.ONE * 0.02, 0.22).set_ease(Tween.EASE_IN); t.tween_callback(n.queue_free)
+## A dead animal bursts nothing but the mud it falls into: brown lumps, green ones among them, and a stink that hangs in the air. bad = sick or ripe: greener.
+const STINK := Color("9fc24a")
+func splat(at: Vector3, r: float, big: bool, bad: bool, wet: bool) -> void:
+	if quiet: return
+	if wet: crash(at, r * 0.8, false, true); return
+	burst(at + Vector3(0, 0.1, 0), sphere, matte(Color("8c6844")), 26 if big else 20, r * 2.6, 0.85, 0.56 if big else 0.46, 1.0, -6.0, 72.0, r * 0.22); burst(at + Vector3(0, 0.15, 0), sphere, matte(STINK.darkened(0.25)), 16 if bad else 9, r * 2.2, 0.85, 0.34, 1.0, -7.0, 60.0, r * 0.2)
+	burst(at + Vector3(0, 0.35, 0), sphere, matte(STINK), 14 if bad else 8, 1.1, 1.7, 0.62 if bad else 0.46, 1.0, 0.9, 75.0, r * 0.34); blot(at, r * (0.62 if big else 0.52)); ring(at, Color(0.62, 0.78, 0.30, 0.40), r, 0.45); shake = maxf(shake, 0.09 if big else 0.05)
+## What is sick or ripe leaves a trail of stink behind it in the air.
+func whiff(at: Vector3) -> void: burst(at, sphere, matte(STINK), 2, 0.3, 0.8, 0.34, 1.0, 0.5, 80.0, 0.12)
+## The mud it leaves on the ground: a flat patch with a soft uneven edge that runs out in a blink and dries away.
+var _blot: Mesh
+func blot(at: Vector3, r: float) -> void:
+	if not _blot:
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var edge := range(48).map(func(i): var a: float = i * TAU / 48; var q := Vector2.from_angle(a) * (0.80 + 0.11 * sin(a * 5.0) + 0.09 * sin(a * 3.0 + 1.0) + 0.05 * sin(a * 8.0 + 2.0)); return Vector3(q.x, 0, q.y))
+		for i in 48: for p: Vector3 in [Vector3(0, 0.05, 0), edge[i], edge[(i + 1) % 48]]: st.set_normal(Vector3.UP); st.add_vertex(p)
+		_blot = st.commit()
+	var n := one(_blot, matte(Color("86592c")), at + Vector3(0, 0.05, 0)); n.rotation.y = randf() * TAU; n.scale = Vector3(0.05, 1, 0.05)
+	var t := create_tween(); t.tween_property(n, "scale", Vector3(r, 1, r), 0.12).set_ease(Tween.EASE_OUT); t.tween_interval(1.9); t.tween_property(n, "scale", Vector3(0.02, 1, 0.02), 0.5).set_ease(Tween.EASE_IN); t.tween_callback(n.queue_free)
+## It lands on its back (Game.loose has turned it so), hops once and lies there stiff, then the mud takes it.
+func flop(n: Node3D, at: Vector3) -> void:
+	n.rotate_y(randf_range(-0.5, 0.5)); n.position = at + Vector3(0, 0.22, 0)
+	var t := n.create_tween(); t.tween_property(n, "position:y", at.y + 0.46, 0.10).set_ease(Tween.EASE_OUT); t.tween_property(n, "position:y", at.y + 0.2, 0.10).set_ease(Tween.EASE_IN); t.tween_interval(1.1); t.tween_property(n, "position:y", at.y - 0.7, 0.4).set_ease(Tween.EASE_IN); t.tween_callback(n.queue_free)
 ## A bolt at the end of its way stands in the ground and quivers; after a while the earth takes it.
 var stuck := []
 func stick(n: Node3D) -> void:

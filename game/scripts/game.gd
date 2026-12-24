@@ -635,7 +635,7 @@ func bow() -> float: return 7.0 * (1.0 + Data.RUN.bow * day if run else 1.0) * S
 
 # ------------------------------------------------------------------ shots
 ## Seconds a shot flies: so many before all, and so many for every unit of the way (a hexagon is 1.73). arc = how high it goes, as a share of that way.
-const FLIGHT := {"arrow": [0.0, 0.0667, 0.10], "quarrel": [0.0, 0.040, 0.035], "spear": [0.0, 0.045, 0.03], "stone": [0.42, 0.055, 0.34], "boulder": [0.80, 0.068, 0.46]}
+const FLIGHT := {"arrow": [0.0, 0.0667, 0.10], "quarrel": [0.0, 0.040, 0.035], "spear": [0.0, 0.045, 0.03], "stone": [0.42, 0.055, 0.34], "boulder": [0.80, 0.068, 0.46], "pig": [0.62, 0.062, 0.56], "cow": [0.70, 0.066, 0.56], "goat": [0.58, 0.060, 0.56]}
 class Shot:
 	var node: Node3D; var kind: String; var from: Vector3; var dmg: float; var tower: Tower
 	# what flies to a place: an arrow or a quarrel goes after its foe, a stone falls where it was thrown
@@ -650,8 +650,20 @@ func loose(kind: String, from: Vector3, f: Foe, dmg: float, t: Tower) -> void:
 	var x := Shot.new(); x.node = n; x.kind = kind; x.from = from; x.foe = f; x.to = f.chest(); x.dur = FLIGHT[kind][0] + way_ * FLIGHT[kind][1]; x.arc = FLIGHT[kind][2]; x.dmg = dmg; x.tower = t; x.straight = kind in ["arrow", "quarrel", "spear"]
 	if not x.straight:
 		x.wide = t.splash(); x.to = will_be(f, x.dur); x.axis = Vector3(randf_range(-1, 1), randf_range(-0.4, 0.4), randf_range(-1, 1)).normalized(); x.turns = 4.0 if kind == "boulder" else 10.0
+		if kind in Tower.BEASTS: var way := way_dir(from, x.to); x.axis = Vector3(way.z, 0.0, -way.x); x.turns = (LEAVES + PI) / x.dur; var big := n.scale; n.basis = Basis.looking_at(way) * Basis(Vector3.RIGHT, LEAVES) * Basis.from_scale(big)          # head over heels, once round and on to its back
 		if not quiet: x.shade = fx.shade(n, Vector3(x.to.x, maxf(x.to.y, Hex.WATER), x.to.z))
 	shots.append(x)
+static func way_dir(a: Vector3, b: Vector3) -> Vector3: var q := Vector3(b.x - a.x, 0.0, b.z - a.z); return q.normalized() if q.length() > 0.01 else Vector3.FORWARD
+const LEAVES := 5.44          ## how an animal lies in the sling as that opens (little_trebuchet.glb, "fire" at 0.34 s): so far it has tipped back
+## A dead pig or a cow, or two goats at once: those fly side by side and land a little apart, the second a moment later.
+const APART := 1.5
+func throw_beasts(t: Tower, f: Foe, n: float) -> void:
+	var from := t.eye(); var many := t.many(); fx.dust(from, 4, 0.2 * t.wide(), Color("b9ab92")); sfx.play("whirl", -10, 0.62); sfx.play("lob", -9, 0.88)
+	for i in many:
+		loose(t.beast(), from, f, n, t); if many < 2: continue
+		var x: Shot = shots[-1]; var way := way_dir(from, x.to); var by := Vector3(-way.z, 0.0, way.x) * APART * (i - (many - 1) * 0.5); x.to += by; x.dur += 0.13 * i; x.turns = (LEAVES + PI) / x.dur
+		var v := Hex.at(x.to.x, x.to.z); if board.known(v): x.to.y = board.over(v).y
+		if x.shade: x.shade.global_position = Vector3(x.to.x, maxf(x.to.y, Hex.WATER) + 0.09, x.to.z)
 ## Where somebody will be in so many seconds if nothing stops him: round every bend of his road, on his own side of it, and slower where he is slower.
 func will_be(f: Foe, secs: float) -> Vector3:
 	var i := f.i; var s := f.s; secs -= maxf(f.frozen, 0.0)
@@ -746,6 +758,7 @@ func fly_shots(dt: float) -> void:
 		var p: Vector3 = x.from.lerp(x.to, k) + Vector3(0, sin(k * PI) * x.from.distance_to(x.to) * x.arc, 0)
 		if not quiet:
 			if x.shade:          # its shadow grows on the ground: one sees where it will fall
+				if x.kind in Tower.BEASTS and is_instance_valid(x.tower) and (x.tower.law.has("sick") or x.tower.law.has("ripe")) and int(x.t * 9.0) != int((x.t - dt) * 9.0): fx.whiff(p)
 				x.node.position = p; x.node.rotate(x.axis, x.turns * dt); x.shade.scale = Vector3.ONE * x.wide * lerpf(0.25, 1.5 if x.kind == "boulder" else 0.9, k * k)
 			elif straight and p.distance_to(x.node.position) > 0.01: face_way(x.node, p, p + (p - x.node.position))
 		if k < 1.0: continue
@@ -757,13 +770,23 @@ func fly_shots(dt: float) -> void:
 			else: fx.sparks(x.to, Color(1, 0.93, 0.7), 6, 3.4, 0.2); fx.chips(x.to, Color("d9cdb0"), 4); fx.jolt(x.foe, Vector2(x.to.x - x.from.x, x.to.z - x.from.z), 0.10, 0.5, 0.3); sfx.play("hit", -13, 0.85)
 			strike(x.foe, x.dmg, x.tower)
 		else:
-			var heavy: bool = x.kind == "boulder"; fx.crash(x.to, x.wide, heavy, w.h.get(Hex.at(x.to.x, x.to.z), 0) < 0); sfx.play("boulder" if heavy else "stone", -5 if heavy else -9)
+			var heavy: bool = x.kind == "boulder"; var beast: bool = x.kind in Tower.BEASTS
+			if beast: splat(x)
+			else: fx.crash(x.to, x.wide, heavy, w.h.get(Hex.at(x.to.x, x.to.z), 0) < 0); sfx.play("boulder" if heavy else "stone", -5 if heavy else -9)
 			if heavy and x.shade: x.shade.queue_free(); fx.rest(x.node)
-			else: x.node.queue_free()
+			elif not beast: x.node.queue_free()
 			for f: Foe in foes.duplicate():
 				var away := Vector2(f.at.x - x.to.x, f.at.z - x.to.z); var r := away.length()
-				if r < x.wide and Traits.meets(x.tower, f): fx.jolt(f, away, (0.55 if heavy else 0.24) * (1.2 - r / x.wide), 0.5, 0.42 if heavy else 0.3); strike(f, x.dmg * (1.0 if r < x.wide * 0.52 else 0.65), x.tower)
-			Blows.fire_on(x.tower, Hex.at(x.to.x, x.to.z), x.dmg)
+				if r < x.wide and Traits.meets(x.tower, f): Blows.rim = r >= x.wide * 0.52; fx.jolt(f, away, (0.55 if heavy else 0.24) * (1.2 - r / x.wide), 0.5, 0.42 if heavy else 0.3); strike(f, x.dmg * (1.0 if r < x.wide * 0.52 else 0.65), x.tower)
+			Blows.rim = false; Blows.fire_on(x.tower, Hex.at(x.to.x, x.to.z), x.dmg)
+## A dead animal comes down: mud, a green cloud, a dull thud and something wet. It lies there for a moment, its legs in the air.
+func splat(x: Shot) -> void:
+	if quiet: x.node.queue_free(); return
+	var wet: bool = w.h.get(Hex.at(x.to.x, x.to.z), 0) < 0; var law: Dictionary = x.tower.law if is_instance_valid(x.tower) else {}; var big := x.kind == "cow"
+	fx.splat(x.to, x.wide, big, law.has("sick") or law.has("ripe"), wet); sfx.play("maul", -9 if big else -11, 0.62 if big else 0.76); sfx.play("spit", -10, 0.7 if law.has("ripe") else 0.85)
+	if x.shade: x.shade.queue_free()
+	if wet: x.node.queue_free()
+	else: fx.flop(x.node, x.to)
 ## whole: a blow of the angel or the wyrm, no armor stops it.
 func strike(f: Foe, n: float, t: Tower, whole := false) -> void:
 	if f.dead or not Traits.meets(t, f): return
@@ -791,6 +814,7 @@ func tower_fires(t: Tower) -> void:
 		"volley":          # each crossbow takes the one before it
 			t.share(self); sfx.play("volley", -10)
 			for i in t.aims.size(): if t.aims[i]: loose("quarrel", t.mouth(i), t.aims[i], n, t); fx.flash(t.mouth(i), Color(1, 0.93, 0.75), 0.42, 0.08)
+		"ball" when t.d.get("shell", "") == "animal": throw_beasts(t, f, n)
 		"ball": var heavy: bool = t.d.get("shell", "boulder" if t.d.splash > 2.0 else "stone") == "boulder"; loose("boulder" if heavy else "stone", t.eye(), f, n, t); fx.dust(t.eye(), 5, 0.2 * t.wide(), Color("b9ab92")); sfx.play("lob", -7, 0.72 if heavy else 1.0)
 		"pierce", "blast", "quake": rush(t, n)
 		"beam": t.heat = t.heat + t.wait() if t.held == f else 0.0; t.held = f; fx.ray(t); strike(f, n * minf(1.0 + t.heat, t.hotter()), t)
@@ -1126,7 +1150,7 @@ func fire_tonight(air := false, armored := false) -> Array:
 			"summon": a *= t.many() * 0.6          # not all of them always have somebody before them
 			"bolt": a *= 3.66 * (1.0 - pow(0.75, t.chain()))          # each leap does a quarter less, and not always is there somebody to leap to
 			"beam": a *= t.hotter() * 0.6
-			"ball": b = a * 0.5; a -= b
+			"ball": a *= t.many(); b = a * 0.5; a -= b
 			"arrow" when t.law.has("through"): b = a * t.law.through; a -= b
 			"arrow": a *= t.many()          # each archer has an enemy of his own
 			"melee": b = a * t.sweep(); a -= b
@@ -1338,6 +1362,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		set_meta("moved", get_meta("moved", 0.0) + e.relative.length()); want += Basis(Vector3.UP, yaw) * Vector3(-e.relative.x, 0, -e.relative.y * 1.3) * zoom * 0.00075
 	elif e is InputEventKey and e.pressed and not e.echo:
 		var k: int = e.keycode
+		if k == KEY_F11: Screen.fill(not Screen.full); keep_view(); return          # on the title too
 		if state == TITLE and k in [KEY_LEFT, KEY_RIGHT, KEY_TAB] and not hud.helping: lead(Commanders.ORDER[(Commanders.ORDER.find(commander) + 1) % Commanders.ORDER.size()]); return
 		if state == TITLE:
 			if k in [KEY_ENTER, KEY_SPACE] and is_instance_valid(hud.main_b): hud.main_b.pressed.emit()
@@ -1353,7 +1378,6 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_K: raise_rank()
 			KEY_Q: turn_view((ceilf(want_yaw / (PI / 3) - 0.02) - 1.0) * PI / 3 - want_yaw)          # to the next of the six directions, wherever the mouse has turned it
 			KEY_E: turn_view((floorf(want_yaw / (PI / 3) + 0.02) + 1.0) * PI / 3 - want_yaw)
-			KEY_F11: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 			KEY_X, KEY_HOME: if run: fly_to(home_view())
 			KEY_G: if run: next_band() if state == NIGHT else next_gate()
 			KEY_T: hud.trader()
@@ -1386,12 +1410,13 @@ func tilt_view(by: Vector2) -> void:
 func steepness(a: float) -> float: return clampf((a - 34.0) / 13.0, 0.0, 1.0)
 func keep_view(file := VIEW) -> void:
 	if file == VIEW and not OS.get_cmdline_user_args().is_empty(): return          # tests and pictures leave the player's view alone
-	var c := ConfigFile.new(); c.set_value("view", "lean", want_lean); c.set_value("view", "swung", swung); c.set_value("view", "turned", turned); c.set_value("view", "shakes", Gamepad.shakes); c.set_value("view", "speed", speed); c.set_value("view", "commander", Commanders.picked); c.save(file)
+	var c := ConfigFile.new(); c.set_value("view", "lean", want_lean); c.set_value("view", "swung", swung); c.set_value("view", "turned", turned); c.set_value("view", "shakes", Gamepad.shakes); c.set_value("view", "speed", speed); c.set_value("view", "commander", Commanders.picked); c.set_value("view", "full", Screen.full); c.save(file)
 static var led := false
 func recall_view(file := VIEW) -> void:
 	var first := not led; led = true          # also if there is no file yet: the one that lead() writes would else be read at the next start of a scene, over the head of whoever leads a kept run
 	var c := ConfigFile.new(); if c.load(file) != OK: return
 	if first: var who := str(c.get_value("view", "commander", "marshal")); if Commanders.has(who): Commanders.picked = who          # once: later the last run may have had another
+	if Screen.asks(): Screen.fill(bool(c.get_value("view", "full", true)))
 	want_lean = clampf(float(c.get_value("view", "lean", LEAN)), FLAT, STEEP); lean = want_lean; swung = bool(c.get_value("view", "swung", false)); turned = bool(c.get_value("view", "turned", false)); Gamepad.shakes = bool(c.get_value("view", "shakes", true)); speed = clampf(roundf(float(c.get_value("view", "speed", 1.0))), 1.0, 3.0)
 func fly(dt: float) -> void:
 	if swinging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and not (pad and pad.tilts): swing(false)

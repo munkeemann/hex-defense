@@ -1,6 +1,6 @@
 class_name Choices
 ## The two cards of a tower's next step in its panel, the seals of what was picked, and the signs of what it has an answer to (Hud.inspect, Hud.say).
-const LOOKS := ["burn", "blaze", "freeze", "mark", "knock", "mend", "gold", "twin", "finish", "bless", "first", "sunder", "through", "chain", "many", "hotter", "stagger", "arc", "near", "sweep", "splash", "slow", "slow_for", "range", "reach", "horn", "march", "mends", "hp", "again", "wait", "dmg"]          ## of several things a pick does the first of these gives its sign
+const LOOKS := ["sick", "burn", "blaze", "freeze", "mark", "knock", "mend", "gold", "twin", "finish", "bless", "first", "sunder", "through", "chain", "many", "hotter", "stagger", "arc", "near", "sweep", "splash", "slow", "slow_for", "range", "reach", "horn", "march", "mends", "hp", "again", "wait", "dmg"]          ## of several things a pick does the first of these gives its sign
 const SAME := {"sunder": "armor", "slow_for": "slow", "reach": "range", "horn": "stagger", "march": "wait", "mends": "mend", "hp": "sweep", "again": "wait"}
 const KNOWS := [["air", "Flyers", "Strikes flyers"], ["armor", "Armor", "Breaks armor"], ["sight", "Stealth", "Sees stealthed"]]
 const WIDE := 154.0           ## one card

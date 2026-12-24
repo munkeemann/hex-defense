@@ -8,7 +8,7 @@ var out := "/tmp"
 ## Seconds after the blow has left the tower.
 const WHEN := {"archer": [0.0, 0.10, 0.22, 0.32], "pikes": [-0.08, 0.02, 0.08, 0.16], "mangonel": [0.05, 0.45, -1.0, -2.0], "ballista": [0.0, 0.07, 0.16, 0.36], "frost": [0.05, 0.18, 0.32, 0.46], "knight": [-0.10, 0.04, 0.14, 0.28],
 	"trebuchet": [0.10, 0.90, -1.0, -2.0], "spire": [0.0, 0.05, 0.12, 0.22], "cannon": [0.05, 0.16, 0.28, 0.46], "bastion": [0.0, 0.08, 0.16, 0.26], "cathedral": [0.15, 1.2, 2.8, 4.6], "colossus": [0.03, 0.14, 0.28, 0.42],
-	"spear_thrower": [-0.09, 0.03, 0.12, 0.22], "boiling_oil": [-0.05, 0.22, 0.48, 0.80], "drill_ring": [0.10, 1.2, 3.0, 5.0], "axes": [0.04, 0.14, 0.32, 0.50], "kettle": [0.12, 0.30, 0.48, 0.80], "hammer": [0.02, 0.09, 0.18, 0.36], "rockets": [0.18, 0.50, 0.86, 1.05], "magma": [0.10, 0.32, 0.56, 0.90], "volcano": [0.30, 0.90, 1.45, 1.95], "dragon": [0.30, 0.55, 0.80, 1.05], "throw": [0.05, 0.22, 0.42, 0.72]}          ## (throw = pikes that take wolf riders out of the saddle)
+	"spear_thrower": [-0.09, 0.03, 0.12, 0.22], "little_trebuchet": [0.03, 0.30, 0.65, -1.0, -2.0, -3.0], "boiling_oil": [-0.05, 0.22, 0.48, 0.80], "drill_ring": [0.10, 1.2, 3.0, 5.0], "axes": [0.04, 0.14, 0.32, 0.50], "kettle": [0.12, 0.30, 0.48, 0.80], "hammer": [0.02, 0.09, 0.18, 0.36], "rockets": [0.18, 0.50, 0.86, 1.05], "magma": [0.10, 0.32, 0.56, 0.90], "volcano": [0.30, 0.90, 1.45, 1.95], "dragon": [0.30, 0.55, 0.80, 1.05], "throw": [0.05, 0.22, 0.42, 0.72]}          ## (throw = pikes that take wolf riders out of the saddle)
 func _ready() -> void: go.call_deferred()
 func frames(n: int) -> void: for i in n: await get_tree().process_frame
 func go() -> void:
@@ -92,7 +92,7 @@ func row(id: String) -> void:
 			if not all: all = Image.create(a.x * wide_, a.y * ceili(how.size() / float(wide_)), false, p.get_format())
 			all.blit_rect(p, Rect2i(Vector2i((p.get_width() - a.x) / 2, 0), a), Vector2i(i % wide_ * a.x, i / wide_ * a.y))
 		all.save_png("%s/hex_hits_row_%s.png" % [out, what])
-func strip(id: String) -> void:
+func strip(id: String) -> void:          # (hits_little_trebuchet@2a the cow, @2b two goats, @3ba goats and sick)
 	if id.begins_with("row@"): await row(id.get_slice("@", 1)); return
 	var scene := id; var how := id.get_slice("@", 1) if "@" in id else ""; id = id.get_slice("@", 0); id = {"throw": "pikes", "mage": "boiling_oil"}.get(id, id)          # mage: the blue fire of its picks
 	var words := Array(id.split("_")) if id.begins_with("archer") else []; if words: id = "archer"
@@ -100,7 +100,7 @@ func strip(id: String) -> void:
 	if at.is_empty(): print("no ground for ", id); return
 	var t := raise(id, at)
 	if scene == "mage": t.lvl = 3; t.picks = ["a", "b"]; t.show_level(); t.aim_cells(g.w)
-	if how: t.lvl = int(how[0]); t.picks = Array(how.substr(1).replace("n", "").split("", false)); t.show_level(); t.aim_cells(g.w)          # spear_thrower@4baa: its level and picks; n behind it: from near by
+	if how: t.lvl = int(how[0]); t.picks = Array(how.substr(1).replace("n", "").replace("f", "").replace("c", "").split("", false)); t.show_level(); t.aim_cells(g.w)          # spear_thrower@4baa: its level and picks; n behind it: from near by, f: as the game shows it at first, c: close to those who are hit
 	for x: String in words.slice(1): if x not in ["near", "far", "day", "back"]: t.lvl = x.length() + 1; t.picks = Array(x.split("")); t.show_level(); t.aim_cells(g.w)
 	if words: var by := 0.0 if "day" in words else 1.0; g.set_night(by); g.light.pass_day(by)
 	crowd(t, 16, 400.0 if id == "cathedral" else 30.0); if id == "cathedral": for f in g.foes: f.frozen = 99.0; f.reels = true          # they stand still, so one sees the ray grow hot
@@ -113,6 +113,10 @@ func strip(id: String) -> void:
 	if "back" in words: g.want_yaw = PI          # from the other side: they aim to the left
 	g.look = g.want; g.zoom = g.want_zoom; g.yaw = g.want_yaw; g.aim_camera(1.0); g.set_process(true); await frames(30); fight()
 	if how.ends_with("n"): g.want = t.position; g.want_zoom = 6.0; g.look = g.want; g.zoom = 6.0; g.aim_camera(1.0)
+	if how.ends_with("f") or id == "little_trebuchet" and not how.ends_with("n"): g.want_zoom = Daylight.PLAY if how.ends_with("f") else 19.0; g.zoom = g.want_zoom; g.aim_camera(1.0)          # (its animals fly high)
+	if how.ends_with("c"):
+		var hub := Vector3.ZERO; for f in g.foes: hub += f.position / g.foes.size()
+		g.want = hub; g.look = hub; g.want_zoom = 8.5; g.zoom = 8.5; g.aim_camera(1.0)
 	if t.law.has("twin"): t.blows = int(t.law.twin) - 1          # the double blow is the one to see
 	var moments: Array = WHEN.get(scene, WHEN[id] if WHEN.has(id) else WHEN[WHEN.keys().filter(func(k): return Data.TOWERS.has(k) and Data.TOWERS[k].kind == t.d.kind)[0]] if not WHEN.has(scene) else [])          # a new tower: when its elder with the same weapon is looked at
 	printerr("posed ", id, " ", Time.get_ticks_msec()); var pics: Array[Image] = []; var since := -9.0; var was := -1.0; var k := 0; var took := Time.get_ticks_msec(); var last := 0
@@ -124,12 +128,12 @@ func strip(id: String) -> void:
 			was = t.wind
 		else: since += get_process_delta_time()          # (a fast graphics card draws more than 60)
 		if since < -5.0: continue
-		var when: float = moments[k]; var down: bool = last > 0 and g.shots.is_empty(); last = g.shots.size()          # -1 = the moment it lands, -2 = a little later
-		if when == -2.0: await frames(8)
+		var when: float = moments[k]; var down: bool = last > 0 and g.shots.is_empty(); last = g.shots.size()          # -1 = the moment it lands, -2 = a little later, -3 = half a second later
+		if when <= -2.0: await frames(8 if when == -2.0 else 30)
 		elif when == -1.0 and not down or since < when: continue
 		pics.append(await shot()); printerr("  drawn %.2f s after the blow: " % since, g.shots.map(func(x): return [x.kind, snappedf(x.gone if x.runs else x.t, 0.01), x.node.global_position.snapped(Vector3.ONE * 0.1), Vector2i(get_viewport().get_camera_3d().unproject_position(x.node.global_position)), x.node.is_visible_in_tree(), x.node.find_children("*", "MeshInstance3D", true, false).size()])); since += 2.0 / 60; k += 1; if k >= moments.size(): break
 	if pics.size() < 4: print("only ", pics.size(), " moments of ", id, " ", [t.cells.size(), t.target, t.alone, t.cool, t.wind, t.blows, g.foes.size(), g.state, t.dealt]); if pics.is_empty(): return
-	var a := pics[0].get_width(); var b := pics[0].get_height(); var all := Image.create(a * 2 + 6, b * 2 + 6, false, pics[0].get_format()); all.fill(Color.WHITE)
+	var a := pics[0].get_width(); var b := pics[0].get_height(); var all := Image.create(a * 2 + 6, (b + 6) * ceili(pics.size() / 2.0) - 6, false, pics[0].get_format()); all.fill(Color.WHITE)
 	for i in pics.size(): all.blit_rect(pics[i], Rect2i(0, 0, a, b), Vector2i((i % 2) * (a + 6), (i / 2) * (b + 6)))
 	all.save_png("%s/hex_hits_%s.png" % [out, scene.replace("@", "_")]); printerr("SHOT ", scene, " at ", at, " ", Time.get_ticks_msec() - took, " ms")
 
@@ -249,10 +253,10 @@ func check() -> void:
 		ok(got[0] > 0.0 and absf(got[0] - got[1]) <= got[0] * 0.02, "%s: %d damage in nine seconds with effects, %d without" % [id, got[0], got[1]])
 	clear(); g.state = g.BUILD; await frames(260); var left: Array = rest_(); ok(left.is_empty() and g.fx.live.is_empty(), "nothing is left of all these blows: %s" % [left.map(func(n): return n.get_class())])
 	# do the stones fall where the enemy is by then?
-	for id in ["mangonel", "trebuchet"]:
+	for id in ["mangonel", "little_trebuchet", "trebuchet"]:
 		clear(); var t := raise(id, ground(id)); fight(); g.set_process(false); var miss := []; var gone := []; var off := 0.0; var top := 0.0; seed(3)
 		for r in 40:
-			crowd(t, 6, 500.0); var f: Foe = g.foes[r % g.foes.size()]; g.loose("boulder" if id == "trebuchet" else "stone", t.eye(), f, 1.0, t); var x: Variant = g.shots[-1]; gone.append(x.dur)
+			crowd(t, 6, 500.0); var f: Foe = g.foes[r % g.foes.size()]; g.loose({"trebuchet": "boulder", "mangonel": "stone"}.get(id, "cow"), t.eye(), f, 1.0, t); var x: Variant = g.shots[-1]; gone.append(x.dur)
 			var seen: Vector3 = x.from; while x in g.shots: seen = x.node.position; top = maxf(top, seen.y - x.from.y); g.step(1.0 / 60)
 			off = maxf(off, seen.distance_to(x.to))          # the stone one sees, not only the one that is reckoned with
 			miss.append(Vector2(f.position.x - x.to.x, f.position.z - x.to.z).length()); for q in g.foes: q.queue_free()

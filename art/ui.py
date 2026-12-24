@@ -13,10 +13,10 @@ os.makedirs(RAW, exist_ok=True); os.makedirs(DST, exist_ok=True)
 ARG = [a for a in sys.argv if a.startswith("--")]; ONLY = next((a[7:].split(",") for a in ARG if a.startswith("--only=")), None); SPP = int(next((a[6:] for a in ARG if a.startswith("--spp=")), "40"))
 MODELS = next((a[9:] for a in ARG if a.startswith("--models=")), None)
 want = lambda n: not ONLY or any(fnmatch.fnmatch(n, o) for o in ONLY)
-PAD = 24; TOWERS = ["archer", "pikes", "mangonel", "frost", "knight", "ballista", "trebuchet", "spire", "cannon", "bastion", "cathedral", "colossus"]; WORKS = ["farm", "lumber_camp", "mine", "mana_well"]; FOES = ["goblin", "orc", "wolf_rider", "troll", "lich"]
+PAD = 24; TOWERS = ["archer", "pikes", "mangonel", "frost", "knight", "little_trebuchet", "ballista", "trebuchet", "spire", "cannon", "bastion", "cathedral", "colossus"]; WORKS = ["farm", "lumber_camp", "mine", "mana_well"]; FOES = ["goblin", "orc", "wolf_rider", "troll", "lich"]
 HORDE = ["harpy", "wyvern", "sneak", "shade", "ironclad", "juggernaut", "shaman", "necromancer", "skeleton"]          # units2.py: faces for the panel, no land of their own
 TOWERS += ["axes", "kettle", "hammer", "rockets"]          # the dwarves
-TOWERS += ["magma", "volcano", "dragon"]; TOWERS += ["boiling_oil", "drill_ring", "spear_thrower"]          # and the Humans' tower for a cliff edge, the squire on his platform
+TOWERS += ["magma", "volcano", "dragon"]; TOWERS += ["boiling_oil", "drill_ring", "spear_thrower", "little_trebuchet"]          # and the Humans' tower for a cliff edge, the squire on his platform
 if ONLY and "towers" in ONLY: ONLY.remove("towers"); ONLY += [k+t for k in ("card_", "top_", "chip_") for t in TOWERS]
 if ONLY: ONLY += ["top_"+o[5:] for o in ONLY if o.startswith("card_")]          # the game lays top_X over card_X: never one without the other
 PXU = 180                                                      # raw pixels per hexagon unit for the pieces of land
@@ -367,7 +367,7 @@ def model():
         own = os.path.join(ASSETS, folder, n+".glb"); l = [own]+([os.path.join(q, n+".glb") for q in MODELS.split(",")] if MODELS and folder == "towers" else []); return max((q for q in l if os.path.exists(q)), key=os.path.getmtime, default=own)
     def later(o):          # what only an upgrade adds, and the paving of all its hexagons (a card has one)
         while o:
-            if o.name.split(".")[0] in ("Lv2", "Lv3", "Foot") or "Lvl2" in o.name or o.name.lower().startswith("level2"): return True
+            if o.name.split(".")[0] in ("Lv2", "Lv3", "Foot", "ShotCow", "ShotGoat") or "Lvl2" in o.name or o.name.lower().startswith("level2"): return True
             o = o.parent
         return False
     LAMP = dict(window=("ffb84d", .80), eye=("ffd640", 2.5), fire=("ff9a2a", 3.4), ember=("ff4a18", 1.9), magic=("3fa9ff", 1.15), frost=("8fe2ff", 1.05), mana=("3a9cff", .95))
@@ -401,9 +401,9 @@ def model():
         c = bpy.data.cameras.new("c"); c.type = "ORTHO"; c.ortho_scale = max(w, h); c.clip_end = 5000; o = bpy.data.objects.new("_c", c); p = rad(pitch); d = V3(0, math.cos(p), math.sin(p)); o.location = Vector(center)+d*400; o.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler(); s.collection.objects.link(o); s.camera = o
     MAN = -64          # where the archer on his card looks: so his bow is seen from its broad side
     LONG = ("pikes", "mangonel", "ballista", "trebuchet", "cannon", "bastion", "cathedral")
-    LOOK = dict(archer=20, knight=0, cannon=60, spire=0, frost=0, pikes=20, mangonel=35, ballista=35, trebuchet=48, bastion=24, cathedral=24, colossus=12, farm=0, lumber_camp=0, mine=0, mana_well=0, barrier=0, scaffold=20, keg=20, frenzy=16); UP = V3(0, -math.sin(rad(PITCH)), math.cos(rad(PITCH)))
+    LOOK = dict(archer=20, knight=0, cannon=60, spire=0, frost=0, pikes=20, mangonel=35, ballista=35, trebuchet=48, bastion=24, cathedral=24, colossus=12, farm=0, lumber_camp=0, mine=0, mana_well=0, barrier=0, scaffold=20, keg=20, frenzy=16, little_trebuchet=20); UP = V3(0, -math.sin(rad(PITCH)), math.cos(rad(PITCH)))
     LONG += ("magma", "volcano", "dragon"); LOOK.update(magma=24, volcano=12, dragon=-30)          # dwarf_b
-    LONG += ("kettle", "hammer", "rockets", "drill_ring"); LOOK.update(boiling_oil=20, drill_ring=24, spear_thrower=62, axes=20, kettle=24, hammer=205, rockets=118)
+    LONG += ("kettle", "hammer", "rockets", "drill_ring", "little_trebuchet"); LOOK.update(boiling_oil=20, drill_ring=24, spear_thrower=62, little_trebuchet=158, axes=20, kettle=24, hammer=205, rockets=118)
     def thing(n):
         """What stands on the piece of land, scaled to fit it."""
         if n in ("raise", "lower"):
@@ -434,7 +434,12 @@ def model():
         a, b = size(made)
         if n in LONG:          # made for more than one hexagon: its middle on ours, and it may stand out over the rim a little
             for o in made: o.matrix_world = Matrix.Translation((-(a.x+b.x)/2, -(a.y+b.y)/2, 0)) @ o.matrix_world
-            grow(made, min(2.05/b.z, 2.16/(b.x-a.x), 2.0/(b.y-a.y))); return made
+            k = min(2.05/b.z, 2.16/(b.x-a.x), 2.0/(b.y-a.y)); grow(made, k*(.96 if n == "little_trebuchet" else 1))
+            if n == "little_trebuchet":          # so far from above its pigs are small: one is on its way, large enough to see what it throws
+                fly = bring("towers", "proj_pig")
+                for o in fly: o.matrix_world = Matrix.Translation((.52, 0, 1.50)) @ Matrix.Rotation(rad(-24), 4, "Y") @ Matrix.Rotation(rad(-42), 4, "Z") @ Matrix.Rotation(rad(14), 4, "X") @ Matrix.Diagonal((.82, .82, .82, 1)) @ o.matrix_world
+                made += fly
+            return made
         grow(made, min(2.05/b.z, 1.72/max(b.x-a.x, b.y-a.y))); return made
     ground = lambda n: "forest" if n == "lumber_camp" else "rock" if n == "mine" else "ash" if n in FOES else "grass"; seed_ = lambda n: sum(map(ord, n)) % 40
     def card(n):
