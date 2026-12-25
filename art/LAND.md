@@ -21,7 +21,7 @@ Three promises hold in every run:
 
 1. **There is always a next piece.** Every open end keeps a free strip of land for itself, all the way north to the rim of the world. A card that would take that strip from any end is not offered there, and four of the cards always fit along the strip.
 2. **There is always a road.** Through every new piece runs a lane where no step is higher than one level. It winds, and the land makes it wind: rock walls from both ridges, water, great rocks in the way.
-3. **What you own stays as it is.** No height, no wood, no road that you have is ever changed by a new piece.
+3. **What you own stays as it is.** No height, no wood, no road that you have is ever changed by a new piece. Nor does the player move it: roads and water are fixed (`World.lay`), only other ground can be raised and lowered.
 
 ## 2. A run
 

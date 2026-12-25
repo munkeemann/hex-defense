@@ -144,7 +144,7 @@ func _process(dt: float) -> void:
 	if hud.modal(): window(dt); return
 	stepping = false; lit = null; lit_in = null; if not playing(): if not away: away = true; move_to(Vector2(-200, -200)); pos = hud.root.size / 2
 	if not playing(): return
-	if away and not by_mouse: away = false; ground = Vector3.INF; move_to(land_pos if land_pos != Vector2.INF else before if before != Vector2.INF else pos, true); land_pos = Vector2.INF; before = Vector2.INF
+	if away and not by_mouse: away = false; ground = Vector3.INF; still_t = -0.1; move_to(land_pos if land_pos != Vector2.INF else before if before != Vector2.INF else pos, true); land_pos = Vector2.INF; before = Vector2.INF          # it settles a picture later: g.hover still names what lay under the window's button
 	view(dt); if by_mouse: return
 	var s := stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
 	if tilts: if s != Vector2.ZERO: g.tilt_view(Vector2(-s.x * 430.0, s.y * 300.0) * dt); return
@@ -310,7 +310,8 @@ func window(dt: float) -> void:
 	away = true; move_to(lit.get_global_rect().get_center())
 func step(s: Vector2) -> void:
 	s = Vector2(signf(s.x), 0.0) if absf(s.x) > absf(s.y) else Vector2(0.0, signf(s.y))          # a thumb never pushes quite straight
-	var here := lit.get_global_rect(); var best: Button = null; var least := INF; var shelf: bool = s.y == 0.0 and hud.window.has_meta("towers")          # on the sheet of all towers sideways stays in its row, however far his own are from the shared ones
+	if hud.front.on() and hud.front.turn(lit, s): return          # a line of the settings
+	var here := lit.get_global_rect(); var best: Button = null; var least := INF; var shelf: bool = s.y == 0.0 and (hud.window.has_meta("towers") or hud.front.on() and hud.front.at in ["people", "levels"])          # on the sheet of all towers sideways stays in its row, however far his own are from the shared ones
 	for q: Button in stops():
 		if q == lit: continue
 		var there := q.get_global_rect(); var d := there.get_center() - here.get_center(); var along := d.dot(s); if along < 6.0: continue
@@ -323,7 +324,7 @@ func in_window(b: String) -> void:
 		"a":
 			if by_mouse or not is_instance_valid(lit): window(0.0)
 			if is_instance_valid(lit) and lit in stops(): lit.pressed.emit()
-		"b", "menu": if g.state != g.OVER and (g.state != g.TITLE or hud.helping): hud.resume()
+		"b", "menu": if g.state != g.OVER and (g.state != g.TITLE or hud.helping or hud.front.on()): hud.resume()
 		"y": if g.state == g.TITLE and is_instance_valid(hud.news_b) and hud.news_b.is_visible_in_tree(): hud.news_b.pressed.emit()
 		"view": if hud.helping: hud.resume() 
 		else: hud.help()
@@ -347,7 +348,7 @@ class Pointer extends Control:
 			elif pad.playing(): draw_arc(pad.pos + Vector2(8, 10), 27.0, -PI / 2, -PI / 2 + TAU * k, 40, Color("ffd169"), 5.0, true)
 		if pad.by_mouse: return
 		if pad.hud.modal():
-			if is_instance_valid(pad.lit): var r := pad.lit.get_global_rect().grow(5.0 + 1.5 * sin(Time.get_ticks_msec() * 0.006)); var s := StyleBoxFlat.new(); s.draw_center = false; s.set_border_width_all(4); s.border_color = Color("ffe08a"); s.set_corner_radius_all(12); s.shadow_color = Color(1, 0.8, 0.3, 0.35); s.shadow_size = 9; draw_style_box(s, r)
+			if is_instance_valid(pad.lit) and not pad.hud.front.on(): var r := pad.lit.get_global_rect().grow(5.0 + 1.5 * sin(Time.get_ticks_msec() * 0.006)); var s := StyleBoxFlat.new(); s.draw_center = false; s.set_border_width_all(4); s.border_color = Color("ffe08a"); s.set_corner_radius_all(12); s.shadow_color = Color(1, 0.8, 0.3, 0.35); s.shadow_size = 9; draw_style_box(s, r)
 			return
 		if not pad.playing() or pad.tilts or pad.g.state in [pad.g.DUSK, pad.g.DAWN]: return
 		var tip := PackedVector2Array(); for q in [Vector2(0, 0), Vector2(0, 30), Vector2(7.5, 23), Vector2(12.5, 34), Vector2(18, 31.5), Vector2(13, 21), Vector2(22, 20.5)]: tip.append(pad.pos + q)

@@ -22,9 +22,10 @@ LIST=("check|1|90|bash tools/check.sh"
 [ -e tools/drill.sh ] && LIST+=("drill|1|200|bash tools/drill.sh")
 [ -e tools/foes.sh ] && LIST+=("foes|2|200|bash tools/foes.sh")
 [ -e tools/sites.sh ] && LIST+=("sites|1|200|bash tools/sites.sh" "siteplay|1|420|bash tools/sites.sh play")
-[ -e tools/roads3.sh ] && LIST+=("roads3|0|240|bash tools/roads3.sh runs --seeds=6 --grow=6")
+[ -e tools/roads3.sh ] && LIST+=("roads3|0|240|bash tools/roads3.sh runs --seeds=6 --grow=6" "roads3play|1|600|env SECS=560 bash tools/roads3.sh play")
 [ -e tools/towercheck.sh ] && LIST+=("towercheck|0|300|bash tools/towercheck.sh")
 [ -e tools/addtower.py ] && LIST+=("addtower|0|60|python tools/addtower.py tools/towers/sample_net.json --dry")
+[ -e tools/fixed.sh ] && LIST+=("fixed|1|200|bash tools/fixed.sh")
 [ -e tools/ford.sh ] && LIST+=("ford|1|200|bash tools/ford.sh")
 [ -e tools/hand.sh ] && LIST+=("hand|1|200|bash tools/hand.sh")
 ask() { local n m s c q=(); IFS='|' read -r n m s c <<< "$1"; [ $s != 0 ] && q=(python tools/quiet.py $s); "${q[@]}" $c > $D/$n.txt 2>&1 < /dev/null; echo $? > $D/$n.code; }          # with nothing to read: wsl.exe would eat what this script still has to do

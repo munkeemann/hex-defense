@@ -48,10 +48,10 @@ static func shot(g: Node3D, t: Tower, f: Foe, n: float, from: Vector3, late: flo
 	x.node.position = from; g.shots.append(x); return x
 static func flies_to(g: Node3D, t: Tower, f: Foe, n: float, nr: int, late: float) -> void:
 	var x: Variant = shot(g, t, f, n, t.mouth(nr) if t.mouths.size() > 1 else t.eye(), late); var kind: String = x.kind; x.nr = nr
-	x.dur = FLIGHT[kind][0] + x.from.distance_to(x.to) * FLIGHT[kind][1]; if kind != "axe": x.wide = t.splash()
+	x.dur = FLIGHT[kind][0] + t.start(nr).distance_to(x.to) * FLIGHT[kind][1]; if kind != "axe": x.wide = t.splash()
 	if kind == "lava": x.to = g.will_be(f, late + x.dur)          # a bomb falls where he is by then; the other two go after him
 static func runs_out(g: Node3D, t: Tower, f: Foe, n: float, late: float) -> void:
-	var x: Variant = shot(g, t, f, n, t.position if t.d.kind == "vent" else t.eye(), late); x.runs = true; x.cells = t.cells; var far := 0.0
+	var x: Variant = shot(g, t, f, n, t.position if t.d.kind == "vent" else t.start(), late); x.runs = true; x.cells = t.cells; var far := 0.0
 	for v: Vector2i in t.cells: far = maxf(far, Hex.centre(v).distance_to(Vector2(x.from.x, x.from.z)))
 	x.far = far + 0.95; if t.d.kind == "flame": t.held = f
 ## One moment more of such a shot (Game.fly_shots).

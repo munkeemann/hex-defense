@@ -1,7 +1,8 @@
 extends Node
 ## Plays the REAL game (screen, effects, workers walking) at high speed with real mouse clicks and keys: --smoke
 var g: Node3D
-var bad := 0
+static var replayed := false          ## the last step: "Again" has made the scene anew
+static var bad := 0
 func _ready() -> void: run.call_deferred()
 func ok(c: bool, what: String) -> void:
 	if not c: bad += 1
@@ -67,6 +68,9 @@ func hearths() -> void:
 	m.hp = whole_; g.restore(m); await wait(0.8); ok(not g.life.fire.visible, "and whole again it does not")
 func inside(c: Control) -> bool: return g.hud.root.get_global_rect().grow(0.1).encloses(c.get_global_rect())          # (a hair for rounding)
 func press(b: Button) -> void: b.pressed.emit(); await get_tree().process_frame
+## Open ground beside the road that may be raised and lies in the picture.
+func clear_ground() -> Vector2i:
+	var l: Array = g.w.h.keys().filter(func(v): return not v in Valley.TRY.values() and Hex.dist(v, Valley.TRY.tower) in range(3, 7) and g.why_not("raise", v) == ""); l.sort_custom(func(a, b): return Hex.dist(a, Valley.TRY.tower) < Hex.dist(b, Valley.TRY.tower) or Hex.dist(a, Valley.TRY.tower) == Hex.dist(b, Valley.TRY.tower) and a < b); return l[0]
 ## Where the test puts a big tower ("big": four free, dry, level hexagons below the rock, off every road) and where just one of the four lies a level off ("uneven"): [column, row, turn].
 ## The land may name them in Valley.TRY; if it does not, the nearest ones to the castle that the mouse sees well are taken.
 static func ground_for(w: World, what: String) -> Array:
@@ -238,6 +242,7 @@ func mouse_everywhere() -> void:
 			elif not (other and other.position.distance_to(g.cam.position) < t.position.distance_to(g.cam.position) - 0.5) and not covered(t.position + Vector3(0, y, 0), s[1]): missed.append("%s %s %.1f gives %s" % [s[0], s[1], y, got])          # a building or higher ground in front of it may take the click
 	ok(put.size() > 12 and missed.is_empty(), "every building is found where it is clicked: %d of %d buildings, %d clicks %s" % [put.size(), Valley.SHOW.size(), hits, missed]); g.day = was; g.restore(kept); await wait(0.3)
 func run() -> void:
+	if replayed: g = get_parent(); await wait(0.6); ok(g.state == g.BUILD and g.day == 0 and g.towers.is_empty() and not g.hud.modal(), "Again: the First Valley from its first day, without the title"); print("SMOKE failures: ", bad); get_tree().quit(1 if bad else 0); return
 	g = get_parent(); await wait(0.3); if not Run.kept().is_empty(): Run.forget(); get_tree().reload_current_scene(); return          # left over from another test: the title would offer to go on
 	ok(g.state == g.TITLE and g.hud.modal(), "title card is up"); await tap(KEY_ENTER); ok(g.state == g.BUILD, "Enter begins day 1")
 	await wait(0.3); await tap(KEY_1); ok(g.tool == "archer", "1 takes the archer in hand"); await aim(Valley.TRY.tower); ok(g.ghost and g.ghost.visible, "a preview stands on the hexagon"); await click(Valley.TRY.tower); ok(g.towers.has(Valley.TRY.tower), "a click builds it"); ok(g.workers == 3 and g.res.gold == Data.START.gold - Data.TOWERS.archer.cost.gold and g.res.wood == Data.START.wood - Data.TOWERS.archer.cost.wood, "one worker, 60 gold, 15 wood spent"); ok(g.hud.hint.text.begins_with("Building. "), "a new tower is good news, not 'Already built on'")
@@ -250,15 +255,15 @@ func run() -> void:
 	await tap(KEY_DELETE); ok(g.towers.has(Valley.TRY.tower) and g.hud.down_b.text.begins_with("Really"), "taking down an upgraded tower asks first"); await wait(0.5); g.hud.say(Data.FOES.keys()[0], g.hud.faces.values()[0].arrows.get_parent()); await wait(0.1); ok(not g.hud.tip.get_global_rect().intersects(g.hud.info.get_global_rect()), "the help keeps off the tower panel"); g.hud.unsay()
 	await tap(KEY_ESCAPE); ok(g.picked.x < 0, "Escape closes the panel")
 	await wheel()
-	var before: Array = g.w.path(g.w.land.spawn[0], g.w.land.gate).duplicate(); await tap(KEY_F); ok(g.tool == "raise", "F takes the spade"); await click(Valley.TRY.ford); ok(g.w.h[Valley.TRY.ford] == 0, "and raises the ford"); var began := Time.get_ticks_msec(); while Time.get_ticks_msec() < began + 4000 and not (g.board.bh[Valley.TRY.ford] == 0 and g.board.lift.is_empty()): await get_tree().process_frame
-	ok(g.board.bh[Valley.TRY.ford] == 0 and g.board.lift.is_empty(), "the ground moved, %.1f seconds after the order" % ((Time.get_ticks_msec() - began) / 1000.0)); print("     road ", before.size(), " -> ", g.w.path(g.w.land.spawn[0], g.w.land.gate).size())
+	var before: Array = g.way(0).duplicate(); var was_h: Dictionary = g.w.h.duplicate(); await tap(KEY_F); ok(g.tool == "raise", "F takes the spade"); await click(before[before.size() / 2]); ok(g.w.h == was_h and g.hud.hint.text.contains("fixed"), "a road is not dug, and it says so: %s" % g.hud.hint.text); await click(Valley.TRY.ford); ok(g.w.h == was_h and g.hud.hint.text == World.WATER, "nor a ford: %s" % g.hud.hint.text); var knoll: Vector2i = clear_ground(); await click(knoll); ok(g.w.h[knoll] == was_h[knoll] + 1, "other ground is"); var began := Time.get_ticks_msec(); while Time.get_ticks_msec() < began + 4000 and not (g.board.bh[knoll] == g.w.h[knoll] and g.board.lift.is_empty()): await get_tree().process_frame
+	ok(g.board.bh[knoll] == g.w.h[knoll] and g.board.lift.is_empty(), "the ground moved, %.1f seconds after the order" % ((Time.get_ticks_msec() - began) / 1000.0)); ok(g.way(0) == before, "their road is the same")
 	g.hold(""); g.workers = 3; await take("farm"); await click(Valley.TRY.farm); ok(g.works.has(Valley.TRY.farm), "a farm is built"); await wait(2.2); await click(Valley.TRY.farm); var n: int = g.workers; g.hold(""); g.pick(Valley.TRY.farm); await tap(KEY_DELETE); ok(not g.works.has(Valley.TRY.farm) and g.workers == n + 1, "Delete undoes it and frees the worker")
 	var gold: int = g.res.gold; g.res.gold = 0; g.hud.changed(); g.hud.take("mangonel"); await get_tree().process_frame; ok(g.tool == "" and g.hud.hint.text.begins_with("You need"), "a card that cannot be paid says why"); g.res.gold = gold; g.hud.changed(); await tap(KEY_1); await aim(Valley.TRY.ghost); await wait(0.1)
 	var ring: Vector2 = g.cam.unproject_position(g.board.over(g.hover)); ok(inside(g.hud.hint_bg) and g.hud.hint_bg.visible and not g.hud.hint_bg.get_global_rect().has_point(ring) and ring.distance_to(ring.clamp(g.hud.hint_bg.position, g.hud.hint_bg.position + g.hud.hint_bg.size)) < 260, "the hint stands beside the hexagon it is about"); g.hold("")
 	await big_towers(); await books()
 	await mouse_everywhere()
-	var says: Array = g.w.path(g.w.land.spawn[1], g.w.land.gate).map(func(v): return g.why_not("archer", v)).filter(func(t): return t.begins_with("High road") and t.ends_with("night 3"))
-	ok(says.size() > 2, "the road that sleeps says so on %d hexagons" % says.size()); ok(not g.awake(1) and g.awake(0), "its gate sleeps on day 1")
+	var says: Array = g.way(1).map(func(v): return g.why_not("archer", v)).filter(func(t): return t == "Enemy road: keep clear")
+	ok(says.size() > 2, "the road that sleeps is kept clear too, on %d hexagons" % says.size()); ok(not g.awake(1) and g.awake(0), "its gate sleeps on day 1")
 	ok(not g.can_hire(), "nobody to hire on day 1"); g.day = 1; g.res.gold = 100; var hands: int = g.workers; g.hud.changed(); await wait(0.1); ok(g.hud.hire_b.is_visible_in_tree() and inside(g.hud.hire_b) and not g.hud.hire_b.disabled, "a button offers it: %s %s" % [g.hud.hire_b.text, g.hud.hire_b.get_global_rect()]); await tap(KEY_H); ok(g.workers == hands + 1 and g.res.gold == 20 and not g.can_hire(), "H hires one more hand on day 2, once"); g.day = 0; g.workers = hands; g.hired = 0; g.hired_on = -1; g.res.gold = 400; g.hud.changed()
 	for id in g.hud.cards: g.hud.say(id); await get_tree().process_frame
 	for id in Data.FOES: g.hud.say(id); await get_tree().process_frame
@@ -289,4 +294,6 @@ func run() -> void:
 	ok(piece.h.size() > 5 and g.w.h.size() == size + piece.h.size() and laid.size() < g.board.chunks.size() / 2, "a new piece of land joins the valley"); await wait(0.3); await tap(KEY_1); g.workers = 1; g.res.gold = 200; g.res.stone = 99; var spot: Vector2i = piece.h.keys().filter(func(v): return g.why_not("archer", v) == "" and [2, 3, 4].all(func(d): return g.board.level(Hex.next(v, d)) <= g.board.level(v) and g.board.level(Hex.next(Hex.next(v, d), 3)) <= g.board.level(v) + 1)).front()          # one the mouse can see; await click(spot); ok(g.towers.has(spot), "and towers can stand on it"); g.hold("")
 	g.hp = 1; g.hud.close(); g.start_night(); await wait(5); g.pick(g.towers.keys()[0]); g.foe_hits(g.foes[0]); await wait(2.2); ok(g.state == g.OVER, "the castle can fall"); ok(not g.hud.info.visible and not g.hud.tip.visible, "nothing stands beside the end card")
 	ok(g.castle.position.y < g.life.stands.origin.y - 1.1 and g.life.fallen, "it has sunk"); ok(g.life.cloud.visible, "into its own dust"); await press(g.hud.main_b); await wait(1.0); ok(g.state == g.BUILD and upright() and g.hp >= 50.0 and not g.life.fire.visible and not g.life.cloud.visible, "and the same day once more shows it upright and without smoke")
-	print("SMOKE failures: ", bad); get_tree().quit(1 if bad else 0)
+	g.hud.close(); g.state = g.NIGHT; g.finish(true); await wait(2.2); var again: Array = g.hud.front.box.find_children("*", "Button", true, false).filter(func(b): return b.text == "Again"); ok(g.state == g.OVER and again.size() == 1 and g.hud.front.fits(), "the won valley offers itself again"); replayed = true
+	if again: again[0].pressed.emit()
+	else: print("SMOKE failures: ", bad); get_tree().quit(1)

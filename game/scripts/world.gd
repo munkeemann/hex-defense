@@ -13,6 +13,9 @@ func _init(l: Land = null) -> void:
 	for v in [land.castle] + range(6).map(func(d): return Hex.next(land.castle, d)): feat[v] = "castle"
 	for v in land.spawn: feat[v] = "portal"
 	feat[land.marshal] = "marshal"; _index()
+	if l == null:
+		var all := []; for s in land.spawn: for k: Array in [[1, false], [2, false], [1, true]]: all.append([lay(s, land.gate, k[0], k[1]), k[0], k[1]])
+		fix(all)          # the first valley: its roads lie from the start (a run lays its own: Run.lay_roads)
 ## The land grows by a piece (see Land.extend). Gives back the new cells; Board.grow() shows them. Only what is new is worked out.
 func extend(piece: Land) -> Array[Vector2i]:
 	var fresh := land.extend(piece); var on := {}; for v in fresh: on[v] = true
@@ -27,7 +30,7 @@ func _settle(on: Dictionary, from: Land) -> void:
 var moor := {}              ## land.moor and land.lawn as sets
 var lawn := {}
 # What only a run knows (run.gd fills it after every change of the land). In the first valley all of it stays empty.
-var kept := {}              ## cell -> why nobody builds or digs there: before their gates, and on the milestones their roads run through
+var kept := {}              ## cell -> why nobody builds or digs there: right before their gates
 var loose := false          ## loose rock and old stones feed a mine beside them
 var brook := {}             ## fords and brooks in high valleys, where the water stands at the height of the ground (Grow.Piece.extra)
 ## Does one wade here? In a brook as long as nobody has raised its bed: dug deeper it is water still.
@@ -52,48 +55,35 @@ func clear(cells: Array[Vector2i]) -> void:
 	_stale()
 ## Does a big building stand here? Its paving lies on this hexagon.
 func paved(v: Vector2i) -> bool: return occ.has(v) and (occ[v] != v or range(6).any(func(d): return occ.get(Hex.next(v, d)) == v))
-func _stale() -> void: _ways = {}; _guesses = {}; _roads = {}; age += 1
+func _stale() -> void: _ways = {}; _roads = {}; age += 1
 var age := 0          ## goes up whenever the land or a building has changed: what somebody has worked out from them holds as long as it stays
 ## A day starts again: heights as they were, nothing built. Land that came later stays.
 func put_back(heights: Dictionary) -> void: h.merge(heights, true); occ.clear(); base.clear(); _index()
-## Asks something as if these cells were built on, or (dig) as if the first one lay that much higher.
-func what_if(cells: Array[Vector2i], dig: int, ask: Callable) -> Variant:
-	var was: int = h[cells[0]]; var free := cells.map(func(v): return _shut[_id[v]])
-	if dig: _dig(cells[0], was + dig)
-	else: for v in cells: _shut[_id[v]] = -1
-	var out: Variant = ask.call()
-	if dig: _dig(cells[0], was)
-	else: for i in cells.size(): _shut[_id[cells[i]]] = free[i]
-	return out
-## Until suppose() is called again, path() answers as if these cells were built on or dug. What it works out is kept until the land or a building changes.
-func suppose(cells: Array[Vector2i] = [], dig := 0) -> void:
-	_if = cells; _if_dig = dig
-	if cells.is_empty(): return
-	var k := cells.duplicate(); k.sort(); if _guesses.size() > 500: _guesses = {}
-	_if_ways = _guesses.get_or_add([k, dig], {})
-## Would every enemy gate still have a road if these cells were built on or dug? Only ground on the road can close it, and then a look round that ground is enough: no new road is worked out.
-func open_if(cells: Array[Vector2i], dig := 0) -> bool:
-	for s in land.spawn:
-		var road := path(s, land.gate)
-		if road.any(func(v): return v in cells) and not what_if(cells, dig, _gets_past.bind(road, cells)): shut_gate = land.spawn.find(s); return false
-	return true
-var shut_gate := 0                         ## whose road the last "no" of open_if was about
-## From the last step before that ground to any step behind it.
-func _gets_past(road: Array[Vector2i], cells: Array[Vector2i]) -> bool:
-	var a := 0; var b := road.size() - 1
-	while not road[a] in cells: a += 1
-	while not road[b] in cells: b -= 1
-	if a == 0 or b == road.size() - 1: return false
-	var goal := {}; var seen := {}; var open: Array[int] = [_node(road, a - 1)]; seen[open[0]] = true; var steps: PackedInt64Array = _steps[2]
-	for i in range(b + 1, road.size()): goal[_node(road, i)] = true
-	for u in open:          # it grows while it is read
-		for e in range(u * 6, u * 6 + 6):
-			var v := _nb[e]
-			if steps[e] >= FAR or seen.has(v): continue
-			if goal.has(v): return true
-			if _shut[v] > 0: seen[v] = true; open.append(v)
-	return false
-func _node(p: Array[Vector2i], i: int) -> int: return _low[p[i]] if land.under.has(p[i]) and level_on(p, i) == land.under[p[i]] else _id[p[i]]
+
+# ------------------------------------------------------------------ their roads: part of the land, like its rivers
+## Neither is ever moved by an order of the player. A road is laid when its land comes, in pieces from stop to stop and between two forks (Run.legs), and from then on it is only looked up: whatever is dug or built, they walk where they walked. New land lays new pieces and leaves the old ones alone. Kept with the run.
+var laid := {}              ## [from, to, climb, floats] -> that piece of road; with a fifth word: [..., 0 or 1] the way that is left where one of the two sides of a fork is shut
+var fixed := {}             ## every hexagon of all their roads -> why nothing is built or dug there: ROAD, or whose trail it is
+var stones := {}            ## the old roads that nobody walks any more (Three Roads): one may build on them, not dig
+const ROAD := "Roads are fixed"
+const OLD := "Old road under it"          ## its stones are gone here since somebody has built on it
+const TRAILS := {[2, false]: "Goblin trail: fixed", [1, true]: "Lich trail: fixed"}          ## who climbs or floats leaves the paved road here and there
+const WATER := "Water is fixed"
+## A piece of road. The first time it is looked for on the land as it lies then, and laid for good.
+func lay(from: Vector2i, to: Vector2i, climb := 1, floats := false) -> Array[Vector2i]:
+	var key := [from, to, climb, floats]; if not laid.has(key): laid[key] = _search(from, to, climb * 2 + int(floats), false)
+	return laid[key]
+## The same past these hexagons (shut), the other side of a fork: which = the side that is shut.
+func lay_past(from: Vector2i, to: Vector2i, shut: Dictionary, which: int) -> Array[Vector2i]:
+	var key := [from, to, 1, false, which]; if laid.has(key): return laid[key]
+	var on: Array = shut.keys().filter(func(v): return _id.has(v)); var was := on.map(func(v): return _shut[_id[v]]); for v in on: _shut[_id[v]] = -1
+	laid[key] = _search(from, to, 2, false); for i in on.size(): _shut[_id[on[i]]] = was[i]
+	return laid[key]
+## All of them are known: [[way, climb, floats], ...]. What is paved has the first word.
+func fix(ways: Array) -> void:
+	fixed = {}; for q: Array in ways: for v: Vector2i in q[0]: if q[1] == 1 and not q[2] or not fixed.has(v): fixed[v] = TRAILS.get([q[1], q[2]], ROAD)
+## Is this water of any kind, a ford, a brook in high land or a mountain lake?
+func wet(v: Vector2i) -> bool: return wades(v) or feat.get(v, "") == "tarn"
 
 ## What a level looks like: 0 light turf, 1 deep green, 2 golden grass, 3 brown rock, 4 grey crag, 5 snow. High land takes several levels for each.
 static func look(l: int) -> int: return l if l < 0 else Valley.LOOKS[mini(l, Valley.LOOKS.size() - 1)]
@@ -129,12 +119,8 @@ var _nb := PackedInt32Array()              ## 6 per number: the neighbours, -1 w
 var _shut := PackedInt64Array()            ## FAR where one may walk, -1 where something stands
 var _steps := {}                           ## climb * 2 + floats -> the price of each step, a thousand for a plain one
 var _ways := {}                            ## answers, kept until something changes
-var _if: Array[Vector2i] = []
-var _if_dig := 0
-var _if_ways := {}
-var _guesses := {}                         ## [cells, dig] -> their roads
 func _index() -> void:
-	_id = {}; _low = {}; _at = []; _steps = {}; _stale(); suppose()
+	_id = {}; _low = {}; _at = []; _steps = {}; _stale()
 	for v: Vector2i in h: _id[v] = _at.size(); _at.append(v)
 	for v: Vector2i in land.under: _low[v] = _at.size(); _at.append(v)
 	var n := _at.size(); _lv.resize(n); _nb.resize(n * 6); _shut.resize(n)
@@ -145,7 +131,7 @@ func _index_more(fresh: Array[Vector2i]) -> void:
 	var n0 := _at.size(); var same := land.under.is_empty() and n0 + fresh.size() == h.size()
 	if same: for i in n0: if _lv[i] != h[_at[i]] or (_shut[i] < 0) != blocked(_at[i]): same = false; break
 	if not same: _index(); return
-	_stale(); suppose(); for v in fresh: _id[v] = _at.size(); _at.append(v)
+	_stale(); for v in fresh: _id[v] = _at.size(); _at.append(v)
 	var n := _at.size(); _lv.resize(n); _nb.resize(n * 6); _shut.resize(n); var edge := {}
 	for i in range(n0, n): var v := _at[i]; _lv[i] = h[v]; _shut[i] = -1 if blocked(v) else FAR
 	for i in range(n0, n):
@@ -168,14 +154,11 @@ func _price(kind: int, i: int) -> void:
 		var j := _nb[i * 6 + d]; var b := _lv[j] if j >= 0 else -9; var up := maxi(b, -1) - a
 		s[i * 6 + d] = FAR if j < 0 or (b <= -2 and not floats) or absi(up) > climb else 1000 + 1200 * maxi(up, 0) + (0 if floats or b >= 0 else 1000) + d + (0 if _at[j] in land.high_road else 8)      # d and the liked cells: equal roads are not a matter of luck
 
-## The quickest way. climb: the tallest step it can take (1 = slopes only). float: crosses deep water. The answer is shared: do not change it.
+## The quickest way as the land lies now, for whoever is no enemy (they walk what is laid: lay). climb: the tallest step it can take (1 = slopes only). float: crosses deep water. The answer is shared: do not change it.
 func path(from: Vector2i, to: Vector2i, climb := 1, floats := false, ignore_blocks := false) -> Array[Vector2i]:
 	var key := [from, to, climb, floats, ignore_blocks]
 	if not _ways.has(key): _ways[key] = _search(from, to, climb * 2 + int(floats), ignore_blocks)
-	if _if.is_empty(): return _ways[key]
-	if not _if_ways.has(key):          # a building that does not stand on the road cannot change it
-		_if_ways[key] = _ways[key] if _if_dig == 0 and not _if.any(func(v): return v in _ways[key]) else what_if(_if, _if_dig, _search.bind(from, to, climb * 2 + int(floats), ignore_blocks))
-	return _if_ways[key]
+	return _ways[key]
 func _search(from: Vector2i, to: Vector2i, kind: int, ignore_blocks: bool) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []; var n := _at.size()
 	if not _id.has(from) or not _id.has(to): return out
@@ -319,6 +302,7 @@ func taken(v: Vector2i) -> String:
 	if not h.has(v): return "Out in the mist"
 	if v == land.gate: return "Castle gate: keep clear"
 	if kept.has(v): return kept[v]
+	if fixed.has(v): return "Enemy road: keep clear" if fixed[v] == ROAD else fixed[v]
 	return {"castle": "Your castle", "portal": "Enemy gate", "marshal": Commanders.ALL[Commanders.now].short + "'s place", "bridge": "Bridge: fixed", "ice": "Not on ice", "tarn": "Mountain lake", "king": "Stone king"}.get(feat.get(v, ""), Wonders.WHY.get(feat.get(v, ""), ""))
 ## Why a building may not stand on one hexagon, "" when it may.
 func why_here(id: String, v: Vector2i) -> String:

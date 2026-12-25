@@ -35,7 +35,7 @@ static func records(c: Node) -> void:
 static func fords(c: Node) -> void:
 	var g: Node3D = c.g; var road: Array = g.way(0).filter(func(u): return g.w.h[u] >= 0 and g.w.feat.get(u, "") == "" and not g.w.brook.has(u) and is_equal_approx(g.run.pace_on(u, false), 1.0)); var v: Vector2i = road[road.size() / 2]; var x: Dictionary = g.run.pieces[-1].extra; var was: Array = x.get("brook", []); x.brook = was + [v]; g.run.settle(g.w); var wade: float = Data.GIFTS.wade.pace; var pace := func() -> float: return g.run.pace_on(v, false)
 	c.ok(is_equal_approx(pace.call(), wade) and is_equal_approx(g.run.pace_on(v, true), 1.0), "a ford at height %d: who walks is slowed to %d%%, who floats is not" % [g.w.h[v], roundi(wade * 100)]); c.ok(g.growth.about(v) == "Slows enemies", "and the hand says so"); var l: int = g.w.h[v]
-	g.w.set_level(v, l + 1); c.ok(is_equal_approx(pace.call(), 1.0) and g.growth.about(v) == "", "raised it is dry"); g.w.set_level(v, l - 1); c.ok(is_equal_approx(pace.call(), wade), "dug deeper it is water still"); g.w.set_level(v, l)
+	c.ok(g.why_not_dig("raise", v) == World.WATER and g.why_not_dig("lower", v) == World.WATER and g.w.h[v] == l, "nobody digs in it")
 	g.run.muster(g.day + 1); var tried := 0
 	for key: Array in g.run.haste:
 		if Data.FOES[key[0]].climb != 1 or Data.FOES[key[0]].get("float", false): continue
@@ -50,11 +50,12 @@ static func dead_end(c: Node) -> void:
 			var old: Vector2i = s[0]; var near: Array = range(6).map(func(d): return Hex.next(old, d)).filter(func(u): return w.h.has(u) and not w.blocked(u))
 			for open_: Vector2i in near:
 				var wall: Array[Vector2i] = []; wall.assign(near.filter(func(u): return u != open_)); for u in wall: w.build([u] as Array[Vector2i])
+				var had := w.laid; w.laid = {}          # as an old run finds it
 				var plain := []; for q: Array in course: plain.append_array(w.path(q[0], q[1]).slice(1))
 				var p := Run.walk(w, course); if p and plain.count(open_) > 1:
 					tried += 1; var twice := {}; for u in p: twice[u] = true
 					worst = maxi(worst, plain.size() + 1 - p.size()); if twice.size() != p.size() or p[0] != course[0][0] or p[-1] != course[-1][1] or range(1, p.size()).any(func(i): return Hex.dist(p[i - 1], p[i]) != 1): bad.append([gate, old, open_])
-				w.clear(wall)
+				w.clear(wall); w.laid = had
 	c.ok(tried > 0 and bad.is_empty(), "%d walled-in old gates: nobody comes twice over the same hexagon, up to %d steps in and out saved %s" % [tried, worst, bad])
 static func scrap(c: Node) -> void:
 	var g: Node3D = c.g; var who: String = g.commander; var had: Array = g.skills; for k in Data.RES: g.res[k] = 900

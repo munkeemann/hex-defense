@@ -61,11 +61,10 @@ static func price(to: int) -> Dictionary:
 ## "" if his house may stand here, else the reason; Game.red gets the hexagons in the way. Money and workers do not matter, and the ground it stands on now counts as free.
 static func why_not(g: Node3D, id: String, v: Vector2i, turned: int) -> String:
 	g.red = {}; var on := Hex.stand(Data.shape(id), v, turned); var old := house(g, Data.TOWERS[id].seat); if old: for u in old.foot: g.w.occ.erase(u)
-	var bad: Dictionary = g.w.misfits(id, on); var shut: bool = bad.is_empty() and not g.w.open_if(on)
+	var bad: Dictionary = g.w.misfits(id, on)
 	if old: for u in old.foot: g.w.occ[u] = old.foot[0]
 	if bad: g.red = bad; return bad.why
-	if shut: for u in on: g.red[u] = true
-	return "Leave them one road" if shut else ""
+	return ""
 ## Is there any place for it at all? Looked at from the castle outwards, and it stops at the first.
 static func room(g: Node3D, id: String) -> bool: return place_for(g, id) != []
 static func place_for(g: Node3D, id: String, bad := {}) -> Array:

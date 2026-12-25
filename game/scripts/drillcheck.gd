@@ -25,15 +25,10 @@ func places() -> void:
 	var good := range(6).filter(func(k): return g.why_not(ID, at[0], k) == ""); ok(at[1] in good, "it may stand with its front on their road"); var other := range(6).filter(func(k): return g.why_not(ID, at[0], k) == Game_WHY)
 	ok(not other.is_empty() and not other.has(at[1]), "not with its front elsewhere: '%s'" % Game_WHY); if other: g.why = g.why_not(ID, at[0], other[0]); ok(g.turns_help(ID, [at[0]]) and g.red.size() == 5, "then R helps, and all its ground is red"); g.why = ""
 	ok(g.use(ID, at[0], at[1]) and g.towers[at[0]].cells.size() == 1, "it is built"); g.w.clear(g.towers[at[0]].foot); clear()
-	# another tower on the hexagon before its arch sends them round: that has to be said, once, and its window says it as long as it lasts
-	road = g.way(0); var spot := []; for r in road.slice(4, -6):
-		if spot or g.why_not("archer", r) != "": continue
-		for q: Array in Hex.near(r.x & 1, 3): for k in 6:
-			var on := Hex.stand("ring", r + q[1], k); if spot or on.has(r) or not on.all(func(u): return g.w.h.has(u)): continue
-			if Drill.front(Tower.cells_for(g.w, ID, on, k, 1)) == r and g.why_not(ID, r + q[1], k) == "": spot = [r + q[1], k, r]
-	ok(not spot.is_empty(), "a place where they can be sent round"); if spot.is_empty(): return
-	loud(true); g.use(ID, spot[0], spot[1]); g.catch_up(); g.hud.big_sub.text = ""; g.pick(spot[0]); var calm_ := window(); g.use("archer", spot[2]); g.catch_up(); var told: String = g.hud.big_sub.text; g.pick(spot[0]); var now_ := window(); g.hud.big_sub.text = ""; g.remove(spot[2]); g.catch_up(); g.pick(spot[0])
-	ok(told == Data.TOWERS[ID].name + ": no road at its front" and "No road at its front" in now_ and not "No road at its front" in calm_ + window() and g.hud.big_sub.text == "", "their road goes elsewhere: '%s', and in its window; with the road back nobody speaks of it" % told); g.pick(g.NOWHERE); loud(false); clear()
+	# nobody can send them round by building or digging before its arch; only new land can, and then it has to be said, once, and its window says it as long as it lasts
+	loud(true); g.use(ID, at[0], at[1]); g.catch_up(); var r: Vector2i = Drill.front(g.towers[at[0]].cells); ok(["archer", "raise", "lower"].all(func(k): return g.why_not(k, r) != ""), "the hexagon before its arch stays road: %s" % g.why_not("raise", r))
+	g.hud.big_sub.text = ""; g.pick(at[0]); var calm_ := window(); var was: Array = g.for_nothing(); var laid: Dictionary = g.w.laid.duplicate(); g.w.set_level(r, g.w.h[r] + 5); g.w.laid.clear(); g.tell_idle(was); g.pick(at[0]); var told: String = g.hud.big_sub.text; var now_ := window()
+	g.w.laid = laid; g.w.set_level(r, g.w.h[r] - 5); g.hud.big_sub.text = ""; g.pick(at[0]); ok(was.is_empty() and told == Data.TOWERS[ID].name + ": no road at its front" and "No road at its front" in now_ and not "No road at its front" in calm_ + window(), "their road goes elsewhere: '%s', and in its window; with the road back nobody speaks of it" % told); g.pick(g.NOWHERE); loud(false); clear()
 const Game_WHY := "Front must be on their road"
 func out_and_up() -> void:
 	camp(); pass_(3.0); ok(g.men.is_empty(), "nobody comes: nobody is called out"); var k := at_road(); var f := comer("orc", 14, 1e6); f.speed = 0.0

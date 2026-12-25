@@ -16,7 +16,7 @@ func run() -> void:
 	bad_ = bad; bot.free()
 func frames(n: int) -> void: for i in n: await get_tree().process_frame
 func from_title() -> void:
-	var b := named("Three Roads"); ok(b != null and b.text == "Three Roads", "the title offers the third level"); ok(named("Go on, day 1") != null, "and goes on with the growing valley"); await wait(0.3); Run.coming = {}; bad_ = bad; g.anew({"seed": int(arg("seed", "5")), "level": Roads3.LEVEL})
+	ok(named("Continue") != null and Hud.Front.small(named("Continue")).ends_with("A Growing Valley, day 1"), "the title goes on with the growing valley"); g.hud.front.show_page("levels"); await frames(3); var b := named("Three Roads"); ok(b != null and Hud.Front.small(b) == "12 nights, lead them into one", "and offers the third level"); ok(named("Continue, day 1") != null, "beside the growing valley with its day"); await wait(0.3); Run.coming = {}; bad_ = bad; g.anew({"seed": int(arg("seed", "5")), "level": Roads3.LEVEL})
 func first() -> void:
 	await wait(0.5); ok(g.run and g.run.three() and g.day == 0 and g.gates.size() == 3 and range(3).all(func(i): return g.awake(i)), "day 1: three gates are open"); land = g.w.h.hash()
 	g.aim_camera(1.0); g.aim_camera(1.0); await frames(2); var free: Rect2 = g.hud.root.get_global_rect(); var over: Array = [g.hud.horn, g.hud.deck, g.hud.portrait].filter(func(c): return c is Control and c.is_visible_in_tree()).map(func(c): return c.get_global_rect())
@@ -74,10 +74,10 @@ func beyond() -> void:
 	ok(Run.kept_of("").get("grow") == others.get("grow"), "the growing valley lies there untouched")
 ## Lost: the same valley once more.
 func again_() -> void:
-	await tap(KEY_SPACE); await wait(0.2); g.light_tw.kill(); g.state = g.NIGHT; g.finish(false); await wait(2.2); ok(Run.kept_of(Roads3.LEVEL).is_empty() and not Run.kept_of("").is_empty(), "a lost run is gone, the other level's is not"); var b := named("This valley again"); ok(b != null, "the same valley can be played again"); bad_ = bad; await press(b)
+	await tap(KEY_SPACE); await wait(0.2); g.light_tw.kill(); g.state = g.NIGHT; g.finish(false); await wait(2.2); ok(Run.kept_of(Roads3.LEVEL).is_empty() and not Run.kept_of("").is_empty(), "a lost run is gone, the other level's is not"); var b := named("Again"); ok(b != null, "the same valley can be played again"); bad_ = bad; await press(b)
 func the_same() -> void:
 	await wait(0.6); ok(g.run and g.run.three() and g.day == 0 and g.gates.size() == 3 and g.w.h.hash() == land, "the same three roads from day 1")
 func leave_it() -> void:
 	await tap(KEY_ESCAPE); await wait(0.3); var b := named("Give up this valley"); ok(b != null, "it can be given up"); await press(b); await wait(0.1); bad_ = bad; await press(b)
 func at_title() -> void:
-	await wait(0.6); ok(g.state == g.TITLE and Run.level == "", "back at the title"); var b := named("Three Roads"); ok(b != null and b.text == "Three Roads", "it offers a new one"); ok(named("Go on, day 1") != null and Run.kept().get("grow") == others.get("grow"), "and the growing valley goes on as it was"); Run.forget()
+	await wait(0.6); ok(g.state == g.TITLE and Run.level == "", "back at the title"); g.hud.front.show_page("levels"); await frames(3); var b := named("Three Roads"); ok(b != null and buttons().filter(func(q): return q.text.begins_with("Continue")).size() == 1, "it offers a new one"); ok(named("Continue, day 1") != null and Run.kept().get("grow") == others.get("grow"), "and the growing valley goes on as it was"); Run.forget()

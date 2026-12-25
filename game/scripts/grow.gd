@@ -1387,12 +1387,12 @@ func milestones(mouth: int) -> Array[Vector2i]:
 	var o: Array[Vector2i] = []; var i := mouth
 	while i >= 0: o.append(cell_of(gates[i].cell)); i = gates[i].was
 	o.append(cell_of(door)); return o
-## The way of an enemy in the game: from stop to stop by the world's own search, so it knows what the player built, and yet the old road stays where it was when land is added. A stretch that is shut: the whole way at once.
+## The way of an enemy in the game: from stop to stop, each piece laid for good (World.lay), so the old road stays where it was when land is added. A stretch that is shut: the whole way at once.
 static func way(w: World, stops: Array[Vector2i], climb := 1, floats := false) -> Array[Vector2i]:
 	var o: Array[Vector2i] = [stops[0]]
 	for i in stops.size() - 1:
-		var p := w.path(stops[i], stops[i + 1], climb, floats)
-		if p.is_empty(): return w.path(stops[0], stops[-1], climb, floats)
+		var p := w.lay(stops[i], stops[i + 1], climb, floats)
+		if p.is_empty(): return w.lay(stops[0], stops[-1], climb, floats)
 		o.append_array(p.slice(1))
 	return o
 func steps(mouth: int) -> int:

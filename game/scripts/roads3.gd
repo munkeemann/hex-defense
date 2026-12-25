@@ -390,6 +390,15 @@ func describe(card: String, mouth: int, turn: int, m: int) -> Dictionary:
 	return d
 ## The roads that were led over: they still lie there, from where they came in to the castle. Stops, as milestones() gives them.
 func old_roads() -> Array: return idle.map(milestones)
+const STUMP := 7                          ## hexagons: a shorter piece of an old road leads nowhere, grass grows over it
+## What of a piece of old road still lies there: every stretch off the walked roads that is no stump, with the step at either end that ties it to one of them.
+static func lasting(p: Array[Vector2i], on: Dictionary) -> Array:
+	var o := []; var from := 0
+	for i in p.size() + 1:
+		if i < p.size() and not on.has(p[i]): continue
+		if i - from >= STUMP: o.append(p.slice(maxi(from - 1, 0), i + 1))
+		from = i + 1
+	return o
 ## Their paving, from where it meets a road that is still walked (no stump goes on behind it, no gap stays before it) to the castle.
 static func stones(w: World, old: Array, live: Array) -> Array:
 	var on := {}; for l in live: for v in l: on[v] = true
@@ -400,9 +409,9 @@ static func stones(w: World, old: Array, live: Array) -> Array:
 		if k: p = p.slice(k[0])
 		else:
 			var near := on.keys().filter(func(v): return Hex.dist(v, p[0]) < 14); near.sort_custom(func(a, b): return Hex.dist(a, p[0]) < Hex.dist(b, p[0]))
-			for v in near.slice(0, 6): q = w.path(v, p[0]); if q.size() > 1 and q.size() < 24: break
+			for v in near.slice(0, 6): q = w.lay(v, p[0]).duplicate(); if q.size() > 1 and q.size() < 24: break
 			if q.size() > 1 and q.size() < 24: q.append_array(p.slice(1)); p = q
-		o.append(p)
+		o.append_array(lasting(p, on))
 	return o
 
 # ------------------------------------------------------------------ the offer

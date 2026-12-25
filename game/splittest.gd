@@ -22,11 +22,14 @@ static func round_something(w: World, road: Array, longest := 26) -> Dictionary:
 			var m: Vector2i = one[one.size() / 2]; var shut: Array[Vector2i] = []
 			for q in Hex.near(m.x & 1, 2): var u: Vector2i = m + q[1]; if w.h.has(u) and not w.blocked(u) and Hex.dist(u, road[a]) > 1 and Hex.dist(u, road[b]) > 1: shut.append(u)
 			if not m in shut: continue
-			var two: Array[Vector2i] = w.what_if(shut, 0, w._search.bind(road[a], road[b], 2, false)); if two.is_empty() or two.size() > one.size() * 1.9: continue
+			var two: Array[Vector2i] = past(w, shut, road[a], road[b]); if two.is_empty() or two.size() > one.size() * 1.9: continue
 			var m2: Vector2i = two[two.size() / 2]; var walk := w.path(m, m2).size() - 1; if walk < 6 or walk < Hex.dist(m, m2) * 1.35: continue          # nothing lies between them: only a bend in the open field
 			var own := two.filter(func(v): return not v in one).size(); var s := walk + own * 0.5 - absf(two.size() - one.size()) * 0.3
 			if s > most: most = s; best = {"from": road[a], "to": road[b], "ways": [[one[one.size() / 3], m, one[one.size() * 2 / 3]], [two[two.size() / 3], m2, two[two.size() * 2 / 3]]]}
 	return best
+## The way with these hexagons shut.
+static func past(w: World, shut: Array[Vector2i], a: Vector2i, b: Vector2i) -> Array[Vector2i]:
+	var free_: Array[Vector2i] = []; free_.assign(shut.filter(func(v): return not w.occ.has(v))); w.build(free_); var p := w._search(a, b, 2, false); w.clear(free_); return p
 ## Gives every piece of a run that has no split of its own one by hand, if its land allows it. How many roads part now?
 static func put_in(run_: Run, w: World) -> int:
 	var n := 0
@@ -34,7 +37,7 @@ static func put_in(run_: Run, w: World) -> int:
 		if p.splits.is_empty(): for m in p.gates:
 			var q := round_something(w, Array(run_.grow.gates[m].tail[0]).map(Grow.cell_of)); if q: p.splits.assign([q]); break
 		n += p.splits.size()
-	run_.settle(w); return n
+	w.laid = {}; run_.settle(w); return n          # (as if the land had come with them)
 func begin(seed_: int) -> void:
 	g.towers.clear(); g.works.clear(); g.foes.clear(); g.run = Run.new(); g.w = g.run.open(g, {"seed": seed_}); g.board.w = g.w; g.board.bh = g.w.h.duplicate(); g.fresh(); g.state = g.BUILD
 func grow_(n: int, r: RandomNumberGenerator) -> void:
@@ -66,14 +69,16 @@ func small() -> void:
 	var quick := Run.walk(w, course).duplicate(); var far := Run.walk(w, course, 1, false, 1).duplicate(); ok(left.call(quick) and not right.call(quick) and right.call(far) and not left.call(far), "the quickest goes left (%d steps), the way round right (%d)" % [quick.size() - 1, far.size() - 1])
 	ok(quick[0] == a and far[0] == a and quick[-1] == w.land.gate and far[-1] == w.land.gate and quick.slice(0, 2) == far.slice(0, 2) and whole(quick) and whole(far), "both begin and end together, step by step")
 	ok(quick == Run.walk(w, [[a, w.land.gate, []]]) or quick.size() == Run.walk(w, [[a, w.land.gate, []]]).size(), "who takes the quickest walks as far as if it did not part")
-	var shut: Array[Vector2i] = [Vector2i(0, 6), Vector2i(1, 6), Vector2i(2, 6)]; w.suppose(shut); ok(right.call(Run.walk(w, course)) and Run.walk(w, course) == Run.walk(w, course, 1, false, 1), "supposed that the left way is shut, all go right"); w.suppose(); ok(Run.walk(w, course) == quick and Run.walk(w, course, 1, false, 1) == far, "only while it is supposed")
-	for v in shut: w.build([v] as Array[Vector2i]); var both := Run.walk(w, course) != Run.walk(w, course, 1, false, 1); ok(both == (v != shut[-1]), "a tower at %s: %s" % [v, "still two ways" if both else "one way left"])
-	var last: Array[Vector2i] = [Vector2i(7, 6), Vector2i(8, 6), Vector2i(9, 6), Vector2i(10, 6)]; ok(not w.open_if(last) and w.open_if(last.slice(1)), "the last way cannot be shut, but made narrow"); w.clear(shut); ok(Run.walk(w, course) == quick, "taken down, the left way is open again")
-	w.build(last); ok(Run.walk(w, course, 1, false, 1) == Run.walk(w, course) and left.call(quick), "the right way shut: all go left"); ok(not w.open_if(shut), "and now that one must stay open"); w.clear(last)
-	for v in shut: w.set_level(v, 1)
-	ok(left.call(Run.walk(w, course)) or left.call(Run.walk(w, course, 1, false, 1)), "a low bank does not stop anybody"); for v in shut: w.set_level(v, 2)
-	ok(not left.call(Run.walk(w, course)) and not left.call(Run.walk(w, course, 1, false, 1)), "a high one does"); w.build(last.slice(1)); ok(left.call(Run.walk(w, course, 2)) or Run.walk(w, course, 2).size() > 2, "but not those who climb"); w.clear(last.slice(1)); w.suppose([shut[1]] as Array[Vector2i], -1); ok(left.call(Run.walk(w, course)) or left.call(Run.walk(w, course, 1, false, 1)), "one hexagon of it lower and the way is open again"); w.suppose()
+	# its pieces, for whoever chooses at every fork by himself
+	var l := Run.legs(w, course); ok(l.map(func(p): return p.size()) == [1, 2, 1], "the pieces: the way to the fork, both sides of it, the way on: %s" % [l.map(func(p): return p.map(func(x): return x.size()))])
+	ok(Run.walk(w, course, 1, false, [0]) == quick and Run.walk(w, course, 1, false, [1]) == far, "a choice for each fork gives the same two ways")
+	# laid is laid
+	var shut: Array[Vector2i] = [Vector2i(0, 6), Vector2i(1, 6), Vector2i(2, 6)]; w.build(shut); w.set_level(Vector2i(8, 6), 4); ok(Run.walk(w, course) == quick and Run.walk(w, course, 1, false, 1) == far, "both ways stay where they lie, whatever is built or dug")
+	w.laid = {}; ok(Run.walk(w, course) == Run.walk(w, course, 1, false, 1) and right.call(Run.walk(w, course)) and Run.legs(w, course)[1].size() == 1, "land that comes with one side shut has one way there"); w.clear(shut); w.set_level(Vector2i(8, 6), 0); w.laid = {}
+	for v in shut: w.set_level(v, 2)
+	ok(not left.call(Run.walk(w, course)) and not left.call(Run.walk(w, course, 1, false, 1)), "and so has land with a high bank there"); ok(left.call(Run.walk(w, course, 2)) or Run.walk(w, course, 2).size() > 2, "but not for those who climb")
 	for v in shut: w.set_level(v, 0)
+	w.laid = {}
 	# the quick answer against the slow one, with towers thrown in at random
 	var r := RandomNumberGenerator.new(); r.seed = 7; var wrong := []; var n := 0; var closed := 0
 	for k in 400:
@@ -114,23 +119,13 @@ func play() -> void:
 	for x in q: if x[2] == gate: var k: String = x[1] + (" round" if x[6] else ""); odd[k] = odd.get(k, 0) + 1
 	ok(not odd.has("goblin round") and not odd.has("wolf_rider") and absi(odd.get("orc", 0) - odd.get("orc round", 0)) <= 1, "so many of each by gate %d: %s" % [gate + 1, odd])
 	await_castle(q)
-	# shutting one way, never the last
+	# nobody can shut one of them
 	g.day = 1; g.res = FREE.duplicate(); g.workers = 9999; var cut: Array = []; for c in g.run.courses[gate]: for s in c[2]: cut.append(s)
-	var x: Dictionary = cut.filter(func(s): return Run.other_way(g.w, s).size() > 0)[0]; var side := 0 if g.w.path(x.from, x.to).any(func(v): return x.cut[0].has(v)) else 1; var n := 0; var no := {}
-	for v in x.cut[1 - side]:
-		var y: String = g.why_not("archer", v); if y == "": n += int(g.use("archer", v))
+	var n := 0; var no := {}; var was_: Array = [one.duplicate(), two.duplicate()]
+	for x: Dictionary in cut: for part in x.cut: for v in part: for id: String in ["archer", "raise", "lower"]:
+		var y: String = g.why_not(id, v); if y == "": n += int(g.use(id, v)); g.workers = 9999
 		else: no[y] = no.get(y, 0) + 1
-	for v in x.cut[1 - side]: for i in 4: if Run.other_way(g.w, x).size() > 0 and g.why_not("raise", v) == "": g.use("raise", v)
-	ok(Run.other_way(g.w, x).is_empty(), "%d towers across one way shut it %s" % [n, no]); 
-	if cut.size() == 1: ok(g.way(gate, 1, false, 1) == g.way(gate), "then all take the other one")
-	ok(g.marks.routes.filter(func(r): return r[0][0] == one[0]).size() >= 1, "the arrows show it at once")
-	var sealed := 0; var gone := 0; var alone: Array = g.way(gate)
-	for v in x.cut[side]:
-		var y: String = g.why_not("archer", v); if y == "": g.use("archer", v)
-		elif y.begins_with("That would seal"): sealed += 1
-	for v in x.cut[side]: for i in 3: if g.why_not("raise", v) == "": g.use("raise", v)
-	for i in g.w.land.spawn.size(): gone += int(g.way(i).is_empty() or not whole(g.way(i)))
-	ok(gone == 0, "the last way stays open whatever one builds: %d places were refused" % sealed)
+	ok([g.way(gate), g.way(gate, 1, false, 1)] == was_, "%d orders across both ways, and they lie where they lay %s" % [n, no])
 	print("PLAYED seed ", sd)
 ## Everybody of a night walks, nobody shoots: when does each of them come to the castle, and when was he expected?
 func await_castle(q: Array) -> void:
@@ -184,26 +179,14 @@ func look() -> void:
 	for id: String in ["archer", "mangonel", "raise"]:
 		var times := []; var parts_ := {}; g.hold(id)
 		for v: Vector2i in over:
-			g.hover = v; var t := Time.get_ticks_usec(); g.why_not(id, v, g.side); parts_["asking whether it fits"] = maxi(parts_.get("asking whether it fits", 0), Time.get_ticks_usec() - t); t = Time.get_ticks_usec(); g.refresh_marks(g.HURRY); times.append(Time.get_ticks_usec() - t); parts_["first frame"] = maxi(parts_.get("first frame", 0), times[-1])
-			var n_ := 0; while g.ahead and n_ < 400: n_ += 1; t = Time.get_ticks_usec(); g.look_ahead(t + g.HURRY); times.append(Time.get_ticks_usec() - t); parts_["next ones"] = maxi(parts_.get("next ones", 0), times[-1])
+			g.hover = v; var t := Time.get_ticks_usec(); g.why_not(id, v, g.side); parts_["asking whether it fits"] = maxi(parts_.get("asking whether it fits", 0), Time.get_ticks_usec() - t); t = Time.get_ticks_usec(); g.refresh_marks(); times.append(Time.get_ticks_usec() - t); parts_["first frame"] = maxi(parts_.get("first frame", 0), times[-1])
 			t = Time.get_ticks_usec(); g.marks._process(0.016); parts_["arrows"] = maxi(parts_.get("arrows", 0), Time.get_ticks_usec() - t)
-		var slow := 0          # and on the slowest computer, where every frame is over at once, it comes to an end too
-		for v: Vector2i in over.slice(0, 12):
-			g.hover = v; g.refresh_marks(1); var n_ := 0
-			while g.ahead and n_ < 400: n_ += 1; g.look_ahead(1)
-			slow = maxi(slow, n_)
-		ok(slow <= 32 * g.routes_on(g.day).size() + 2, "%s: even if no frame has any time the arrows are there after %d frames" % [id, slow])
 		times.sort(); g.hold(""); ok(times[times.size() * 9 / 10] < 5000, "%s in hand over their road, %d frames: half under %.1f ms, 9 of 10 under %.1f, the longest %.1f (in us: %s)" % [id, times.size(), times[times.size() / 2] / 1000.0, times[times.size() * 9 / 10] / 1000.0, times[-1] / 1000.0, parts_])
 	g.set_process(true); g.marks.set_process(true)
 	# real keys: turned, refused, built
-	await tap(KEY_1); await tap(KEY_R); await tap(KEY_R); await click(g.w.land.gate); var free_: Array = g.w.h.keys().filter(func(v): return not v in one and not v in two and Hex.dist(v, g.w.land.gate) in range(3, 7) and g.why_not("archer", v) == ""); await click(free_[0]); ok(g.towers.has(free_[0]) or g.towers.size() == 1, "a tower stands"); await tap(KEY_ESCAPE)
+	await tap(KEY_1); await tap(KEY_R); await tap(KEY_R); await click(g.w.land.gate); var free_: Array = g.w.h.keys().filter(func(v): return not v in one and not v in two and Hex.dist(v, g.w.land.gate) in range(3, 7) and g.why_not("archer", v) == ""); await click(free_[0]); ok(g.towers.has(free_[0]) or g.towers.size() == 1, "a tower stands at %s of %d: in the hand %s, over %s, %s, %s" % [free_[0], free_.size(), g.tool, g.hover, g.why, g.hud.hint.text]); await tap(KEY_ESCAPE)
 	g.set_process(false); g.hold(""); g.pick(g.towers.keys()[0]); g.hover = one[3]; g.refresh_marks(); g.hover = one[4]; var stays: bool = g.ring_alone(); g.w._stale(); var dug: bool = g.ring_alone(); g.refresh_marks(); g.board.lift[one[4]] = 0.1; var moving: bool = g.ring_alone(); g.board.lift.erase(one[4]); var rested: bool = g.ring_alone(); g.day += 1; var later: bool = g.ring_alone(); g.day -= 1; g.pick(g.NOWHERE); g.set_process(true)
 	ok(stays and rested and not (dug or moving or later or g.ring_alone()), "with a tower picked only the ring goes along with the hand, until the land, a dig or the day changes what it reaches")
-	var put := 0; for v in q.cut[side]: if g.why_not("archer", v) == "": put += int(g.use("archer", v, 0))
-	for v in q.cut[side]: for i in 4: if Run.other_way(g.w, q).size() > 0 and g.why_not("raise", v) == "": g.workers += 1; g.use("raise", v)
-	ok(Run.other_way(g.w, q).is_empty(), "the quick way is really shut, not only made longer than the other one")
-	await wait(0.5); for x in g.marks.routes: if x[0].any(func(v): return q.cut[side].has(v)): print("     an arrow still leads over the shut way: from %s, look %s, is now the way of %s" % [x[0][0], x[1], g.routes_on(g.day).filter(func(k): return g.way.callv(k) == x[0])])
-	var left: Array = g.way(0); ok(not left.any(func(v): return q.cut[side].has(v)), "%d towers across the quick way: all go round now" % put); ok(g.marks.routes.filter(func(r): return r[0].any(func(v): return q.cut[side].has(v)) and not range(g.w.land.spawn.size()).any(func(i): return r[0] == g.way(i, 2))).is_empty(), "and no arrow leads through them, but of those who climb"); ok(g.hud.paths_of("orc").filter(func(p): return p[0] == left[0]).size() == (1 if g.way(0) == g.way(0, 1, false, 1) else 2), "the panel has as many ways for the orcs as are left: %d" % g.hud.paths_of("orc").size())
 	# the night: both groups
 	for t: Vector2i in g.towers.keys(): g.remove(t)
 	var h: Dictionary = g.morning.h.duplicate(); for v in h: if g.w.h[v] != h[v]: g.w.set_level(v, h[v])

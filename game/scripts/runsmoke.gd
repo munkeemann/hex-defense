@@ -110,8 +110,8 @@ func price() -> void:
 	var chip: Array = g.hud.cards.farm.chips.filter(func(x): return x[0] == "gold")[0]; ok(g.cost_of("farm").gold == was + Data.RUN.dearer.farm and chip[2].text == str(g.cost_of("farm").gold), "a second farm costs %d instead of %d, and its card says so" % [g.cost_of("farm").gold, was])
 	g.works[at].node.queue_free(); g.works.erase(at); g.w.occ.erase(at); g.hud.changed()
 func title() -> void:
-	ok(g.state == g.TITLE and g.run == null, "the game begins with the title and the first valley"); ok(named("The First Valley") == g.hud.main_b, "the golden button is the first valley"); var b := named("A Growing Valley"); ok(b != null and g.hud.root.get_global_rect().encloses(b.get_global_rect()), "the title offers a growing valley")
-	ok(not buttons().any(func(x): return x.text.begins_with("Go on")), "nothing to go on with yet"); start(int(arg("seed", "4")))
+	ok(g.state == g.TITLE and g.run == null, "the game begins with the title and the first valley"); ok(named("Begin") == g.hud.main_b and Hud.Front.small(g.hud.main_b) == "The First Valley", "its first line begins the first valley"); ok(named("Continue") == null, "nothing to go on with yet"); g.hud.front.show_page("levels"); await wait(0.1); ok(named("The First Valley") != null, "the first valley is among the three"); var b := named("A Growing Valley"); ok(b != null and g.hud.root.get_global_rect().encloses(b.get_global_rect()), "the title offers a growing valley")
+	ok(not buttons().any(func(x): return x.text.begins_with("Continue")), "nor among the three"); start(int(arg("seed", "4")))
 func night(what: String) -> void:
 	var n: int = g.day; g.workers = maxi(g.workers, 0); await tap(KEY_SPACE); ok(g.state == g.DUSK and g.queue.size() == g.total and g.total > 0, "%s: the horn sounds, %d are coming" % [what, g.total]); Engine.time_scale = 12.0; var t := 0.0; var seen := 0
 	while g.state in [g.DUSK, g.NIGHT] and t < 40.0: Engine.time_scale = 12.0; await wait(0.1); t += 0.1; seen = maxi(seen, g.foes.size())          # (nightfall gives the clock back to the player: Game.pace)
@@ -173,8 +173,8 @@ func third_night() -> void:
 	await wait(1.2); g.hp = 100.0; g.workers = 9; for k in Data.RES: g.res[k] += 600
 	bot.build("good"); await wait(0.2); await night("night 3")
 func lost() -> void:
-	await tap(KEY_SPACE); await wait(0.2); g.light_tw.kill(); g.state = g.NIGHT; g.finish(false); await wait(2.2); ok(g.hud.modal() and named("A new valley") == g.hud.main_b, "a lost run ends with its card"); ok(inside(g.hud.window), "the card fits on the screen"); var words: Array = g.hud.window.find_children("*", "Label", true, false).map(func(l): return l.text); ok("nights held" in words and "land added" in words and "slain" in words and words.any(func(t): return t.begins_with("Best tower")), "it tells nights, land, slain and the best tower")
-	ok(g.life.fallen and g.castle.position.y < g.life.stands.origin.y - 1.1, "and its castle has fallen"); ok(Run.kept().is_empty(), "a lost run is not kept"); ok(named("This valley again") != null, "the same valley can be played again"); start(9)
+	await tap(KEY_SPACE); await wait(0.2); g.light_tw.kill(); g.state = g.NIGHT; g.finish(false); await wait(2.2); ok(g.hud.modal() and named("New valley") == g.hud.main_b, "a lost run ends with its words"); ok(g.hud.front.at == "over" and g.hud.front.fits(), "they fit on the screen"); ok(named("Title") != null, "the title is one press away"); var words: Array = g.hud.window.find_children("*", "Label", true, false).map(func(l): return l.text); ok("nights held" in words and "land added" in words and "slain" in words and words.any(func(t): return t.begins_with("Best tower")), "it tells nights, land, slain and the best tower")
+	ok(g.life.fallen and g.castle.position.y < g.life.stands.origin.y - 1.1, "and its castle has fallen"); ok(Run.kept().is_empty(), "a lost run is not kept"); ok(named("Again") != null, "the same valley can be played again"); start(9)
 func won() -> void:
 	ok(upright() and not g.life.fire.visible and not g.life.fallen, "the next valley's castle stands upright, without smoke")
 	g.day = 11; g.begin_day(); g.start_night(); await wait(0.2); g.light_tw.kill(); g.queue.clear(); for f in g.foes.duplicate(): f.queue_free()

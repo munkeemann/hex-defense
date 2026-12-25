@@ -35,7 +35,14 @@ func open(game: Node3D, how: Dictionary) -> World:
 		pieces.append(p); Grow.join(w, p)
 	grow.shown = PackedStringArray(s.get("shown", []))
 	w.land.notch = Vector2(w.land.look.x, Hex.centre(w.land.castle).y - 900.0)          # sun and moon stand so far up the valley that they hardly move while one looks round
+	if how.has("roads"): for k: Array in how.roads: var p: Array[Vector2i] = []; p.assign(how.roads[k]); w.laid[k] = p
+	elif how.has("now"): as_bent(w, how.now)
 	settle(w); return w
+## A run that was kept before roads were fixed (25 December 2026): the player may have bent them. They are laid once on his land with all that stands there, and stay as they ran.
+func as_bent(w: World, now: Dictionary) -> void:
+	w.h.merge(now.h, true); for t: Array in now.get("towers", []): if Data.TOWERS.has(t[0]): for v: Vector2i in Hex.stand(Data.shape(t[0]), t[1], t[5]): w.occ[v] = t[1]
+	for k: Array in now.get("works", []): w.occ[k[1]] = k[1]
+	w._index(); settle(w); w.put_back(w.land.h)
 ## The player has chosen: the run knows the new piece, the world does not yet (Grow.join). null if it does not fit.
 func add(card: String, mouth: int, turn: int, mirror: int) -> Grow.Piece:
 	var three := grow.offers(); var p := grow.add(card, mouth, turn, mirror); if p: pieces.append(p); grow.shown = three
@@ -48,32 +55,31 @@ func take(l: Grow.Later) -> Grow.Piece:
 func settle(w: World) -> void:
 	for p in pieces: Sites.mark(w, p)
 	w.brook.clear(); for p in pieces: for v: Vector2i in p.extra.get("brook", []): w.brook[v] = true
-	stops = stops_of(w); courses = courses_of(w); chain.clear(); _plans.clear(); haste.clear(); _kings_of = 0; w.kept.clear(); w.loose = "boulders" in Grow.gifts
+	stops = stops_of(w); courses = courses_of(w); chain.clear(); _plans.clear(); haste.clear(); _kings_of = 0; _walks.clear(); w.kept.clear(); w.loose = "boulders" in Grow.gifts
 	for v in w.land.spawn:
 		var own := []
 		for m in grow.mouths(): if Grow.cell_of(grow.gates[m].cell) == v: var i := m; while i >= 0: own.append(i); i = grow.gates[i].was
 		chain.append(own)
 		for u in around(v, Data.RUN.clear): w.kept[u] = "Too near their gate"
-	for s: Array in stops: for v: Vector2i in s.slice(1, -1): w.kept[v] = "Enemy road: keep clear"
-	for c: Array in courses: for s: Array in c: for q: Dictionary in s[2]: for v: Vector2i in [q.from, q.to]: w.kept[v] = "Road fork: keep clear"
+	lay_roads(w)
+## Every road of this land is laid now, if it was not before, and nobody may touch it any more.
+func lay_roads(w: World) -> void:
+	var all := []; var live := []; w._ways.erase("drill")
+	for i in courses.size(): for k: Array in KINDS: var p := walk(w, courses[i], k[0], k[1], k[2]); _walks[[i] + k] = p; all.append([p, k[0], k[1]]); if k[0] == 1 and not k[1]: live.append(p)
+	w.fix(all); w.stones = {}; if three(): for l: Array in Roads3.stones(w, grow.old_roads(), live): for v: Vector2i in l: w.stones[v] = true
+const KINDS := [[1, false, 0], [1, false, 1], [2, false, 0], [1, true, 0]]          ## all who walk: climb, floats, the long way round (who climbs or floats takes the quickest)
 ## For every enemy gate of a world that holds this land, the cells its road runs through. It reads only, so a thread may ask.
 func stops_of(x: World) -> Array:
 	var o := []; var of := {}; for m in grow.mouths(): of[Grow.cell_of(grow.gates[m].cell)] = m
 	for v in x.land.spawn: o.append(grow.milestones(of[v]) if of.has(v) else ([v, x.land.gate] as Array[Vector2i]))
 	return o
 static func around(v: Vector2i, r: int) -> Array: return Hex.near(v.x & 1, r).map(func(q): return v + q[1])
-## The way from an enemy gate to the castle, stretch by stretch. round_: 0 = the quickest, 1 = the longer way round wherever the road parts (sides). Kept in the world's own drawer, so it is worked out again exactly when a road could have changed.
-## until: when the clock is past that the answer is [] and `late` is true; what is known so far is kept, so one asks again in the next frame.
-func way(i: int, climb := 1, floats := false, round_ := 0, until := NEVER) -> Array[Vector2i]:
+## The way from an enemy gate to the castle, put together from its pieces (legs). round_: 0 = the quickest, 1 = the longer way round wherever the road parts (sides). It only changes with new land.
+func way(i: int, climb := 1, floats := false, round_ := 0) -> Array[Vector2i]:
 	if climb == Flight.FLY: return Flight.way(g.w, i)
-	var w: World = g.w; var box: Dictionary = w._ways if w._if.is_empty() else w._if_ways; var key := ["run", i, climb, floats, round_]
-	if not box.has(key):
-		late = false; var p := walk(w, courses[i], climb, floats, round_, until); if late: return p
-		box = w._ways if w._if.is_empty() else w._if_ways; box[key] = p
-	return box[key]
-static var late := false
-const NEVER := 1 << 60
-const NOBODY: Array[Vector2i] = []
+	var key := [i, climb, floats, round_ if climb == 1 and not floats else 0]; if not _walks.has(key): _walks[key] = walk(g.w, courses[i], climb, floats, round_)
+	return _walks[key]
+var _walks := {}
 
 # ---- where the road parts and joins again (Grow.Piece.splits, art/HUMANS.md)
 ## For every enemy gate of a world that holds this land its stretches from stop to stop: [[from, to, [split, ...]], ...], the splits in the order they are walked. It reads only, so a thread may ask.
@@ -108,25 +114,27 @@ func parts(gate: int) -> bool: return gate < courses.size() and courses[gate].an
 func sides(kind: String, gate: int, tag := "") -> Array:
 	if not parts(gate): return [0]
 	var d: Dictionary = Data.FOES[kind]; return [0] if tag != "" or d.climb > 1 or d.get("float", false) else d.get("parts", [0, 1])
-## Along such a course by the world's own search, so it knows what the player has built. A way round that is shut: there they walk with the others. A stretch that is shut: the whole way at once.
-static func walk(w: World, course: Array, climb := 1, floats := false, round_ := 0, until := NEVER) -> Array[Vector2i]:
-	var o: Array[Vector2i] = [course[0][0]]
+## The pieces such a course is made of, in the order they are walked: [[way], [quickest way, long way round], [way], ...]. Two ways lie in a piece where the road parts and both can be walked: whoever has ideas of his own chooses there, fork by fork (choice in walk()). A piece that nobody can walk is [].
+static func legs(w: World, course: Array, climb := 1, floats := false) -> Array:
+	var o := []
 	for s: Array in course:
-		var legs := []; var at: Vector2i = s[0]; var shut := false
+		var l := []; var at: Vector2i = s[0]
 		for q: Dictionary in s[2]:
-			var p := w.path(at, q.from, climb, floats); if Time.get_ticks_usec() > until: late = true; return NOBODY
-			var by := w.path(q.from, q.to, climb, floats); if Time.get_ticks_usec() > until: late = true; return NOBODY
-			if round_ and climb == 1 and not floats: var far := other_way(w, q); by = far if far else by; if Time.get_ticks_usec() > until: late = true; return NOBODY
-			if p.is_empty() or by.is_empty(): shut = true; break
-			legs.append(p); legs.append(by); at = q.to
-		if shut: legs = []; at = s[0]
-		var last := w.path(at, s[1], climb, floats); if Time.get_ticks_usec() > until: late = true; return NOBODY
-		if last.is_empty() and legs: legs = []; last = w.path(s[0], s[1], climb, floats)
-		if last.is_empty(): return w.path(course[0][0], course[-1][1], climb, floats)
-		for p: Array[Vector2i] in legs: o.append_array(p.slice(1))
-		o.append_array(last.slice(1))
+			var p := w.lay(at, q.from, climb, floats); var by := w.lay(q.from, q.to, climb, floats); if p.is_empty() or by.is_empty(): l = []; at = s[0]; break          # shut: there they walk with the others
+			var far := other_way(w, q) if climb == 1 and not floats else NOBODY; l.append([p]); l.append([by, far] if far else [by]); at = q.to
+		var last := w.lay(at, s[1], climb, floats); if last.is_empty() and l: l = []; last = w.lay(s[0], s[1], climb, floats)
+		o.append_array(l); o.append([last] if last else [])
+	return o
+const NOBODY: Array[Vector2i] = []
+## Along such a course. choice: 0 = the quickest at every fork, 1 = the long way round at every fork, or a list with one of them for each fork in turn. A stretch that is shut: the whole way at once.
+static func walk(w: World, course: Array, climb := 1, floats := false, choice: Variant = 0) -> Array[Vector2i]:
+	var o: Array[Vector2i] = [course[0][0]]; var fork := 0
+	for l: Array in legs(w, course, climb, floats):
+		if l.is_empty(): return w.lay(course[0][0], course[-1][1], climb, floats)
+		var k := 0; if l.size() > 1: k = choice if choice is int else choice[fork]; fork += 1
+		o.append_array((l[k] as Array[Vector2i]).slice(1))
 	return straight(w, o)
-## Nobody walks into a dead end and out again: where a road comes back to a hexagon, what lies between falls away. (An old gate that the player has walled in on all sides but one: the stretches meet there, and everybody went in, turned round and passed the towers twice.) Over a bridge and under it are two places.
+## Nobody walks into a dead end and out again: where a road comes back to a hexagon, what lies between falls away. (An old gate that somebody walled in, in a run from before roads were fixed: the stretches meet there, and everybody went in, turned round and passed the towers twice.) Over a bridge and under it are two places.
 static func straight(w: World, road: Array[Vector2i]) -> Array[Vector2i]:
 	var at_ := {}; for v in road: at_[v] = true
 	if at_.size() == road.size(): return road          # nearly always
@@ -135,17 +143,11 @@ static func straight(w: World, road: Array[Vector2i]) -> Array[Vector2i]:
 		if at_.has(v) and not w.land.under.has(v): while o[-1] != v: at_.erase(o.pop_back())
 		else: at_[v] = true; o.append(v)
 	return o
-## The other way where the road parts: the quickest one if the way the quick ones take were shut. [] if somebody has shut it, or if it has none.
+## The other way where the road parts: the quickest one if the way the quick ones take were shut. [] if it has none.
 static func other_way(w: World, q: Dictionary) -> Array[Vector2i]:
-	var by := -1; for v in w.path(q.from, q.to): for i in 2: if q.cut[i].has(v): by = i if by in [-1, i] else 2
+	var by := -1; for v in w.lay(q.from, q.to): for i in 2: if q.cut[i].has(v): by = i if by in [-1, i] else 2
 	if by < 0 or by > 1: return NOBODY
-	var p := _past(w, q, by); return p if p.any(func(v): return q.cut[1 - by].has(v)) else NOBODY
-static func _past(w: World, q: Dictionary, by: int) -> Array[Vector2i]:
-	var key := ["past", q.from, q.to, by]; var shut: Array[Vector2i] = []; shut.assign(q.cut[by].keys()); var ask := w.what_if.bind(shut, 0, w._search.bind(q.from, q.to, 2, false))
-	if not w._ways.has(key): w._ways[key] = ask.call()
-	if w._if.is_empty(): return w._ways[key]
-	if not w._if_ways.has(key): w._if_ways[key] = w._ways[key] if w._if_dig == 0 and not w._if.any(func(v): return v in w._ways[key]) else w.what_if(w._if, w._if_dig, ask)
-	return w._if_ways[key]
+	var p := w.lay_past(q.from, q.to, q.cut[by], by); return p if p.any(func(v): return q.cut[1 - by].has(v)) else NOBODY
 ## All hexagons across each of the two ways, at its middle: whoever may not walk there has to take the other one. Worked out once, from the land as it was made.
 static func cuts(x: World, q: Dictionary) -> Array:
 	var o := [{}, {}]; var span := 0
@@ -367,7 +369,7 @@ func keep(now: Dictionary, land := false, night := false, won := false) -> bool:
 	if not won: Records.held(seed_, now.day, endless)
 	# written beside the old file, read back, and only then put in its place: there is a whole run on the disk at every moment
 	if FileAccess.file_exists(file() + ".tmp"): kept()          # the last one never got there: first that, or for a moment there would be none
-	var f := FileAccess.open(file() + ".tmp", FileAccess.WRITE); if f: f.store_var({"version": VERSION, "grow": grow.save(), "endless": endless, "past": past, "worth": worth, "morning": g.morning, "now": now, "land": land, "night": night, "second": second, "won": won, "decrees": decrees, "decided": decided, "commander": commander, "allies": allies, "diary": Diary.book()}); f.close()
+	var f := FileAccess.open(file() + ".tmp", FileAccess.WRITE); if f: f.store_var({"version": VERSION, "grow": grow.save(), "roads": g.w.laid, "endless": endless, "past": past, "worth": worth, "morning": g.morning, "now": now, "land": land, "night": night, "second": second, "won": won, "decrees": decrees, "decided": decided, "commander": commander, "allies": allies, "diary": Diary.book()}); f.close()
 	free_to_read(file() + ".tmp")
 	if not f or _read(file() + ".tmp").is_empty():          # the disk is full: the run that was kept before stays
 		if f: DirAccess.remove_absolute(ProjectSettings.globalize_path(file() + ".tmp"))          # (not opened: then what lies there is an older one, and whole)

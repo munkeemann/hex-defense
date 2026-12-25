@@ -69,6 +69,7 @@ func setup(k: String, v: Vector2i, w: World, corner := 0) -> void:
 	hollow = hollow_of(foot)
 	var all := look(k, v, corner); add_child(all); model = all.get_child(0); head = model.find_child("Head", true, false); muzzle = model.find_child("Muzzle", true, false); mouths.assign(parts("Muzzle")); heads.assign(parts("Head"))
 	if head: head_rest = rest_of(head, model)
+	starts.assign((mouths if mouths else [muzzle] if muzzle else []).map(start_of))
 	aps = model.find_children("*", "AnimationPlayer", true, false); if d.kind == "arrow" and not Foe.bare and Archers.here(model): men = Archers.put(self)
 	for a: AnimationPlayer in aps: a.animation_changed.connect(func(_was, n): if n == "idle": a.speed_scale = 1.0)          # hurried only while it loads
 	show_level(); play("idle"); turn = Hex.yaw(front()); swivel(1.0); tall = height(self, model) if not d.has("seat") else Castle.tall(self, model, lvl); if men: tall = maxf(tall, men.top())
@@ -253,6 +254,18 @@ const LOBS := ["ball", "lava"]          ## over hills
 func eye() -> Vector3:
 	if muzzle: return muzzle.global_position
 	return position + Vector3(0, 1.5, 0)
+## The same for the rules: where its shots leave as the model stands at rest, its head turned to where it aims. The pose of its clip goes on with the frames and not with the steps of the game, so nothing that counts may ask eye() or mouth(): a night must deal the same whether anybody looks or not.
+var starts := []
+func start_of(m: Node3D) -> Array:
+	var h: Node3D = null; for q in heads: if q.is_ancestor_of(m): h = q
+	return [pose_in(h if h else m, self), pose_in(m, h) if h else Transform3D(), h != null and heads.size() == 1]
+static func pose_in(n: Node3D, top: Node3D) -> Transform3D:
+	var o := Transform3D(); while n != top: o = n.transform * o; n = n.get_parent() as Node3D
+	return o
+func start(i := 0) -> Vector3:
+	if starts.is_empty(): return position + Vector3(0, 1.5, 0)
+	var s: Array = starts[i % starts.size()]; var a: Transform3D = s[0]; if s[2]: a.basis = Basis(Vector3.UP, turn).scaled(a.basis.get_scale())
+	return position + (a * s[1]).origin
 ## Where the shot number i leaves when several go at once. Without parts for it: from the hexagons beside the first one.
 func mouth(i: int) -> Vector3:
 	if men and i < men.men.size(): return men.tip(i)
@@ -268,7 +281,7 @@ func share(g: Node) -> void:
 	for i in many():
 		if i < aims.size() and is_instance_valid(aims[i]) and aims[i] in l: next[i] = aims[i]; l.erase(aims[i])
 		else: free.append(i)
-	for q: Foe in l: var i: int = free.reduce(func(a, b): return a if mouth(a).distance_squared_to(q.position) <= mouth(b).distance_squared_to(q.position) else b); free.erase(i); next[i] = q
+	for q: Foe in l: var i: int = free.reduce(func(a, b): return a if start(a).distance_squared_to(q.position) <= start(b).distance_squared_to(q.position) else b); free.erase(i); next[i] = q
 	aims = next
 ## Archers: each takes one of his own; those left over help with these, the one closest to the castle first.
 func pair(g: Node) -> void:

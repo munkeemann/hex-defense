@@ -486,7 +486,7 @@ func fits() -> void:
 				_land = 0; look("good", ids); var says := []
 				for id: String in ids:
 					var good: Array = _all[id].filter(func(p): return p.hits.size() >= USEFUL.get(id, mini(Data.TOWERS[id].range + 1, 5)) and steps(Data.shape(id))[p.cell.x & 1][p.turn].all(func(q): return not g.w.occ.has(p.cell + q)))
-					var flat: Array = good.filter(func(p): return p.dig == NONE and g.w.open_if(Hex.stand(Data.shape(id), p.cell, p.turn), 0)); var dug: Array = good.filter(func(p): return p.dig != NONE and g.why_not_dig("raise" if p.up > 0 else "lower", p.dig) == "")
+					var flat: Array = good.filter(func(p): return p.dig == NONE); var dug: Array = good.filter(func(p): return p.dig != NONE and g.why_not_dig("raise" if p.up > 0 else "lower", p.dig) == "")
 					var by := {}; for p: Place in flat: var m := (Hex.middle(Hex.stand(Data.shape(id), p.cell, p.turn)) * 1.2).round(); by[m] = by.get(m, 0) + 1
 					var most: int = flat.reduce(func(a, p): return maxi(a, p.hits.size()), 0); says.append("%s %d/%d/%d/%d/%d" % [id, flat.size(), by.size(), by.values().count(1), dug.size(), flat.filter(func(p): return p.hits.size() * 3 >= most * 2).size()])
 				print("FITS seed %d day %d hexagons %d towers %d works %d: %s" % [sd, g.day + 1, g.w.h.size(), g.towers.size(), g.works.size(), " ".join(says)])

@@ -149,9 +149,9 @@ func set_night(x: float) -> void:
 ## Sun and moon belong into the notch, wherever the camera stands: they hang far behind it, on the line from the eye through a point deep beyond the land.
 func stand_discs() -> void:
 	if not g.cam.is_inside_tree(): return
-	var eye: Vector3 = g.cam.global_position; var now := [eye, disc[0], disc[1], hour, notch, g.w.land.stand]; if now == stood: return
-	stood = now; var s: Vector4 = g.w.land.stand; var home := Vector2(s.x, s.z + s.w * cos(deg_to_rad(LOW))); var far := notch + (notch - home) * 1.6; var way := rad_to_deg(atan2(far.x - eye.x, eye.z - far.y)); var hm := haze.material_override as ShaderMaterial
-	RenderingServer.global_shader_parameter_set("sky_sun", disc[0] + Vector2(way, 0)); RenderingServer.global_shader_parameter_set("sky_moon", disc[1] + Vector2(way, 0))          # never through the sky's own values: each change of those paints its whole cube again
+	var eye: Vector3 = g.cam.global_position; var near: float = 1.0 - g.podium.out if is_instance_valid(g.podium) else 0.0; var now := [eye, disc[0], disc[1], hour, notch, g.w.land.stand, near]; if now == stood: return
+	stood = now; var s: Vector4 = g.w.land.stand; var home := Vector2(s.x, s.z + s.w * cos(deg_to_rad(LOW))); var far := notch + (notch - home) * 1.6; var way := rad_to_deg(atan2(far.x - eye.x, eye.z - far.y)); if near > 0.0: way = lerpf(way, g.podium.sun_way(eye), near)          # the title looks from another side: there it stands between the kings, a little higher
+	var hm := haze.material_override as ShaderMaterial; RenderingServer.global_shader_parameter_set("sky_sun", disc[0] + Vector2(way, 3.4 * near)); RenderingServer.global_shader_parameter_set("sky_moon", disc[1] + Vector2(way, 0))          # never through the sky's own values: each change of those paints its whole cube again
 	var d: Vector2 = disc[0] if hour < 0.55 else disc[1]; hm.set_shader_parameter("sun_at", toward(Vector2(d.x + way, d.y - DIP)))
 	(glint.material_override as ShaderMaterial).set_shader_parameter("shine_at", toward(Vector2(d.x + way, maxf(d.y, 0.0) + 5.0)))
 var stood := []          ## for which eye and hour they stand now

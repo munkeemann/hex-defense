@@ -60,6 +60,7 @@ var commander := "marshal"       ## who leads (Commanders)
 var deeds := Deeds.new()         ## and what they do at night
 var skills: Array = []           ## what he has learned so far, in this order (Skills)
 var marshal: Node3D
+var podium: Node3D               ## the commanders on their rock, as long as the title is open (stand.gd)
 var gates: Array = []
 var springs := 0             ## how many crystal springs already glow
 var sun := DirectionalLight3D.new()
@@ -118,7 +119,7 @@ func _ready() -> void:
 	pace()          # whatever the scene before this one has left behind
 	if run and not quiet: go_on.call_deferred()
 	if not quiet and not "--cold" in args: var warm := Warm.new(); add_child(warm); warm.setup(self)
-	if quiet: add_child(load("res://splittest.gd" if "--splittest" in args else "res://scripts/bot.gd").new())
+	if quiet: add_child(load("res://fixedtest.gd" if "--fixedtest" in args else "res://splittest.gd" if "--splittest" in args else "res://scripts/bot.gd").new())
 	elif "--runsmoke" in args: add_child(load("res://scripts/runsmoke.gd").new())
 	elif "--roads3check" in args: add_child(load("res://scripts/roads3check.gd").new())
 	elif "--runcheck" in args: add_child(load("res://scripts/runcheck.gd").new())
@@ -264,13 +265,13 @@ func hire() -> void:
 func save() -> Dictionary:
 	catch_up()
 	return {"skills": skills.duplicate(), "stats": stats.duplicate(), "h": w.h.duplicate(), "res": res.duplicate(), "hp": hp, "day": day, "rank": rank, "workers": workers, "hired": hired, "hired_today": hired_today if hired_on == day else 0, "deals": deals if deals_on == day else 0, "towers": towers.values().map(func(t): return [t.id, t.cell, t.lvl, t.day, t.spent.duplicate(), t.side, t.hands, t.dealt, t.picks.duplicate(), t.deed.keep() if t.deed else {}]), "works": works.keys().map(func(v): return [works[v].id, v, works[v].day, works[v].spent.duplicate()])}
-## May a tower from a file be built where it stood? Its ground may have another shape by now (data.gd), or it is no tower any more. What can happen to one that stands is no reason: a small one was raised with its ground until that is a crag, new land has laid stones of a road (w.kept) where it already stood, and high fords were no water once (w.brook).
+## May a tower from a file be built where it stood? Its ground may have another shape by now (data.gd), or it is no tower any more. What can happen to one that stands is no reason: a small one was raised with its ground until that is a crag, new land has its gate near (w.kept), and high fords were no water once (w.brook).
 func still_stands(id: String, v: Vector2i, turned: int, sites: Array) -> bool:
 	if not Data.TOWERS.has(id): return false
 	var on := Hex.stand(Data.shape(id), v, turned); if on.any(func(u): return not w.h.has(u) or w.occ.has(u) or u in sites): return false
 	if Data.TOWERS[id].has("base"): return not on.any(func(u): return w.base.has(u))          # it may have made steps of its ground itself
 	var bad := w.misfits(id, on); bad.erase("why"); for u in bad: if not w.kept.has(u) and (on.size() > 1 or bad[u] != World.STEEP) and not (w.brook.has(u) and bad[u] == World.WET): return false
-	return w.open_if(on)
+	return true
 ## Says that some were not built again: by day, with no window open, and only after what the day itself has to say (that this is his one second try, or who comes tonight) has been read.
 func tell_back(n: int) -> void:
 	await get_tree().create_timer(2.8).timeout; while state != BUILD or hud.modal(): await get_tree().create_timer(2.8).timeout
@@ -357,14 +358,14 @@ func lead(id: String) -> void:
 	commander = id; Commanders.picked = id; Commanders.now = id; Commanders.allies = []; keep_view()
 	Growth.Painting.fetch("arrival")          # the other one has a picture of his own: read now, not when the curtain falls
 	uphold(); morning = save(); marshal.queue_free(); castle.queue_free(); stand_up(); hud.visible = false; hud.queue_free(); hud = Hud.new(); add_child(hud); if pad: pad.hud = hud
-	hud.setup(self); if hud.face_b: hud.first_b = hud.face_b; hud.shade.modulate.a = 1.0; salute()
+	hud.setup(self); salute()
 	if not quiet and not "--cold" in OS.get_cmdline_user_args():
 		for n in get_children(): if n is Warm: n.queue_free()          # one at a time, or going to and fro between the two would make the title jerk
 		var warm := Warm.new(); add_child(warm); warm.setup(self)
 ## To the title, or straight into a run: {"seed": n}, {"load": true}, {} = the first valley's title.
 func anew(how := {}) -> void:
 	if leaving: return
-	put_aside(); Run.coming = how; leaving = true; pace()
+	put_aside(); Hud.Front.page = ""; Run.coming = how; leaving = true; pace()
 	if quiet: get_tree().reload_current_scene(); return
 	var c := Growth.Curtain.new(); get_tree().root.add_child(c); c.fall("" if how.is_empty() else "Back to your valley" if how.has("load") else "Three roads" if how.has("level") else "A growing valley", "" if how.is_empty() else "Day %d" % (Run.kept_of(how.get("level", "")).get("now", {}).get("day", 0) + 1) if how.has("load") else "Twelve nights", again)
 ## The scene once more, as soon as nothing is read from the disk any more (leave).
@@ -385,7 +386,7 @@ func tough() -> float: return run.tough(day + 1) if run else Data.TOUGH[mini(day
 ## How hard the angel and the wyrm strike (Deeds): in a run it grows with the enemies, so that they stay worth their price.
 func might() -> float: return 45.0 + 45.0 * tough() if run else 90.0
 ## round_: 1 = the longer way round, wherever the road parts (a run: Run.sides says who takes which)
-func way(i: int, climb := 1, floats := false, round_ := 0) -> Array[Vector2i]: return Flight.way(w, i) if climb == Flight.FLY else run.way(i, climb, floats, round_) if run else w.path(w.land.spawn[i], w.land.gate, climb, floats)
+func way(i: int, climb := 1, floats := false, round_ := 0) -> Array[Vector2i]: return Flight.way(w, i) if climb == Flight.FLY else run.way(i, climb, floats, round_) if run else w.lay(w.land.spawn[i], w.land.gate, climb, floats)
 ## The same in words for the panel of an enemy, "" where no road parts.
 func parts_say(kind: String) -> String:
 	if Data.FOES[kind].climb == Flight.FLY: return ""          # no road, no fork
@@ -457,8 +458,7 @@ func land_told(p: Grow.Piece) -> void:
 	if for_nothing().any(func(t): return not t in idle_was): soon.append(tell_idle.bind(idle_was)); return          # the new land leads their road past somebody: that comes before all praise
 	if p.also.is_empty(): return
 	var say := func() -> void: hud.announce("Three roads, one gate" if p.also.size() > 1 else "Two roads, one gate", Grow.card_of(p.card).gift[1], Hud.GOLD); hud.big_sub.add_theme_color_override("font_color", Hud.PALE)
-	if soon: soon.append(say)          # after the words of the morning, or those would take its place
-	else: say.call()
+	soon.append(say)          # after the words of the morning, or those would take its place
 ## No number of a gate outlives new land, so all of them are set up again.
 func stand_gates() -> void:
 	for n in gates: n.queue_free()
@@ -470,11 +470,17 @@ func lanes(x: World) -> Array:
 		var p := Run.walk(x, c); o.append(p); if c.any(func(s): return s[2]): var q := Run.walk(x, c, 1, false, 1); if q != p: o.append(q)
 	o.append_array(still_roads(x, o)); o.append([x.land.gate, x.land.door]); return o
 
-## Three Roads: the roads that were led over. Nobody comes that way any more, but their stones lie there.
+## Three Roads: the roads that were led over. Nobody comes that way any more, but their stones lie there, up to where somebody has built on them.
 func still_roads(x: World, live := []) -> Array:
 	if not run or not run.three(): return []
 	if live.is_empty(): for c in run.courses_of(x): live.append(Run.walk(x, c))
-	return Roads3.stones(x, run.grow.old_roads(), live)
+	var o := []; var on := {}; for l in live: for v in l: on[v] = true
+	for l: Array in Roads3.stones(x, run.grow.old_roads(), live):
+		var part: Array[Vector2i] = []; for v: Vector2i in l:
+			if x.occ.has(v): o.append_array(Roads3.lasting(part, on)); part = [] as Array[Vector2i]
+			else: part.append(v)
+		o.append_array(Roads3.lasting(part, on))          # (between a house and the road there may be three stones left: they go too)
+	return o
 
 # ------------------------------------------------------------------ days and nights
 func begin_day(income := true) -> void:
@@ -528,6 +534,7 @@ func roads() -> Array:
 		out.append(way(i)); if run and run.parts(i): var p := way(i, 1, false, 1); if p != out[-1]: out.append(p)
 	out.append_array(still_roads(w, out)); out.append([w.land.gate, w.land.door])
 	return out
+## The arrows on tonight's roads. They only change with the day and the land, never with an order (Marks sees by itself that they are the same).
 func show_routes() -> void:
 	if flight: flight.show_ways(skies(day) if state == BUILD else [])
 	if state != BUILD: marks.routes = []; return
@@ -712,7 +719,7 @@ class Shot:
 	# the Thane's weapons (ForgeShots): the how manieth of its volley (a spear: how many it has gone through), whether it has left yet, where it was a moment ago
 	var nr := 0; var begun := false; var was: Vector3
 func loose(kind: String, from: Vector3, f: Foe, dmg: float, t: Tower) -> void:
-	var n: Node3D = Node3D.new() if quiet else Models.make("towers", "proj_arrow") if kind == "arrow" else fx.shell(kind); add_child(n); n.position = from; var way_: float = from.distance_to(f.chest())
+	var n: Node3D = Node3D.new() if quiet else Models.make("towers", "proj_arrow") if kind == "arrow" else fx.shell(kind); add_child(n); n.position = from; var way_: float = (t.start() if t else from).distance_to(f.chest())          # (never from the hand that moves: Tower.start)
 	var x := Shot.new(); x.node = n; x.kind = kind; x.from = from; x.foe = f; x.to = f.chest(); x.dur = FLIGHT[kind][0] + way_ * FLIGHT[kind][1]; x.arc = FLIGHT[kind][2]; x.dmg = dmg; x.tower = t; x.straight = kind in ["arrow", "quarrel", "spear"]
 	if not x.straight:
 		x.wide = t.splash(); x.to = will_be(f, x.dur); x.axis = Vector3(randf_range(-1, 1), randf_range(-0.4, 0.4), randf_range(-1, 1)).normalized(); x.turns = 4.0 if kind == "boulder" else 10.0
@@ -747,8 +754,9 @@ const PACE := {"pierce": 46.0, "spear": 22.0, "blast": Fx.FIRE, "quake": 12.0}
 ## Such a blow strikes everybody in the tower's reach once, in the moment it comes by.
 func rush(t: Tower, n: float) -> void:
 	var kind: String = t.d.kind; var from := t.eye(); var look_ := t.front(); if kind == "quake": from = Vector3(from.x, t.position.y, from.z) if t.muzzle else t.position + Vector3(look_.x, 0.0, look_.y) * 2.4          # where his blow comes down: right before him
-	var far := 0.0; for v: Vector2i in t.cells: far = maxf(far, Hex.centre(v).distance_to(Vector2(from.x, from.z)))
-	var x := Shot.new(); x.runs = true; x.node = fx.shell(kind) if kind == "pierce" and not quiet else Node3D.new(); x.kind = kind; x.from = from; x.far = far + 0.95; x.cells = t.cells; x.dmg = n; x.tower = t; x.stagger = t.stagger(); add_child(x.node); x.node.position = from; shots.append(x)
+	var start := t.start() if t.muzzle else from          # from is only for the eye
+	var far := 0.0; for v: Vector2i in t.cells: far = maxf(far, Hex.centre(v).distance_to(Vector2(start.x, start.z)))
+	var x := Shot.new(); x.runs = true; x.node = fx.shell(kind) if kind == "pierce" and not quiet else Node3D.new(); x.kind = kind; x.from = start; x.far = far + 0.95; x.cells = t.cells; x.dmg = n; x.tower = t; x.stagger = t.stagger(); add_child(x.node); x.node.position = from; shots.append(x)
 	if quiet: return
 	match kind:
 		"pierce": x.line = bolt_way(t, from); fly_bolt(x, 0.01); fx.streak(x.line, Color(1.0, 0.93, 0.74, 0.8), 0.13, along_line(x.line, INF)[1] / PACE.pierce); fx.flash(from, Color(1, 0.95, 0.8), 1.1, 0.12); fx.dust(from, 4, 0.2); sfx.play("ballista", -8)
@@ -760,9 +768,9 @@ const LINE := 0.7
 func throw_spear(t: Tower, f: Foe, n: float) -> void:
 	var from := t.mouth(1) if Blows.echo == t else t.eye()          # the second throw of two is the second squire's, from his own hand
 	sfx.play("whirl", -13, 1.35); if not t.law.has("through"): loose("spear", from, f, n, t); return
-	var a := Vector2(from.x, from.z); var to := f.chest(); var way := Vector2(to.x, to.z) - a; var far := way.length() + 1.0; way = way.normalized()
+	var start := t.start(int(Blows.echo == t)); var a := Vector2(start.x, start.z); var to := f.chest(); var way := Vector2(to.x, to.z) - a; var far := way.length() + 1.0; way = way.normalized()
 	while far < 40.0 and t.cells.has(Hex.at(a.x + way.x * (far + 0.2), a.y + way.y * (far + 0.2))): far += 0.2          # on to where his reach ends on this line, never up the cliff beside it
-	var x := Shot.new(); x.runs = true; x.node = Node3D.new() if quiet else fx.shell("spear"); x.kind = "spear"; x.from = from; x.foe = f; x.to = to; x.far = far; x.cells = t.cells; x.dmg = n; x.tower = t; add_child(x.node); x.node.position = from; shots.append(x)
+	var x := Shot.new(); x.runs = true; x.node = Node3D.new() if quiet else fx.shell("spear"); x.kind = "spear"; x.from = start; x.foe = f; x.to = to; x.far = far; x.cells = t.cells; x.dmg = n; x.tower = t; add_child(x.node); x.node.position = from; shots.append(x)
 	if not quiet: x.line = spear_way(from, to, far); fly_bolt(x, 0.01); fx.streak(x.line, Color(1.0, 0.95, 0.82, 0.35), 0.07, far / PACE.spear)
 ## From the squire's hand to that chest, then on over the ground, its point down in the earth at the end.
 func spear_way(from: Vector3, to: Vector3, far: float) -> Array:
@@ -959,6 +967,9 @@ func why_not(id: String, v: Vector2i, turned := 0) -> String:
 	else:
 		var bad := w.misfits(id, on)
 		if bad: red = bad; return bad.why
+		if Data.TOWERS.has(id) and Data.TOWERS[id].has("base"):          # it lifts its ground: an old road that nobody walks may be built over, but not raised
+			for u in on: if w.stones.has(u): red[u] = true
+			if red: return World.ROAD
 		if Data.TOWERS.has(id) and Data.TOWERS[id].kind == "pour" and Tower.cells_for(w, id, on, turned, 1).is_empty():          # oil needs somewhere to fall
 			for u in on: red[u] = true
 			var f := Hex.front(Data.TOWERS[id].shape, turned); var ahead := Hex.centre(v) + f * 1.7; var u := Hex.at(ahead.x, ahead.y)
@@ -967,12 +978,6 @@ func why_not(id: String, v: Vector2i, turned := 0) -> String:
 		if Data.TOWERS.has(id) and Data.TOWERS[id].kind == "summon" and not Drill.fits(self, id, on, turned):
 			for u in on: red[u] = true
 			return DRILL_WHY
-	if not w.open_if(on, dig_):
-		for u in on: red[u] = true          # that is about the whole of it
-		return "Leave them one road" if run or awake(w.shut_gate) else "High road: needed on night %d" % (opens(w.shut_gate) + 1)
-	if Data.TOWERS.has(id) and Data.TOWERS[id].kind == "summon" and not Drill.still_fits(self, id, on, turned):          # it would send them another way
-		for u in on: red[u] = true
-		return DRILL_WHY
 	if Data.tier(id) > rank_for(id): return Alliance.shut_says(id, Data.tier(id)) if Alliance.lender(id) != "" else "Raise the castle: %s" % Data.TIERS[Data.tier(id)]
 	return "No workers left today" if workers <= 0 else short_of(cost_of(id, v))
 ## Up to which tier this one may be built: the rank of the castle, or for what an ally lends the level of his house (the better of the two if a neutral site opens it as well).
@@ -999,7 +1004,11 @@ func cheer() -> void:
 	get_tree().create_timer(0.85, false).timeout.connect(func(): sfx.play("build", -7, 0.8))
 	castle.scale = Vector3(1.05, 0.82, 1.05) if Castle.parts(castle).is_empty() else Vector3(1.02, 0.95, 1.02); create_tween().tween_property(castle, "scale", Vector3.ONE, 0.9).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT); hud.risen()
 var red := {}                ## the hexagons that last answer was about
+## Roads and water are part of the land: nobody digs there, and no digging beside them opens a way (they walk what is laid, World.lay) or lets water out.
 func why_not_dig(id: String, v: Vector2i) -> String:
+	if w.wet(v) or w.brook.has(v): return World.WATER
+	if w.fixed.has(v): return w.fixed[v]
+	if w.stones.has(v): return World.ROAD if board.on_road(v) else World.OLD
 	var s := w.taken(v); var t := tower_at(v)
 	if s != "": return s
 	if works.has(v) or w.base.has(v): return "Already built on"
@@ -1008,10 +1017,9 @@ func why_not_dig(id: String, v: Vector2i) -> String:
 	if id == "raise" and w.h[v] >= TOP: return "Highest already"
 	if w.near(v, func(u): return w.feat.get(u, "") == "bridge") and World.look(w.h[v]) >= 3: return "Carries the bridge"
 	if id == "lower":
-		if w.h[v] >= 0 and w.near(v, func(u): return w.land.tarn_level.get(u, -9) >= w.h[v]): return "Holds the mountain lake"
-		if w.h[v] <= -2: return "Lowest already"
-		if t and (w.h[v] <= 0 or w.brook.has(v) and w.h[v] <= w.land.h[v] + 1): return "Would flood your tower"
-		if w.h[v] == 0 and w.near(v, func(u): return w.h[u] < 0) == 0: return "Deeper only beside water"
+		if w.h[v] <= 0: return "Lowest already"
+		if w.near(v, func(u): return w.land.tarn_level.get(u, -9) >= w.h[v]): return "Holds the mountain lake"
+		if w.near(v, func(u): return w.brook.has(u) and w.wades(u) and w.h[u] >= w.h[v]): return "Holds the river"
 	return ""
 func use(id: String, v: Vector2i, turned := 0) -> bool:
 	if Alliance.is_seat(id): return Alliance.place(self, id, v, turned)
@@ -1024,8 +1032,8 @@ func use(id: String, v: Vector2i, turned := 0) -> bool:
 	if id == "raise" or id == "lower": dig(v, 1 if id == "raise" else -1)
 	elif Data.TOWERS.has(id): put_tower(id, v, false, turned); towers[Tower.key_of(id, v)].spent = c
 	else: put_work(id, v); works[v].spent = c
-	Diary.order(id, v, turned, c); board.road = roads(); later([hud.changed, func(): if id in ["raise", "lower"]: for t: Tower in towers.values(): if Hex.dist(t.cell, v) < 15: t.aim_cells(w),          # only land that moves can open or close a view
-		regrow, show_routes, stand_idlers, tell_idle.bind(was)]); return true
+	Diary.order(id, v, turned, c); later([hud.changed, func(): if id in ["raise", "lower"]: for t: Tower in towers.values(): if Hex.dist(t.cell, v) < 15: t.aim_cells(w),          # only land that moves can open or close a view
+		greens.bind(Hex.stand(Data.shape(id), v, turned)), stand_idlers, tell_idle.bind(was)]); return true
 ## The towers that stand there for nothing now (Tower.idle_says). Who has just become one of them by an order is told of once, or the player finds out in the middle of the night.
 func for_nothing() -> Array: return [] if quiet else towers.values().filter(func(t): return t.idle_says(self) != "")
 func tell_idle(was: Array) -> void: for t: Tower in for_nothing(): if not t in was: hud.shout("%s: %s" % [t.d.name, t.idle_says(self).to_lower()], Color("ffd37a")); return
@@ -1035,7 +1043,12 @@ func later(jobs: Array) -> void:
 	catch_up(); soon.assign(jobs)
 	if quiet: catch_up()
 func catch_up() -> void: while soon: soon.pop_front().call()
-## The road as it runs now, and grass and stones make way: the board finds out by itself which hexagons look different.
+## Grass and stones make way for what was built on these hexagons, and come back when it is gone. The roads stay where they are; only an old one that nobody walks any more loses its stones there.
+func greens(on: Array[Vector2i]) -> void:
+	if Foe.bare: return
+	if w.stones and on.any(func(u): return w.stones.has(u)): board.road = roads(); board.paving()
+	board.nature(); if growth: growth.tidy()
+## All of it: the day begins, or the land has changed. The board finds out by itself which hexagons look different.
 func regrow() -> void:
 	if not Foe.bare: board.road = roads(); board.paving(); board.nature(); if growth: growth.tidy()          # (the bots look at nothing)
 func dig(v: Vector2i, n: int) -> void:
@@ -1045,7 +1058,7 @@ func dig(v: Vector2i, n: int) -> void:
 		board.shift(v, func(end: bool):
 			if towers.has(v): towers[v].position = middle(towers[v].foot)          # a tower that was ordered while the land still moved: over the middle of all its ground
 			if growth: growth.wonders.ride(v)
-			if end: board.road = roads(); soon.append_array([board.paving, refresh_marks.bind(HURRY)])
+			if end: soon.append(refresh_marks)
 			if quiet: catch_up()))
 func put_tower(id: String, v: Vector2i, now := false, turned := 0) -> void:
 	var t := Tower.new(); add_child(t); t.setup(id, v, w, turned); if t.d.has("base"): w.floor_(t.foot, t.key())
@@ -1135,7 +1148,7 @@ func remove(v: Vector2i) -> void:
 	if made == day: workers += hands
 	Blows.blessings(self); Deed.lend(self)
 	for u in on: if w.base.get(u, NOWHERE) == v: w.base.erase(u)
-	w.clear(on); Deeds.stand(self); sfx.play("sell", -6); puff(on, 14, 0.4); pick(NOWHERE); board.road = roads(); later([hud.changed, regrow, show_routes, stand_idlers, tell_idle.bind(was)])
+	w.clear(on); Deeds.stand(self); sfx.play("sell", -6); puff(on, 14, 0.4); pick(NOWHERE); later([hud.changed, greens.bind(on), stand_idlers, tell_idle.bind(was)])
 
 # ------------------------------------------------------------------ workers you can see
 ## site: the scaffold that stands there until they are done.
@@ -1154,7 +1167,7 @@ func march(dt: float) -> void:
 		var last: float = c.path.size() - 0.75
 		if c.phase == 1:
 			c.t -= dt
-			if c.t <= 0: c.phase = 2; pose(c.node, "walk"); var d: Callable = c.done; c.done = Callable(); d.call(); show_routes()
+			if c.t <= 0: c.phase = 2; pose(c.node, "walk"); var d: Callable = c.done; c.done = Callable(); d.call()
 			continue
 		c.k += dt * c.speed * (1.0 if c.phase == 0 else -1.0)
 		if c.phase == 0 and c.k >= last: c.k = last; c.phase = 1; c.t = 0.75; pose(c.node, "work"); sfx.play("build", -16, 1.4)
@@ -1275,7 +1288,7 @@ func fire_tonight(air := false, armored := false) -> Array:
 func salute() -> void:
 	if quiet: return
 	for t: Tower in towers.values(): if t.d.has("seat"): Alliance.greet(t)
-	pose(marshal, "cast"); fx.flash(marshal.position + Vector3(0, 1.6, 0), Color(0.5, 0.75, 1) if commander == "marshal" else Commanders.ALL[commander].color, 2.0, 0.6)
+	var marshal: Node3D = podium.men.get(commander, self.marshal) if is_instance_valid(podium) else self.marshal; pose(marshal, "cast"); fx.flash(marshal.position + Vector3(0, 1.6, 0), Color(0.5, 0.75, 1) if commander == "marshal" else Commanders.ALL[commander].color, 2.0, 0.6)
 	var p := Models.anim(marshal)
 	if p: p.clear_queue(); if p.has_animation("idle"): p.queue("idle")
 
@@ -1340,26 +1353,9 @@ func point() -> void:
 		var asked := [mouse, still_eye, tool]
 		if asked == asked_ and asked_n < 12: asked_n += 1; v = found_          # neither hand nor eye has moved: some five times a second is enough for what is being built there
 		else: v = under_mouse(); asked_ = asked; asked_n = 0; found_ = v
-	if v == hover and at_mouse == at_was: look_ahead(Time.get_ticks_usec() + HURRY); return
+	if v == hover and at_mouse == at_was: return
 	at_was = at_mouse; v = anchor_for(v)
-	if v != hover: hover = v; if not ring_alone(): refresh_marks(HURRY)
-	else: look_ahead(Time.get_ticks_usec() + HURRY)
-const HURRY := 600          ## microseconds: after that long the roads of a preview are worked out further in the next frame
-## The roads as they would be with what the hand holds: [ground, levels higher]. Drawn once all of them are known.
-var ahead := []
-func look_ahead(until := 1 << 60) -> void:
-	if ahead.is_empty(): return
-	w.suppose(ahead[0], ahead[1]); if ahead.size() < 3: ahead.append_array([routes_on(day), 0, 0])
-	var l: Array = ahead[2]          # first every road, then the arrows on it. It goes on where it stopped: on long roads even looking up what is known takes longer than a frame may, and it would begin again for ever
-	while ahead[3] < l.size() * 2:
-		var k: Array = l[ahead[3] % l.size()]
-		if ahead[3] >= l.size(): marks.walked(way.callv(k))
-		elif run:          # it stops by itself between two stretches; after thirty frames it has to come to an end
-			ahead[4] += 1; Run.late = false; run.way(k[0], k[1], k[2], k[3], until if ahead[4] < 30 else Run.NEVER); if Run.late: w.suppose(); return
-		else: way.callv(k)
-		ahead[3] += 1; ahead[4] = 0; if Time.get_ticks_usec() > until: w.suppose(); return          # painting them waits for the next frame as well
-	show_routes(); if aimed: aim_again()
-	w.suppose(); ahead = []
+	if v != hover: hover = v; if not ring_alone(): refresh_marks()
 ## The first hexagon of the tower in the hand, so that the middle of its ground lies under the mouse. Where it fits pulls a little, the more the larger it is; and it stays where it is until another place is clearly nearer (stay), so a slow hand never makes it jump to and fro.
 func anchor_for(v: Vector2i, stay := true) -> Vector2i:
 	if not Data.TOWERS.has(tool) or v == NOWHERE or Data.size(tool) == 1: return v
@@ -1379,7 +1375,7 @@ func turns_to_fit() -> int:
 	fit_for = key; fit_in = 0; var was := side; var l := []
 	for k in range(1, 6):
 		side = posmod(was + k, 6); var on := Hex.stand(Data.shape(tool), anchor_for(hover, false), side)
-		if on.all(func(u): return w.h.has(u)) and w.misfits(tool, on).is_empty() and w.open_if(on): l.append([k, on])
+		if on.all(func(u): return w.h.has(u)) and w.misfits(tool, on).is_empty(): l.append([k, on])
 	side = was; if l.is_empty(): return 0
 	fit_in = l[0][0]; if l.size() > 1: var road := their_road(); for q in l: if Tower.cells_for(w, tool, q[1], posmod(was + q[0], 6), reach_here(tool, q[1][0])).keys().any(func(c): return road.has(c)): fit_in = q[0]; break
 	return fit_in
@@ -1390,17 +1386,16 @@ func turn_tool(by := 1) -> void:
 	if not Data.TOWERS.has(tool): return
 	side = posmod(side + by, 6); Diary.turn(); at_was = Vector2.INF; if not quiet: sfx.play("click", -14, 1.25); if not turned: turned = true; keep_view()
 	if not quiet and get_viewport().gui_get_hovered_control() == null: hover = anchor_for(under_mouse(), false)          # over the bar only its little pictures turn
-	refresh_marks(HURRY)
+	refresh_marks()
 ## The preview glides to its place and turns softly (about an eighth of a second); what it would reach is painted there at once.
 func glide(dt: float) -> void:
 	if not ghost or not ghost.visible: return
 	var k := 1.0 if swift else 1.0 - exp(-dt * 28.0); ghost.position = ghost.position.lerp(ghost_at, k)
 	if Data.TOWERS.has(tool): var m := ghost.get_child(0) as Node3D; m.rotation.y = lerp_angle(m.rotation.y, -side * PI / 3.0, k)
 const REACH_UP := Color(1.0, 0.60, 0.04, 0.78)          ## what a tower reaches only because it stands high
-## hurry: microseconds it may take over the roads of a preview before it leaves the rest to the next frames; 0 = all at once.
-func refresh_marks(hurry := 0) -> void:
+func refresh_marks() -> void:
 	if quiet: return
-	hits = -1; lifted = 0; aimed = {}; var shown := ghost != null and ghost.visible; marks.aim(); var since := Time.get_ticks_usec(); var v := hover; var paint := {}; var line := Color(0, 0, 0, 0); var rings := {}; why = ""; ahead = []          # rings: the hexagons under the hand
+	hits = -1; lifted = 0; var shown := ghost != null and ghost.visible; marks.aim(); var v := hover; var paint := {}; var line := Color(0, 0, 0, 0); var rings := {}; why = ""          # rings: the hexagons under the hand
 	if ghost: ghost.visible = false
 	if state == TITLE or state == OVER: show_routes(); marks.points({}); marks.paint({}, line); return
 	if tool == "" :
@@ -1424,16 +1419,14 @@ func refresh_marks(hurry := 0) -> void:
 			var sees := Tower.cells_for(w, tool, on, side, reach_here(tool, v)); var d: Dictionary = Data.TOWERS[tool]; var road := their_road(); hits = 0; for c in sees: lifted = maxi(lifted, sees[c])
 			for c in sees: paint[c] = ROAD if road.has(c) else REACH if sees[c] == 0 else REACH_UP; hits += int(road.has(c))
 			line = Color(0.65, 0.88, 1, 0.95) if hits else Color(1.0, 0.88, 0.50, 0.9); if hits == 0: good = Color(1.0, 0.86, 0.36, 1)
-			var blind := Glyph.blind_of(w, tool, on, side, reach_here(tool, v), {}, sees); marks.aim(on, sees, blind, Hex.front(d.shape, side), Tower.fan_of(d), road); if on.any(func(u): return road.has(u)): aimed = {"on": on, "sees": sees, "blind": blind, "paint": paint, "line": line}          # it stands on their road: they will walk another way, and that one counts
+			var blind := Glyph.blind_of(w, tool, on, side, reach_here(tool, v), {}, sees); marks.aim(on, sees, blind, Hex.front(d.shape, side), Tower.fan_of(d), road)
 		elif turns_help(tool, on): marks.aim(on, {}, {}, Hex.front(Data.TOWERS[tool].shape, side), Tower.fan_of(Data.TOWERS[tool]), {})          # one sees where its front is
 		if on.size() > 1:          # all its ground: green-blue where it fits, red where it does not
 			if hits != 0: good = Color(0.35, 1, 0.86, 1)
 			for u in on: if w.h.has(u) and not done: rings[u] = no if bad.has(u) else good; paint[u] = Color(0.96, 0.0, 0.14, 0.82) if bad.has(u) else Color(good, 0.42)
 		elif not done: rings[v] = good if fits else no; if not fits: paint[v] = Color(0.96, 0.0, 0.14, 0.7)
 		if done: for u in (tower_at(v).foot if tower_at(v) else [v]): rings[u] = Color(1.0, 0.84, 0.40, 1)
-		if fits: ahead = [on, {"raise": 1, "lower": -1}.get(tool, 0)]
-	if ahead: look_ahead(since + hurry if hurry else 1 << 60)
-	else: show_routes()
+	show_routes()
 	marks.points(rings); marks.pale(hits == 0); marks.paint(paint, line)
 	lit = lit_by()
 ## The hand moves on while a tower is picked: as long as all this is as it was when its reach was painted, that lies there already and only the ring goes along. A volcano has three hundred hexagons.
@@ -1446,11 +1439,6 @@ func ring_alone() -> bool:
 	why = ""; var rings := {}; for u in (tower_at(hover).foot if tower_at(hover) else [hover]): if w.h.has(u): rings[u] = Color(1, 1, 1, 0.75)
 	marks.points(rings); return true
 const ROAD := Color(0.10, 0.50, 1, 0.98)          ## their road where the tower in the hand would hit it
-var aimed := {}
-## Once their new road round the tower in the hand is known, that one is painted.
-func aim_again() -> void:
-	var road := their_road(); hits = 0; for c in aimed.sees: aimed.paint[c] = ROAD if road.has(c) else REACH if aimed.sees[c] == 0 else REACH_UP; hits += int(road.has(c))
-	var d: Dictionary = Data.TOWERS[tool]; marks.aim(aimed.on, aimed.sees, aimed.blind, Hex.front(d.shape, side), Tower.fan_of(d), road); marks.paint(aimed.paint, aimed.line); marks.pale(hits == 0); aimed = {}
 ## How far a tower would reach from this hexagon: near the ice the frost reaches further (Run.gifts_at, Tower.base_range).
 func reach_here(id: String, v: Vector2i) -> int: return Tower.reach_of(id) + (Data.GIFTS.frost.range if run and run.gifts_at(id, v).has("frost") else 0)
 var hits := -1               ## how many hexagons of their road the tower in the hand would reach from here, -1 = it is not about that
@@ -1477,7 +1465,7 @@ func click(v: Vector2i) -> void:
 	if use(tool, v, side):
 		just = [] if digs else [tool, under]; just_v = v; just_at = Time.get_ticks_msec()
 		if Alliance.is_seat(tool) or workers <= 0 or (not tool in ["raise", "lower"] and short_of(cost_of(tool)) != ""): hold("")
-		else: refresh_marks(HURRY)
+		else: refresh_marks()
 func _input(e: InputEvent) -> void:
 	if e is InputEventMouse: mouse = e.position
 func _unhandled_input(e: InputEvent) -> void:
@@ -1497,11 +1485,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		set_meta("moved", get_meta("moved", 0.0) + e.relative.length()); want += Basis(Vector3.UP, yaw) * Vector3(-e.relative.x, 0, -e.relative.y * 1.3) * zoom * 0.00075
 	elif e is InputEventKey and e.pressed and not e.echo:
 		var k: int = e.keycode
-		if k == KEY_F11: Screen.fill(not Screen.full); keep_view(); return          # on the title too
-		if state == TITLE and k in [KEY_LEFT, KEY_RIGHT, KEY_TAB] and not hud.helping: var l := Commanders.led(); lead(l[posmod(l.find(commander) + (-1 if k == KEY_LEFT else 1), l.size())]); return
+		if k == KEY_F11: Screen.fill(not Screen.full); keep_view(); hud.front.refresh(); return          # on the title too
 		if state == TITLE:
-			if k in [KEY_ENTER, KEY_SPACE] and is_instance_valid(hud.main_b): hud.main_b.pressed.emit()
-			elif k == KEY_U and is_instance_valid(hud.news_b) and hud.news_b.is_visible_in_tree(): hud.news_b.pressed.emit()
+			if k == KEY_U and is_instance_valid(hud.news_b) and hud.news_b.is_visible_in_tree(): hud.news_b.pressed.emit()
+			elif hud.front.on(): hud.front.key(k)
+			elif k in [KEY_ESCAPE, KEY_ENTER, KEY_SPACE]: hud.resume()          # the list of keys
 			return
 		match k:
 			KEY_ESCAPE: if tool != "": hold(tool) 
@@ -1549,14 +1537,14 @@ func tilt_view(by: Vector2) -> void:
 func steepness(a: float) -> float: return clampf((a - 34.0) / 13.0, 0.0, 1.0)
 func keep_view(file := VIEW) -> void:
 	if file == VIEW and not OS.get_cmdline_user_args().is_empty(): return          # tests and pictures leave the player's view alone
-	var c := ConfigFile.new(); c.set_value("view", "lean", want_lean); c.set_value("view", "swung", swung); c.set_value("view", "turned", turned); c.set_value("view", "shakes", Gamepad.shakes); c.set_value("view", "speed", speed); c.set_value("view", "commander", Commanders.picked); c.set_value("view", "full", Screen.full); c.save(file)
+	var c := ConfigFile.new(); c.set_value("view", "lean", want_lean); c.set_value("view", "swung", swung); c.set_value("view", "turned", turned); c.set_value("view", "shakes", Gamepad.shakes); c.set_value("view", "speed", speed); c.set_value("view", "commander", Commanders.picked); c.set_value("view", "full", Screen.full); c.set_value("view", "quakes", Screen.shakes); c.save(file)
 static var led := false
 func recall_view(file := VIEW) -> void:
 	var first := not led; led = true          # also if there is no file yet: the one that lead() writes would else be read at the next start of a scene, over the head of whoever leads a kept run
 	var c := ConfigFile.new(); if c.load(file) != OK: return
 	if first: var who := str(c.get_value("view", "commander", "marshal")); if Commanders.has(who): Commanders.picked = who          # once: later the last run may have had another
 	if Screen.asks(): Screen.fill(bool(c.get_value("view", "full", true)))
-	want_lean = clampf(float(c.get_value("view", "lean", LEAN)), FLAT, STEEP); lean = want_lean; swung = bool(c.get_value("view", "swung", false)); turned = bool(c.get_value("view", "turned", false)); Gamepad.shakes = bool(c.get_value("view", "shakes", true)); speed = clampf(roundf(float(c.get_value("view", "speed", 1.0))), 1.0, 3.0)
+	want_lean = clampf(float(c.get_value("view", "lean", LEAN)), FLAT, STEEP); lean = want_lean; swung = bool(c.get_value("view", "swung", false)); turned = bool(c.get_value("view", "turned", false)); Gamepad.shakes = bool(c.get_value("view", "shakes", true)); Screen.shakes = bool(c.get_value("view", "quakes", true)); speed = clampf(roundf(float(c.get_value("view", "speed", 1.0))), 1.0, 3.0)
 func fly(dt: float) -> void:
 	if swinging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and not (pad and pad.tilts): swing(false)
 	if dragging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT): dragging = false          # let go where the game could not hear it: over a window, or while land was chosen
@@ -1585,8 +1573,10 @@ func aim_camera(k: float) -> void:
 	at += Basis(Vector3.UP, yaw) * Vector3(0, 0, lerpf(-10.5, 0.0, out_)) * above          # from above: the head tips forward, castle and gates both stay in the picture
 	rest.y = lerpf(rest.y, maxf(clear_view(at, p, turned, far), smoothstep(0.0, 1.0, tip) * (deg_to_rad(ALOFT) - p)), k); p += rest.y; lift *= (1.0 - smoothstep(0.0, 0.35, p - deg_to_rad(low))) * (1.0 - over)
 	if t > 0.0: p = lerpf(p, deg_to_rad(Daylight.LOW), t); at = at.lerp(stand, t); far = lerpf(zoom, s.w, t); lift = lerpf(lift, Daylight.UP, t); turned = lerp_angle(yaw, yaw * 0.25 if state == TITLE else 0.0, t)      # the head lifts to the notch: title, nightfall, dawn
-	cam.position = at + Basis(Vector3.UP, turned) * Vector3(0, sin(p), cos(p)) * far; cam.look_at(at + Vector3(0, lift, 0)); still_eye = cam.transform
-	if fx and fx.shake > 0: cam.position += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * fx.shake
+	cam.position = at + Basis(Vector3.UP, turned) * Vector3(0, sin(p), cos(p)) * far; cam.look_at(at + Vector3(0, lift, 0))
+	if is_instance_valid(podium): podium.aim(cam)
+	still_eye = cam.transform
+	if fx and fx.shake > 0 and Screen.shakes: cam.position += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * fx.shake
 ## The height of the land around a place, evened out.
 func land_under(at: Vector3) -> float:
 	var v := Hex.at(at.x, at.z); var sum := 0.0

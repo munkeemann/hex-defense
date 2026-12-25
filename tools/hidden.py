@@ -7,7 +7,7 @@ class PI(C.Structure): _fields_ = [("p", W.HANDLE), ("t", W.HANDLE), ("pid", W.D
 class SA(C.Structure): _fields_ = [("n", W.DWORD), ("d", C.c_void_p), ("inh", W.BOOL)]
 u.CreateDesktopW.restype = W.HANDLE; u.CreateDesktopW.argtypes = [W.LPCWSTR, C.c_void_p, C.c_void_p, W.DWORD, W.DWORD, C.c_void_p]
 k.CreateFileW.restype = W.HANDLE; k.CreateFileW.argtypes = [W.LPCWSTR, W.DWORD, W.DWORD, C.c_void_p, W.DWORD, W.DWORD, W.HANDLE]
-k.WaitForSingleObject.argtypes = [W.HANDLE, W.DWORD]; k.TerminateProcess.argtypes = [W.HANDLE, W.UINT]; k.GetExitCodeProcess.argtypes = [W.HANDLE, C.c_void_p]
+k.WaitForSingleObject.argtypes = [W.HANDLE, W.DWORD]; k.TerminateProcess.argtypes = [W.HANDLE, W.UINT]; k.GetExitCodeProcess.argtypes = [W.HANDLE, C.c_void_p]; k.CloseHandle.argtypes = [W.HANDLE]; u.CloseDesktop.argtypes = [W.HANDLE]          # without these a handle beyond 32 bits is "too long to convert"
 def busy():
     if any(x in subprocess.run(["tasklist"], capture_output=True, text=True).stdout for x in ("League of Legends.exe", "LeagueClient.exe")): return "League is open (the owner is playing or between two matches)"
     q = C.c_int(); C.WinDLL("shell32").SHQueryUserNotificationState(C.byref(q)); return "the user has a full-screen program open" if q.value in (2, 3) and os.environ.get("OWNER_AWAY") != "1" else ""          # OWNER_AWAY=1 only when the owner has said that the card is free (23 Dec: "in bed for the night use the gpu as needed"); League still counts

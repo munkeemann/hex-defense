@@ -30,7 +30,7 @@ func run() -> void:
 	inside()
 	await tap(JOY_BUTTON_Y); ok(f.began[-1] == "--fetch" and f.state == "getting", "Y gets it"); says("New version: 0% | Stop", "at once"); f.heard("42", true); says("New version: 42% | Stop", "on the way"); var note: String = f.note
 	FileAccess.open(note, FileAccess.WRITE).close(); await tap(JOY_BUTTON_Y); ok(not FileAccess.file_exists(note), "Y stops it: its note is gone"); says("New version | Get it", "and it can be had again")
-	await tap(JOY_BUTTON_DPAD_UP); ok(g.pad.lit == g.hud.news_b, "the cross finds it too: %s" % g.pad.lit.text); await tap(JOY_BUTTON_A); ok(f.state == "getting", "A presses it")
+	await tap(JOY_BUTTON_DPAD_RIGHT); ok(g.pad.lit == g.hud.news_b, "the cross finds it too: %s" % g.pad.lit.text); await tap(JOY_BUTTON_A); ok(f.state == "getting", "A presses it")
 	for q in [["failed net", "No connection"], ["failed damaged", "Broken download"], ["failed room", "Disk is full"], ["57", "That failed"]]: f.heard(q[0], false); says(q[1] + " | Try again", q[0] if q[0] != "57" else "it ended without a word"); inside(); f.press()
 	g.hud.help(); f.heard("80", true); says("", "the help lies over it"); g.hud.resume(); says("New version: 80% | Stop", "and is closed"); g.lead("thane" if g.commander == "marshal" else "marshal"); await frames(); says("New version: 80% | Stop", "another commander leads"); g.lead("thane" if g.commander == "marshal" else "marshal"); await frames()
 	f.heard("unpacking", true); says("Almost there", "unpacking"); var again: String = dir + "/.hex-defense-ready/again"
@@ -39,7 +39,7 @@ func run() -> void:
 	g.leaving = false; f.state = "new"; f.press(); f.heard("ready", false); ok(f.ended == 2, "who waits at the title is not asked twice: it goes on by itself")
 	DirAccess.remove_absolute(again); for d in ["/.hex-defense-ready", ""]: DirAccess.remove_absolute(dir + d)
 	print("UPDATECHECK failures: ", bad); get_tree().quit(mini(bad, 1))
-## The line lies on the screen, over the window and not on it, and its words have room.
+## The line lies on the screen, on none of the title's own lines, and its words have room.
 func inside() -> void:
-	var h: Hud = g.hud; var r := h.news.get_global_rect(); var w := h.window.get_global_rect(); var k := h.news_b.get_theme_stylebox("normal").get_minimum_size().x + h.wide_of(h.news_b.text, 20, h.serif)
-	ok(Rect2(Vector2.ZERO, h.root.size).encloses(r) and r.end.y <= w.position.y + 6 and r.size.x <= 405 and k <= h.news_b.size.x + 1, "it fits: %s over the window at %s, the button %d of %d" % [r, w.position, k, h.news_b.size.x])
+	var h: Hud = g.hud; var r := h.news.get_global_rect(); var under: Array = h.window.find_children("*", "Button", true, false).filter(func(b): return b != h.news_b and b.get_global_rect().intersects(r)); var k := h.news_b.get_theme_stylebox("normal").get_minimum_size().x + h.wide_of(h.news_b.text, 20, h.serif)
+	ok(Rect2(Vector2.ZERO, h.root.size).encloses(r) and under.is_empty() and r.size.x <= 405 and k <= h.news_b.size.x + 1, "it fits: %s, over nothing else, the button %d of %d" % [r, k, h.news_b.size.x])

@@ -48,8 +48,8 @@ func one_kind(k: String) -> void:
 	Sites.look(g); g.state = g.BUILD; g.workers = 9; g.rank = 4; for x: String in Data.RES: g.res[x] = 5000
 	var at := []; for v: Vector2i in g.w.h:
 		if Hex.dist(v, g.w.land.castle) < 11 or g.w.h[v] > 3: continue
-		var on := Hex.stand(Sites.KINDS[k].shape, v); if on.any(func(u): return g.w.why_here("archer", u) != "" or g.w.h[u] != g.w.h[v] or g.run.stops[0].has(u)) or not g.w.open_if(on): continue
-		var by: Array = Sites.rim({"cells": on}).keys().filter(func(u): return g.w.why_here("archer", u) == "" and g.w.open_if([u] as Array[Vector2i])); if by.size() > 3: at = [on, by[0]]; break
+		var on := Hex.stand(Sites.KINDS[k].shape, v); if on.any(func(u): return g.w.why_here("archer", u) != "" or g.w.h[u] != g.w.h[v] or g.run.stops[0].has(u)): continue
+		var by: Array = Sites.rim({"cells": on}).keys().filter(func(u): return g.w.why_here("archer", u) == ""); if by.size() > 3: at = [on, by[0]]; break
 	if at.is_empty(): ok(false, "%s: no ground for the test" % k); return
 	var p: Grow.Piece = g.run.pieces[0]; p.site = {"kind": k, "cells": at[0]}; Sites.mark(g.w, p); var v: Vector2i = at[1]; var name_: String = Sites.KINDS[k].name
 	var shut: bool = at[0].all(func(u): return g.w.blocked(u) and g.why_not("archer", u) != "" and g.why_not("raise", u) != "")

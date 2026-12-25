@@ -107,9 +107,8 @@ func hand(n: int) -> void:
 		else: g.hold(id)
 		var name_ := "empty" if id == "" else id.replace("_", "")
 		for i in few.size():
-			g.side = i % 6; var v: Vector2i = few[i]; g.at_mouse = Hex.centre(v); g.hover = v; var t := Time.get_ticks_usec(); if id != "picked" or not g.has_method("ring_alone") or not g.ring_alone(): g.refresh_marks(g.HURRY)
+			g.side = i % 6; var v: Vector2i = few[i]; g.at_mouse = Hex.centre(v); g.hover = v; var t := Time.get_ticks_usec(); if id != "picked" or not g.has_method("ring_alone") or not g.ring_alone(): g.refresh_marks()
 			var a := Time.get_ticks_usec() - t; var worst := a
-			while g.ahead: t = Time.get_ticks_usec(); g.look_ahead(t + g.HURRY); worst = maxi(worst, Time.get_ticks_usec() - t)
 			t = Time.get_ticks_usec(); g.marks._process(0.01); var b := Time.get_ticks_usec() - t; g.hud.rest = 1.0; g.hud.nudge_t = 0.0; t = Time.get_ticks_usec(); g.hud.tick(0.0); var c := Time.get_ticks_usec() - t; took.call(name_, worst); took.call(name_ + "Arrows", b); took.call(name_ + "Hud", c)
 			seen = hash([seen, g.why, g.red.keys(), g.hits, g.lifted, g.hud.hint.text, g.hud.spot, g.hud.spot_side, g.marks.routes.map(func(r): return [r[0], r[1]]), g.marks.strikes.multimesh.instance_count, g.marks.stripes.multimesh.instance_count, g.marks.rims.multimesh.instance_count, g.marks.steps.multimesh.instance_count, g.marks.fills.multimesh.instance_count, g.marks.beam_at if g.marks.beam.visible else null]); if "--say" in OS.get_cmdline_user_args(): print("SEEN ", name_, " ", i, " ", v, " ", seen)
 			if i % 10 == 0: await frames(1)

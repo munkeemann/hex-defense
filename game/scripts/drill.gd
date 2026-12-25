@@ -61,21 +61,14 @@ static func before(g: Node3D, id: String, on: Array[Vector2i], cells: Dictionary
 	for v: Vector2i in cells: if r.has(v) and r[v] >= most: var n := Hex.centre(v).distance_squared_to(m); if n < far - 0.001 or n < far + 0.001 and v < o: far = n; o = v
 	return o
 static func goes(g: Node3D, id: String, on: Array[Vector2i], turn: int) -> Vector2i: return before(g, id, on, Tower.cells_for(g.w, id, on, turn, Data.TOWERS[id].range))
-## Every hexagon somebody may ever walk on as the land lies now: who climbs, and the long way round too.
+## Every hexagon somebody may ever walk on: who climbs, and the long way round too.
 static func roads(g: Node3D) -> Dictionary:
-	var kept: bool = g.w._if.is_empty(); if kept and g.w._ways.has("drill"): return g.w._ways.drill
+	if g.w._ways.has("drill"): return g.w._ways.drill
 	var o := {}; for i: int in g.w.land.spawn.size(): for k: Array in [[1, 0], [1, 1], [2, 0]]: for v: Vector2i in g.way(i, k[0], false, k[1]): o[v] = o.get(v, 0) + int(k == [1, 0])          # how many gates send their usual way over it, 0 = only a detour
-	if kept: g.w._ways.drill = o
-	return o
+	g.w._ways.drill = o; return o
 ## Does their road come by its front? on: its ground.
 static func fits(g: Node3D, id: String, on: Array[Vector2i], turn: int) -> bool:
 	return roads(g).has(goes(g, id, on, turn))
-## The same once it stands there: a tower on their road sends them another way.
-static func still_fits(g: Node3D, id: String, on: Array[Vector2i], turn: int) -> bool:
-	var r := roads(g); if not on.any(func(u): return r.has(u)): return true
-	var v := front(Tower.cells_for(g.w, id, on, turn, 1)); var by := []; var others := []
-	for i: int in g.w.land.spawn.size(): for k: Array in [[1, 0], [1, 1], [2, 0]]: var q := [i, k[0], false, k[1]]; (by if g.way.callv(q).has(v) else others).append(q)
-	var was: Array = [g.w._if.duplicate(), g.w._if_dig]; g.w.suppose(on); var ok := (by + others).any(func(q): return g.way.callv(q).has(v)); g.w.suppose(was[0], was[1]); return ok          # one new road past its front is enough: those that come by now are asked first, and mostly the first of them still does
 ## The road its soldiers hold tonight, front first: for the alarm at the gate (Game.fire_tonight).
 static func post(g: Node3D, t: Tower) -> Array:
 	var v := before(g, t.id, t.foot, t.cells); var o := [v]
@@ -87,9 +80,9 @@ static func furthest(g: Node3D, path: Array[Vector2i], k: int) -> int:
 	return end
 ## How many hexagons of road they would hold from here, for the words under the hand.
 static func holds(g: Node3D, id: String, on: Array[Vector2i], turn: int) -> int:
-	var was: Array = [g.w._if.duplicate(), g.w._if_dig]; g.w.suppose(on); var v := goes(g, id, on, turn); var n := 0
+	var v := goes(g, id, on, turn); var n := 0
 	for i: int in g.w.land.spawn.size(): for q: Array in [[1, 0], [1, 1], [2, 0]]: var p: Array[Vector2i] = g.way(i, q[0], false, q[1]); var k := p.find(v); if k >= 0: n = maxi(n, k - furthest(g, p, k) + 1)
-	g.w.suppose(was[0], was[1]); return n
+	return n
 
 # ------------------------------------------------------------------ the drum
 static func men_of(g: Node3D, t: Tower) -> int:

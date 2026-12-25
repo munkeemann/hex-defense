@@ -48,7 +48,9 @@ func _init() -> void:
 	# digging and building keep the answers true
 	var road := w.path(l.spawn[0], l.gate).duplicate(); var plain := road.filter(func(v): return not l.under.has(v)); var mid: Vector2i = plain[plain.size() / 2]          # not the hexagon under the bridge: what stands on the deck leaves the way below open
 	w.build([mid]); ok(not mid in w.path(l.spawn[0], l.gate), "the road goes round a building"); w.clear([mid]); ok(w.path(l.spawn[0], l.gate) == road, "and comes back when it is gone")
-	var was: int = w.h[mid]; w.set_level(mid, was + 3); ok(not mid in w.path(l.spawn[0], l.gate), "nobody climbs three levels at once"); w.set_level(mid, was); ok(w.path(l.spawn[0], l.gate) == road, "dug back, the old road again"); w.open_if([mid], 5); w.open_if([mid]); ok(w.path(l.spawn[0], l.gate) == road and w.h[mid] == was and not w.occ.has(mid), "asking changes nothing")
+	var was: int = w.h[mid]; w.set_level(mid, was + 3); ok(not mid in w.path(l.spawn[0], l.gate), "nobody climbs three levels at once"); w.set_level(mid, was); ok(w.path(l.spawn[0], l.gate) == road, "dug back, the old road again")
+	# but the enemy walks what was laid when the land came
+	var laid := w.lay(l.spawn[0], l.gate).duplicate(); ok(laid == road and road.all(func(v): return w.fixed.has(v)), "their road is laid with the land"); w.build([mid]); w.set_level(plain[2], was + 4); ok(w.lay(l.spawn[0], l.gate) == laid, "whatever stands there or is dug, it lies where it lay"); w.clear([mid]); w.put_back(l.h)
 	# a bridge over deep water, then one with dry ground below it
 	var g := small([[0, 1, 2, 2, 2, 1, 0], [-2, -2, -2, -2, -2, -2, -2]], {"BRIDGE": [Vector2i(3, 0)], "UNDER": {Vector2i(3, 0): -2}, "GATE": Vector2i(6, 0)})
 	var over := g.path(Vector2i(0, 0), Vector2i(6, 0)); ok(Vector2i(3, 0) in over and g.level_on(over, over.find(Vector2i(3, 0))) == 2, "one walks over the bridge at its height"); ok(absf(g.along(over, over.find(Vector2i(3, 0)), 0.5)[0].y - 1.4) < 0.01, "and stands on it")
@@ -268,14 +270,9 @@ func room() -> void:
 	# a gap of two hexagons in a wall: a pike wall would close it
 	w = flat(0)
 	for x in 17: if not x in [8, 9]: w.set_level(Vector2i(x, 5), 5)
-	var gap := Hex.stand("pair", Vector2i(8, 5), 1); ok(same(gap, [Vector2i(8, 5), Vector2i(9, 5)]), "a pike wall lies right in it: %s" % [gap]); w.suppose(gap); ok(w.path(Vector2i(8, 0), Vector2i(8, 9)).is_empty(), "a tower can close a gap"); w.suppose(); ok(w.path(Vector2i(8, 0), Vector2i(8, 9)).size() == 10, "only while it is supposed")
-	w.suppose([Vector2i(8, 5)]); ok(not w.path(Vector2i(8, 0), Vector2i(8, 9)).is_empty(), "a small one leaves a way"); w.suppose()
-	# round a bridge: the quick look at the ground knows the way over it and the way under it
-	var g := small([[0, 1, 2, 2, 2, 1, 0], [-2, -2, -2, -2, -2, -2, -2]], {"BRIDGE": [Vector2i(3, 0)], "UNDER": {Vector2i(3, 0): -2}, "SPAWN": [Vector2i(0, 0)], "SPAWN_DIR": [2], "GATE": Vector2i(6, 0)})
-	ok(not g.open_if([Vector2i(2, 0)]) and not g.open_if([Vector2i(4, 0)]), "nothing may stand before a bridge that is the only way"); ok(not g.open_if([Vector2i(2, 0)], 1) and g.open_if([Vector2i(2, 0)], -1), "nor may its ramp be raised out of reach, but lowered")
-	g = small([[0, 0, 3, 0, 0], [0, 0, 0, 0, 0], [9, 9, 9, 9, 9]], {"BRIDGE": [Vector2i(2, 0)], "UNDER": {Vector2i(2, 0): 0}, "SPAWN": [Vector2i(0, 0)], "SPAWN_DIR": [2], "GATE": Vector2i(4, 0)})
-	for u in [Vector2i(1, 0), Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1)]: g.build([u]); var free_ := not g.path(Vector2i(0, 0), Vector2i(4, 0)).is_empty(); g.clear([u]); ok(g.open_if([u]) == free_, "a tower at %s, the road runs under the bridge: %s" % [u, free_])
-	ok(not g.open_if([Vector2i(1, 0), Vector2i(1, 1)] as Array[Vector2i]) and g.open_if([Vector2i(2, 1)]), "two of them close it, one beside the arch does not")
+	var gap := Hex.stand("pair", Vector2i(8, 5), 1); ok(same(gap, [Vector2i(8, 5), Vector2i(9, 5)]), "a pike wall lies right in it: %s" % [gap]); w.build(gap); ok(w.path(Vector2i(8, 0), Vector2i(8, 9)).is_empty(), "a tower can close a gap for who walks freely"); w.clear(gap); ok(w.path(Vector2i(8, 0), Vector2i(8, 9)).size() == 10, "only while it stands")
+	# round a bridge
+	var g := small([[0, 0, 3, 0, 0], [0, 0, 0, 0, 0], [9, 9, 9, 9, 9]], {"BRIDGE": [Vector2i(2, 0)], "UNDER": {Vector2i(2, 0): 0}, "SPAWN": [Vector2i(0, 0)], "SPAWN_DIR": [2], "GATE": Vector2i(4, 0)})
 	var three := g.reach([Vector2i(0, 0), Vector2i(0, 1)] as Array[Vector2i], 4); ok(three.has(Vector2i(4, 0)) and not three.has(Vector2i(0, 1)), "a tower on more hexagons shoots under it too")
 
 # ------------------------------------------------------------------ the quick answers are the old answers
@@ -332,9 +329,9 @@ static func toll(w: World, p: Array[Vector2i], floats: bool) -> int:
 	var n := 0
 	for i in range(1, p.size()): var there := w.level_on(p, i); n += 1000 + 1200 * maxi(maxi(there, -1) - maxi(w.level_on(p, i - 1), -1), 0) + (0 if floats or there >= 0 else 1000) + Hex.dir_to(p[i - 1], p[i])
 	return n
-## Every road is as good as the one the old plain search finds; a supposed building or dig gives the very road that the real one gives (or, seldom, another one of exactly the same price); and the quick look whether the gates stay open is right.
+## Every way is as good as the one the old plain search finds.
 func same_roads() -> void:
-	var rng := RandomNumberGenerator.new(); rng.seed = hash(OS.get_cmdline_user_args()); var n := 0; var wrong := 0; var made := 0; var guess := 0; var flips := 0; var looks := 0; var shut := 0
+	var rng := RandomNumberGenerator.new(); rng.seed = hash(OS.get_cmdline_user_args()); var n := 0; var wrong := 0; var made := 0
 	for w: World in lands():
 		var keys := w.h.keys(); var asks := []; var l := w.land
 		for s in l.spawn: for k in [[1, false], [2, false], [1, true]]: asks.append([s, l.gate, k[0], k[1], false])
@@ -343,22 +340,7 @@ func same_roads() -> void:
 		for a in asks:
 			var p := w.path(a[0], a[1], a[2], a[3], a[4]); n += 1; made += int(not p.is_empty())
 			if l.under.is_empty(): var o := old_path(w, a[0], a[1], a[2], a[3], a[4]); if p.is_empty() != o.is_empty() or toll(w, p, a[3]) != toll(w, o, a[3]): wrong += 1
-			for i in 4:
-				var on: Vector2i = p[rng.randi() % p.size()] if p.size() > 2 and i < 3 else keys[rng.randi() % keys.size()]; var f := Hex.foot(on, [1, 3, 7, 1][i], i); var d := 0
-				if i == 3 or rng.randi() % 4 == 0: f = [on] as Array[Vector2i]; d = 1 if w.h[on] < -1 or (w.h[on] < 15 and rng.randi() % 2) else -1          # one level up or down
-				else: f = f.filter(func(u): return w.h.has(u) and not w.blocked(u) and u != a[0] and u != a[1])
-				if f.is_empty() or (l.bridge + l.spawn + [l.gate]).any(func(u): return u in f): continue          # nobody may touch those
-				w.suppose(f, d); var q := w.path(a[0], a[1], a[2], a[3], a[4]); w.suppose(); var out := {}; var roads := l.spawn.all(func(s): return not w.path(s, l.gate).is_empty()); var open := roads and w.open_if(f, d)
-				if d: w.set_level(on, w.h[on] + d)
-				else: w.build(f)
-				var r := w.path(a[0], a[1], a[2], a[3], a[4]); guess += 1
-				if q != r:
-					if q.is_empty() == r.is_empty() and toll(w, q, a[3]) == toll(w, r, a[3]): flips += 1
-					else: wrong += 1
-				if roads: looks += 1; shut += int(not open); if open != l.spawn.all(func(s): return not w.path(s, l.gate).is_empty()): wrong += 1
-				if d: w.set_level(on, w.h[on] - d)
-				else: w.clear(f)
-	ok(wrong == 0, "roads: %d of %d differ" % [wrong, n + guess + looks]); print("roads: %d asked (%d open), %d supposed, %d times looked whether the gates stay open (%d times not), %d wrong, %d other roads of the same price" % [n, made, guess, looks, shut, wrong, flips])
+	ok(wrong == 0, "roads: %d of %d differ" % [wrong, n]); print("roads: %d asked (%d open), %d wrong" % [n, made, wrong])
 func same_reach() -> void:
 	var n := 0; var wrong := 0; var many := 0
 	var over := small(range(9).map(func(r): return range(11).map(func(c): return 4 if r == 4 else [-2, 0, 1, 3][(r * 5 + c * 3) % 4])), {"BRIDGE": range(2, 9).map(func(c): return Vector2i(c, 4)), "UNDER": {Vector2i(4, 4): 0, Vector2i(5, 4): 1}})          # a long bridge over broken ground
@@ -374,9 +356,7 @@ func speed() -> void:
 	var w := World.new(); var l := w.land; var p := w.path(l.spawn[0], l.gate); print("land of %d hexagons, road of %d" % [w.h.size(), p.size()]); var keys := w.h.keys(); var t := 0
 	t = Time.get_ticks_usec(); for i in 100: w._stale(); w.path(l.spawn[0], l.gate)
 	print("  a road               %.0f us" % ((Time.get_ticks_usec() - t) / 100.0)); t = Time.get_ticks_usec(); for i in 1000: w.path(l.spawn[0], l.gate)
-	print("  asked again          %.2f us" % ((Time.get_ticks_usec() - t) / 1000.0)); t = Time.get_ticks_usec(); for i in 200: w.open_if(Hex.foot(p[4 + i % (p.size() - 8)], 3, i % 6).filter(func(u): return w.h.has(u)))
-	print("  do three hexagons on the road close it?  %.0f us" % ((Time.get_ticks_usec() - t) / 200.0)); t = Time.get_ticks_usec(); for i in 200: w.open_if([p[4 + i % (p.size() - 8)]], 1 - i % 2 * 2)
-	print("  does a dig close it?  %.0f us" % ((Time.get_ticks_usec() - t) / 200.0)); t = Time.get_ticks_usec(); for i in 200: w.reach([keys[i * 41 % keys.size()]] as Array[Vector2i], 2)
+	print("  asked again          %.2f us" % ((Time.get_ticks_usec() - t) / 1000.0)); t = Time.get_ticks_usec(); for i in 200: w.reach([keys[i * 41 % keys.size()]] as Array[Vector2i], 2)
 	print("  a reach              %.0f us" % ((Time.get_ticks_usec() - t) / 200.0)); t = Time.get_ticks_usec(); for i in 100: w.set_level(p[5], w.h[p[5]])
 	print("  a dig                %.0f us" % ((Time.get_ticks_usec() - t) / 100.0)); var slow_ := []
 	for id: String in tried():          # what a preview costs each time the hand moves: on this land where it stands, at the lookout of a hill, and seen for the first time

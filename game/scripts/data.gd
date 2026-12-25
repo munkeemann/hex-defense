@@ -63,8 +63,8 @@ const WORKS := {
 	"mana_well": {"name": "Mana Well", "text": "+30 mana a dawn", "gives": {"mana": 30}, "cost": {"gold": 40, "stone": 10}, "need": "Crystal spring only"}}
 const WORK_IDS := ["farm", "lumber_camp", "mine", "mana_well"]
 const TOOLS := {
-	"raise": {"name": "Raise Land", "text": "+1 height: more reach\nBends their road", "cost": {}, "short": "Raise"},
-	"lower": {"name": "Lower Land", "text": "-1 height\nFloods beside water", "cost": {}, "short": "Lower"}}
+	"raise": {"name": "Raise Land", "text": "+1 height: more reach\nNot roads or water", "cost": {}, "short": "Raise"},
+	"lower": {"name": "Lower Land", "text": "-1 height: level ground\nNot roads or water", "cost": {}, "short": "Lower"}}
 ## What a tower is worth at level 1 to 4 (level 4 only in a run, see RUN.levels); each step is also a choice of two (Ups): damage and seconds between two blows times this, range plus this. cost = gold for that step, as a share of the tower's own price.
 const LEVELS := [{}, {"dmg": 1.0, "range": 0, "cd": 1.0}, {"dmg": 1.35, "range": 0, "cd": 0.94, "cost": 0.6}, {"dmg": 1.9, "range": 1, "cd": 0.88, "cost": 0.9}, {"dmg": 2.8, "range": 1, "cd": 0.78, "cost": 1.4}]
 ## hit = what he takes from the castle, blow = from a soldier who stands in his way (Drill).

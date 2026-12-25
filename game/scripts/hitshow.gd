@@ -32,7 +32,7 @@ func ground(id: String, about := 0.62, lawful := false, more := 0) -> Array:    
 		for c in 6:
 			var on := Hex.stand(d.shape, v, c); if on.any(func(u): return u in road) or not g.w.misfits(id, on).is_empty(): continue
 			var see := Tower.cells_for(g.w, id, on, c, d.range); var n := 0.0; for i in road.size(): if see.has(road[i]) and see[road[i]] == 0: n += 1.0
-			n += 0.02 * Hex.front(d.shape, c).dot(Vector2(0.6, -0.4) if d.kind != "pour" else Vector2(2.0, 6.0)); if n > most and (not lawful or g.w.open_if(on)): most = n; best = [v, c]          # rather away from the eye than towards it
+			n += 0.02 * Hex.front(d.shape, c).dot(Vector2(0.6, -0.4) if d.kind != "pour" else Vector2(2.0, 6.0)); if n > most: most = n; best = [v, c]          # rather away from the eye than towards it
 	return best if most > 0.5 or more else ground(id, about, lawful, Data.size(id))
 ## What it reaches; for a store or a wall, which reach nobody, the two rings around it.
 func sight(w: World, id: String, on: Array[Vector2i], turn: int) -> Dictionary: var see := Tower.cells_for(w, id, on, turn, Data.TOWERS[id].range); return see if see else w.beside(on, 2, Hex.front(Data.TOWERS[id].shape, turn), 360)
@@ -64,11 +64,11 @@ var heart := Vector2i(-9, -9)
 func raise(id: String, at: Array, lvl := 1) -> Tower:
 	g.put_tower(id, at[0], true, at[1]); var t: Tower = g.towers.get(at[0], g.towers.values()[-1]); t.lvl = lvl; t.show_level(); t.aim_cells(g.w); return t
 func clear() -> void:
-	Drill.clear(g)
+	Drill.clear(g); Deed.night_over(g)          # nobody comes back from a ferry into the next fight
 	for f in g.foes: f.queue_free()
 	for x in g.shots: x.node.queue_free()
 	for v in g.towers.keys(): g.w.clear(g.towers[v].foot); g.towers[v].queue_free()
-	g.foes.clear(); g.shots.clear(); g.towers.clear(); Blows.clear(g); g.hp = 99999.0          # (a castle that falls in the middle would end the fight that is being measured)
+	g.foes.clear(); g.shots.clear(); g.towers.clear(); Blows.clear(g); g.castle_cd = 0.0; g.hp = 99999.0          # (a castle that falls in the middle would end the fight that is being measured)
 ## A crowd on that part of the road the tower reaches, a few before and behind it.
 func crowd(t: Tower, n: int, hp := 30.0) -> void:
 	var in_ := []; for i in range(1, maxi(road.size() - 2, 2)): if t.cells.has(road[i]): in_.append(i)
@@ -202,9 +202,12 @@ func answers() -> void:
 	ok(drew and how == "attack" and after > 1.2, "a rider thrown in the middle of his blow at the gate climbs up and strikes anew, %.1f s later, and one sees it (%s)" % [after, how])
 	clear(); g.state = g.BUILD; g.quiet = false; g.fx.quiet = false; await frames(2)
 ## Steps the match itself, with or without effects; the frames between let tweens and particles run.
-func play(secs: float, mute: bool, dt := 1.0 / 60) -> void:
+## log_: if given, every blow of t is written there as [step, damage].
+func play(secs: float, mute: bool, dt := 1.0 / 60, t: Tower = null, log_ := []) -> void:
 	g.quiet = mute; g.fx.quiet = mute; g.set_process(false); var n := 0
-	while secs > 0.0: g.step(dt); secs -= dt; n += 1; if not mute: await frames(1)
+	while secs > 0.0:
+		var had := t.dealt if t else 0.0; g.step(dt); secs -= dt; n += 1; if not mute: await frames(1)
+		if t and t.dealt != had: log_.append([n, snappedf(t.dealt - had, 0.1)])
 	g.quiet = false; g.fx.quiet = false
 func rest_() -> Array: return g.fx.get_children().filter(func(n): return not n in g.fx.pool) + FxForge.of(g).get_children().filter(func(n): return n.visible)
 ## The Thane's weapons (ForgeShots): each of them does what its picture says.
@@ -255,10 +258,11 @@ func check() -> void:
 	await answers()
 	await thanes()
 	for id: String in Data.TOWER_IDS:
-		var got := []; var at := ground(id)
+		var got := []; var at := ground(id); var blows_ := [[], []]
 		for mute in [false, true]:
-			clear(); await frames(1); var t := raise(id, at); hire(t); seed(11); crowd(t, 24, 200.0); fight(); await play(9.0, mute); got.append(t.dealt)
-		ok((got[0] > 0.0 or Data.TOWERS[id].kind == "deed") and absf(got[0] - got[1]) <= got[0] * 0.02, "%s: %d damage in nine seconds with effects, %d without" % [id, got[0], got[1]])
+			clear(); await frames(1); var t := raise(id, at); hire(t); seed(11); crowd(t, 24, 200.0); fight(); await play(9.0, mute, 1.0 / 60, t, blows_[int(mute)]); got.append(t.dealt)
+		var apart := range(maxi(blows_[0].size(), blows_[1].size())).filter(func(i): return i >= blows_[0].size() or i >= blows_[1].size() or blows_[0][i] != blows_[1][i])          # a night deals the same whether anybody looks or not: every blow, in the same step
+		ok((got[0] > 0.0 or Data.TOWERS[id].kind == "deed") and apart.is_empty(), "%s: %d damage in nine seconds with effects, %d without; %d blows%s" % [id, got[0], got[1], blows_[0].size(), "" if apart.is_empty() else ", from the %dth on apart: %s / %s" % [apart[0] + 1, blows_[0].slice(apart[0], apart[0] + 3), blows_[1].slice(apart[0], apart[0] + 3)]])
 	clear(); g.state = g.BUILD; await frames(260); var left: Array = rest_(); ok(left.is_empty() and g.fx.live.is_empty(), "nothing is left of all these blows: %s" % [left.map(func(n): return n.get_class())])
 	# do the stones fall where the enemy is by then?
 	for id in ["mangonel", "little_trebuchet", "trebuchet"]:

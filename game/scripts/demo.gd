@@ -54,15 +54,14 @@ func run() -> void:
 		get_tree().quit(); return
 	if "hover" in list:         # --shot=hover : what one frame costs when the hand moves to another hexagon, for every tool, over the whole land on day 3 and over the roads alone (there every corner)
 		g.hud.begin(); stock(2); g.begin_day(false); g.set_process(false); g.res = {"gold": 9000, "wood": 4000, "stone": 4000, "mana": 3000}; await frames(5); print("HOVER over ", g.w.h.size(), " hexagons, ", g.towers.size(), " towers standing; one frame each, in microseconds")
-		var on := {}; for k in g.routes_on(2): for v in g.w.path(g.w.land.spawn[k[0]], g.w.land.gate, k[1], k[2]): on[v] = true
+		var on := {}; for k in g.routes_on(2): for v in g.way(k[0], k[1], k[2]): on[v] = true
 		var sum := func(l): return l.reduce(func(a, b): return a + b, 0) / maxi(l.size(), 1)
 		for id in ["", "archer", "ballista", "knight", "trebuchet", "bastion", "colossus", "farm", "raise", "lower"]:
 			if id != "": g.hold(id)
 			for part in [["land", g.w.h.keys(), [-1]], ["roads", on.keys(), range(6) if Data.size(id) > 1 else [-1]]]:
 				var first := []; var most := []; var wait := []; var arrows := []; g.w._stale()
 				for v: Vector2i in part[1]: for c in part[2]:
-					g.side = maxi(c, 0); g.hover = v; g.at_mouse = Hex.centre(v); var t := Time.get_ticks_usec(); g.refresh_marks(g.HURRY); t = Time.get_ticks_usec() - t; first.append(t); var worst := t; var n := 0
-					while g.ahead: t = Time.get_ticks_usec(); g.look_ahead(t + g.HURRY); worst = maxi(worst, Time.get_ticks_usec() - t); n += 1
+					g.side = maxi(c, 0); g.hover = v; g.at_mouse = Hex.centre(v); var t := Time.get_ticks_usec(); g.refresh_marks(); t = Time.get_ticks_usec() - t; first.append(t); var worst := t; var n := 0
 					t = Time.get_ticks_usec(); g.marks._process(0.0); arrows.append(Time.get_ticks_usec() - t); most.append(worst); wait.append(n); if first.size() % 60 == 0: await frames(1)
 				most.sort(); wait.sort(); arrows.sort(); print("  %-8s %-6s %4d looks: first frame %4d on average; dearest frame %4d on average, 19 of 20 under %4d, worst %4d, over 2 ms: %d; frames until the roads are drawn: %.1f, at most %d; the arrows on them (marks.gd, each frame) %4d on average, worst %4d" % [id if id != "" else "no tool", part[0], first.size(), sum.call(first), sum.call(most), most[most.size() * 95 / 100], most[-1], most.filter(func(x): return x > 2000).size(), sum.call(wait.map(func(x): return x * 100)) / 100.0, wait[-1], sum.call(arrows), arrows[-1]])
 			if id != "": g.hold(id)
@@ -71,9 +70,9 @@ func run() -> void:
 		print("  a click that builds: ", up, ", that takes down: ", down); get_tree().quit(); return
 	if "hitch" in list:         # --shot=hitch : plays the start of day and night in real time and lists every frame a player would feel as a freeze
 		RenderingServer.render_loop_enabled = true; Engine.max_fps = 0; DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); await frames(30); g.hud.begin(); stock(2); g.begin_day(false)
-		var begin := Time.get_ticks_msec(); var prev := Time.get_ticks_usec(); var slow := []; var n := 0; var dry: Vector2i = g.w.path(g.w.land.spawn[0], g.w.land.gate).filter(func(v): return g.why_not("raise", v) == "")[-3]; var far := g.board.around([dry]).filter(func(v): return not g.board.on_road(v) and g.why_not("archer", v) == "") as Array; g.workers = 30
+		var begin := Time.get_ticks_msec(); var prev := Time.get_ticks_usec(); var slow := []; var n := 0; var dry: Vector2i = g.w.h.keys().filter(func(v): return Hex.dist(v, Valley.TRY.tower) < 7 and g.why_not("raise", v) == "")[-3]; var far := g.board.around([dry]).filter(func(v): return not g.board.on_road(v) and g.why_not("archer", v) == "") as Array; g.workers = 30
 		var acts := {1500: func(): g.hold("archer"), 2200: func(): g.pick(Vector2i(Valley.SHOW[0][1], Valley.SHOW[0][2])), 3000: func(): g.hold(""),
-			4000: func(): print("raise the ford ", g.use("raise", Valley.TRY.ford)), 7500: func(): print("raise the road ", dry, g.use("raise", dry)), 11000: func(): print("lower it ", g.use("lower", dry)), 14500: func(): print("build ", far, g.use("archer", far[0])), 17500: func(): g.remove(far[0]), 18500: func(): print("lower the ford ", g.use("lower", Valley.TRY.ford)),
+			7500: func(): print("raise the ground ", dry, g.use("raise", dry)), 11000: func(): print("lower it ", g.use("lower", dry)), 14500: func(): print("build ", far, g.use("archer", far[0])), 17500: func(): g.remove(far[0]),
 			22000: func(): g.start_night()}
 		while Time.get_ticks_msec() - begin < 60000:
 			var now := Time.get_ticks_msec() - begin; var what := ""
@@ -142,7 +141,16 @@ func run() -> void:
 			g.hud.visible = false; g.marks.visible = false; g.set_process(false); g.want = Vector3(lk.x, 0, lk.y); g.want_yaw = 0.0; g.want_zoom = Daylight.PLAY; g.aim_camera(1.0); g.aim_camera(1.0); await frames(20); await snap(s)
 			if s.contains("near"): for t in g.towers.values(): g.want = Vector3(t.position.x, 0, t.position.z - 1.0); g.want_zoom = 11.0; g.aim_camera(1.0); g.aim_camera(1.0); await frames(4); await snap(s + "_" + t.id)
 			continue
-		if s in ["title", "title3"]: await frames(10); (g.hud.root.find_children("*", "Button", true, false).filter(func(b): return s == "title3" and b.text.begins_with("Three Roads")) as Array).map(func(b): var e := InputEventMouseMotion.new(); e.position = get_viewport().get_final_transform() * b.get_global_rect().get_center(); e.global_position = e.position; get_viewport().push_input(e)); await frames(8); await snap(s); continue          # title3: with the third level in hand
+		if s == "poses":          # --poses=x,y,z,x,y,z,fov/...: where the eye of the title could stand (stand.gd)
+			g.hud.visible = "--ui" in OS.get_cmdline_user_args(); var i := 0; if not g.podium: g.podium = load("res://scripts/stand.gd").new(); g.add_child(g.podium); g.podium.setup(g, "title")
+			for a in OS.get_cmdline_user_args(): if a.begins_with("--poses="):
+				for q in a.substr(8).split("/"): var n := Array(q.split(",")).map(func(x): return float(x)); g.podium.EYES.title = [Vector3(n[0], n[1], n[2]), Vector3(n[3], n[4], n[5]), n[6]]; g.aim_camera(1.0); await frames(10); await snap("pose%d" % i); i += 1
+			continue
+		if s.begins_with("title") and not s.begins_with("titlenews") or s.begins_with("people") or s in ["levels", "settings"]:          # the screens round the game (front.gd); --kept=1: with a run that waits
+			if "--pad" in OS.get_cmdline_user_args(): Gamepad.on = true; g.pad.set_process(true); g.hud.new_signs()
+			if s == "settings": g.hud.front.show_page(""); g.hud.front.settings()
+			else: g.hud.front.show_page("" if s.begins_with("title") else "people" if s.begins_with("people") else s); if s.length() > 6 and g.hud.front.at == "people": g.hud.front.lit = g.hud.front.faces[s.substr(6)]          # peoplethane: he is chosen
+			g.podium.clock = 0.0; g.aim_camera(1.0); await frames(20); g.aim_camera(1.0); await frames(3); await snap(s); continue
 		if s.begins_with("titlenews"): Updater.me = Updater.new(); Updater.me.state = {"1": "getting", "2": "failed", "3": "ready"}.get(s.right(1), "new"); Updater.me.percent = 42; Updater.me.why = "room"; g.hud.tell_news(); await frames(30); await snap(s); Updater.me.free(); continue          # titlenews, titlenews1 .. 3: a newer version is there
 		var w: String = {"pause": "pause", "help": "help", "victory": "victory", "defeat": "defeat", "cry": "cry", "crynight": "cry", "cryshout": "cry"}.get(s, "")          # the windows, over the second day (or the last night)
 		if g.state == g.TITLE: g.hud.begin(); g.hud.big.visible = false; g.hud.big_sub.visible = false
@@ -178,7 +186,7 @@ func run() -> void:
 		if over: g.hover = Vector2i(int(over.get_string(1)), int(over.get_string(2))); g.set_process(false); g.refresh_marks(); g.hud.tick(0.1); g.hud.tick(0.5)
 		if held: grab.call(held.get_string(1), Vector2i(int(held.get_string(2)), int(held.get_string(3))), int(held.get_string(4)))
 		for k in {"bigfits": "big", "bigbad": "uneven"}: if s.contains(k): var at: Array = load("res://scripts/smoke.gd").ground_for(g.w, {"bigfits": "big", "bigbad": "uneven"}[k]); g.res.gold = 400; g.hud.changed(); grab.call("knight", Vector2i(at[0], at[1]), at[2]); print(k, " ", at, " ", g.why)          # a big tower in the hand where it fits, and where one of its four hexagons lies a level off
-		if s.contains("raise") and not held: grab.call("raise", Valley.TRY.ford)
+		if s.contains("raise") and not held: grab.call("raise", Valley.TRY.ford if s.contains("water") else g.way(0)[g.way(0).size() / 2] if s.contains("road") else free.call("raise"))          # raisewater, raiseroad: what is refused
 		if s.contains("lower") and not held: grab.call("lower", free.call("lower"))
 		if s.contains("pick"): g.pick(g.towers.values().filter(func(t): return t.big() == s.contains("big"))[0].cell)          # pick = a small tower's panel, pickbig = a big one's
 		if s.contains("built"): grab.call("archer", free.call("archer")); g.use("archer", g.hover); g.refresh_marks(); g.hud.tick(0.1)          # the moment after a click: good news, not a red ring

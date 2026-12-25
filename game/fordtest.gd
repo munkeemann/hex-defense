@@ -1,5 +1,5 @@
 extends SceneTree
-## High fords are water by every rule, raised they are land; lilies stay on the lake, the fortress wall on its rock, whatever is dug: tools/ford.sh
+## High fords are water by every rule, and nobody digs in water; lilies stay on the lake, the fortress wall on its rock, whatever is dug: tools/ford.sh
 var bad := 0
 func ok(c: bool, what: String) -> void:
 	if not c: bad += 1
@@ -40,8 +40,10 @@ func ford() -> void:
 	var b := Grown.Ground.new(); root.add_child(b); b.setup(w); var paths: Array[Array] = []; b.road = paths; var x := {}; for q in r.pieces: Grown.note(x, q)
 	var sc := Grown.new(); sc.extra = x; root.add_child(sc); sc.setup(b); r.settle(w); var o := Wonders.new(); root.add_child(o); o.setup(b); o.take_all(r.pieces)
 	ok(b.wet.get(v) == h0 and b.soaked(v), "it is drawn as water at height %d" % h0)
+	ok(g.why_not_dig("raise", v) == World.WATER and g.why_not_dig("lower", v) == World.WATER, "and it stays one: %s" % World.WATER)
+	# (a run from before water was fixed may still have one that was raised, so all of this has to be drawn)
 	await dig(b, w, o, v, 1); ok(not w.wades(v) and w.why_here("archer", v) in ["", World.STEEP], "raised it is ground for an archer"); ok(not b.wet.has(v) and not b.sunk.has(v) and not b.soaked(v) and not b.damp.has(v) and b.level(v) == h0 + 1, "and drawn as dry land")
-	var t := Tower.new(); g.towers[v] = t; t.id = "archer"; t.d = Data.TOWERS.archer; t.cell = v; w.occ[v] = v; ok(g.why_not_dig("lower", v) == "Would flood your tower", "with a tower on it nobody lowers it again (%s)" % g.why_not_dig("lower", v)); g.towers.clear(); w.occ.erase(v); t.free()
+	ok(g.why_not_dig("lower", v) == World.WATER, "such a one stays as it lies, too")
 	b.w.land.h = w.land.h; sc._start(null, Callable()); sc._work(sc.job); ok(not sc.job.draft.wet.has(v), "after loading, and when land comes, it is dry still"); sc.job.draft.over_with(); sc.job = {}
 	await dig(b, w, o, v, -1); ok(w.wades(v) and b.wet.get(v) == h0 and b.soaked(v) and b.damp.has(v), "lowered again it is the ford it was (%s)" % [[w.h[v], w.land.h[v], w.brook.has(v), b.wet.get(v), b.damp.has(v)]])
 	await dig(b, w, o, v, -1); ok(w.wades(v) and b.wet.get(v, -1) == (h0 - 1 if h0 > 0 else -1) and b.soaked(v), "deeper still water")

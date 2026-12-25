@@ -1,6 +1,6 @@
 extends "res://scripts/demo.gd"
 ## True pictures of a growing valley: tools/shot.sh run4_day1,run4_choice,run4_day3,run4_night3,run4_day7,run4_wide7,run4_end9 (run<seed>_<what><day>)      -> out/hex_run4_day1.png ...
-##   day<n> | wide<n> (all the way out) | hero<n> (the picture's camera, in the evening) | gate<n> (at the first enemy gate) | piece<n> (the newest land) | split<n> (where a road parts) | meet<n> (with --three: where roads were led together) | tower<n> (a tower picked, one that the land helps if there is one)
+##   day<n> | wide<n> (all the way out) | hero<n> (the picture's camera, in the evening) | gate<n> (at the first enemy gate) | piece<n> (the newest land) | split<n> (where a road parts) | meet<n> (with --three: where roads were led together), stump<n> (built on an old road beside the castle) | tower<n> (a tower picked, one that the land helps if there is one)
 ##   tree<n> (the commander's skills: --gold=900 --learnt=ranks,drill) | eve<n> (the sun goes down) | moon<n> (the moon comes up) | night<n> | better<n> (a tower picked in the night) | fight<n> (close to the enemy, --after=40 seconds into the night) | trader<n> | decree<n> (n = 2, 6, 10), decreed<n> (the first one was just picked) | end<n> | won<n>        choice<n>, then chosen, rise40, rise90, rise150, after (the clock of the rising land in hundredths): new land in the morning of day n
 ##   the morning: dawn<n> (night n was held, twelve came through) | morrow<n> (day n after such a night) | calm<n> (nobody came through) | idle<n> (two workers, 200 gold: the tag at the horn), busy<n> (no worker: none) | asked<n> (an upgrade is refused for stone, the trader offers it), poor<n> (the gold is not there) | dig<n> (the hint about high ground) | last<n> (the last enemy of the night falls, --after=5 frames later)      --goods=stone,wood what is missing
 ##   brown<n>, grey<n>, snow<n>, earth<n> (over the largest table top, grey crag, snow or brown rock; --zoom=22 --hour=night --south=3 --bare=1)
@@ -34,6 +34,16 @@ func run() -> void:
 			"gate": g.next_gate()
 			"meet":          # Three Roads: where the roads come together, --zoom=70, --bare=1 without the plates
 				var l: Array = g.run.grow.old_roads(); if l: var at_: Vector2 = Hex.centre(l[-1][0]); g.fly_to(Vector3(at_.x, 0, at_.y + float(arg("south", "0")))); g.want_zoom = float(arg("zoom", "60")); g.hud.root.visible = arg("bare", "") == ""; g.marks.visible = arg("bare", "") == ""
+			"stump":          # Three Roads: something built on an old road close to the castle, what is left of its stones? --zoom=24
+				var on := {}; for i in g.w.land.spawn.size(): for v in g.way(i): on[v] = true
+				for l: Array in g.still_roads(g.w):
+					var free: Array = l.filter(func(v): return not on.has(v)); g.workers = 9; for q in Data.RES: g.res[q] = 900
+					var ids: Array = ["archer"] + Data.WORKS.keys(); var found := false
+					for j in range(4, 7):
+						for id: String in ids: if free.size() > j and g.use(id, free[-j], 0): print("STUMP: ", id, " on ", free[-j], ", old roads now ", g.still_roads(g.w).map(func(p): return p.size())); g.fly_to(g.w.pos(free[-j])); g.want_zoom = float(arg("zoom", "24")); g.hud.root.visible = false; found = true; break
+						if found: break
+					if found: break
+				g.hold(""); g.marks.visible = false; await sleep(2.0)
 			"piece": var h: Vector2 = g.growth.wonders.heart(g.run.pieces[-1]); g.fly_to(Vector3(h.x, 0, h.y)); g.want_zoom = 24.0
 			"site": await old_sites(s); continue
 			"split":          # the valley grows until its road parts
