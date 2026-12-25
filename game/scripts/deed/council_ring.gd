@@ -6,6 +6,7 @@ const PEOPLES := {
 	"dwarves": ["Dwarves", "d9482f", ["axes", "kettle", "hammer", "rockets", "magma", "volcano", "dragon"]],
 	"bears": ["Bears", "9a6236", ["cannon"]],
 	"merfolk": ["Merfolk", "35c4c0", ["conch_horn", "harpoon_skiff", "rain_drum", "eel_run", "whirlpool_ring", "gulper_serpent", "kraken_cradle", "sky_whale"]],
+	"wilds": ["Wild Folk", "8fd06a", ["thorn_hedge", "burr_thistle", "bough_bow", "owl_hollow", "wild_hives", "elven_treewalk", "vine_serpent", "hundredeyed_peacock"]],
 	"ravens": ["Ravens", "3a3150", []],          # all of the Toll Keeper's own
 	"free": ["Free Folk", "7fb04a", []]}          # all the shared ones
 var raised := []              ## the banners one sees

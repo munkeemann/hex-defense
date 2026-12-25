@@ -29,8 +29,8 @@ TOWERS += ["giant_slingshot", "war_drum", "hound_kennels"]          # art/sw10.p
 TOWERS += ["salvage_yard", "great_storehouse", "stone_terrace"]          # shared, art/sw11.py
 TOWERS += ["chain_carousel", "mast_nets", "falling_wall"]          # art/sw12.py: nobody's towers
 TOWERS += ["council_ring", "great_turntable", "great_portcullis"]          # art/sw13.py: nobody's towers
-TOWERS += ["conch_horn", "harpoon_skiff", "rain_drum", "eel_run", "whirlpool_ring", "gulper_serpent", "kraken_cradle", "sky_whale", "twin_turrets"]          # the Tide Admiral, art/sw14.py, sw15.py; sw16.py for the Marshal
-CASTLES = [w for w in ("marshal", "thane", "tollkeeper", "admiral") if os.path.exists(os.path.join(os.path.dirname(HERE), "game", "assets", "towers", "castle_"+w+".glb"))]; TOWERS += ["seat_"+w for w in CASTLES if os.path.exists(os.path.join(os.path.dirname(HERE), "game", "assets", "towers", "seat_"+w+".glb"))]          # chip_castle_<who>_<rank> and the houses of allies, card_seat_<who>
+TOWERS += ["conch_horn", "harpoon_skiff", "rain_drum", "eel_run", "whirlpool_ring", "gulper_serpent", "kraken_cradle", "sky_whale", "twin_turrets", "thorn_hedge", "burr_thistle", "bough_bow", "owl_hollow", "wild_hives", "elven_treewalk", "vine_serpent", "hundredeyed_peacock"]          # the Tide Admiral, art/sw14.py, sw15.py; sw16.py for the Marshal
+CASTLES = [w for w in ("marshal", "thane", "tollkeeper", "admiral", "druid") if os.path.exists(os.path.join(os.path.dirname(HERE), "game", "assets", "towers", "castle_"+w+".glb"))]; TOWERS += ["seat_"+w for w in CASTLES if os.path.exists(os.path.join(os.path.dirname(HERE), "game", "assets", "towers", "seat_"+w+".glb"))]          # chip_castle_<who>_<rank> and the houses of allies, card_seat_<who>
 if ONLY and "towers" in ONLY: ONLY.remove("towers"); ONLY += [k+t for k in ("card_", "top_", "chip_") for t in TOWERS]
 if ONLY: ONLY += ["top_"+o[5:] for o in ONLY if o.startswith("card_")]          # the game lays top_X over card_X: never one without the other
 PXU = 180                                                      # raw pixels per hexagon unit for the pieces of land
@@ -434,7 +434,8 @@ def model():
     LONG += ("chain_carousel", "mast_nets", "falling_wall"); LOOK.update(chain_carousel=0, mast_nets=30, falling_wall=200)          # art/sw12.py
     LONG += ("council_ring", "great_turntable", "great_portcullis"); LOOK.update(council_ring=180, great_turntable=180, great_portcullis=5)          # art/sw13.py
     LONG += ("harpoon_skiff", "eel_run", "whirlpool_ring", "gulper_serpent", "kraken_cradle", "sky_whale", "twin_turrets"); LOOK.update(conch_horn=200, harpoon_skiff=140, rain_drum=170, eel_run=0, whirlpool_ring=0, gulper_serpent=0, kraken_cradle=0, sky_whale=0, twin_turrets=0)          # sw14.py to sw16.py
-    LOOK.update(seat_marshal=-14, seat_thane=20, seat_tollkeeper=-2, seat_admiral=-34); LONG += ("seat_marshal", "seat_thane", "seat_tollkeeper", "seat_admiral")
+    LONG += ("thorn_hedge", "bough_bow", "owl_hollow", "wild_hives", "elven_treewalk", "vine_serpent", "hundredeyed_peacock"); LOOK.update(thorn_hedge=20, burr_thistle=-20, bough_bow=-15, owl_hollow=8, wild_hives=-15, elven_treewalk=-10, vine_serpent=60, hundredeyed_peacock=150)          # the green towers of the Druid, sw17.py, sw18.py
+    LOOK.update(seat_marshal=-14, seat_thane=20, seat_tollkeeper=-2, seat_admiral=-34, seat_druid=62); LONG += ("seat_marshal", "seat_thane", "seat_tollkeeper", "seat_admiral", "seat_druid")
     def thing(n):
         """What stands on the piece of land, scaled to fit it."""
         if n in ("raise", "lower"):

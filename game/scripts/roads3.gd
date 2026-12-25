@@ -19,7 +19,7 @@ static func _static_init() -> void:
 		["The Long Bend", "bend", 100, "a wide green bend round one low hill", "Much room", "Long, no gap", {"does": "turn", "w": 10.5, "L": 33.0, "river": [0.30, 8.2, 0.70, 7.4], "road": [0.20, 4.6, 0.42, -3.4, 0.62, -4.6, 0.80, 2.4], "walls": [-0.4, -0.3]}],
 		["Hook Rock", "bend", 100, "the road bends sharply round a flat-topped rock", "One rock sees it all", "Little room outside", {"does": "turn", "w": 10.0, "L": 33.0, "river": [0.30, 8.8, 0.72, 8.4], "road": [0.24, 5.2, 0.42, 3.8, 0.62, 3.8, 0.80, -4.4], "walls": [0.3, 0.2]}],
 		["Willow Bend", "bend", 90, "the road bends between two dark woods", "Much forest", "Forest: less room", {"does": "turn", "w": 10.0, "L": 33.0, "river": [0.32, 8.6, 0.70, 3.0], "road": [0.24, 5.4, 0.46, 0, 0.72, -5.4], "walls": [-0.2, -0.1]}],
-		["Blue Bend", "bend", 70, "crystals stand in the outer wall of a bend", "One crystal", "Little room", {"does": "turn", "w": 9.6, "L": 33.0, "river": [0.30, 3.0, 0.70, 8.0], "road": [0.30, 4.8, 0.55, -4.4, 0.78, 3.4], "walls": [0.4, 0.4]}],
+		["Blue Bend", "bend", 70, "crystals stand in the outer wall of a bend", "Crystal in the wall", "Little room", {"does": "turn", "w": 9.6, "L": 33.0, "river": [0.30, 3.0, 0.70, 8.0], "road": [0.30, 4.8, 0.55, -4.4, 0.78, 3.4], "walls": [0.4, 0.4]}],
 		["Meeting Waters", "join", 100, "two rivers and two roads meet on a broad meadow", "One gate less", "Towers on the side road stand idle", {"does": "join", "gift": ["market", "Market: +30 gold each dawn"], "w": 11.0, "river": [0.4, 8.6], "road": [0.30, -5.0, 0.56, 3.6], "road2": [0.24, 4.4, 0.50, -4.4, 0.74, 3.6], "walls": [-0.3, -0.3]}],
 		["Old Crossroads", "join", 90, "an old watch stands on the rock where two roads meet", "One gate less, rock over both roads", "Towers on the side road stand idle", {"does": "join", "gift": ["market", "Market: +30 gold each dawn"], "w": 10.5, "river": [0.4, 7.8], "road": [0.34, -4.6, 0.62, 3.2], "road2": [0.28, 4.6, 0.54, -4.4, 0.76, 3.2], "walls": [0.2, 0.2]}],
 		["Three Kings' Meet", "join", 100, "three roads and three rivers run together on one broad meadow", "One gate for all", "Towers on both side roads stand idle", {"does": "join", "gift": ["market", "Market: +90 gold each dawn"], "w": 11.5, "river": [0.4, 8.2], "road": [0.30, -5.0, 0.56, 3.6], "road2": [0.24, 4.4, 0.50, -4.4, 0.74, 3.6], "walls": [0.0, 0.0]}]]:
@@ -382,6 +382,7 @@ func add(card: String, mouth: int, turn: int, m: int) -> Piece:
 		last.led.append(l.slice(cut).map(func(v): return cell_of(v)))          # from where it meets the new road, not from beyond it
 	_misty(_mist_round(last.cells, moved)); _hand_over([J]); last.closed = cell_of(gates[mouth].cell); if join_: also.append(cell_of(g.cell)); also.erase(last.closed)
 	last.also = also
+	if goods: Goods.lay(self, last)
 	if sites: Sites.seat(self, last)
 	return last
 ## What a join does to the numbers: how long each of the roads was that are led together, the middle one first.
@@ -418,10 +419,11 @@ static func stones(w: World, old: Array, live: Array) -> Array:
 ## One of the three always goes on toward one gate for all: it joins roads where that is possible, else it bends one. The other two tempt with what the growing valley knows, at any mouth.
 func offers() -> PackedStringArray:
 	_stamped(); if _cache.has("offers"): return _cache.offers
-	_cache.scarce = false
-	var rng := Dice.new([seed_, log.size(), 7]); var may := []; var w := {}; var o := []; var late := names.slice(-3); var room := false
+	var again := not passed.is_empty(); if again: var p := passed; passed = PackedStringArray(); offers(); _cache.erase("offers"); passed = p          # whether land is scarce here the first three decide: a kept run is laid without knowing that there were others
+	else: _cache.scarce = false
+	var rng := Dice.new([seed_, log.size(), 8 if again else 7]); var may := []; var w := {}; var o := []; var late := names.slice(-3); var room := false
 	for k: String in CARDS.keys() + MORE.keys():
-		if not allowed(k): continue
+		if not allowed(k) or k in passed: continue
 		var c := card_of(k); var q := c.often
 		for _i in names.count(k): q = q * 45 / 100
 		if k in shown and c.role != "join": q = q / 4
@@ -429,18 +431,26 @@ func offers() -> PackedStringArray:
 	for k in late: if card_of(k) and card_of(k).role == "room": room = true
 	if not (_draw(may.filter(func(k): return k == "Three Kings' Meet"), w, o, rng) or _draw(may.filter(func(k): return card_of(k).role == "join"), w, o, rng)): _draw(may.filter(func(k): return card_of(k).role == "bend"), w, o, rng)
 	may = may.filter(func(k): return card_of(k).role != "join")
-	if o and mouths().size() == 3 and o[0] != "Three Kings' Meet": _draw(may.filter(func(k): return card_of(k).role == "bend"), w, o, rng)          # join these two now, or bend the third road first and join all at once
+	var bends := may.filter(func(k): return card_of(k).role == "bend")
+	if o and mouths().size() == 3 and o[0] != "Three Kings' Meet": if not goods or o.any(Goods.rich) or not _draw(bends.filter(Goods.rich), w, o, rng): _draw(bends, w, o, rng)          # join these two now, or bend the third road first and join all at once
 	may = may.filter(func(k): return card_of(k).role != "bend" or o.is_empty() or card_of(o[0]).role == "join")
+	if goods: _worth(may, w, o, rng)          # beside the road that goes on: one clearly strong and one clearly rich, as in the growing valley
 	if not room and o.size() < 2: _draw(may.filter(func(k): return card_of(k).role == "room"), w, o, rng)
 	while o.size() < 3:
 		var seen := o.map(func(k): return card_of(k).role); var did := o.map(func(k): return card_of(k).does); var fresh := may.filter(func(k): return not card_of(k).does in did)
 		if not _draw(fresh.filter(func(k): return not card_of(k).role in seen), w, o, rng) and not _draw(fresh, w, o, rng) and not _draw(may, w, o, rng): break
-	if o.size() < 2:
+	if o.size() < 2 and not again:
 		_cache.scarce = true; may = w.keys().filter(func(k): return card_of(k).role != "join")
 		while o.size() < 3:
 			var did := o.map(func(k): return card_of(k).does)
 			if not _draw(may.filter(func(k): return not card_of(k).does in did), w, o, rng) and not _draw(may, w, o, rng): break
 	var out_ := PackedStringArray(rng.permutation(o.size()).map(func(i): return o[i])); _cache.offers = out_; return out_
+## In seven of ten draws the rich one brings what this run has got few of (Grow._deal). A road that goes on may be the rich one itself.
+func _worth(may: Array, w: Dictionary, o: Array, rng: Dice) -> void:
+	var few := Goods.short(self); var need := func(k): return Goods.gives(k, few) >= (Goods.PATCH if few == "wheat" else 2)
+	if o.size() < 3 and not o.any(Goods.strong): _draw(may.filter(Goods.strong), w, o, rng)
+	if few == "" or rng.integers(10) > 6: need = Goods.rich
+	if o.size() < 3 and not o.any(need) and not (_draw(may.filter(need), w, o, rng) or o.any(Goods.rich)): _draw(may.filter(Goods.rich), w, o, rng)
 ## How a card lies before the player turns it (Choose): a side road leans thirty degrees past north, toward the middle one, where the next piece joins them best; the middle one goes straight on.
 func wish(m: int) -> int: return roundi(-gates[m].a / RAD) - 30 * side_of(m)
 ## [the gate the picture goes to, which place of each card]: to where roads are joined, else to where one is bent, else to a side road, for only that one has to come nearer. What does not fit there shows itself at the gate where it lies best.

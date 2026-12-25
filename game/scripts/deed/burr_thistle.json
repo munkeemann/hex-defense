@@ -1,0 +1,12 @@
+{
+	"row": {"tier": 1, "name": "Burr Thistle", "short": "Thistle", "job": "control", "can": ["sight"], "text": "Each burr slows a little more.", "cost": {"gold": 55, "wood": 10}, "kind": "deed", "arc": 360, "range": 2, "dmg": 10.0, "cd": 0.8, "wind": 0.16, "own": {"each": 0.08, "most": 5.0, "sticks": 5.0, "burst": 0.0}, "show": [["dmg", "Damage"], ["each", "Slows, each"], ["wait", "Every"], ["range", "Reach"]], "worth": 25.0, "alarm": 0.6, "note": "Five burrs stick at most\nShakes the stealthed out of hiding\nTowers beside it hit slowed enemies harder", "lends": {"touch": {"vs": {"slowed": 1.15}, "text": "+15% on slowed"}}},
+	"cells": [[0, 0]], "front": 0,
+	"ups": [
+		{"a": {"name": "More Hooks", "text": "Each burr slows 10%, not 8%", "does": {"own": {"each": 0.02}}, "look": "longer red-tipped hooks on the lower burrs", "sign": "slow"},
+		 "b": {"name": "Long Flick", "text": "+1 reach", "does": {"range": 1}, "look": "two tall springy stalks with a burr each"}},
+		{"a": {"name": "Double Burr", "text": "Every 3rd flick: two burrs", "does": {"twin": 3}, "look": "a small second thistle bud at the foot"},
+		 "b": {"name": "Thistledown", "text": "Strikes flyers too", "does": {"can": ["air"]}, "look": "a tuft of white down beside the crown"}},
+		{"a": {"name": "Burr Burst", "text": "The fallen pass on 2 burrs each", "does": {"own": {"burst": 2.0}}, "look": "a split golden burr on top", "sign": "splash"},
+		 "b": {"name": "Itchy Hairs", "text": "Burrs sting on for 5 s", "does": {"burn": [1.0, 5.0]}, "look": "a tuft of fine pale hairs round the crown"}}
+	]
+}

@@ -1,9 +1,9 @@
 {
 	"row": {
 		"tier": 1, "name": "Coffin Nailer", "short": "Nailer", "job": "damage",
-		"text": "One long nail. It cracks armor for all.",
+		"text": "One long nail: 2% of health, and it cracks armor for all.",
 		"cost": {"gold": 65, "wood": 10, "silver": 2}, "silver": true,
-		"kind": "deed", "can": ["armor"], "arc": 0, "range": 5, "dmg": 115.0, "cd": 2.0, "wind": 0.37,
+		"kind": "deed", "can": ["armor"], "arc": 0, "range": 5, "dmg": 65.0, "bite": 0.02, "cd": 2.0, "wind": 0.37,
 		"own": {"crack": 4, "bar": 0.0, "deep": 0}, "show": [["dmg", "Damage"], ["wait", "Every", "s"], ["range", "Reach"], ["crack", "Cracks for", "s"]],
 		"note": "Aims at the armored first",
 		"worth": 50.0
@@ -15,6 +15,6 @@
 		{"a": {"name": "Long Nail", "text": "Goes through two enemies", "sign": "through", "does": {"own": {"deep": 1}}, "look": "a longer nail with silver rings"},
 		 "b": {"name": "Crowbar", "text": "Cracked armor lets more in", "sign": "mark", "does": {"own": {"bar": 0.4}}, "look": "a big crowbar leaning on the rail"}},
 		{"a": {"name": "Nail Box", "text": "Every third strike: 2 nails", "does": {"twin": 3}, "look": "an open crate full of nails"},
-		 "b": {"name": "Tall Coffin", "text": "Hits big enemies harder", "does": {"vs": {"big": 1.8}}, "look": "a tall open coffin standing ready"}}
+		 "b": {"name": "Tall Coffin", "text": "A nail takes 2% more health", "does": {"bite": 0.02}, "look": "a tall open coffin standing ready"}}
 	]
 }

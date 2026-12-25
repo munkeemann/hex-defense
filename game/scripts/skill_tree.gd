@@ -1,6 +1,6 @@
 class_name SkillTree
 ## The window with the commander's skills (key B, X on a pad, a click on his portrait): three branches side by side, each with its sign, four skills below it on a thread that fills with gold. A click buys at once. It is one of the hud's windows, so it opens, closes and is walked through with a pad like all others.
-const TINT := {"order": Color("8db8ff"), "light": Color("ffe08a"), "realm": Color("e8e2d4"), "fire": Color("ff8a4a"), "forge": Color("b9c4d6"), "greed": Color("ffc845"), "silver": Color("d3dbe8"), "debts": Color("b48cff"), "feathers": Color("7fd6e8"), "tide": Color("6fe0dc"), "fleet": Color("8fb6ff"), "pearl": Color("f3d9e6")}
+const TINT := {"order": Color("8db8ff"), "light": Color("ffe08a"), "realm": Color("e8e2d4"), "fire": Color("ff8a4a"), "forge": Color("b9c4d6"), "greed": Color("ffc845"), "silver": Color("d3dbe8"), "debts": Color("b48cff"), "feathers": Color("7fd6e8"), "tide": Color("6fe0dc"), "fleet": Color("8fb6ff"), "pearl": Color("f3d9e6"), "roots": Color("9fd486"), "claws": Color("e0b27c"), "growth": Color("f2d36b")}
 const DIM := Color("aeb8d2")
 static func can_open(h: Hud) -> bool: return h.g.state == h.g.BUILD
 ## Tab: his own three branches, or those his allies lend.
@@ -101,12 +101,14 @@ class Card extends Control:
 	var tick: TextureRect
 	var house: Label          ## lent by an ally: the level of his house it still waits for, beside the price
 	var why := ""
+	var cost := {}
 	func make() -> void:
+		cost = Skills.cost(h.g, s.id)          # less on some days (Wager)
 		custom_minimum_size = Vector2(WIDE - 46, HIGH); size = custom_minimum_size; mouse_filter = Control.MOUSE_FILTER_IGNORE; offset_transform_pivot_ratio = Vector2(0.5, 0.5)
 		b = h.button(self, "", 20, "blue"); b.position = Vector2.ZERO; b.size = custom_minimum_size; b.custom_minimum_size = custom_minimum_size
 		name_ = h.text(b, s.name, 20, h.PALE, h.serif); name_.position = Vector2(18, 5)
 		says = h.para(b, s.text, 17, h.PALE); says.position = Vector2(18, 33); says.custom_minimum_size.x = WIDE - 46 - 36; says.size = Vector2(WIDE - 46 - 36, 40); says.add_theme_constant_override("line_spacing", -3); says.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		prices = h.row(b, 9); prices.position = Vector2(17, HIGH - 31); for k: String in Data.RES + ["silver"]: if s.cost.has(k): chips.append([k, h.price(prices, k, s.cost[k], 18, 20)])
+		prices = h.row(b, 9); prices.position = Vector2(17, HIGH - 31); for k: String in Data.RES + ["silver"]: if cost.has(k): chips.append([k, h.price(prices, k, cost[k], 18, 20)])
 		tick = h.sprite(b, "tick", Vector2.ZERO); tick.size = Vector2(30, 30); tick.position = Vector2(WIDE - 46 - 40, 6)
 		house = h.text(b, "", 16, h.GOLD); house.position = Vector2(WIDE - 46 - 98, HIGH - 32); house.size.x = 84; house.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		if Nine.pic("skill_" + s.id): var im := h.sprite(b, "skill_" + s.id, Vector2(WIDE - 46 - 50, HIGH - 45)); im.size = Vector2(40, 40); house.position.y = 8          # her skills have an emblem each, beside the price: at the top the words ran into it. The level of the house is told where the tick will be
@@ -117,7 +119,7 @@ class Card extends Control:
 		b.mouse_default_cursor_shape = Control.CURSOR_ARROW if on or later else Control.CURSOR_POINTING_HAND
 		name_.add_theme_color_override("font_color", Color("ffe08a") if on else Color.WHITE if not later else Color("c3cbe0")); says.add_theme_color_override("font_color", h.PALE if not later else DIM)
 		tick.visible = on
-		prices.visible = not on; prices.modulate.a = 0.6 if later else 1.0; for q in chips: h.afford(q[1], later or g.res.get(q[0], 0) >= s.cost[q[0]])
+		prices.visible = not on; prices.modulate.a = 0.6 if later else 1.0; for q in chips: h.afford(q[1], later or g.res.get(q[0], 0) >= cost[q[0]])
 	## Enamel in a wire, as the small buttons have it: gold and lit when learned, blue when it can be bought, dark for later.
 	func enamel(k: String, on: bool) -> StyleBoxFlat:
 		var e := StyleBoxFlat.new(); e.set_corner_radius_all(10); e.corner_detail = 1; e.set_border_width_all(2); e.shadow_size = 5; e.shadow_color = Color(0.01, 0.02, 0.07, 0.55); e.shadow_offset = Vector2(0, 3); var gold := Color("ffd257")
@@ -128,6 +130,6 @@ class Card extends Control:
 		else: e.bg_color = Color("2b489f"); e.border_color = tint.lerp(Color("8fa4dd"), 0.35)
 		return e
 	## Not enough in the stores: what is missing jumps.
-	func refuse() -> void: for q in chips: if h.g.res.get(q[0], 0) < s.cost[q[0]]: h.pop(q[1].get_parent(), 1.3)
+	func refuse() -> void: for q in chips: if h.g.res.get(q[0], 0) < cost[q[0]]: h.pop(q[1].get_parent(), 1.3)
 	func shine() -> void:
 		var r := ColorRect.new(); r.color = Color(1, 0.92, 0.6, 0.55); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(r); r.position = Vector2(4, 4); r.size = custom_minimum_size - Vector2(8, 8); var t := h.tw(); t.tween_property(r, "modulate:a", 0.0, 0.45); t.tween_callback(r.queue_free)

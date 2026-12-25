@@ -51,6 +51,10 @@ var size := 1.0               ## d.size, d.speed and what its walk was animated 
 var speed := 1.0
 var gait := 1.0
 var pace := -1.0              ## how fast arms and legs go now
+var gone := 0.0              ## the piece of his bar that a share of health has just bitten off (Blows.bite): it shines for a moment,
+var gone_for := 0.0           ## so many seconds, then it shrinks
+var lost := 0.0               ## and such shares not told in a number yet,
+var lost_at := -9.0           ## since when
 var by_hand := false          ## on a Deck they are moved from here (step)
 var seen := true              ## he is in the picture or hardly outside it (Game.draw_bars): for nobody else arms, legs and bars are moved
 var veil := -1                ## for which place, and since which move of the camera, it is known whether land hides it (Game.watch)
@@ -128,6 +132,7 @@ func rate() -> float:
 	if frozen > 0.0: return 0.0
 	var k := haste[mini(i, haste.size() - 1)] if haste else 1.0
 	if hush: k *= hush.get(cell, 1.0)
+	if grass != 1.0 and not air and not wet: k *= grass
 	return k if slow <= 0.0 else k * (chill if bulk == 1.0 else (1.0 + chill) / 2)
 ## The cold takes hold of him: k = the share of his pace that is left (a boss feels half of it), for so many seconds. He feels the strongest; a weaker one that holds longer waits beneath it, so that no tower ever sets him free from the cold of another.
 func take_cold(k: float, secs: float) -> void:
@@ -145,6 +150,7 @@ func thaw(dt: float) -> void:
 var haste := PackedFloat32Array()          ## a run: for each step of the road how much faster than its own pace it goes there (Run.muster)
 var bulk := 1.0
 static var hush := {}         ## the King's Peace: hexagon -> the share of his pace anybody keeps there (Deeds.peace)
+static var grass := 1.0       ## the Druid's tall grass: the share of his pace whoever walks keeps everywhere (Grove.reckon)
 static var bare := false      ## only the rules, no models: for many runs of the bots
 ## A run: k > 1 makes it the boss of the night, with so much more health and a name; loot = how many times its gold.
 func crown(k: float, name_: String, loot: int) -> void:
@@ -216,6 +222,7 @@ func step_on(g: Node) -> void:
 	if not road: road = g.w.road_of(path)
 	on = i; come = road.come[i]; mid = road.mid[i]; go = road.go[i]; turn_in = mid - come; turn_out = go - mid; low = road.y[i]; back = road.back[i]; ahead = road.ahead[i]; quick = haste[mini(i, haste.size() - 1)] if haste else 1.0
 	if hush: quick *= hush.get(path[i], 1.0)
+	if grass != 1.0 and not air and not wet: quick *= grass
 ## r: how fast he is just now (rate), if whoever asks knows it already.
 func place(g: Node, dt := 0.0, r := -1.0) -> void:
 	if air: place_air(g, dt, r); return

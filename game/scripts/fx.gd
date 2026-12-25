@@ -212,7 +212,7 @@ func ray(t: Tower) -> void: if not quiet: kit(t, "ray").burn()
 
 ## What flies: "bolt", "stone", "boulder". Until such a model exists, something simple of the same size.
 const SHELLS := {"quarrel": "bolt", "pierce": "bolt"}
-const SIZE := {"spear": 1.0, "pierce": 1.45, "quarrel": 0.95, "stone": 1.4, "boulder": 1.35, "pig": 1.25, "cow": 1.25, "goat": 1.25}          ## a little larger than life: one must see from high above what flies there
+const SIZE := {"spear": 1.0, "burr": 1.0, "pierce": 1.45, "quarrel": 0.95, "stone": 1.4, "boulder": 1.35, "pig": 1.25, "cow": 1.25, "goat": 1.25}          ## a little larger than life: one must see from high above what flies there
 var made := {}
 func shell(kind: String) -> Node3D:
 	var n: String = SHELLS.get(kind, kind)
@@ -223,6 +223,7 @@ func shell(kind: String) -> Node3D:
 	elif n in Tower.BEASTS:
 		m = Node3D.new(); var legs := range(4).map(func(i): return [Vector3(0.12 * (i % 2 * 2 - 1), -0.28, 0.2 * (i / 2 * 2 - 1)), Vector3(0.09, 0.34, 0.09)])
 		for q: Array in [[Vector3.ZERO, Vector3(0.42, 0.42, 0.72)], [Vector3(0, 0.06, -0.42), Vector3.ONE * 0.28]] + legs: var k := MeshInstance3D.new(); k.mesh = sphere; k.material_override = matte(Color({"pig": "eda9a0", "cow": "f2ece0", "goat": "b9a78c"}[n])); m.add_child(k); k.position = q[0]; k.scale = q[1]
+	elif n == "burr": var k := MeshInstance3D.new(); k.mesh = sphere; k.material_override = matte(Color("7d9a4e")); k.scale = Vector3.ONE * 0.2; m = k
 	else: var k := MeshInstance3D.new(); k.mesh = sphere; k.material_override = matte(Color("8f8a86")); k.scale = Vector3(1.0, 0.86, 0.93) * (0.95 if n == "boulder" else 0.46); m = k
 	all.add_child(m); all.scale = Vector3.ONE * SIZE[kind]; return all
 ## A dark round spot on the ground: the shadow of a stone that is still high up. It hangs on that stone, so it goes when the stone goes.

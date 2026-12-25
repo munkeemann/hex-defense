@@ -40,7 +40,7 @@ static func _road(g: Grow, p: Grow.Piece) -> Dictionary:
 		if o[v] < 4: for d in 6: var u := Hex.next(v, d); if not o.has(u): o[u] = o[v] + 1; open.append(u)
 	return o
 ## May a tower of one hexagon stand here?
-static func _good(g: Grow, v: Vector2i) -> bool: var i := Grow.id_of(v); return g.own[i] >= 0 and g.lev[i] >= 0 and not Grow.SOLID[g.kind[i]] and g.kind[i] != Grow.BROOK and not g._skin(i) in [4, 5]
+static func _good(g: Grow, v: Vector2i) -> bool: var i := Grow.id_of(v); return g.own[i] >= 0 and g.lev[i] >= 0 and not Grow.SOLID[g.kind[i]] and g.kind[i] != Grow.BROOK and not (g.goods and g.kind[i] == Grow.FIELD) and not g._skin(i) in [4, 5]
 ## Two steps from the road (so a tower stands between the two and strikes at both), free ground all round, in sight, not at a gate. Of all such places the one that suits it best.
 static func _place(g: Grow, p: Grow.Piece, k: String, road: Dictionary, r: Grow.Dice) -> Array[Vector2i]:
 	var d: Dictionary = KINDS[k]; var best: Array[Vector2i] = []; var most := -INF; var gates: Array = p.gates.map(func(m): return Grow.cell_of(g.gates[m].cell)) + [p.closed] + p.also

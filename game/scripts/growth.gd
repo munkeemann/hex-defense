@@ -33,7 +33,7 @@ func tidy() -> void: wonders.built(g.w)
 # ------------------------------------------------------------------ night and morning
 func _process(dt: float) -> void:
 	if run.later and cards.is_empty() and run.later.done():
-		cards = run.cards()
+		cards = run.cards(); if cards: run.think_spare()
 		if cards.is_empty() and waiting: waiting = false; g.hud.announce("No new land", "Nothing fits here now", Color("ffe2a0")); g.begin_day(); return          # should no card ever find room, the day begins without one
 		if cards and g.state != g.LAND: early = Choose.early(g, run.grow, cards)
 	if waiting and cards and not g.hud.modal(): waiting = false; open()          # not over a menu: time stands still behind it
@@ -44,8 +44,12 @@ func ask() -> void:
 	if cards: await get_tree().process_frame; await get_tree().process_frame; open(); return          # the stores were filled in this frame
 	waiting = true; run.think(); g.hud.announce("New land", "Scouts are out", Color("ffe2a0"))
 func open() -> void:
+	run.think_spare()
 	Diary.offer(cards.map(func(c): return c.card)); choice = Choose.new(); choice.rises = true; g.add_child(choice); choice.setup(g, run.grow, cards, early); early = null; cards = []; piece = null
-	choice.chosen.connect(func(card: String, mouth: int, turn: int, mirror: int): next = run.grow.add_later(card, mouth, turn, mirror)); choice.landed.connect(func(): down = true); choice.closed.connect(closed)
+	choice.chosen.connect(func(card: String, mouth: int, turn: int, mirror: int): next = run.grow.add_later(card, mouth, turn, mirror)); choice.landed.connect(func(): down = true); choice.closed.connect(closed); choice.others.connect(others)
+## He pays for three others: they lie ready (Reroll.can_land).
+func others() -> void:
+	if Reroll.can_land(run) and Reroll.land(run): var o := run.take_spare(); Diary.offer(o.map(func(c): return c.card)); choice.renew(o)
 func landed() -> void:
 	piece = run.take(next); next = null
 	if not piece: choice.done(); return

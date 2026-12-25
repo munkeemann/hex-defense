@@ -1,5 +1,5 @@
 extends "res://splittest.gd"
-## Roads and water are part of the land: no order of a day moves or changes them, only new land brings new ones. tools/fixed.sh, by the rules alone.
+## The paved road and water are part of the land: no order of a day moves or changes them, only new land brings new ones. (Trails off the road do give way: trailtest.gd.) tools/fixed.sh, by the rules alone.
 func run() -> void:
 	g = get_parent(); await get_tree().process_frame; Foe.bare = true; process_mode = Node.PROCESS_MODE_ALWAYS; g.marks.process_mode = Node.PROCESS_MODE_DISABLED          # one land after another, nobody has to draw them
 	var from := int(arg("seed", "1")); var n := int(arg("runs", "3"))
@@ -11,10 +11,11 @@ func run() -> void:
 var dice := RandomNumberGenerator.new()
 var said := {}
 var given := {}
-## Everything that must stay: every way of everybody, the height and the kind of every hexagon of road and water.
+const PAVED := [[1, false, 0], [1, false, 1]]
+## Everything that must stay: every paved way, the height and the kind of every hexagon of road and water.
 func lies() -> Dictionary:
 	var o := {"ways": [], "cells": {}}
-	for i in g.w.land.spawn.size(): for k: Array in Run.KINDS: o.ways.append(g.way(i, k[0], k[1], k[2]).duplicate())
+	for i in g.w.land.spawn.size(): for k: Array in PAVED: o.ways.append(g.way(i, k[0], k[1], k[2]).duplicate())
 	for v: Vector2i in g.w.h: if g.w.fixed.has(v) or g.w.stones.has(v) or g.w.wet(v) or g.w.brook.has(v): o.cells[v] = [g.w.h[v], g.w.feat.get(v, ""), g.w.brook.has(v), g.w.wet(v)]
 	return o
 ## A whole day of orders as they come, right and wrong ones, half of them at the edge of a road or of water; after every one of them all of it still lies there.
@@ -46,14 +47,14 @@ func valley(sd: int, level: String) -> void:
 		orders(90); var before := lies(); var gate_: Array = g.w.land.spawn.duplicate()
 		var off: Array = Array(g.run.grow.offers()); var c: String = off[dice.randi() % off.size()]; var l: Array = g.run.grow.places(c); if l.is_empty(): continue
 		var a: Array = l[dice.randi() % l.size()]; g.day += 2; g.take_land(c, a[0], a[1], a[2]); g.state = g.BUILD
-		var kept_ := 0; for j in gate_.size(): var x: Vector2i = gate_[j]; if x in g.w.land.spawn: kept_ += 1; if g.way(g.w.land.spawn.find(x)) != before.ways[j * Run.KINDS.size()]: ok(false, "%s: the road from %s was moved by it" % [c, x])
+		var kept_ := 0; for j in gate_.size(): var x: Vector2i = gate_[j]; if x in g.w.land.spawn: kept_ += 1; if g.way(g.w.land.spawn.find(x)) != before.ways[j * PAVED.size()]: ok(false, "%s: the road from %s was moved by it" % [c, x])
 		var lost: Array = before.cells.keys().filter(func(v): return g.w.h.get(v, -99) != before.cells[v][0]); var on := {}; for v in g.w.fixed: on[v] = true
 		for v in g.w.stones: on[v] = true
 		var gone_: Array = before.ways.filter(func(p): return p.slice(3, -1).any(func(v): return not on.has(v))) if level == "" else []; ok(lost.is_empty() and gone_.is_empty(), "%s came: %d gates now, %d of them old; the old roads lie where they lay%s" % [c, g.w.land.spawn.size(), kept_, "" if lost.is_empty() and gone_.is_empty() else ": %s %s" % [lost, gone_.size()]])
 	orders(90)
-	var trail: Array = g.w.fixed.keys().filter(func(v): return g.w.fixed[v] != World.ROAD and not g.w.wet(v) and g.w.h[v] >= 0); print("     %d hexagons, %d of paved road, %d of goblin and lich trails on dry land" % [g.w.h.size(), g.w.fixed.values().count(World.ROAD), trail.size()])
+	ok(g.w.fixed.values().all(func(s): return s == World.ROAD), "%d hexagons, %d of paved road, and nothing else is fixed but water" % [g.w.h.size(), g.w.fixed.size()])
 	# kept and taken up again: the same roads, though towers and hills are where they are now
-	var was := lies(); var r := Run.new(); var g_w: World = g.w; var x: World = r.open(g, {"seed": sd, "level": level, "grow": g.run.grow.save(), "roads": bytes_to_var(var_to_bytes(g_w.laid)), "now": g.save()}); var again := []; for i in x.land.spawn.size(): for k: Array in Run.KINDS: again.append(Run.walk(x, r.courses[i], k[0], k[1], k[2]))
+	var was := lies(); var r := Run.new(); var g_w: World = g.w; var x: World = r.open(g, {"seed": sd, "level": level, "grow": g.run.grow.save(), "roads": bytes_to_var(var_to_bytes(g_w.laid)), "now": g.save()}); var again := []; for i in x.land.spawn.size(): for k: Array in PAVED: again.append(Run.walk(x, r.courses[i], k[0], k[1], k[2]))
 	ok(again == was.ways, "taken up again: all %d ways are the same" % again.size())
 	var old: World = Run.new().open(g, {"seed": sd, "level": level, "grow": g.run.grow.save()}); ok(old != null and old.fixed.size() > 0, "and without a word about roads it opens as well")
 ## Three Roads led together by one who aims at one gate: how many old roads lie there, how long, and what of them runs on ground nobody walks. --part=old --runs=20

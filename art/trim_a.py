@@ -456,9 +456,9 @@ for n_ in ("salvage_yard", "great_storehouse", "stone_terrace"): ALL[n_] = lambd
 for n_ in ("chain_carousel", "mast_nets", "falling_wall"): ALL[n_] = lambda T, n=n_: __import__("sw12").TRIMS[n](T); SHAPE[n_] = n_; SPAN[n_] = (7.6, 0, .9)
 # art/sw13.py: council ring, great turntable, great portcullis
 for n_ in ("council_ring", "great_turntable", "great_portcullis"): ALL[n_] = lambda T, n=n_: __import__("sw13").TRIMS[n](T); SHAPE[n_] = n_; SPAN[n_] = (9.0, 0, 1.2)
-# art/sw14.py, sw15.py: the blue towers of the Tide Admiral; art/sw16.py: Twin Turrets
-for f_, L_ in (("sw14", dict(conch_horn=(5.2, 0, .5), harpoon_skiff=(6.4, 0, .5), rain_drum=(3.6, 0, .8), eel_run=(7.0, 0, .3))), ("sw15", dict(whirlpool_ring=(6.6, 0, .3), gulper_serpent=(9.0, 0, .6), kraken_cradle=(8.4, 0, .5), sky_whale=(9.6, 0, .8))), ("sw16", dict(twin_turrets=(8.0, 0, .8)))):
-    for n_, z_ in L_.items(): ALL[n_] = lambda T, n=n_, f=f_: __import__(f).TRIMS[n](T); SHAPE[n_] = n_ if n_ != "rain_drum" else "dot"; SPAN[n_] = z_
+# art/sw14.py, sw15.py: the blue towers of the Tide Admiral; art/sw16.py: Twin Turrets; art/sw17.py, sw18.py: the green towers of the Druid
+for f_, L_ in (("sw14", dict(conch_horn=(5.2, 0, .5), harpoon_skiff=(6.4, 0, .5), rain_drum=(3.6, 0, .8), eel_run=(7.0, 0, .3))), ("sw15", dict(whirlpool_ring=(6.6, 0, .3), gulper_serpent=(9.0, 0, .6), kraken_cradle=(8.4, 0, .5), sky_whale=(9.6, 0, .8))), ("sw16", dict(twin_turrets=(8.0, 0, .8))), ("sw17", dict(thorn_hedge=(5.6, 0, .6), burr_thistle=(3.0, 0, 1.0), bough_bow=(5.0, 0, .8), owl_hollow=(5.4, 0, 1.4))), ("sw18", dict(wild_hives=(6.4, 0, .7), elven_treewalk=(8.8, 0, 1.4), vine_serpent=(9.4, 0, .6), hundredeyed_peacock=(8.0, 0, 1.6)))):
+    for n_, z_ in L_.items(): ALL[n_] = lambda T, n=n_, f=f_: __import__(f).TRIMS[n](T); SHAPE[n_] = n_ if n_ not in ("rain_drum", "burr_thistle") else "dot"; SPAN[n_] = z_
 if __name__ == "__main__":
     for name in (ARG["only"].split(",") if ARG.get("only") else list(ALL)):
         RND.seed(7); reset(); [mat(k) for k in ["vc", "metal"]+["glow_"+g for g in GLOW]]; T = bring(name); made = ALL[name](T); parts = {}

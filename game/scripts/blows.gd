@@ -7,7 +7,16 @@ const SHOOK := 0.4            ## a quake after so little, or after half of what 
 const KNOCK := 4.0            ## and so long before he is thrown back again
 const TWIN := 0.16            ## the second blow of two follows so soon
 const PICKED := ["burn", "sunder", "mark", "knock", "finish", "first", "blaze", "freeze", "slow", "stagger"]          ## a tower with none of them has nothing to do after its blow
-const LASTS := ["free", "again", "shook", "shown", "low", "shut", "bound", "wet", "crab"]          ## what is only counted down (Deed.reveal, pull_down, seal, hold; Tide.soak, change)
+const LASTS := ["free", "again", "shook", "shown", "low", "shut", "bound", "wet", "crab", "burr", "watched", "blink"]          ## what is only counted down (Deed.reveal, pull_down, seal, hold; Tide.soak, change; the Burr Thistle, the Peacock)
+## A SHARE OF HEALTH (bite, gnaw): the answer to whoever has very much of it. One rule for every tower:
+## - It is a share of his FULL health, so so many blows fell anybody, on any night: 3% is 34 blows. (A share of what is left would grow smaller with every blow and never fell him.)
+## - Armor, marks, levels and everything else that makes a blow harder do nothing to it. Only a shield stops it, with its blow.
+## - Kings lose half as much. Nobody is immune.
+## - All towers together: BITE_MOST at once, then no more than BITE_PACE a second. So a giant holds out some 17 seconds against any number of them, a king 34, and twenty such towers are no better than five.
+## To a goblin 3% is one point of health: there it is the plain damage that counts.
+const BITE_MOST := 0.15
+const BITE_PACE := 0.05
+const BITE_KING := 0.5
 static var beat := 0.0
 static var pools := {}        ## burning ground: hexagon -> {tower: [damage a second, ticks left, tower]}
 static var waiting := []      ## second blows on their way: [tower, seconds]
@@ -19,7 +28,7 @@ static func worth(g: Node3D, t: Tower, f: Foe, n: float) -> float:
 	if f.woes.has("mark"): n *= f.woes.mark[0] * Skills.number(g, "dun", 1.0)          # First Reminder
 	if f.woes.has("wet"): n = Tide.wetter(g, t, n)
 	if t == null: return n
-	if t.law.has("vs"): for k: String in t.law.vs: if k in f.traits or k == f.kind or k == "big" and f.tag == "boss": n *= t.law.vs[k]
+	if t.law.has("vs"): for k: String in t.law.vs: if k in f.traits or k == f.kind or k == "big" and f.tag == "boss" or k == "slowed" and Grove.caught(f) or k == "watched" and f.woes.has("watched"): n *= t.law.vs[k]
 	if t.law.has("first") and not f.woes.get("first", {}).has(t.get_instance_id()): n *= t.law.first
 	if t.deed: n = t.deed.worth(f, n)
 	n *= Deeds.fervor(g)          # Blood Oath, Dragon Hoard; "beside" and "many" are in the towers' laws
@@ -29,9 +38,12 @@ static func after(g: Node3D, t: Tower, f: Foe, n: float) -> void:
 	if Deed.ears and Deed.ears.has(t) and not f.dead: for x: Deed in Deed.ears[t]: x.called(t, f)
 	if t and t.deed and n > 0.0 and not t.deed.deep: t.deed.deep = true; t.deed.struck(f, n); t.deed.deep = false          # what it does there may strike again, but only once
 	if f.dead: felled(g, t, f); return
+	if t and n > 0.0: Grove.struck(g, f)
 	if t == null or not t.busy or n <= 0.0: return
 	var l := t.law; var raw: float = n / Traits.through(t, f, 1.0) / f.woes.get("mark", [1.0])[0]          # what the fire is reckoned from: armor and marks count at every bite, as they are then
-	if l.has("finish") and f.tag != "boss" and f.hp < f.full * l.finish: t.dealt += f.hp; f.hurt(f.hp, g); g.fx.sparks(f.chest(), Color(1, 0.3, 0.2), 8, 3.4, 0.2); if f.dead: felled(g, t, f); return
+	if t.bite() > 0.0: bite(g, t, f, t.bite()); if f.dead: return
+	if t.gnaw()[0] > 0.0: gnaw(f, t, t.gnaw())
+	if l.has("finish") and f.hp < f.full * l.finish * (l.get("kings", 0.0) if f.tag == "boss" else 1.0): t.dealt += f.hp; f.hurt(f.hp, g); g.fx.sparks(f.chest(), Color(1, 0.3, 0.2), 8, 3.4, 0.2); if f.dead: felled(g, t, f); return
 	if l.has("first"): f.woes.get_or_add("first", {})[t.get_instance_id()] = true
 	if l.has("sunder"): f.bare_for = maxf(f.bare_for, l.sunder)
 	if l.has("mark") and l.mark[0] >= f.woes.get("mark", [1.0])[0]: f.woes.mark = [l.mark[0], l.mark[1]]
@@ -45,6 +57,25 @@ static func after(g: Node3D, t: Tower, f: Foe, n: float) -> void:
 		f.take_cold(l.slow, maxf(t.slow_for(), 0.5))
 	var b := t.burn(); if b[0] > 0.0: ignite(f, t, raw * b[0], b[1])
 	if l.has("blaze") and t.d.kind != "pour": fire_on(t, f.cell, raw)          # (oil burns wherever it falls: ForgeShots)
+## He loses this share of his full health (see BITE_MOST) to this tower; gives back how much health that was. A deed may call it by itself; whoever has "bite" in his row or picks does it with every blow.
+static func bite(g: Node3D, t: Tower, f: Foe, share: float) -> float:
+	if f.dead or f.shield > 0: return 0.0
+	share = minf(share, BITE_MOST - f.woes.get("bitten", 0.0)); if share < 0.0001: return 0.0
+	f.woes.bitten = f.woes.get("bitten", 0.0) + share; share *= BITE_KING if f.tag == "boss" else 1.0; var n: float = minf(f.full * share, maxf(f.hp, 0.0))
+	if t: t.dealt += n; t.bitten += n; if f.wet: t.wet += n
+	if t == null: g.unowned += n          # nobody's tower: the castle's row on the board of damage
+	if not g.quiet: Woes.bites(g, f, share)
+	var blink := f.flash_t; g.by = t; f.hurt(n, g); g.by = null; if not f.dead: f.flash_t = blink
+	if f.dead: felled(g, t, f)
+	return n
+## It gnaws at him: this share of his full health each second, for so long. Of several on him the worst one bites, they do not add up.
+static func gnaw(f: Foe, t: Tower, a: Array) -> void: f.woes.get_or_add("gnaw", {})[t.get_instance_id()] = [a[0], roundi(a[1] / TICK), t]
+static func gnawed(g: Node3D, f: Foe, bites: int) -> void:
+	var l: Dictionary = f.woes.gnaw; var worst: Array = []
+	for k: int in l.keys(): var x: Array = l[k]; if is_instance_valid(x[2]) and x[1] > 0 and (worst.is_empty() or x[0] > worst[0]): worst = x
+	if worst: bite(g, worst[2], f, worst[0] * TICK * mini(bites, worst[1]))
+	for k: int in l.keys(): l[k][1] -= bites; if l[k][1] <= 0: l.erase(k)
+	if l.is_empty(): f.woes.erase("gnaw")
 ## He burns: rate = damage a second before armor. The same tower renews its fire, that of another burns beside it.
 static func ignite(f: Foe, t: Tower, rate_: float, secs: float) -> void:
 	if t.law.has("sick"): f.woes.sick = true          # one of his fires is none (Woes looks closer then)
@@ -98,11 +129,13 @@ static func step(g: Node3D, dt: float) -> void:
 		if w.is_empty(): continue
 		if w.has("mark"): w.mark[1] -= dt; if w.mark[1] <= 0.0: w.erase("mark")
 		for k: String in LASTS: if w.has(k): w[k] -= dt; if w[k] <= 0.0: w.erase(k); if k == "low": f.pulled = false
+		if w.has("bitten"): w.bitten -= BITE_PACE * dt; if w.bitten <= 0.0: w.erase("bitten")
 		if w.has("push"): fly_back(g, f, dt)
 		if w.has("tar") and f.slow <= 0.0: w.erase("tar")
 		if bites and w.has("burn"):
 			for k: int in w.burn.keys(): var b: Array = w.burn[k]; sear(g, b[2], f, b[0] * TICK * mini(bites, b[1])); b[1] -= bites; if b[1] <= 0: w.burn.erase(k)
 			if w.burn.is_empty(): w.erase("burn"); w.erase("sick")
+		if bites and w.has("gnaw") and not f.dead: gnawed(g, f, bites)
 	if bites: for v: Vector2i in pools.keys():
 		for k: int in pools[v].keys(): pools[v][k][1] -= bites; if pools[v][k][1] <= 0: pools[v].erase(k)
 		if pools[v].is_empty(): pools.erase(v)
@@ -113,7 +146,7 @@ static func fired(t: Tower) -> void:
 	if t.deed: t.deed.fired()
 	t.blows += 1; if t.law.has("twin") and t.blows % int(t.law.twin) == 0: waiting.append([t, TWIN])
 static func clear(g: Node3D) -> void:
-	beat = 0.0; pools.clear(); waiting.clear(); echo = null; for t: Tower in g.towers.values(): t.blows = 0; t.felled = 0; t.late.clear()
+	beat = 0.0; pools.clear(); waiting.clear(); echo = null; for t: Tower in g.towers.values(): t.blows = 0; t.felled = 0; t.bitten = 0.0; t.late.clear()
 	blessings(g); if not g.quiet: Woes.of(g)
 ## Which towers beside it are quicker for this one: those with a hexagon no further than n from one of its own.
 static func helped(g: Node3D, s: Tower, n: int) -> Array: return g.towers.values().filter(func(t): return t != s and not t.d.has("seat") and t.foot.any(func(u): return s.foot.any(func(v): return Hex.dist(u, v) <= n)))

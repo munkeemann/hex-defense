@@ -170,7 +170,7 @@ def _():
         for i in range(0, N, 2): u = Q[i].normalized(); s = V((u.z, 0, -u.x))*.020; c = V((0, y*(d+.008), 0)); t = Q[i]*.80+V((0, y*(d*.2+.012), 0)); g.face((c-s, c+s, t), "gold", V((0, y, 0)))
     gl = g.obj("glow_eye"); [place(o, (0, .06, .60), (-34, 13, -9)) for o in (st, gl)]
 # ------------------------------------------------------------------ flag
-FLAGS = {"flag": ("eba72a", "fff1cc"), "flag_marshal": ("2f62d8", "ffd873"), "flag_thane": ("c8281e", "ffcf62"), "flag_tollkeeper": ("3a2c58", "d9d2ea"), "flag_admiral": ("17808a", "f2e6c8")}          # his own colours, as the pennants of his towers; the first for whoever has none yet
+FLAGS = {"flag": ("eba72a", "fff1cc"), "flag_marshal": ("2f62d8", "ffd873"), "flag_thane": ("c8281e", "ffcf62"), "flag_tollkeeper": ("3a2c58", "d9d2ea"), "flag_admiral": ("17808a", "f2e6c8"), "flag_druid": ("5f8f2f", "f3e3b0")}          # his own colours, as the pennants of his towers; the first for whoever has none yet
 def flag(c, trim):
     hewn(.28, .26, .14, (0, 0, -.02), SAND, seed=3); p = join([tube([(0, 0, 0), (0, 0, 2.28)], [.050, .036], "8a5a34", 7), gem(.080, .22, (0, 0, 2.39), kind="metal", color="gold"), torus(.050, .017, (0, 0, 2.25), seg=10, sides=5)], "Pole")
     a, keys = pennant((.03, 0, 1.94), 1.12, .58, 4, p, c=c, trim=trim, T=2.4); return ("idle", 2.4, keys)

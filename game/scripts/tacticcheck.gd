@@ -38,7 +38,7 @@ func budget() -> void:
 			g.run._plans.clear(); var p: Dictionary = g.run.plan(n); var f := {}; var all := 0.0
 			for q: Array in p.groups: f[q[7] if q.size() > 7 else q[1]] = true; all += 0.0 if q.size() > 7 else q[2] * Data.FOES[q[1]].hp * p.tough * (R.dear.get(q[1], 1.0) if p.twist != "pack" or q[1] != "wolf_rider" else 1.0)
 			var wet: bool = f.keys().any(func(k): return Data.FOES.has(k) and Data.FOES[k].climb == Swim.SWIM); var big: bool = f.has("champion"); faces = maxi(faces, f.size())
-			l["both" if wet and big else "champion" if big else "water" if wet else "none"].append(all / (Run.at(R.budget, n) * g.run.more(g.w.land.spawn.size(), n) * Data.TWISTS.get(p.twist, {}).get("cost", 1.0)))
+			l["both" if wet and big else "champion" if big else "water" if wet else "none"].append(all / (Run.purse(n) * g.run.more(g.w.land.spawn.size(), n) * Data.TWISTS.get(p.twist, {}).get("cost", 1.0)))
 	var mean := {}; for k: String in l: l[k].sort(); mean[k] = l[k].reduce(func(a, b): return a + b, 0.0) / maxi(l[k].size(), 1); print("     %s: %d nights, %.2f of the budget (%.2f to %.2f)" % [k, l[k].size(), mean[k], l[k][0] if l[k] else 0.0, l[k][-1] if l[k] else 0.0])
 	ok(l.both.size() >= 5 and l.values().all(func(a): return a.all(func(x): return x < 1.15)) and absf(mean.both - mean.champion) < 0.08, "the champion and those of the water in one night: it holds no more than any other"); ok(faces <= 6, "never more than six faces: %d" % faces)
 func rules() -> void:
@@ -78,12 +78,12 @@ func roads_of(sd: int, gate: int) -> void:
 				all = all.map(func(a): return [a[0], a[1].slice(sea)])
 			else: for a: Array in all:
 				if not whole(a[1]) or a[1][0] != g.w.land.spawn[gate] or a[1][-1] != g.w.land.gate: wrong.append([kind, a[0], "no whole road"])
-				for v in a[1]: if not g.w.fixed.has(v): free_.append([kind, a[0], v])
+				if not World.strays(Data.FOES[kind].climb, Data.FOES[kind].get("float", false)): for v in a[1]: if not g.w.fixed.has(v): free_.append([kind, a[0], v])
 			var short_: int = all.map(func(a): return a[1].size()).min(); var long_: int = all.map(func(a): return a[1].size()).max(); var how := Run.tactic(kind)
 			if how == "shortest" and (takes_(kind, gate).size() - (Swim.shore(g, gate) if Data.FOES[kind].climb == Swim.SWIM else 0)) != short_ or how == "longest" and takes_(kind, gate).size() != long_: wrong.append([kind, how, takes_(kind, gate).size(), short_, long_])
 			if how == "wanders" and all.size() > 1 and g.sides(kind, gate) != [0, 1]: wrong.append([kind, "does not wander"])
 			if g.sides(kind, gate, "boss").size() != 1: wrong.append([kind, "a king who wanders"])
-	ok(wrong.is_empty(), "%s, ways of %s steps: the shortest and the longest are taken by those who say so %s" % [here, lens, wrong.slice(0, 4)]); ok(free_.is_empty(), "%s: every way of everybody is fixed ground %s" % [here, free_.slice(0, 3)])
+	ok(wrong.is_empty(), "%s, ways of %s steps: the shortest and the longest are taken by those who say so %s" % [here, lens, wrong.slice(0, 4)]); ok(free_.is_empty(), "%s: every paved way is fixed ground %s" % [here, free_.slice(0, 3)])
 	# towers at one side of the last fork, then at the other: the careful go round them, the proud one comes to them
 	var two: Array = g.run.forks("champion", gate)[-1]; var went := []
 	for side in 2:

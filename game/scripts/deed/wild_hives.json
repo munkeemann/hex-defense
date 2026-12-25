@@ -1,0 +1,12 @@
+{
+	"row": {"tier": 2, "name": "Wild Hives", "short": "Hives", "job": "damage", "can": ["air"], "text": "A swarm hunts one enemy down.", "cost": {"gold": 170, "wood": 25}, "kind": "deed", "arc": 360, "range": 3, "dmg": 15.0, "bite": 0.0075, "cd": 0.5, "many": 1, "own": {"fly": 7.0, "grudge": 0.0, "hunt": 0.0}, "show": [["dmg", "Sting"], ["wait", "Every"], ["many", "Swarms"], ["range", "Reach"]], "worth": 92.0, "note": "Follows its prey beyond its reach\nVenom: no armor helps against it"},
+	"cells": [[0, 0], [1, 0], [1, 1], [2, 1]], "front": 0,
+	"ups": [
+		{"a": {"name": "Angry Bees", "text": "+30% damage", "does": {"dmg": 1.3}, "look": "red clay war stripes round both hives"},
+		 "b": {"name": "Swift Wings", "text": "+1 reach, flies 50% faster", "does": {"range": 1, "times": {"fly": 1.5}}, "look": "blue meadow flowers along the branch"}},
+		{"a": {"name": "Two Swarms", "text": "2 swarms, each 65% as strong", "does": {"many": 1, "dmg": 0.65}, "look": "a small third hive on a side twig", "sign": "many"},
+		 "b": {"name": "Sticky Honey", "text": "Its prey walks 20% slower", "does": {"slow": 0.8, "slow_for": 1.0}, "look": "honey drips from the hives into a wooden bowl"}},
+		{"a": {"name": "Old Grudge", "text": "Same prey: up to 2x damage", "does": {"own": {"grudge": 1.0}}, "look": "a big queen with a gold crown", "sign": "hotter"},
+		 "b": {"name": "Long Hunt", "text": "Hunts on within 4 hexagons", "does": {"own": {"hunt": 4.0}}, "look": "a bent wooden signpost with a painted bee", "sign": "range"}}
+	]
+}

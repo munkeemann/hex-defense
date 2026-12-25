@@ -45,9 +45,10 @@ func wheel() -> void:
 ## What a night allows: a picked tower is made better with gold alone, by a click on its card or its key, as soon as the gold is there. Nothing else can be done.
 func by_night() -> void:
 	var h: Hud = g.hud; var rank_: int = g.rank; var had: Dictionary = g.res.duplicate(); g.rank = 4; g.workers = 0; g.pick(g.NOWHERE); await tap(KEY_1); ok(g.tool == "", "1 takes nothing into the hand"); await wait(0.6); ok(not h.deck.visible, "the bar has slid away")
+	if not g.towers.values().any(func(x): return x.lvl == 1): g.put_tower("archer", g.w.h.keys().filter(func(v): return g.w.why_here("archer", v) == "")[0], true)          # the bot has made all of his better already
 	var t: Tower = g.towers.values().filter(func(x): return x.lvl == 1)[0]; var c: Dictionary = g.up_cost(t); for k in Data.RES: g.res[k] = 900
-	g.res.gold = 0; h.changed(); g.pick(t.cell); await wait(0.2); ok(h.pick_b.a.disabled and h.pick_b.b.disabled, "no gold: both cards are grey"); g.res.gold = c.gold; await wait(0.2); ok(not h.pick_b.b.disabled, "the gold has come in: they wake up")
-	await mouse(h.pick_b.b.get_global_rect().get_center()); ok(t.lvl == 2 and t.picks == ["b"] and g.res.gold == 0 and g.workers == 0 and scaffolds() == 0, "a click makes it better, for %d gold and no worker" % c.gold)
+	g.res.gold = 0; h.changed(); g.pick(t.cell); await wait(0.2); ok(h.pick_b.a.disabled and h.pick_b.b.disabled, "no gold: both cards are grey"); g.res.gold = c.gold; var got: int = g.stats.gold; await wait(0.2); ok(not h.pick_b.b.disabled, "the gold has come in: they wake up")
+	await mouse(h.pick_b.b.get_global_rect().get_center()); ok(t.lvl == 2 and t.picks == ["b"] and g.res.gold == g.stats.gold - got and g.workers == 0 and scaffolds() == 0, "a click makes it better, for %d gold and no worker (%s, level %d %s, %d gold, %d scaffolds)" % [c.gold, t.id, t.lvl, t.picks, g.res.gold, scaffolds()])
 	g.res.gold = 900; await wait(0.6); await tap(KEY_1); ok(t.lvl == 3 and t.picks == ["b", "a"], "and so does its key")
 	g.workers = 5; var many: int = g.towers.size(); var free: Vector2i = g.w.h.keys().filter(func(u): return g.w.why_here("archer", u) == "")[0]; ok(not g.use("archer", free) and not g.use("raise", free) and not g.raise_rank() and not g.can_hire() and not g.can_trade() and not SkillTree.can_open(h), "no building, digging, raising, hiring, trading, learning")
 	await tap(KEY_DELETE); g.remove(t.cell); ok(g.towers.size() == many and h.down_b == null, "and nothing is taken down"); g.workers = 0; g.pick(g.NOWHERE); g.rank = rank_; g.res = had; h.changed()

@@ -131,7 +131,7 @@ static func worth(id: String, n: float) -> float:
 	return Data.TOWERS[id].dmg / Data.TOWERS[id].cd * crowd(id, n) * busy(n) if n > 0.0 else 0.0
 func ground(id: String) -> Dictionary:          # where it may stand, and how high that is
 	var o := {}
-	for v: Vector2i in g.w.h: if not _any.has(v) and g.w.why_here(id, v) == "": o[v] = g.w.h[v]
+	for v: Vector2i in g.w.h: if g.w.why_here(id, v) == "": o[v] = g.w.h[v]
 	return o
 var _on := {}                ## road() of today
 var _any := {}               ## every hexagon somebody may ever walk on as the land lies now
@@ -139,6 +139,8 @@ func roads_ever() -> Dictionary:
 	var o := {}
 	for i in g.w.land.spawn.size(): for k in [[1, false], [2, false], [1, true]]: for b in ([0, 1] if g.has_method("sides") and k == [1, false] else [0]): for v in (g.way(i, k[0], k[1], b) if b else g.way(i, k[0], k[1])): o[v] = true
 	return o
+var _blocks := has("block")    ## --block: he builds on the trails of those who climb or float wherever he can, towers and works (a trial: how much can that spoil them?)
+var _trail := {}
 var _ever := {}              ## and what is flown over tonight
 var _far := {}               ## cell -> steps to the nearest road
 ## Looks at the land anew if it, the roads or the weather have changed, and puts the places of each tower in order for tonight.
@@ -148,6 +150,7 @@ func look(sk: String, ids: Array) -> void:
 	if k != _land:
 		_land = k; _all.clear(); _far.clear(); var open: Array = _ever.keys(); for v in open: _far[v] = 0
 		for v: Vector2i in open: for d in 6: var u := Hex.next(v, d); if not _far.has(u) and g.w.h.has(u): _far[u] = _far[v] + 1; open.append(u)          # it grows while it is read
+	_trail = {}; if _blocks: for v in _any: if not g.w.fixed.has(v): _trail[v] = true
 	_best.clear(); _day = g.day; var cover := covered() if ids.any(cools) else {}; var big := {}; var small := {}
 	for id: String in ids:
 		if not _all.has(id):
@@ -162,7 +165,8 @@ func look(sk: String, ids: Array) -> void:
 			var n := 0.0
 			if cools(id): for u in p.hits: n += cover.get(u, 0.0)
 			else: for u in p.hits: n += mine.get(u, 0.0)
-			p.luck = rng.randf_range(0.5, 1.0) if sk == "fair" else 1.0; p.worth = n if cools(id) else worth(id, n) * share(id) * by_law(id, g.w.h[p.cell]); if n > 0.0: l.append(p)
+			p.luck = rng.randf_range(0.5, 1.0) if sk == "fair" else 1.0; p.worth = n if cools(id) else (worth(id, n) * share(id) + eats(id)) * by_law(id, g.w.h[p.cell]); if n > 0.0: l.append(p)
+			if _blocks and steps(Data.shape(id))[p.cell.x & 1][p.turn].any(func(s): return _trail.has(p.cell + s)): p.luck *= 3.0
 			if sk != "fair" and Sites.free_at(g, id, p.cell, p.turn): p.luck *= 1.4          # he takes a site along if the place is nearly as good
 		l.sort_custom(func(a, b): return a.worth * a.luck > b.worth * b.luck); _best[id] = l.slice(0, 250)
 ## Every place of a tower from which it hits their road. digs: also those where one hexagon lies a step too high or too low.
@@ -203,6 +207,15 @@ func share(id: String) -> float:
 	var some := 0.0; var all_ := 0.0; var l: Dictionary = g.count(g.day)
 	for x: String in l: if Data.FOES.has(x): var hp_: float = l[x] * Data.FOES[x].hp; all_ += hp_; if k in Data.traits(x): some += hp_
 	return some / maxf(all_, 1.0) * _more.get(k, 1.0)
+## What a tower that takes a share of health (Blows.bite) is worth more on a night with great ones: so much of the health of the middle one of them a second, as long as somebody of that size is there.
+var _eats := {}
+func eats(id: String) -> float:
+	var law := Tower.law_of(id); var d: Dictionary = Data.TOWERS[id]; var a: float = Tower.bite_of(d, law) / maxf(d.cd, 0.5) + Tower.gnaw_of(d, law)[0]; if a <= 0.0 or d.cd > 0.0 and id == "old_raven": return 0.0
+	if _eats.get("day", -1) != g.day:
+		var l: Dictionary = g.count(g.day); var n := 0.0; var hp_ := 0.0
+		for x: String in l: if Data.FOES.has(x) and "big" in Data.traits(x): n += l[x]; hp_ += l[x] * Data.FOES[x].hp * g.tough()
+		_eats = {"day": g.day, "worth": hp_ / maxf(n, 1.0) * minf(1.0, n * 0.12)}
+	return a * _eats.worth
 const FROST := 0.4
 ## It is worth what it does for the others.
 static func cools(id: String) -> bool: return Data.TOWERS[id].kind == "frost"
@@ -256,10 +269,10 @@ var wants := {}
 ## Works first, the castle's rank when it is time, then for every worker left whatever is worth most for its price: a new tower on its best place and turn, a better one, or ground dug level for a much better place.
 func build(sk: String) -> void:
 	kind = "fair" if sk == "fair" else "good"; for t: Tower in g.towers.values(): while t.owes(): g.pick_owed(t, pick_for(t))
-	ally_pick(sk); decree_pick(sk); var wise := sk != "fair"; var ids := [sk.trim_prefix("only-")] if sk.begins_with("only-") else Commanders.towers().filter(func(id): return not id in arg("without", "").split(",") and not (id in Commanders.SHARED and has("own"))); look(sk, ids.filter(func(id): return Data.tier(id) <= g.rank + 1)); var day: int = g.day
+	ally_pick(sk); decree_pick(sk); wager_pick(sk); var wise := sk != "fair"; var ids := [sk.trim_prefix("only-")] if sk.begins_with("only-") else Commanders.towers().filter(func(id): return not id in arg("without", "").split(",") and not (id in Commanders.SHARED and has("own"))); look(sk, ids.filter(func(id): return Data.tier(id) <= g.rank + 1)); var day: int = g.day
 	if wise and day == 0: var x: Variant = best(sk, ids); if x: do(x)          # who holds the first night first
 	works(sk); rise(sk, ids); house(sk); g.rethought()
-	study(sk, true)
+	study(sk, true); skyward(sk, ids)
 	if wise and g.rank > 1 and ids.any(cools) and g.towers.size() > 3: look(sk, ids.filter(func(id): return Data.tier(id) <= g.rank))          # what stands already decides where frost helps
 	for i in 40:
 		if g.workers <= 0:
@@ -270,6 +283,21 @@ func build(sk: String) -> void:
 		if g.rethought(): look(sk, ids.filter(func(id): return Data.tier(id) <= g.rank))          # some of tonight take another road now, because of what he has built: he sees it as the player does
 	study(sk, false); for t: Tower in Deed.all(g): t.deed.pick = t.deed.wise()
 	Deed.lend(g)
+## The dotted lines in the sky show him by day where they will fly tonight. A line on which no tower that strikes flyers reaches at least four hexagons gets one, where it reaches most of it for its gold. Three of four times a fair player sees that too. --sky=no: he only counts health, as before 25 December 2026 (afternoon).
+const BARE := 4
+func bare() -> Array:
+	return _kinds.filter(func(q): return q[0][0] and q[1].keys().filter(func(v): return g.towers.values().any(func(t): return t.knows.has("air") and not aids(t.id) and t.cells.has(v))).size() < BARE)
+func skyward(sk: String, ids: Array) -> void:
+	if arg("sky", "") == "no" or full() or sk.begins_with("only-") or sk == "fair" and rng.randf() > 0.75: return
+	for q: Array in bare():
+		if g.workers <= 0 or not q in bare(): continue          # the tower of the line before may reach this one too
+		var out: Place = null; var top := 0.0
+		for id: String in ids:
+			if not Traits.answers(id, "air") or not _all.has(id) or aids(id) or Data.tier(id) > g.rank_for(id) or g.short_of(g.cost_of(id)) != "": continue
+			for p: Place in _all[id]:
+				if p.dig != NONE: continue
+				var n := p.hits.filter(func(v): return q[1].has(v)).size(); var s: float = worth(id, n) / sum(g.cost_of(id)); if n >= BARE and s > top and g.why_not(id, p.cell, p.turn) == "": top = s; out = p
+		if out: do(out)
 ## When the castle is raised: as soon as it can be paid with a tower of the new tier beside it, not before the nights that ask for it. A fair player comes to it later.
 func rise(sk: String, ids: Array) -> void:
 	var c: Dictionary = g.rank_cost(); var wise := sk != "fair"; if c.is_empty() or g.workers < 2 or not g.run and g.day == 0 and not wise: return
@@ -283,7 +311,7 @@ func swap(k: String) -> bool:
 	var ok: bool = g.trade(k); if ok: swaps[k] = swaps.get(k, 0) + 1
 	return ok
 ## The commander's skills, in the order in which he buys them. first: before the towers of the day, and then only one that is worth clearly more than its gold; afterwards with what is left, so that the next rank of the castle can still be paid. A fair player looks into the window now and then and takes the cheapest.
-const STUDY := {"marshal": ["ranks", "drill", "menders", "toll", "vigil", "banner", "wall", "sanctuary", "dawnstar", "legion", "angel", "peace"], "thane": ["anvil", "loot", "forgeworks", "breakers", "scrap", "tinder", "oath", "spread", "overheat", "hoard", "blast", "wyrm"], "tollkeeper": ["coin", "purse", "book", "lantern", "feather", "seal", "scale", "hourglass", "chest", "raven", "gargoyle", "chain"], "admiral": ["seas", "pearls", "spray", "salt", "boots", "headwind", "shore", "landing", "undertow", "ride", "squall", "crab"]}
+const STUDY := {"marshal": ["ranks", "drill", "menders", "toll", "vigil", "banner", "wall", "sanctuary", "dawnstar", "legion", "angel", "peace"], "thane": ["anvil", "loot", "forgeworks", "breakers", "scrap", "tinder", "oath", "spread", "overheat", "hoard", "blast", "wyrm"], "tollkeeper": ["coin", "purse", "book", "lantern", "feather", "seal", "scale", "hourglass", "chest", "raven", "gargoyle", "chain"], "admiral": ["seas", "pearls", "spray", "salt", "boots", "headwind", "shore", "landing", "undertow", "ride", "squall", "crab"], "druid": ["rings", "ivy", "prey", "windfall", "edge", "eyes", "herd", "overgrown", "long_roots", "owl", "wakes", "summers"]}
 func study(sk: String, first: bool) -> void:
 	if arg("gift", "") and g.skills.is_empty(): g.skills = Array(arg("gift", "").split(",")); g.uphold()          # --gift=angel: what one skill alone is worth
 	if like and arg("study", "") != "soon" and g.day < 8: return
@@ -315,7 +343,15 @@ func stronger(id: String) -> float:
 	for k: String in ["spray", "boots", "undertow", "seas", "headwind", "landing", "salt"]: if d.has(k): o += 45.0 * g.day
 	if d.has("shore"): o += 0.15 * g.towers.values().filter(func(t): return Tide.ashore(g, t)).reduce(func(a, t): return a + Data.TOWERS[t.id].cost.get("gold", 0) * (1.0 + 0.7 * (t.lvl - 1)), 0.0)
 	if d.has("squall") or d.has("ride") or d.has("crab"): o += 100.0 * g.day
+	if d.has("grow") or d.has("summers"): o += (0.02 if d.has("grow") else 0.05) * left * all_gold()
+	if d.has("wooded"): o += 0.15 * all_gold(g.towers.values().filter(func(t): return Grove.wooded(g, t)))
+	if d.has("windfall"): o += 18.0 * left * g.works.values().filter(func(x): return x.id == "lumber_camp").size()
+	if d.has("ivy") or d.has("grass"): o += 45.0 * g.day
+	if d.has("old") or d.has("finish"): o += 0.10 * all_gold()
+	if d.has("owl") or d.has("wakes"): o += 100.0 * g.day
 	return o
+## What the towers have cost, those of a higher level more.
+func all_gold(l: Array = g.towers.values()) -> float: return l.reduce(func(a, t): return a + Data.TOWERS[t.id].cost.get("gold", 0) * (1.0 + 0.7 * (t.lvl - 1)), 0.0)
 ## --ally=thane: always him if he is offered, --ally=none: never anybody. Else a good player takes whoever answers most of what comes, a fair one any.
 func ally_pick(sk: String) -> void:
 	if not g.run: return
@@ -337,9 +373,26 @@ func house(sk: String) -> void:
 ## The decree of the morning: a good player takes the one that touches most of the towers he has standing, the Tithe (the Toll Keeper her Grave Tax) if none does; a fair one takes any, the same for the same seed.
 func decree_pick(sk: String) -> void:
 	if not g.run or g.run.asked.is_empty(): return
-	var l: Array = g.run.asked; if sk == "fair": var r := RandomNumberGenerator.new(); r.seed = hash([g.run.seed_, g.day, 5]); g.run.enact(l[r.randi() % l.size()]); return
+	decrees_again(sk); var l: Array = g.run.asked; if sk == "fair": var r := RandomNumberGenerator.new(); r.seed = hash([g.run.seed_, g.day, 5]); g.run.enact(l[r.randi() % l.size()]); return
 	var n := func(k: String) -> int: return g.towers.values().filter(func(t): return Tower.touches(Data.DECREES[k], t.id, g.w.h[t.cell])).size()
 	var top: String = l.reduce(func(a, b): return b if n.call(b) > n.call(a) else a); g.run.enact(top if n.call(top) > 0 else "dues" if "dues" in l else "tithe" if "tithe" in l else top)
+## The wager of the evening. --wager=wise (as without it): he takes it while the castle is whole and hardly anybody came through last night, and none of that kind. always, never.
+func wager_pick(_sk: String) -> void:
+	if not g.run: return
+	var w := Wager.now(g.run); if w.is_empty() or w.on: return
+	var how := arg("wager", "wise"); chosen.offered = chosen.get("offered", 0) + 1; if how == "never" or how == "wise" and (g.hp < 60.0 or g.night_lost > 8.0 or Wager.through(g, w.foe) > 0): return
+	chosen.taken = chosen.get("taken", 0) + 1; Wager.press(g)
+## Three others. --reroll=wise (as without it): for the decrees if none of them helps a tower that stands, for the land if nothing on it is what he needs, and only if a tower can still be paid after it. never.
+func to_spare() -> bool: return arg("reroll", "wise") != "never" and g.res.gold >= Reroll.price(g.run) + 100
+func decrees_again(_sk: String) -> void:
+	if not to_spare() or not Reroll.can(g.run) or g.run.asked.any(func(k): return g.towers.values().any(func(t): return Tower.touches(Data.DECREES[k], t.id, g.w.h[t.cell]))): return
+	if Reroll.decrees(g.run): chosen.decrees = chosen.get("decrees", 0) + 1
+func land_again(_sk: String) -> void:
+	if not to_spare() or Reroll.done(g.run): return
+	var gr: Grow = g.run.grow; var need := Goods.short(gr); var off := gr.offers()
+	if off.size() < 3 or gr is Roads3 and gr.mouths().size() < 2 or Array(off).any(func(k): return Grow.card_of(k).role == "join" if gr is Roads3 else need == "" or Goods.gives(k, need) >= (Goods.PATCH if need == "wheat" else 2)): return
+	var probe := gr.clone(); probe.pass_over(off); if probe.offers().size() == 3 and Reroll.land(g.run): chosen.land = chosen.get("land", 0) + 1
+var chosen := {}                  ## what he did with wagers and rerolls in this run
 ## What the decrees make of a tower's worth on ground of that height.
 static func by_law(id: String, height: int) -> float: var o := Tower.law_of(id, height); return o.get("dmg", 1.0) / o.get("wait", 1.0) * (1.0 + 0.4 * o.get("splash", 0.0))
 func works(sk: String) -> void:
@@ -383,9 +436,10 @@ func work_share(k: float) -> void:
 func spot_for(id: String) -> Vector2i:
 	var top := NONE; var bs := -INF; var need: String = {"lumber_camp": "forest"}.get(id, "")
 	for v: Vector2i in g.w.h:
-		if _any.has(v) or g.w.occ.has(v) or g.w.h[v] < 0: continue
-		var s := -0.02 * Hex.dist(v, g.w.land.castle)
+		if g.w.fixed.has(v) or g.w.occ.has(v) or g.w.h[v] < 0: continue
+		var s := -0.02 * Hex.dist(v, g.w.land.castle) + 9.0 * float(_trail.has(v))
 		if id == "mine": s += g.w.faces(v)
+		elif id == "farm": s += 0.5 * g.w.golden(v)
 		elif need != "": s += g.w.near(v, func(u): return g.w.feat.get(u, "") == need)
 		if s > bs and g.why_not(id, v) == "": bs = s; top = v
 	return top
@@ -403,9 +457,17 @@ func by_night(sk: String) -> void:
 	if x is Tower and (not due or g.res.gold - g.up_cost(x).gold >= next.gold): g.upgrade(x, pick_for(x))
 ## One night to its end. Gives back how many seconds it took.
 const STEP := 1.0 / 15
+## Those who leave the paved road (climb or float), over a whole run: [how many came, how many got through, steps of their ways, steps of the paved road from there, hexagons beside the pavement].
+var _off := {}
+func tally() -> void:
+	for q: Array in g.queue:
+		var d: Dictionary = Data.FOES[q[1]]; if d.climb != 2 and not d.get("float", false): continue
+		var c: Array = _off.get_or_add(q[1], [0, 0, 0, 0, 0]); var p: Array = g.way(q[2], d.climb, d.get("float", false), q[6] if q.size() > 6 else 0); var on := {}; for b in 2: for v in g.way(q[2], 1, false, b): on[v] = true
+		c[0] += 1; c[2] += p.size(); c[3] += g.way(q[2]).size(); c[4] += p.filter(func(v): return not on.has(v)).size()
 ## later: upgrades of a match that was really played, each at its second of the night (replay).
 func fight(sk: String, later := []) -> float:
-	g.start_night(); var t := 0.0; var k := 0
+	g.start_night(); if g.run: tally()
+	var t := 0.0; var k := 0
 	while g.state == g.NIGHT and t < 500:
 		g.step(STEP); t += STEP; k += 1
 		if k % 15 == 0 and not sk in ["none", "random", ""]: by_night(sk)
@@ -414,6 +476,10 @@ func fight(sk: String, later := []) -> float:
 func held() -> String:
 	var o := {}; for x: Tower in g.towers.values(): var k: String = x.id + ("" if x.lvl == 1 else str(x.lvl)); o[k] = o.get(k, 0) + 1
 	return " ".join(o.keys().map(func(k): return "%s×%d" % [k, o[k]]))
+## Tonight's leaks, all gates together: {"troll": 2, "boss": 1}.
+func came_through() -> Dictionary:
+	var o := {}; for k: String in g.leaks: var i := k.get_slice("/", 1); o[i] = o.get(i, 0) + g.leaks[k]
+	return o
 func by_tower() -> String:
 	var by := {}; for x: Tower in g.towers.values(): by[x.id] = by.get(x.id, 0.0) + x.dealt
 	var all: float = maxf(sum(by), 1.0); var l := by.keys(); l.sort_custom(func(a, b): return by[a] > by[b]); return " ".join(l.map(func(x): return "%s %d%%" % [x, 100 * by[x] / all]))
@@ -522,7 +588,7 @@ func table() -> void:
 					seed(sd * 100 + night); var t := fight(""); var all := dealt(); got += all if with else -all; note = "%d on %d hexagons, %.1f of road each, night of %d s" % [n, n * Data.size(id), n_road / maxf(n, 1), t]
 				print("WORTH %s night %d seed %d: %d paid, %d damage of %d, %d for every 100 | %s" % [id, night, sd, paid, got, purse * 150.0, got * 100 / maxf(paid, 1), note])
 func open_run(sd: int) -> void:
-	g.run = Run.new(); g.w = g.run.open(g, {"seed": sd, "level": Roads3.LEVEL if has("three") else "", "home": arg("home", ""), "sites": arg("sites", "") != "no"}); Commanders.allies = g.run.allies; g.board.w = g.w; g.board.bh = g.w.h.duplicate(); g.fresh(); g.state = g.BUILD; _land = 0; g.run.uphold(); Sites.look(g)          # --sites=no: a valley without the old sites
+	g.run = Run.new(); g.w = g.run.open(g, {"seed": sd, "level": Roads3.LEVEL if has("three") else "", "home": arg("home", ""), "sites": arg("sites", "") != "no", "goods": arg("goods", "") != "no"}); Commanders.allies = g.run.allies; g.board.w = g.w; g.board.bh = g.w.h.duplicate(); g.fresh(); g.state = g.BUILD; _land = 0; g.run.uphold(); Sites.look(g)          # --sites=no: a valley without the old sites
 	g.run.commander = g.commander          # else it deals the Marshal's decrees to everybody: in the game the title says who leads
 
 # ------------------------------------------------------------------ runs
@@ -531,33 +597,40 @@ func valleys() -> void:
 	for sk in arg("skill", "fair,good").split(","):
 		var ends := []; var won := 0
 		for sd in range(from, from + int(arg("runs", "1"))):
-			var since := Time.get_ticks_msec(); rng.seed = sd * 7919 + hash(sk) % 1000; seed(sd); clear(); open_run(sd); var log_ := []; var land := []; var slow := 0.0; var ranks := []; var left := []; var cost := [0, 0, 0]; swaps = {}; var lazy := []
+			var since := Time.get_ticks_msec(); rng.seed = sd * 7919 + hash(sk) % 1000; seed(sd); clear(); open_run(sd); var log_ := []; var land := []; var slow := 0.0; var ranks := []; var left := []; var cost := [0, 0, 0]; swaps = {}; chosen = {}; var lazy := []
 			while true:
-				var t0 := Time.get_ticks_usec(); if g.state == g.LAND: var c := land_for(sk); land.append(c[0]); g.take_land(c[0], c[1], c[2], c[3])
+				var t0 := Time.get_ticks_usec(); if g.state == g.LAND: land_again(sk); var c := land_for(sk); land.append(c[0]); g.take_land(c[0], c[1], c[2], c[3])
 				var t1 := Time.get_ticks_usec(); var had: Dictionary = g.res.duplicate(); var was: int = g.rank; build(sk); while was < g.rank: was += 1; ranks.append(g.day + 1)
-				var kept: Dictionary = g.res.duplicate(); left.append(kept.gold); lazy.append(g.workers); var before: float = g.hp; var tw: String = g.run.plan(g.day + 1).twist; var t2 := Time.get_ticks_usec(); var t := fight(sk); var t3 := Time.get_ticks_usec(); cost[0] += t1 - t0; cost[1] += t2 - t1; cost[2] += t3 - t2
+				var kept: Dictionary = g.res.duplicate(); left.append(kept.gold); lazy.append(g.workers); var before: float = g.hp; var tw: String = g.run.plan(g.day + 1).twist; var came: Dictionary = g.count(); var t2 := Time.get_ticks_usec(); var t := fight(sk); var t3 := Time.get_ticks_usec(); cost[0] += t1 - t0; cost[1] += t2 - t1; cost[2] += t3 - t2
+				for at_: String in g.leaks: var k_ := at_.get_slice("/", 1); if _off.has(k_): _off[k_][1] += g.leaks[at_]
 				slow = maxf(slow, t); var kinds := {}; for x in g.works.values(): kinds[x.id.left(4)] = kinds.get(x.id.left(4), 0) + 1
 				log_.append("%2d %-13s %3d foes, tough %.2f, %3d s, castle %3d -> %3d, slain %d, gates %d, rank %d, had %s, left %s, [%s] %s" % [g.run.past.size(), g.run.past[-1] + ("+" + tw if tw else ""), g.total, g.run.tough(g.run.past.size()), t, before, g.hp if g.state == g.OVER else g.held_with, g.slain, g.w.land.spawn.size(), g.rank, "/".join(had.values()), "/".join(kept.values()), held(), str(kinds) + " idle %d" % lazy[-1]])
+				log_.append("THRU " + JSON.stringify({"n": g.run.past.size(), "came": came, "thru": came_through(), "caught": g.caught}))          # who got as far as the castle (tools/thru.py)
+				var b_ := Wager.boon(g.run) if g.state != g.OVER else {}; if b_: chosen.won = chosen.get("won", 0) + int(b_.won); log_.append("   wager on %s: %s" % [b_.foe, Wager.news(g)])
 				if g.hp <= 0: log_.append("   still standing: %s" % ", ".join(g.foes.map(func(f): return "%s%s %d%%" % [f.kind, " (boss)" if f.bulk > 1.0 else "", 100 * f.hp / f.full])))
 				if not g.state in [g.BUILD, g.LAND] or g.day >= int(arg("days", "99")): break
 			var good: bool = g.hp > 0 and g.state == g.OVER; won += int(good); var n: int = g.run.past.size() - int(not good); ends.append(n)
 			var wet_ := {}; for x: Tower in g.towers.values(): var c: Array = wet_.get_or_add(x.id, [0, 0, 0]); c[0] += int(x.wet); c[1] += int(x.dealt); c[2] += Data.TOWERS[x.id].cost.get("gold", 0)
-			print("WET ", sd, " ", JSON.stringify(wet_)); print("SWAM ", sd, " [ashore, slain in the water] ", JSON.stringify(Swim.told)); Swim.told = {}
+			print("CHOICE %s seed %d %s" % [sk, sd, JSON.stringify(chosen)]); print("WET ", sd, " ", JSON.stringify(wet_)); print("SWAM ", sd, " [ashore, slain in the water] ", JSON.stringify(Swim.told)); Swim.told = {}; print("OFF ", sd, " ", JSON.stringify(_off)); _off = {}
 			print("RUN %s seed %d: %s %d nights, castle %d, longest night %d s, ranks on day %s, gold left %d a day, %d towers %d works, damage %s, skills %s, sites %d of %d, deals %s, idle %s, %s (%d ms: land %d, building %d, nights %d)" % [sk, sd, "WON" if good else "FELL after", n, g.hp, slow, "/".join(ranks), left.reduce(func(a, b): return a + b, 0) / left.size(), g.towers.size(), g.works.size(), by_tower(), " ".join(g.skills) if g.skills else "none", Sites.held.size(), Sites.all(g).size(), "/".join(["wood", "stone", "mana"].map(func(k): return str(swaps.get(k, 0)))), "/".join(lazy), ", ".join(land + g.run.decrees), Time.get_ticks_msec() - since, cost[0] / 1000, cost[1] / 1000, cost[2] / 1000])
 			if has("long"): for l in log_: print("     ", l)
 		ends.sort(); print("SUM %s: %d runs, %d won, nights held %s" % [sk, ends.size(), won, " ".join(ends.map(func(x): return str(x)))])
-## Which card, and where: [card, mouth, turn, mirror]. A fair player likes the look of one and puts it at the first place; a good one counts what it brings.
+## What the springs and the wheat of a land are worth to him today: much if he has none left to build on, little if some lie idle. With a sore castle the strong lands count for more.
+func in_need(d: Dictionary) -> float:
+	var springs: int = g.w.land.crystal.filter(func(v): return not g.w.occ.has(v)).size(); var field: bool = g.w.wheat.keys().any(func(v): return g.w.golden(v) > 3 and g.why_not("farm", v) == "")
+	return (0.3 if springs else 1.8 if g.res.mana < 60 else 1.2) * minf(d.crystal, 3) + (0.4 if field or g.day > 8 else 1.6) * minf(d.get("wheat", 0) / 7.0, 2.0) + (1.5 if g.hp < 60 and Goods.strong(d.card) else 0.0)
+## Which card, and where: [card, mouth, turn, mirror]. A fair player likes the look of one and puts it at the first place, or asks every other time what he is short of; a good one counts what it brings.
 func land_for(sk: String) -> Array:
 	var gr: Grow = g.run.grow; var off := Array(gr.offers())
 	if off.is_empty(): return ["", 0, 0, 0]          # nothing fits: the day begins without new land
 	if arg("land", "") == "apart": off = off.filter(func(c): return Grow.card_of(c).role != "join")          # --land=apart: never leads two roads into one. What is that worth?
 	if gr is Roads3 and arg("land", "") == "" and (sk != "fair" or rng.randf() < 0.5): return gr.aim(rng.randf() < 0.4)          # three roads: a good player wants them in one, a fair one every other time
 	if arg("land", "") == "random": var c: String = off[rng.randi() % off.size()]; var l := gr.places(c); return [c] + l[rng.randi() % l.size()]
-	if sk == "fair" and arg("cards", "") == "": var c: String = off[rng.randi() % off.size()]; return [c] + gr.places(c)[0]
+	if sk == "fair" and arg("cards", "") == "" and rng.randf() < 0.5: var c: String = off[rng.randi() % off.size()]; return [c] + gr.places(c)[0]
 	var top := []; var most := -INF; var want := arg("cards", "")
 	if want: var pool := off.filter(func(c): return Grow.card_of(c).fork.is_empty() == (want == "nofork")); if pool: off = pool
 	for c: String in off:
-		var at: Array = gr.places(c)[0]; var d := gr.describe(c, at[0], at[1], at[2]); var s: float = (-1.2 if want == "" else 0.0) * d.fronts_added + (6.0 if d.role == "join" else 2.5 if d.role == "bend" else 0.0) + 0.15 * minf(d.room3, 12) + 0.05 * minf(d.wood, 12) + 0.5 * minf(d.crystal, 2) + 0.1 * minf(d.stone, 9) + (1.0 if d.role == "strong" else 1.5 if d.rule in ["kings", "oak", "frost"] else 0.0)
+		var at: Array = gr.places(c)[0]; var d := gr.describe(c, at[0], at[1], at[2]); var s: float = (-1.2 if want == "" else 0.0) * d.fronts_added + (6.0 if d.role == "join" else 2.5 if d.role == "bend" else 0.0) + 0.15 * minf(d.room3, 12) + 0.05 * minf(d.wood, 12) + in_need(d) + 0.1 * minf(d.stone, 9) + (1.0 if d.role == "strong" else 1.5 if d.rule in ["kings", "oak", "frost"] else 0.0)
 		if s > most: most = s; top = [c] + at
 	return top
 

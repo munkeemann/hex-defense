@@ -95,6 +95,7 @@ static func _body(p, roads: Array, from: Vector2, eye: Vector3, near: Dictionary
 	for v in l.moor: kind[v] = Color(GROUND[6])
 	for v in l.lawn: kind[v] = Color(GROUND[0])
 	for v in l.ice: kind[v] = Color(GROUND[7])
+	for v in p.extra.get("field", []): kind[v] = Color("e2b03c")
 	for v in l.rocks: kind[v] = Color("9a9298")
 	for v in l.crystal: kind[v] = Color("7cc8ff")
 	for v in l.tarn + Array(p.extra.get("brook", [])): kind[v] = Color(GROUND[-1])

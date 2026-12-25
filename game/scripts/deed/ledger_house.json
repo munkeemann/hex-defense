@@ -1,11 +1,11 @@
 {
-	"row": {"tier": 2, "name": "Ledger House", "short": "Ledger", "job": "support", "text": "Writes down the strongest: all hurt it more, its death pays.", "cost": {"gold": 155, "stone": 20, "silver": 6}, "kind": "deed", "arc": 360, "range": 6, "dmg": 0.0, "cd": 8.0, "own": {"more": 0.25, "pays": 3, "late": 0, "heirs": 0, "slows": 0}, "rise": {"more": 0.05}, "show": [["range", "Reach"], ["more", "Harm", "+%"], ["pays", "Silver each"], ["many", "Debtors"]], "worth": 30.0, "silver": true, "wind": 0.7, "many": 1, "note": "Strikes nobody itself, writes the next name after 8 s\nTowers beside it aim at debtors first", "lends": {"touch": {"text": "Aims at debtors first"}}},
+	"row": {"tier": 2, "name": "Ledger House", "short": "Ledger", "job": "support", "text": "Writes down the strongest. The debt eats its health.", "cost": {"gold": 155, "stone": 20, "silver": 6}, "kind": "deed", "arc": 360, "range": 6, "dmg": 0.0, "cd": 8.0, "gnaw": [0.008, 1.0], "own": {"more": 0.15, "pays": 3, "late": 0, "heirs": 0, "slows": 0}, "rise": {"more": 0.05}, "show": [["range", "Reach"], ["more", "Harm", "+%"], ["pays", "Silver each"], ["many", "Debtors"]], "worth": 30.0, "silver": true, "wind": 0.7, "many": 1, "note": "Strikes nobody itself, writes the next name after 8 s\nIts death pays silver\nTowers beside it aim at debtors first", "lends": {"touch": {"text": "Aims at debtors first"}}},
 	"cells": [[0, 0], [1, 0], [0, 1], [1, 1]], "front": 0,
 	"ups": [
 		{"a": {"name": "Red Ink", "text": "Debtors take 15% more", "does": {"own": {"more": 0.15}}, "sign": "mark", "look": "a great pot of red ink"},
 		 "b": {"name": "Long List", "text": "Two debtors at once", "does": {"many": 1}, "look": "an endless list that hangs over the desk"}},
 		{"a": {"name": "Late Fees", "text": "+2% a second, up to +40%", "does": {"own": {"late": 0.02}}, "sign": "hotter", "look": "a tall silver sandglass"},
-		 "b": {"name": "High Interest", "text": "Each debtor's death: +2 silver", "does": {"own": {"pays": 2}}, "sign": "gold", "look": "piles of silver coins beside the book"}},
+		 "b": {"name": "High Interest", "text": "Debt eats 0.6% more a second", "does": {"gnaw": [0.006, 0.0]}, "look": "piles of silver coins beside the book"}},
 		{"a": {"name": "Heirs Pay", "text": "Debt goes to the nearest one", "does": {"own": {"heirs": 1}}, "sign": "chain", "look": "a rolled will with a fat violet seal"},
 		 "b": {"name": "Small Print", "text": "25% slower and no armor", "does": {"own": {"slows": 1}}, "sign": "slow", "look": "a great silver reading glass on a stand"}}
 	]

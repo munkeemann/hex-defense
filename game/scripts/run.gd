@@ -24,16 +24,18 @@ var allies: Array = []           ## who has joined: [{"who", "branch", "day"}] (
 var calls: Array = []            ## the three who offer it this morning, until one of them is picked
 var asked: Array = []            ## the three of this morning, until one of them is picked
 var decided := -1                ## the day the last one was picked on: a later version of the game may deal other cards, and he is still not asked twice
+var luck := {}                   ## what was dealt and asked for anew (Reroll), what was wagered and won (Wager): kept with the run, so that nobody loads himself another deal
 
 # ------------------------------------------------------------------ the land
 ## how: {"seed": n} (with "home", "mirror" if wanted) or what keep() has written. Gives back the world; false land (another version of the rules) gives null.
 func open(game: Node3D, how: Dictionary) -> World:
-	g = game; commander = how.get("commander", "marshal") if Commanders.has(how.get("commander", "marshal")) else "marshal"; Grow.gifts = PackedStringArray(Data.GIFTS.keys()); var s: Dictionary = how.get("grow", how); seed_ = int(s.get("seed", 1)); endless = how.get("endless", false); second = how.get("second", false); past = how.get("past", []).duplicate(); worth = how.get("worth", []).duplicate(); decrees = how.get("decrees", []).filter(func(k): return Data.DECREES.has(k)); decided = how.get("decided", -1); allies = how.get("allies", []).filter(Alliance.known)
-	grow = Grow.begin(s); grow.sites = s.get("sites", not how.has("grow")); pieces = [grow.first]; var w := World.new(grow.first.land); w.loose = true
+	g = game; commander = how.get("commander", "marshal") if Commanders.has(how.get("commander", "marshal")) else "marshal"; Grow.gifts = PackedStringArray(Data.GIFTS.keys()); var s: Dictionary = how.get("grow", how); seed_ = int(s.get("seed", 1)); endless = how.get("endless", false); second = how.get("second", false); past = how.get("past", []).duplicate(); worth = how.get("worth", []).duplicate(); decrees = how.get("decrees", []).filter(func(k): return Data.DECREES.has(k)); decided = how.get("decided", -1); luck = how.get("luck", {}).duplicate(true); allies = how.get("allies", []).filter(Alliance.known)
+	grow = Grow.begin(s); grow.sites = s.get("sites", not how.has("grow")); if s.get("goods", not how.has("grow")): grow.enrich()
+	pieces = [grow.first]; var w := World.new(grow.first.land); w.loose = true
 	for c: Array in s.get("log", []):
 		var p := grow.add(c[0], int(c[1]), int(c[2]), int(c[3])); if p == null: return null
 		pieces.append(p); Grow.join(w, p)
-	grow.shown = PackedStringArray(s.get("shown", []))
+	grow.shown = PackedStringArray(s.get("shown", [])); if s.get("passed", []): grow.pass_over(PackedStringArray(s.passed))
 	w.land.notch = Vector2(w.land.look.x, Hex.centre(w.land.castle).y - 900.0)          # sun and moon stand so far up the valley that they hardly move while one looks round
 	if how.has("roads"): for k: Array in how.roads: var p: Array[Vector2i] = []; p.assign(how.roads[k]); w.laid[k] = p
 	elif how.has("now"): as_bent(w, how.now)
@@ -45,15 +47,16 @@ func as_bent(w: World, now: Dictionary) -> void:
 	w._index(); settle(w); w.put_back(w.land.h)
 ## The player has chosen: the run knows the new piece, the world does not yet (Grow.join). null if it does not fit.
 func add(card: String, mouth: int, turn: int, mirror: int) -> Grow.Piece:
-	var three := grow.offers(); var p := grow.add(card, mouth, turn, mirror); if p: pieces.append(p); grow.shown = three
+	var three := grow.offers(); var p := grow.add(card, mouth, turn, mirror); if p: pieces.append(p); grow.shown = three; grow.passed.clear()
 	return p
 ## The same, worked out on a thread (Grow.add_later): the run that has the piece takes the place of the old one.
 func take(l: Grow.Later) -> Grow.Piece:
-	if l.wait().piece: grow = l.grow; pieces.append(l.piece); grow.shown = laid
+	if l.wait().piece: grow = l.grow; pieces.append(l.piece); grow.shown = laid; grow.passed.clear(); drop_spare()
 	return l.piece
 ## To be called whenever the world has got new land: roads by their milestones, ground that stays free, and what the new land does for towers. No number of a gate outlives this.
 func settle(w: World) -> void:
-	_legs.clear(); minds = {}; mind_of = 0; _heat = {}; for p in pieces: Sites.mark(w, p)
+	_legs.clear(); _pairs.clear(); minds = {}; mind_of = 0; _heat = {}; for p in pieces: Sites.mark(w, p)
+	w.wheat.clear(); for p in pieces: for v: Vector2i in Wonders.fields(w, p): w.wheat[v] = true
 	w.brook.clear(); for p in pieces: for v: Vector2i in p.extra.get("brook", []): w.brook[v] = true
 	stops = stops_of(w); courses = courses_of(w); chain.clear(); _plans.clear(); haste.clear(); _kings_of = 0; _walks.clear(); w.kept.clear(); w.loose = "boulders" in Grow.gifts
 	for v in w.land.spawn:
@@ -61,7 +64,7 @@ func settle(w: World) -> void:
 		for m in grow.mouths(): if Grow.cell_of(grow.gates[m].cell) == v: var i := m; while i >= 0: own.append(i); i = grow.gates[i].was
 		chain.append(own)
 		for u in around(v, Data.RUN.clear): w.kept[u] = "Too near their gate"
-	lay_roads(w)
+	lay_roads(w); _strayed = w.strayed
 ## Every road of this land is laid now, if it was not before, and nobody may touch it any more.
 func lay_roads(w: World) -> void:
 	var all := []; var live := []; w._ways.erase("drill")
@@ -77,9 +80,30 @@ static func around(v: Vector2i, r: int) -> Array: return Hex.near(v.x & 1, r).ma
 ## The way from an enemy gate to the castle, put together from its pieces (legs). round_: 0 = the quickest, 1 = the other way wherever the road parts, or one of them for each fork in turn (sides). It only changes with new land.
 func way(i: int, climb := 1, floats := false, round_: Variant = 0) -> Array[Vector2i]:
 	if climb == Flight.FLY: return Flight.way(g.w, i)
-	var key := [i, climb, floats, round_]; if not _walks.has(key): _walks[key] = Swim.way(g, i, round_) if climb == Swim.SWIM else walk(g.w, courses[i], climb, floats, round_)
+	_look_again(); var key := [i, climb, floats, round_]; if not _walks.has(key): _walks[key] = Swim.way(g, i, round_) if climb == Swim.SWIM else walk(g.w, courses[i], climb, floats, round_)
 	return _walks[key]
 var _walks := {}
+## A trail has given way (World.trail): what was put together from it is put together anew. The paved ones stay.
+var _strayed := -1
+func _look_again() -> void:
+	if _strayed == g.w.strayed: return
+	var l: Array = g.w.moved.keys().filter(func(t): return g.w.moved[t] > _strayed); var all: bool = g.w.afresh > _strayed; _strayed = g.w.strayed
+	for d: Dictionary in [_walks, _legs]: for k: Array in d.keys(): if k[1] < Swim.SWIM and World.strays(k[1], k[2]) and (all or l.any(func(t): return t[2] == k[1] and t[3] == k[2] and _between(k[0]).has([t[0], t[1]]))): d.erase(k)
+## From where to where the pieces of a gate's road can lead.
+var _pairs := {}
+func _between(gate: int) -> Dictionary:
+	if _pairs.has(gate): return _pairs[gate]
+	var o := {[courses[gate][0][0], courses[gate][-1][1]]: true}
+	for s: Array in courses[gate]:
+		var at: Vector2i = s[0]; o[[s[0], s[1]]] = true
+		for q: Dictionary in s[2]: o[[at, q.from]] = true; o[[q.from, q.to]] = true; at = q.to
+		o[[at, s[1]]] = true
+	_pairs[gate] = o; return o
+## While the world only supposes something (World.suppose) all this is worked out in copies.
+var _aside := []
+func aside(yes: bool) -> void:
+	if yes: _look_again(); _aside = [_walks, _legs]; _walks = _walks.duplicate(); _legs = _legs.duplicate()
+	else: _walks = _aside[0]; _legs = _aside[1]; _strayed = g.w.strayed; _aside = []
 
 # ---- where the road parts and joins again (Grow.Piece.splits, art/HUMANS.md)
 ## For every enemy gate of a world that holds this land its stretches from stop to stop: [[from, to, [split, ...]], ...], the splits in the order they are walked. It reads only, so a thread may ask.
@@ -114,7 +138,7 @@ func parts(gate: int) -> bool: return gate < courses.size() and courses[gate].an
 # ---- which way they take there (Data.FOES, tactic)
 var _legs := {}              ## [gate, climb, floats] -> the pieces of that road (legs)
 func pieces_of(gate: int, climb: int, floats: bool) -> Array:
-	var key := [gate, climb, floats]; if not _legs.has(key): _legs[key] = legs(g.w, courses[gate], climb, floats)
+	_look_again(); var key := [gate, climb, floats]; if not _legs.has(key): _legs[key] = legs(g.w, courses[gate], climb, floats)
 	return _legs[key]
 ## The pieces with two ways, in the order they are walked: the forks at which one of this kind chooses. [] if a stretch is shut (then they all walk at once, walk()).
 func forks(kind: String, gate: int) -> Array:
@@ -187,7 +211,8 @@ static func walk(w: World, course: Array, climb := 1, floats := false, choice: V
 		if l.is_empty(): return w.lay(course[0][0], course[-1][1], climb, floats)
 		var k := 0; if l.size() > 1: k = choice if choice is int else choice[fork]; fork += 1
 		o.append_array((l[k] as Array[Vector2i]).slice(1))
-	return straight(w, o)
+	o = straight(w, o)
+	return walk(w, course, 1, false, choice) if World.strays(climb, floats) and range(1, o.size() - 1).any(func(i): return w.shut(o[i])) else o          # (an old stop beside the road that somebody has built on: then they stay on the paved one)
 ## Nobody walks into a dead end and out again: where a road comes back to a hexagon, what lies between falls away. (An old gate that somebody walled in, in a run from before roads were fixed: the stretches meet there, and everybody went in, turned round and passed the towers twice.) Over a bridge and under it are two places.
 static func straight(w: World, road: Array[Vector2i]) -> Array[Vector2i]:
 	var at_ := {}; for v in road: at_[v] = true
@@ -234,13 +259,16 @@ func added() -> int: return pieces.size() - 1
 # ------------------------------------------------------------------ who comes
 static var hard_ := 1.0          ## for trials of the bots (--hard=1.5): all enemies together so many times as healthy
 static func at(list: Array, n: int) -> float: return list[mini(n, list.size()) - 1] * pow(Data.RUN.endless, maxi(0, n - list.size()))
+## What a night may spend on its enemies, and so many times as many of them may come (RUN.late): nights 1 to 3 as they always were.
+static func late(n: int) -> float: return 1.0 + Data.RUN.late * clampf((n - 3) / 9.0, 0.0, 1.0)
+static func purse(n: int) -> float: return at(Data.RUN.budget, n) * late(n)
 func nights() -> int: return Data.RUN.nights
 func tough(n: int) -> float: return plan(n).tough
 ## Everything about a night (1 is the first): {mood, say, twist, twist_say, groups: [[second at the castle, enemy, how many, seconds between them, gate, more health if it is a boss, name, "boss" or "purse"], ...], tough, window}. Made from the seed, the night and the land as it is now; the same until the land changes.
 ## gates: how it would be with so many gates (for a card that is looked at); 0 = as the land is.
 func plan(n: int, gates := 0) -> Dictionary:
 	var fronts: int = gates if gates else g.w.land.spawn.size(); var key_ := n * 100 + fronts; if _plans.has(key_): return _plans[key_]
-	var R: Dictionary = Data.RUN; var r := RandomNumberGenerator.new(); r.seed = hash([seed_, n, 77]); var money: float = at(R.budget, n) * hard_ * more(fronts, n); var hard: float = at(R.tough, n)
+	var R: Dictionary = Data.RUN; var r := RandomNumberGenerator.new(); r.seed = hash([seed_, n, 77]); var money: float = purse(n) * hard_ * more(fronts, n); var hard: float = at(R.tough, n)
 	var name := ""; var m: Dictionary; var boss := int(R.nights) / 2 if n % int(R.nights) == int(R.nights) / 2 else int(R.nights) if n % int(R.nights) == 0 else 0
 	var twist := twist_of(n) if boss == 0 else ""; var T: Dictionary = Data.TWISTS.get(twist, {})
 	if Data.BOSSES.has(boss): name = "boss"; m = Data.BOSSES[boss]
@@ -257,7 +285,7 @@ func plan(n: int, gates := 0) -> Dictionary:
 	var b: Array = m.get("boss", []); if b: money -= Data.FOES[b[0]].hp * hard * b[1] * b[2]
 	var proud := 0; if share.erase("champion"): for k: int in Data.CHAMPIONS: if n >= k: proud = Data.CHAMPIONS[k]
 	money *= T.get("cost", 1.0); var pack := 0; if twist == "pack": pack = clampi(roundi(money * T.share / (Data.FOES.wolf_rider.hp * hard)), 6, 16); money *= 1.0 - T.share
-	var sum := 0.0; var n_all := 0.0; var many := {}; var most := minf(m.get("crowd", R.most) * r.randf_range(0.88, 1.12) * more(fronts, n), R.all) - pack
+	var sum := 0.0; var n_all := 0.0; var many := {}; var most := minf(m.get("crowd", R.most) * r.randf_range(0.88, 1.12) * more(fronts, n) * late(n), R.all) - pack
 	var by_water := money * Swim.SHARE if wet else 0.0; money -= by_water          # those who come by water come instead of others, not on top
 	var part := {}; for k: String in share: part[k] = share[k] * maxf(1.0 - R.fade.get(k, 0.0) * maxi(0, n - 4), 0.3) * (R.shy if n > 1 and R.first[k] == n else 1.0); sum += part[k]
 	for k: String in part: many[k] = maxf(money, 0.0) * part[k] / sum / (Data.FOES[k].hp * hard * R.dear.get(k, 1.0)); n_all += many[k]
@@ -283,6 +311,7 @@ func plan(n: int, gates := 0) -> Dictionary:
 	if wet: var c := clampi(roundi(by_water / (Data.FOES[wet[0]].hp * R.dear[wet[0]] * out.tough)), Swim.MOST[wet[0]][0], Swim.MOST[wet[0]][1]); out.groups.append([out.window * 0.30, wet[0], c, GAP[wet[0]], wet[1]])
 	if pack: out.groups.append([0.0, "wolf_rider", pack, 0.34, order[0]])
 	if twist == "purse": out.groups.append([out.window * 1.02 + 3.0, "troll", 1, 1.0, order[0], 1.0, T.name, "purse"])
+	if luck.has("wager") and fronts == g.w.land.spawn.size(): Wager.join(self, n, out)
 	out.groups.sort_custom(func(x, y): return x[0] < y[0]); _plans[key_] = out; return out
 ## Who of a mood comes on night n: nobody before his time, and never more than two whom this run has not met; of more the ones with the smallest share wait for another night.
 func few_new(n: int, share: Dictionary) -> Dictionary:
@@ -414,7 +443,19 @@ var later: Grow.Later
 func think() -> void: if not later: later = Grow.Later.new(); var l := later; l.grow = grow.clone(); l.begin(func() -> void: l.cards.assign(Choose.ready(l.grow)))
 var laid: PackedStringArray = []          ## the cards that were made for the coming choice: the land remembers them once one of them is taken
 func cards() -> Array[Dictionary]: think(); var o := later.wait().cards; later = null; laid = PackedStringArray(o.map(func(c): return c.card)); return o
-func rest() -> void: if later: later.wait(); later = null          # before the game ends: no thread may be left behind
+## Three others for whoever asks for them (Reroll): worked out as soon as the first three are, one after the other, so that the night has only one of these threads at a time.
+var spare: Grow.Later
+var gone_: Array = []            ## spares nobody wants any more, until their thread is through
+func think_spare() -> void:
+	if spare or Reroll.done(self) and g.state != g.NIGHT: return          # thought out by night they are for tomorrow: what he asked for today does not count
+	spare = Grow.Later.new(); var l := spare; l.grow = grow.clone(); l.begin(func() -> void: l.grow.pass_over(l.grow.offers()); if l.grow.offers().size() == 3: l.cards.assign(Choose.ready(l.grow)))
+func spare_ready() -> bool: return spare != null and spare.done() and spare.wait().cards.size() == 3
+func take_spare() -> Array[Dictionary]: var o := spare.wait().cards; spare = null; laid = PackedStringArray(o.map(func(c): return c.card)); return o
+func drop_spare() -> void:
+	gone_ = gone_.filter(func(l): return not l.done() or l.wait() == null); if spare: gone_.append(spare); spare = null
+func rest() -> void:
+	drop_spare(); for l: Grow.Later in gone_: l.wait()
+	if later: later.wait(); later = null          # before the game ends: no thread may be left behind
 
 # ------------------------------------------------------------------ keeping it
 ## Tests and tools start the game with words behind it and write to a file of their own: they never touch the player's run.
@@ -453,7 +494,7 @@ func keep(now: Dictionary, land := false, night := false, won := false) -> bool:
 	if not won: Records.held(seed_, now.day, endless)
 	# written beside the old file, read back, and only then put in its place: there is a whole run on the disk at every moment
 	if FileAccess.file_exists(file() + ".tmp"): kept()          # the last one never got there: first that, or for a moment there would be none
-	var f := FileAccess.open(file() + ".tmp", FileAccess.WRITE); if f: f.store_var({"version": VERSION, "grow": grow.save(), "roads": g.w.laid, "endless": endless, "past": past, "worth": worth, "morning": g.morning, "now": now, "land": land, "night": night, "second": second, "won": won, "decrees": decrees, "decided": decided, "commander": commander, "allies": allies, "diary": Diary.book(), "minds": minds if night else {}, "mind_of": mind_of if night else 0}); f.close()
+	var f := FileAccess.open(file() + ".tmp", FileAccess.WRITE); if f: f.store_var({"version": VERSION, "grow": grow.save(), "roads": g.w.laid, "endless": endless, "past": past, "worth": worth, "morning": g.morning, "now": now, "land": land, "night": night, "second": second, "won": won, "decrees": decrees, "decided": decided, "commander": commander, "allies": allies, "luck": luck, "diary": Diary.book(), "minds": minds if night else {}, "mind_of": mind_of if night else 0}); f.close()
 	free_to_read(file() + ".tmp")
 	if not f or _read(file() + ".tmp").is_empty():          # the disk is full: the run that was kept before stays
 		if f: DirAccess.remove_absolute(ProjectSettings.globalize_path(file() + ".tmp"))          # (not opened: then what lies there is an older one, and whole)
@@ -520,7 +561,7 @@ func dealt(n: int, had := []) -> Array:
 	for late in [false, true]: for k in all: if o.size() < 3 and not k in o and not k in had and n + 1 >= Data.DECREES[k].get("from", 0) and (late or n + 1 <= Data.DECREES[k].get("until", 99)): o.append(k)
 	return o
 ## The day begins: is there something to decree?
-func deal() -> void: calls = Alliance.offer(seed_, Commanders.ALL[commander].colors, allies) if ally_due() else []; asked = [] if decided == g.day else dealt(g.day, decrees)
+func deal() -> void: calls = Alliance.offer(seed_, Commanders.ALL[commander].colors, allies) if ally_due() else []; asked = [] if decided == g.day else Reroll.morning(self); Wager.offer(self)
 ## Has an ally not been picked who was due by now? (A run from before there were any is asked on its next morning.)
 static var alone := "--ally=none" in OS.get_cmdline_user_args()          ## for tests that are about something else, and bots that go without
 func ally_due() -> bool: return not alone and Data.RUN.allies.filter(func(n): return g.day >= n).size() > allies.size()

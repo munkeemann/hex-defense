@@ -196,24 +196,26 @@ func plain() -> void:
 	if g.hud.modal() and g.hud.window == g.hud.decree_w: g.hud.decreed(id)
 	else: g.run.enact(id)
 func says(box: Node) -> Array: return box.find_children("*", "Label", true, false).map(func(l): return l.text)
+## The three decrees in the window; below them lies the button for three others (tools/choice.sh).
+func three_() -> Array: return g.hud.window.find_children("*", "Button", true, false).filter(func(b): return b != g.hud.others_b)
 ## The second morning of seed 4: the window comes by itself once the words of the morning have faded, nothing closes it but a pick, and what is picked can be seen.
 func decree() -> void:
 	await wait(0.4); ok(g.run.asked.is_empty() and not g.hud.asks, "none on the first day"); for id in ["mangonel", "archer"]: var x: Array = bot.offer("good", [id]); g.put_tower(id, x[1], true, x[2])
 	ok(await until(func(): return g.hud.big.modulate.a < 0.01 and g.hud.band_age > 2.5, 6.0), "the first day is told"); g.day = 1; g.begin_day()
 	var three: Array = g.run.asked.duplicate(); ok(three.size() == 3 and three == g.run.dealt(1), "day 2: three lie there: %s" % [three]); ok(not g.hud.modal(), "first the morning is told"); var t := Time.get_ticks_msec(); ok(await until(func(): return g.hud.modal(), 6.0) and g.hud.window == g.hud.decree_w and g.hud.band.modulate.a < 0.05, "then the window opens by itself, after %.1f s" % ((Time.get_ticks_msec() - t) / 1000.0))
-	var w_: Array = says(g.hud.window); var l: Array = g.hud.window.find_children("*", "Button", true, false); ok(l.size() == 3 and inside(g.hud.window) and "A decree" in w_ and "Pick one. Permanent." in w_ and three.all(func(k): return Data.DECREES[k].name in w_ and Data.DECREES[k].text in w_), "each with its name and one line: %s" % [w_])
+	var w_: Array = says(g.hud.window); var l: Array = three_(); ok(l.size() == 3 and inside(g.hud.window) and "A decree" in w_ and "Pick one. Permanent." in w_ and three.all(func(k): return Data.DECREES[k].name in w_ and Data.DECREES[k].text in w_), "each with its name and one line: %s" % [w_])
 	for b: Button in l: for q: Label in b.find_children("*", "Label", true, false): ok(q.position.x + q.size.x < b.size.x - 30, "%s fits on its button: %.0f of %.0f" % [q.text, q.position.x + q.size.x, b.size.x])
 	var tight := []; var all: Array = Data.DECREES.keys()
 	for i in range(0, all.size(), 3):          # the others too, three by three
 		g.run.asked = all.slice(i, i + 3); g.hud.decree(); await wait(0.05); if not inside(g.hud.window): tight.append("the window")
-		for b: Button in g.hud.window.find_children("*", "Button", true, false): for q: Label in b.find_children("*", "Label", true, false): if q.position.x + q.size.x > b.size.x - 45 or q.position.y + q.size.y > b.size.y - 20: tight.append(q.text)
-	ok(tight.is_empty(), "every decree there is fits with air to its right: %s" % [tight]); g.run.asked = three.duplicate(); g.hud.decree(); l = g.hud.window.find_children("*", "Button", true, false)
+		for b: Button in three_(): for q: Label in b.find_children("*", "Label", true, false): if q.position.x + q.size.x > b.size.x - 45 or q.position.y + q.size.y > b.size.y - 20: tight.append(q.text)
+	ok(tight.is_empty(), "every decree there is fits with air to its right: %s" % [tight]); g.run.asked = three.duplicate(); g.hud.decree(); l = three_()
 	l[0].pressed.emit(); ok(g.run.decrees.is_empty() and g.hud.modal(), "a click that was meant for the land picks nothing"); await tap(KEY_ENTER); await tap(KEY_SPACE); ok(g.run.decrees.is_empty() and g.hud.window == g.hud.decree_w and g.state == g.BUILD, "nor do Enter and Space")
 	await tap(KEY_ESCAPE); ok(button("Keep playing") != null, "Esc: the pause menu"); await tap(KEY_ESCAPE); await wait(0.2); ok(g.hud.modal() and g.hud.window == g.hud.decree_w and g.run.asked == three, "after it the same three"); await tap(KEY_ESCAPE); bad_ = bad; g.anew({"load": true})
 func decree_kept() -> void:
 	await wait(0.4); ok(g.day == 1 and g.run.asked == g.run.dealt(1) and g.run.decrees.is_empty() and g.run.asked.size() == 3, "left and taken up again: the same three, %s" % [g.run.asked]); g.start_night(); ok(g.state == g.BUILD and g.hud.modal() and g.hud.window == g.hud.decree_w, "whoever sounds the horn at once is asked first"); await wait(0.8)
 	ok("siege" in g.run.asked and "high" in g.run.asked, "among them the two that are tried here"); var m: Tower = g.towers.values().filter(func(t): return t.id == "mangonel")[0]; var a: Tower = g.towers.values().filter(func(t): return t.id == "archer")[0]; var one: Array = numbers(a); g.pick(m.cell)
-	await press(g.hud.window.find_children("*", "Button", true, false)[g.run.asked.find("siege")]); await wait(0.2); ok(not g.hud.modal() and g.run.decrees == ["siege"] and g.run.asked.is_empty(), "a click picks it, and the window is gone"); ok(numbers(m) == [m.d.dmg, m.d.range, m.d.cd * 0.85, m.d.splash + 0.5] and numbers(a) == one, "the mangonel throws faster and wider, the archers are as they were: %s" % [numbers(m)])
+	await press(three_()[g.run.asked.find("siege")]); await wait(0.2); ok(not g.hud.modal() and g.run.decrees == ["siege"] and g.run.asked.is_empty(), "a click picks it, and the window is gone"); ok(numbers(m) == [m.d.dmg, m.d.range, m.d.cd * 0.85, m.d.splash + 0.5] and numbers(a) == one, "the mangonel throws faster and wider, the archers are as they were: %s" % [numbers(m)])
 	ok("Siege Masters: wider splash, 15% faster" in says(g.hud.info_box), "its panel says so"); for k in Data.RES: g.res[k] = 900
 	g.hud.changed(); var name_of := func(id: String) -> Color: return g.hud.cards[id].label.get_theme_color("font_color")
 	await wait(0.2); ok(name_of.call("mangonel") == Hud.GOLD and name_of.call("archer") == Hud.PALE, "its card wears its name in gold"); g.hold("mangonel"); await wait(0.2); g.hold(""); await wait(0.2); ok(name_of.call("mangonel") == Hud.GOLD, "also after it was in the hand"); await g.hud.say("mangonel"); ok("Siege Masters: wider splash, 15% faster" in says(g.hud.tip_box) and "%.1f s" % (m.d.cd * 0.85) in says(g.hud.tip_box), "and its help counts it: %s" % [says(g.hud.tip_box)])
@@ -243,23 +245,29 @@ func decree_none() -> void:
 	for v in g.towers.keys(): g.remove(v); g.towers.erase(v)
 	g.state = g.BUILD; g.rank = 4; g.workers = 99; for k in Data.RES: g.res[k] = 99999
 	var all_: Array = Commanders.towers().duplicate(); for who: String in Commanders.ORDER: for id: String in Commanders.ALL[who].towers: if not id in all_: all_.append(id)          # those of the others beside them, for their decrees
-	all_.sort_custom(func(a, b): return Data.size(a) > Data.size(b)); g.run.decrees = []; g.run.uphold(); for id: String in all_: anywhere(id)          # the widest first, while there is room
-	for v: Vector2i in g.w.h: if g.works.is_empty() and g.why_not("mine", v) == "": g.put_work("mine", v, true)
-	ok(g.towers.size() == all_.size() and g.works.size() == 1, "one of each stands there, and a mine: %d of %d" % [g.towers.size(), all_.size()])
-	var before := {}; var count := func() -> void: before.clear(); for t: Tower in g.towers.values(): before[t] = numbers(t) + [t.slow() if t.d.has("slow") else 0.0, Tower.reach_of(t.id), g.up_cost(t).get("stone", 0), t.many(), t.health()] + t.d.get("own", {}).keys().map(func(k): return Deed.number(t, k, t.law)); before[null] = g.dawn_gift()
-	count.call(); var bare: Dictionary = before.duplicate(true); var tried := 0
-	for id: String in Data.DECREES:
-		var d: Dictionary = Data.DECREES[id]; g.run.decrees = [id]; g.run.uphold(); count.call(); var wrong := []; tried += 1
-		for t: Tower in g.towers.values():
-			var on: bool = t.id in d.get("who", []) or g.w.h[t.cell] >= d.get("high", 99); var b: Array = bare[t]; var shoots: int = int(not t.d.kind in Tower.CLOSE)
-			var want := [b[0] * (d.get("dmg", 1.0) if on else 1.0), b[1] + (d.get("range", 0) * shoots if on else 0), b[2] * (d.get("wait", 1.0) if on else 1.0), b[3] + (d.get("splash", 0.0) if on else 0.0), b[4] - (d.get("colder", 0.0) if on else 0.0), b[5] + (d.get("range", 0) * shoots if on else 0), int(b[6] * d.get("up_stone", 1.0) / 5.0) * 5, b[7] + (d.get("many", 0) if on else 0), b[8] * (d.get("hp", 1.0) if on else 1.0)]
-			var own_: Array = t.d.get("own", {}).keys(); for i in own_.size(): want.append((b[9 + i] + (d.get("own", {}).get(own_[i], 0.0) if on else 0.0)) * (d.get("times", {}).get(own_[i], 1.0) if on else 1.0))
-			for i in want.size(): if not is_equal_approx(float(before[t][i]), float(want[i])): wrong.append([t.id, i, before[t][i], want[i]])
-		if d.has("own") or d.has("times"): var known: Array = d.who.map(func(k): return Data.TOWERS[k].get("own", {}).keys()).reduce(func(a, k): return a + k, []); for k: String in d.get("own", {}).keys() + d.get("times", {}).keys(): if not k in known: wrong.append("nobody has the number " + k)
-		for k in Data.RES + ["silver"]: if before[null].get(k, 0) != bare[null].get(k, 0) + d.get("gains", {}).get(k, 0): wrong.append([k, before[null].get(k, 0)])
-		ok(wrong.is_empty(), "%s: %s, and nothing else %s" % [d.name, d.text, wrong])
+	all_.sort_custom(func(a, b): return Data.size(a) > Data.size(b)); var halves := [[], []]; for i in all_.size(): halves[i % 2].append(all_[i])          # with five commanders one valley is too small for all of them: half of them, and after those the other half
+	if "frost" in halves[0]: halves.reverse()          # she is still needed when the last half stands
+	var tried := 0; var stood := []; var high := 0
+	for half: Array in halves:
+		for v in g.towers.keys(): g.remove(v); g.towers.erase(v)
+		g.run.decrees = []; g.run.uphold(); for id: String in half: anywhere(id)          # the widest first, while there is room
+		for v: Vector2i in g.w.h: if g.works.is_empty() and g.why_not("mine", v) == "": g.put_work("mine", v, true)
+		ok(g.towers.size() == half.size() and g.works.size() == 1, "one of each stands there, and a mine: %d of %d" % [g.towers.size(), half.size()])
+		var before := {}; var count := func() -> void: before.clear(); for t: Tower in g.towers.values(): before[t] = numbers(t) + [t.slow() if t.d.has("slow") else 0.0, Tower.reach_of(t.id), g.up_cost(t).get("stone", 0), t.many(), t.health()] + t.d.get("own", {}).keys().map(func(k): return Deed.number(t, k, t.law)); before[null] = g.dawn_gift()
+		count.call(); var bare: Dictionary = before.duplicate(true); stood.append_array(g.towers.values().map(func(t): return t.id)); high += g.towers.values().filter(func(t): return g.w.h[t.cell] >= 3).size()
+		for id: String in Data.DECREES:
+			var d: Dictionary = Data.DECREES[id]; g.run.decrees = [id]; g.run.uphold(); count.call(); var wrong := []; tried += 1
+			for t: Tower in g.towers.values():
+				var on: bool = t.id in d.get("who", []) or g.w.h[t.cell] >= d.get("high", 99); var b: Array = bare[t]; var shoots: int = int(not t.d.kind in Tower.CLOSE)
+				var want := [b[0] * (d.get("dmg", 1.0) if on else 1.0), b[1] + (d.get("range", 0) * shoots if on else 0), b[2] * (d.get("wait", 1.0) if on else 1.0), b[3] + (d.get("splash", 0.0) if on else 0.0), b[4] - (d.get("colder", 0.0) if on else 0.0), b[5] + (d.get("range", 0) * shoots if on else 0), int(b[6] * d.get("up_stone", 1.0) / 5.0) * 5, b[7] + (d.get("many", 0) if on else 0), b[8] * (d.get("hp", 1.0) if on else 1.0)]
+				var own_: Array = t.d.get("own", {}).keys(); for i in own_.size(): want.append((b[9 + i] + (d.get("own", {}).get(own_[i], 0.0) if on else 0.0)) * (d.get("times", {}).get(own_[i], 1.0) if on else 1.0))
+				for i in want.size(): if not is_equal_approx(float(before[t][i]), float(want[i])): wrong.append([t.id, i, before[t][i], want[i]])
+			if d.has("own") or d.has("times"): var known: Array = d.who.map(func(k): return Data.TOWERS[k].get("own", {}).keys()).reduce(func(a, k): return a + k, []); for k: String in d.get("own", {}).keys() + d.get("times", {}).keys(): if not k in known: wrong.append("nobody has the number " + k)
+			for k in Data.RES + ["silver"]: if before[null].get(k, 0) != bare[null].get(k, 0) + d.get("gains", {}).get(k, 0): wrong.append([k, before[null].get(k, 0)])
+			ok(wrong.is_empty(), "%s: %s, and nothing else %s" % [d.name, d.text, wrong])
+	ok(stood.size() == all_.size() and all_.all(func(k): return k in stood), "both halves together: every one of the %d towers has stood" % all_.size())
 	var f: Foe; g.run.decrees = ["winter"]; g.run.uphold(); g.spawn([0.0, "goblin", 0, 1.0, "", ""]); f = g.foes[-1]; f.take_cold(g.towers.values().filter(func(t): return t.id == "frost")[0].slow(), 1.0); ok(is_equal_approx(f.chill, 0.55), "whom the frost holds in a deep winter walks at %d%% of his pace" % roundi(f.chill * 100)); empty()
-	var high: Array = g.towers.values().filter(func(t): return g.w.h[t.cell] >= 3); ok(high.size() > 0, "and %d towers of %d stood high enough for High Ground" % [high.size(), g.towers.size()])
+	ok(high > 0, "and %d towers of %d stood high enough for High Ground" % [high, stood.size()])
 	# a frost tower near the ice reaches one further, and the hand has to say so before it is built: a place from where only that one more reaches their road
 	var shore := []; var roads_: Dictionary = g.their_road(); for u: Vector2i in g.w.h: for i in 6:
 		if shore or g.why_not("frost", u, i) != "": continue

@@ -18,6 +18,7 @@ var spent := {}
 var hands := 1                ## workers it has taken on the day it was built: Undo gives them all back
 var wet := 0.0               ## and how much of it to those who swam (tools/bot.sh prints it as WET)
 var dealt := 0.0
+var bitten := 0.0            ## and how much of it as a share of their health (Blows.bite), tonight
 var model: Node3D
 var head: Node3D
 var muzzle: Node3D
@@ -173,11 +174,17 @@ func blaze() -> Array: var a: Array = d.get("blaze", [0.0, 0.0]); var b: Array =
 ## What its numbers would be at another level and with other picks.
 func as_if(w: World, l: int, p: Array) -> Dictionary:
 	var was := [law, lvl]; law = law_of(id, w.h.get(cell, 0), p); for r: Dictionary in lent: add(law, r)
+	roots()
 	lvl = l; var o := {"dmg": dmg(), "wait": wait(), "range": base_range(), "many": many(), "hp": health(), "again": again(), "law": law, "cells": cells_for(w, id, foot, side, base_range(), law)}; law = was[0]; lvl = was[1]; return o
 ## How far round it a stone strikes, and the pace the frost leaves them.
 func splash() -> float: return d.splash + law.get("splash", 0.0)
 func slow(l := law) -> float: var s: float = l.get("slow", d.get("slow", 1.0)); return maxf(s - l.colder, COLDEST) if l.has("colder") else s
 const COLDEST := 0.4          ## however many make the frost colder, so much of their pace it leaves them
+## A share of the enemy's full health on top of every blow (Blows.bite): 0.03 = 3 of 100. gnaw = the same as a sickness or a debt: [share each second, seconds], its own and that of its picks together.
+func bite(l := law) -> float: return bite_of(d, l)
+static func bite_of(row: Dictionary, l := {}) -> float: return row.get("bite", 0.0) + l.get("bite", 0.0)
+func gnaw(l := law) -> Array: return gnaw_of(d, l)
+static func gnaw_of(row: Dictionary, l := {}) -> Array: var a: Array = row.get("gnaw", [0.0, 0.0]); var b: Array = l.get("gnaw", [0.0, 0.0]); return [a[0] + b[0], a[1] + b[1]]
 func arc() -> int: return fan_of(d, law)
 ## How wide it sees, for whoever draws it. A painted range is no fan: it always has a front (359: an arrow), and never is one straight row.
 static func fan_of(t: Dictionary, more := {}) -> int: return 359 if t.has("sees") else mini(360, t.arc + more.get("arc", 0))
@@ -193,6 +200,9 @@ func stagger() -> float: return d.get("stagger", 0.0) + law.get("stagger", 0.0)
 func slow_for() -> float: return d.get("slow_for", 0.0 if d.kind != "frost" else 1.6) + law.get("slow_for", 0.0)
 ## The decrees that hold in this run, as rows of Data.DECREES (Run.uphold). Like the fog they are asked by every tower, and by the one that is still in the hand.
 static var laws: Array = []
+static var today := 0          ## and what they grow to: the day it is, and how many dawns make a tower old (Long Roots; 0 = nobody has learnt it). An old one reaches one farther (Grove.reckon)
+static var old := 0
+func roots() -> void: if old > 0 and today - day >= old and not d.has("seat"): add(law, {"range": 1, "reach": 1})
 var law := {}                 ## what they do for this one: dmg, wait, range, splash, slow
 static func touches(row: Dictionary, k: String, height := 0) -> bool: return k in row.get("who", []) or (Data.TOWERS.has(k) and not Data.TOWERS[k].has("seat") and (height >= row.get("high", 99) or row.has("all") or row.has("tier") and Data.tier(k) <= row.tier))
 static func law_of(k: String, height := 0, chosen := []) -> Dictionary:
@@ -201,7 +211,7 @@ static func law_of(k: String, height := 0, chosen := []) -> Dictionary:
 	for row: Dictionary in Ups.learnt(k, chosen): add(o, row)
 	return o
 const TIMES := ["dmg", "wait", "hp", "again"]
-const PLUS := ["range", "splash", "many", "chain", "hotter", "stagger", "arc", "near", "sweep", "slow_for", "colder", "reach", "gold"]
+const PLUS := ["bite", "range", "splash", "many", "chain", "hotter", "stagger", "arc", "near", "sweep", "slow_for", "colder", "reach", "gold"]
 const ELSE := ["name", "text", "icon", "who", "tier", "high", "all", "skill", "from", "until", "gains", "up_stone", "whose", "how", "lend_text"]
 static func add(o: Dictionary, row: Dictionary) -> void:
 	for x: String in row:
@@ -219,13 +229,14 @@ static func add(o: Dictionary, row: Dictionary) -> void:
 		elif x == "vs":
 			var m: Dictionary = o.get("vs", {}).duplicate(); for q: String in row.vs: m[q] = m.get(q, 1.0) * row.vs[q]
 			o.vs = m
-		elif x == "burn" and o.has("burn"): o.burn = [o.burn[0] + row.burn[0], o.burn[1] + row.burn[1]]
+		elif x in ["burn", "gnaw"] and o.has(x): o[x] = [o[x][0] + row[x][0], o[x][1] + row[x][1]]
 		else: o[x] = row[x]          # burn, sunder, mark, knock, twin, finish, bless, first, blaze, mend, freeze
 var gifts := {}               ## what the land around does for it in a run: "oak", "frost" (run.gd)
 func aim_cells(w: World) -> void:
 	law = law_of(id, w.h.get(cell, 0), picks); for r: Dictionary in lent: add(law, r)
+	roots()
 	knows = {}; for k: String in d.get("can", []) + law.get("can", []): knows[k] = true
-	busy = d.has("burn") or d.has("blaze") or d.kind in ["frost", "quake"] or Blows.PICKED.any(func(k): return law.has(k))
+	busy = d.has("burn") or bite() > 0.0 or gnaw()[0] > 0.0 or d.has("blaze") or d.kind in ["frost", "quake"] or Blows.PICKED.any(func(k): return law.has(k))
 	alone = false; cells = cells_for(w, id, foot, side, base_range(), law)
 ## Why it stands there for nothing, "" if it does not: the land or their road has changed since it was built, and it cannot turn.
 func idle_says(g: Node3D) -> String:

@@ -13,6 +13,7 @@ var all := 0.0                ## and the whole night, both in health
 var look_in := 0.0
 var toll := Toll.new()        ## the Toll Keeper's
 var tide := Tide.new()        ## the Tide Admiral's
+var grove := Grove.new()      ## the Green Druid's
 const NEAR_CASTLE := 5        ## hexagons: the King's Peace
 const ANGEL := {"every": 2.5, "reach": 6, "dmg": 2.25}          ## dmg here and below: so many times Game.might, so they grow with the nights
 const BEAT := 0.5
@@ -24,7 +25,7 @@ static func stand(g: Node3D) -> void:
 	Sites.look(g)
 	var beside := Skills.number(g, "beside", 1.0); var many := 1.0 + Skills.number(g, "many", 0.0) * floori(g.towers.values().filter(func(t): return not t.d.has("seat")).size() / 4.0)
 	var shore := Skills.number(g, "shore", 1.0)
-	for t: Tower in g.towers.values(): t.aid = many * (beside if beside != 1.0 and in_rank(g, t) else 1.0) * (shore if shore != 1.0 and Tide.ashore(g, t) else 1.0)
+	for t: Tower in g.towers.values(): t.aid = many * (beside if beside != 1.0 and in_rank(g, t) else 1.0) * (shore if shore != 1.0 and Tide.ashore(g, t) else 1.0) * Grove.aid(g, t)
 static func in_rank(g: Node3D, t: Tower) -> bool:
 	for v: Vector2i in t.foot: for d in 6: var o: Tower = g.tower_at(Hex.next(v, d)); if o and o != t and not o.d.has("seat"): return true
 	return false
@@ -51,13 +52,14 @@ static func peace(g: Node3D) -> Dictionary:
 
 # ------------------------------------------------------------------ the night
 func clear(g: Node3D) -> void:
-	spared = 0; angel_in = 1.0; burn_in = 0.0; flown = false; flight = {}; embers.clear(); peak = 0.0; look_in = 0.0; all = 0.0; toll.clear(g); tide.clear(g)
+	spared = 0; angel_in = 1.0; burn_in = 0.0; flown = false; flight = {}; embers.clear(); peak = 0.0; look_in = 0.0; all = 0.0; toll.clear(g); tide.clear(g); grove.clear(g)
 	for q: Array in g.queue: all += Data.FOES[q[1]].hp * g.tough() * (q[3] if q.size() > 3 else 1.0)
-	if not g.quiet: Heavens.stage(g, self); Toll.stage(g, self); Tide.stage(g, self); Heavens.leave(g)
+	if not g.quiet: Heavens.stage(g, self); Toll.stage(g, self); Tide.stage(g, self); Grove.stage(g, self); Heavens.leave(g)
 func step(g: Node3D, dt: float) -> void:
 	if Tide.here(g): tide.step(g, dt)
 	if g.skills.is_empty(): return
 	if Toll.here(g): toll.step(g, dt)
+	if Grove.here(g): grove.step(g, dt)
 	if Skills.number(g, "angel", 0.0) > 0.0: watch_over(g, dt)
 	if Skills.number(g, "wyrm", 0.0) > 0.0: hunt(g, dt)
 	burn_in -= dt; if burn_in > 0.0: return

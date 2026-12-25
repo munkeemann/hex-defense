@@ -1,0 +1,12 @@
+{
+	"row": {"tier": 4, "name": "Vine Serpent", "short": "Serpent", "job": "control", "text": "Coils round the biggest enemy.", "cost": {"gold": 720, "wood": 80, "mana": 40}, "kind": "deed", "arc": 120, "range": 4, "dmg": 310.0, "bite": 0.025, "cd": 7.5, "many": 1, "wind": 0.6, "own": {"holds": 3.0, "cracks": 4.0}, "show": [["holds", "Holds", "s"], ["dmg", "Squeeze"], ["wait", "Every"], ["range", "Reach"]], "worth": 370.0, "alarm": 1.5, "note": "Two squeezes each second\nHis armor breaks for all\nEach hold on the same enemy is shorter"},
+	"cells": [[0, 0], [1, 0], [1, 1], [2, 1], [3, 0], [4, 0], [4, 1], [5, 1]], "front": 4,
+	"ups": [
+		{"a": {"name": "Long Coil", "text": "Holds 1 s longer", "does": {"own": {"holds": 1.0}}, "look": "one more thick loop of vine across the back", "sign": "freeze"},
+		 "b": {"name": "Far Burrow", "text": "+1 reach", "does": {"range": 1}, "look": "a ridge of pushed-up earth before the snout"}},
+		{"a": {"name": "Soft Shell", "text": "Armor off 4 s longer", "does": {"own": {"cracks": 4.0}}, "look": "cracked iron plates between the coils", "sign": "armor"},
+		 "b": {"name": "Thorn Grip", "text": "Takes 1% more health", "does": {"bite": 0.01}, "look": "rows of big amber thorns down the back"}},
+		{"a": {"name": "Swallow", "text": "Fells below 20%, kings 10%", "does": {"finish": 0.2, "kings": 0.5}, "look": "a wide open mouth of leaves"},
+		 "b": {"name": "Twin Tail", "text": "Tail holds the 2nd biggest", "does": {"many": 1}, "look": "the tail tip split into two curling shoots"}}
+	]
+}

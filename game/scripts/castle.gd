@@ -6,6 +6,7 @@ static func is_there(n: String) -> bool: return ResourceLoader.exists("res://ass
 static func make(who: String) -> Node3D:
 	if who == "tollkeeper": return Toll.castle()
 	if who == "admiral": return Tide.castle()
+	if who == "druid": return Grove.castle()
 	if is_there("castle_" + who): return Models.make("towers", "castle_" + who)
 	var o := Models.make("towers", "castle"); if who == "thane": Thane.redden(o)
 	return o

@@ -1,0 +1,12 @@
+{
+	"row": {"tier": 2, "name": "Owl Hollow", "short": "Owls", "job": "damage", "can": ["sight"], "text": "Owls dive. Stealthed first.", "cost": {"gold": 170, "wood": 25}, "kind": "deed", "arc": 360, "range": 3, "dmg": 225.0, "cd": 2.4, "wind": 0.2, "own": {"sneaks": 2.5}, "show": [["dmg", "Dive"], ["sneaks", "Stealthed", "x"], ["wait", "Every"], ["range", "Reach"]], "worth": 95.0, "note": "Stealthed enemies take much more"},
+	"cells": [[0, 0], [1, -1], [-1, 0]], "front": 0,
+	"ups": [
+		{"a": {"name": "Sharp Claws", "text": "+30% damage", "does": {"dmg": 1.3}, "look": "a clawed-up scratching post"},
+		 "b": {"name": "Wide Wings", "text": "+1 reach, +10% damage", "does": {"range": 1, "dmg": 1.1}, "look": "three long banded feathers on a cord"}},
+		{"a": {"name": "High Hunt", "text": "Strikes flyers", "does": {"can": ["air"]}, "look": "a bare top branch with a wicker hoop"},
+		 "b": {"name": "Silent Dive", "text": "First dive counts double", "does": {"first": 2.0}, "look": "white down at the rim of the hollow"}},
+		{"a": {"name": "Hungry Owlet", "text": "30% faster", "does": {"wait": 0.7}, "look": "a small nest with a fluffy owlet"},
+		 "b": {"name": "Night Queen", "text": "Stealthed: 4x damage", "does": {"own": {"sneaks": 1.5}}, "look": "a crown of white moonflowers", "sign": "sight"}}
+	]
+}

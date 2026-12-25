@@ -39,7 +39,7 @@ static func claim(w: World, p: Grow.Piece) -> void:
 static func coated(w: World, v: Vector2i) -> bool: return w.has_meta("coat") and w.get_meta("coat").has(v)
 ## The wheat of a piece: a little wider than the cells the map names, for it is only a coat; anybody may walk and build in it.
 static func fields(w: World, p: Grow.Piece) -> Array:
-	var all: Array = p.extra.get("field", []).duplicate(); if all.is_empty(): return all
+	var all: Array = p.extra.get("field", []).duplicate(); if all.is_empty() or p.sown: return all
 	for v: Vector2i in p.land.h:
 		if v in all or p.land.h[v] < 0 or w.feat.get(v, "") != "": continue
 		if range(6).filter(func(d): return Hex.next(v, d) in all and p.land.h.get(Hex.next(v, d), -9) == p.land.h[v]).size() > 1: all.append(v)

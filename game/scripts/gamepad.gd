@@ -50,7 +50,7 @@ static func deck() -> bool:
 static func signs() -> bool: return on or deck()
 ## The pad's letter in place of a key's. night: some mean something else then.
 static func letter(k: String, night := false) -> String:
-	return {"R": "X", "U": "Y", "Del": "X", "K": "X", "H": "X", "T": "X", "B": "X", "G": "L3", "Esc": "B", "Enter": "A", "L": "Y", "Q": "LB", "E": "RB", "X": "X", "F": "up", "V": "down", "Tab": "RB" if night else "sides", "Space": "Y", "pick a": "left", "pick b": "right"}.get(k, "")
+	return {"R": "X", "U": "Y", "Del": "X", "K": "X", "H": "X", "T": "X", "B": "X", "N": "X", "wager": "X", "G": "L3", "Esc": "B", "Enter": "A", "L": "Y", "Q": "LB", "E": "RB", "X": "X", "F": "up", "V": "down", "Tab": "RB" if night else "sides", "Space": "Y", "pick a": "left", "pick b": "right"}.get(k, "")
 func setup(game: Node3D) -> void:
 	g = game; hud = g.hud; me = self; layer = 100; process_mode = Node.PROCESS_MODE_ALWAYS; name = "Gamepad"; arrow.pad = self; arrow.set_anchors_preset(Control.PRESET_FULL_RECT); arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(arrow)
 	pos = hud.root.size * Vector2(0.5, 0.5); if deck() and not Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--shot") or a.begins_with("--smoke")): on = true
@@ -217,11 +217,15 @@ func by_night(b: String) -> void:
 		"y": if g.towers.has(g.picked): hud.ask_pick()
 		"rb": if g.alarm or g.speed < 3.0: hud.cycle_speed()          # faster, never round to slow; after the alarm it gives the speed back
 		"lb": hud.cycle_speed(-1)
+		"x": hud.tally.fold()
+		"up": hud.tally.step(-1)
+		"down": hud.tally.step(1)
 func by_day(b: String) -> void:
 	var some: bool = Data.TOWERS.has(g.tool)
 	match b:
 		"lb": cycle(-1)
 		"rb": cycle(1)
+		"up", "down" when land_pos != Vector2.INF and hud.tally.has(over()): hud.tally.step(-1 if b == "up" else 1)          # X has brought the pointer to the board of damage
 		"up": take("raise")
 		"down": take("lower")
 		"left", "right" when Choices.open(g, g.towers.get(g.picked)): hud.pick_now("a" if b == "left" else "b")          # the two cards lie side by side, as the two sides of the cross
@@ -292,7 +296,7 @@ func tier(by: int) -> void:
 	else: g.hold("")
 ## X with empty hands: the orders of the castle, one after the other. A gives them.
 func orders() -> void:
-	var l := [hud.rank_b, hud.hire_b, hud.trade_b, hud.tree_b, hud.list_b].filter(func(q): return is_instance_valid(q) and q.is_visible_in_tree()); if l.is_empty(): return
+	var l := [hud.rank_b, hud.hire_b, hud.trade_b, hud.tree_b, hud.list_b, hud.wager_b, hud.tally.head].filter(func(q): return is_instance_valid(q) and q.is_visible_in_tree()); if l.is_empty(): return
 	var i := l.find(over()); if land_pos == Vector2.INF: land_pos = pos
 	move_to((l[(i + 1) % l.size()] as Control).get_global_rect().get_center()); g.sfx.play("click", -14, 1.2)
 
@@ -317,6 +321,7 @@ func step(s: Vector2) -> void:
 		var there := q.get_global_rect(); var d := there.get_center() - here.get_center(); var along := d.dot(s); if along < 6.0: continue
 		var aside := absf(d.dot(s.orthogonal())); var ahead := aside < (here.size + there.size).dot(s.orthogonal().abs()) * 0.5          # it lies straight ahead, however wide the two are: then it comes first
 		if shelf and not ahead: continue
+		if s.y == 0.0 and not ahead and hud.front.on() and along < (here.size.x + there.size.x) * 0.5: continue          # the next line of the title's list, only a little wider: it lies below, not beside
 		var far := along + aside * (0.01 if ahead else 2.2); if far < least: least = far; best = q
 	if best: lit = best; g.sfx.play("click", -18, 1.3)
 func in_window(b: String) -> void:

@@ -1,8 +1,8 @@
 class_name Choices
 ## The two cards of a tower's next step in its panel, the seals of what was picked, and the signs of what it has an answer to (Hud.inspect, Hud.say).
-const LOOKS := ["sick", "burn", "blaze", "freeze", "mark", "knock", "mend", "gold", "twin", "finish", "bless", "first", "sunder", "through", "chain", "many", "hotter", "stagger", "arc", "near", "sweep", "splash", "slow", "colder", "slow_for", "range", "reach", "horn", "march", "mends", "hp", "again", "wait", "dmg"]          ## of several things a pick does the first of these gives its sign
-const SAME := {"sunder": "armor", "slow_for": "slow", "colder": "slow", "reach": "range", "horn": "stagger", "march": "wait", "mends": "mend", "hp": "sweep", "again": "wait"}
-const KNOWS := [["air", "Flyers", "Strikes flyers"], ["armor", "Armor", "Breaks armor"], ["sight", "Stealth", "Sees stealthed"], ["water", "Water", "Good in water"]]
+const LOOKS := ["bite", "gnaw", "sick", "burn", "blaze", "freeze", "mark", "knock", "mend", "gold", "twin", "finish", "bless", "first", "sunder", "through", "chain", "many", "hotter", "stagger", "arc", "near", "sweep", "splash", "slow", "colder", "slow_for", "range", "reach", "horn", "march", "mends", "hp", "again", "wait", "dmg"]          ## of several things a pick does the first of these gives its sign
+const SAME := {"gnaw": "bite", "sunder": "armor", "slow_for": "slow", "colder": "slow", "reach": "range", "horn": "stagger", "march": "wait", "mends": "mend", "hp": "sweep", "again": "wait"}
+const KNOWS := [["air", "Flyers", "Strikes flyers"], ["armor", "Armor", "Breaks armor"], ["sight", "Stealth", "Sees stealthed"], ["water", "Water", "Good in water"], ["bite", "Giants", "Takes a share of health"]]
 const WIDE := 154.0           ## one card
 const GREEN := Color("8dff9a")
 const LESS := Color("ffb27a")          ## the price of a pick: one archer more, each arrow a little weaker
@@ -33,7 +33,7 @@ static func tells(h: Hud, c: Control, r: Dictionary) -> void: h.say("pick:%s:%s"
 static func signs(h: Hud, par: Node, knows: Array) -> void:
 	var l := KNOWS.filter(func(k): return k[0] in knows); if l.is_empty(): return
 	var q := h.row(par, 4); q.name = "Knows"; q.custom_minimum_size.y = 26
-	for k: Array in l: h.pic(q, "mini_" + k[0], 23); h.text(q, k[1], 17, Data.TRAITS[{"sight": "stealth"}.get(k[0], k[0])].color.lerp(Hud.PALE, 0.35)); if k != l[-1]: h.space(q, 5, 0)
+	for k: Array in l: h.pic(q, "mini_" + k[0], 23); h.text(q, k[1], 17, Data.TRAITS.get({"sight": "stealth"}.get(k[0], k[0]), {"color": Woes.BITE}).color.lerp(Hud.PALE, 0.35)); if k != l[-1]: h.space(q, 5, 0)
 ## What the land, the decrees and the skills do for it, in gold. One of them with all its words, of several only the names: the numbers above have them in already, and the pointer brings the words.
 static func helps(h: Hud, par: Node, says: Array, brief := false) -> void:
 	if says.is_empty(): return
@@ -55,7 +55,7 @@ static func cards(h: Hud, par: Node, t: Tower) -> void:
 		var k := h.sprite(b, "key", Vector2(5, 5), 0.8); var w := h.centred(h.text(k, {"a": "1", "b": "2"}[p], 17)); w.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); w.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; w.offset_top = 2; h.sign_on(k, w, "pick " + p)
 		b.pressed.connect(func(): g.sfx.play("click", -9); h.once(func(): g.upgrade(t, p))); b.gui_input.connect(func(e): h.asleep(e, b, g.upgrade.bind(t, p))); b.mouse_entered.connect(peek.bind(h, t, p)); b.mouse_exited.connect(peek.bind(h, t, ""))
 	for b: Button in h.pick_b.values(): b.custom_minimum_size = Vector2(WIDE, maxf(tall, 112.0))
-	var c := h.row(par, 14); c.alignment = BoxContainer.ALIGNMENT_CENTER; c.custom_minimum_size.y = 30
+	var c := h.row(par, 14 if cost.size() < 4 else 8); c.alignment = BoxContainer.ALIGNMENT_CENTER; c.custom_minimum_size.y = 30
 	if free: h.text(c, "Free", 22, Hud.GOLD, h.serif); return
 	for k: String in cost: h.afford(h.price(c, k, cost[k], 20, 26), g.res.get(k, 0) >= cost[k])
 	if g.state != g.NIGHT: h.afford(h.price(c, "worker", 1, 20, 28), g.workers > 0)
@@ -65,7 +65,11 @@ static func tied(s: String) -> String: return s.replace("castle +", "castle\u00a
 static func lay(h: Hud, l: Label, words: String, y: float, f: Font, size: int) -> float:
 	var w := WIDE - 14.0; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.add_theme_constant_override("line_spacing", -2); l.position = Vector2(7, y); var n := f.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_CENTER, w, Hud.px(size)); var one := f.get_height(Hud.px(size)); var rows := maxi(1, roundi(n.y / one)); l.size = Vector2(w, rows * one); return y + rows * (one - 2.0)
 ## The numbers in a tower's window, by its kind: [name, word], and how each is written.
-static func numbers(d: Dictionary) -> Array: return d.get("show", []).map(func(q): return [q[0] if q[0] in PLAIN else "own:" + q[0], q[1]]) if d.has("show") or d.kind == "deed" else [["many", "Soldiers"], ["hp", "Health"], ["dmg", "Damage"], ["again", "Next squad"]] if d.kind == "summon" else [["many", "Archers"], ["dmg", "Each arrow"], ["wait", "Every"], ["range", "Reach"]] if d.has("crew") else [["dmg", "Damage"], ["slow", "Slows"] if d.kind == "frost" else ["wait", "Every"], ["range", "Reach"]]
+## A share of the enemy's health (Blows.bite) stands below them, whatever kind it is.
+static func shares(d: Dictionary, law := {}) -> Array: return ([["bite", "Health"]] if Tower.bite_of(d, law) > 0.0 else []) + ([["gnaw", "Health/s"]] if Tower.gnaw_of(d, law)[0] > 0.0 else [])
+static func share_says(d: Dictionary, law: Dictionary, k: String) -> String: return "-%s%%" % String.num((Tower.bite_of(d, law) if k == "bite" else Tower.gnaw_of(d, law)[0]) * 100.0, 1).trim_suffix(".0")
+static func numbers(d: Dictionary, law := {}) -> Array: return plain(d) + shares(d, law)
+static func plain(d: Dictionary) -> Array: return d.get("show", []).map(func(q): return [q[0] if q[0] in PLAIN else "own:" + q[0], q[1]]) if d.has("show") or d.kind == "deed" else [["many", "Soldiers"], ["hp", "Health"], ["dmg", "Damage"], ["again", "Next squad"]] if d.kind == "summon" else [["many", "Archers"], ["dmg", "Each arrow"], ["wait", "Every"], ["range", "Reach"]] if d.has("crew") else [["dmg", "Damage"], ["slow", "Slows"] if d.kind == "frost" else ["wait", "Every"], ["range", "Reach"]]
 ## A tower with a file of its own says in "show" what stands in its panel: [["dmg", "Damage"], ["burst", "Burst"], ["lasts", "Lasts", "s"], ["bonus", "Neighbors", "+%"]]. Those not in PLAIN are its "own" numbers.
 const PLAIN := ["dmg", "wait", "range", "many", "hp", "again"]
 static func own(d: Dictionary, k: String, n: float) -> String:
@@ -79,7 +83,7 @@ static func first(id: String, law: Dictionary) -> Array:
 		var x: float = {"dmg": d.dmg * law.get("dmg", 1.0), "wait": d.cd * law.get("wait", 1.0), "range": Tower.reach_of(id), "many": d.get("many", 0) + law.get("many", 0), "hp": d.get("hp", 0.0) * law.get("hp", 1.0), "again": d.get("again", 0.0) * law.get("again", 1.0) * law.get("wait", 1.0)}.get(q[0], 0.0) if q[0] in PLAIN else (float(d.get("own", {}).get(q[0], 0.0)) + law.get("own", {}).get(q[0], 0.0)) * law.get("times", {}).get(q[0], 1.0)
 		o.append([q[1], ("%.1f s" % x if q[0] == "wait" else "%.0f s" % x if q[0] == "again" else "%d" % x) if q[0] in PLAIN else own(d, q[0], x)])
 	return o
-static func shown(t: Tower, o: Dictionary, k: String) -> String: return own(t.d, k.trim_prefix("own:"), Deed.number(t, k.trim_prefix("own:"), o.law)) if k.begins_with("own:") else "%d%%" % roundi(100 * (1.0 - t.slow(o.get("law", t.law)))) if k == "slow" else "%.0f s" % o[k] if k == "again" else ("%.2f s" if t.d.cd < 0.5 else "%.1f s") % o[k] if k == "wait" else "%d" % o[k]
+static func shown(t: Tower, o: Dictionary, k: String) -> String: return share_says(t.d, o.get("law", t.law), k) if k in ["bite", "gnaw"] else own(t.d, k.trim_prefix("own:"), Deed.number(t, k.trim_prefix("own:"), o.law)) if k.begins_with("own:") else "%d%%" % roundi(100 * (1.0 - t.slow(o.get("law", t.law)))) if k == "slow" else "%.0f s" % o[k] if k == "again" else ("%.2f s" if t.d.cd < 0.5 else "%.1f s") % o[k] if k == "wait" else "%d" % o[k]
 ## What the numbers of the panel become: in gold what the level itself brings, in green what the card under the pointer does beyond that, its new reach on the land too.
 static func peek(h: Hud, t: Tower, pick: String) -> void:
 	if not is_instance_valid(t) or h.nexts.is_empty(): return
@@ -87,6 +91,7 @@ static func peek(h: Hud, t: Tower, pick: String) -> void:
 	for k: String in h.nexts:
 		var l: Label = h.nexts[k]; var say := shown(t, o, k); var own: bool = say != shown(t, bare, k)          # the card itself does it, not only the level
 		var word := say.get_slice(" ", 1) if " " in say else ""; if word.length() > 1 and shown(t, now, k).ends_with(" " + word): say = say.get_slice(" ", 0)          # "2 hexagons > 3": the word stands there already
+		if k in ["bite", "gnaw"] and say != shown(t, now, k): l.text = say.trim_prefix("-").trim_suffix("%") if shown(t, now, k).length() > 3 else say; l.add_theme_color_override("font_color", GREEN if own else Hud.GOLD); (l.get_parent().get_child(l.get_index() - 1) as Control).visible = true; continue          # -0.8% > 1.4: the row is full
 		l.text = say if say != shown(t, now, k).trim_suffix(" " + word) and say != shown(t, now, k) else ""; l.add_theme_color_override("font_color", LESS if own and k == "dmg" and o.dmg < now.dmg - 0.5 else GREEN if own else Hud.GOLD); (l.get_parent().get_child(l.get_index() - 1) as Control).visible = l.text != ""
 	var add := {}
 	if pick:
@@ -104,6 +109,12 @@ static func wise(g: Node3D, t: Tower) -> String:
 	for x: String in need: need[x] /= maxf(all, 1.0)
 	return "b" if Ups.row(t.id, t.picks.size(), "b") and good(g, t, "b", need) > good(g, t, "a", need) else "a"
 const GAIN := {"range": 0.25, "reach": 0.5, "splash": 0.6, "arc": 0.006, "near": -0.05, "sweep": 0.7, "slow_for": 0.06, "colder": 4.5, "stagger": 0.4, "hotter": 0.12, "gold": 0.08}
+## What a share of health is worth beside plain damage: so much more, the more of tonight's health belongs to the great ones, and the smaller its own blow is beside them.
+static func shares_worth(g: Node3D, t: Tower, d: Dictionary) -> float: return minf(1.2, (d.get("bite", 0.0) + d.get("gnaw", [0.0])[0] * t.wait()) * 520.0 * g.tough() * need_big(g) / maxf(t.dmg(), 20.0))
+static func need_big(g: Node3D) -> float:
+	var l: Dictionary = g.count(); var all := 0.0; var big := 0.0
+	for k: String in l: if Data.FOES.has(k): var hp: float = l[k] * Data.FOES[k].hp; all += hp; big += hp * float("big" in Data.FOES[k].get("traits", []))
+	return big / maxf(all, 1.0)
 static func good(g: Node3D, t: Tower, pick: String, need: Dictionary) -> float:
 	var d: Dictionary = row(t, pick).does; var o: float = d.get("dmg", 1.0) / d.get("wait", 1.0) - 1.0
 	for x: String in d.get("can", []):
@@ -115,6 +126,7 @@ static func good(g: Node3D, t: Tower, pick: String, need: Dictionary) -> float:
 	for x: Array in [["hp", 0.5], ["again", -0.6], ["march", 0.1]]: if d.has(x[0]): o += (d[x[0]] - 1.0) * x[1]
 	if d.has("many"): o += d.many / float(t.many()) if not t.d.has("crew") else d.many * t.d.crew / (1.0 + (t.many() - 1) * t.d.crew)          # one archer more: what he adds to the others
 	if d.has("chain"): o += 0.25
+	if d.has("bite") or d.has("gnaw"): o += shares_worth(g, t, d)
 	if d.has("through"): o += d.through / (1.0 - d.through)
 	if d.has("twin"): o += 1.0 / d.twin
 	if d.has("mark"): o += (d.mark[0] - 1.0) * 2.0

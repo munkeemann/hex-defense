@@ -1,0 +1,12 @@
+{
+	"row": {"tier": 1, "name": "Thorn Hedge", "short": "Hedge", "job": "damage", "text": "Scratches all who walk by.", "cost": {"gold": 65, "wood": 15}, "worth": 42.0, "kind": "melee", "arc": 360, "range": 1, "dmg": 4.0, "bite": 0.002, "cd": 0.8, "sweep": 1.0, "wind": 0.16, "brush": true},
+	"cells": [[0, 0], [1, 0], [2, 0]], "front": 0,
+	"ups": [
+		{"a": {"name": "Long Thorns", "text": "Takes 0.3% more health", "does": {"bite": 0.003}, "look": "longer pale thorns sticking out of both sides"},
+		 "b": {"name": "Hooked Thorns", "text": "Slows by 15% for 1 s", "does": {"slow": 0.85, "slow_for": 1.0}, "look": "curled hook thorns with torn bits of cloth"}},
+		{"a": {"name": "Iron Thorns", "text": "Breaks armor", "does": {"can": ["armor"]}, "look": "dark ironwood spikes along the foot"},
+		 "b": {"name": "Wren Nest", "text": "Sees stealthed, +15% damage", "does": {"can": ["sight"], "dmg": 1.15}, "look": "a round nest with two wrens on top"}},
+		{"a": {"name": "Wild Roses", "text": "25% faster, +15% damage", "does": {"wait": 0.75, "dmg": 1.15}, "look": "pink dog roses in full bloom"},
+		 "b": {"name": "Long Runners", "text": "+1 reach", "does": {"reach": 1}, "look": "thorny runners creeping out from both ends"}}
+	]
+}

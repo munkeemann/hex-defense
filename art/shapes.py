@@ -51,5 +51,13 @@ CELLS["whirlpool_ring"] = [(0,0),(0,1),(1,1),(2,0),(2,-1),(1,-1)]          # six
 CELLS["gulper_serpent"] = [(0,0),(1,-1),(2,-1),(2,0),(3,0),(4,-1)]; FRONT["gulper_serpent"] = 2          # from the tail to the head
 CELLS["kraken_cradle"] = [(0,0),(1,0),(1,1),(-1,1),(-2,1),(0,-1),(1,-2)]          # the pool and three bent arms
 CELLS["sky_whale"] = [(0,0),(1,0),(2,0),(3,0),(1,-1),(0,1),(4,-1),(3,1)]; FRONT["sky_whale"] = 10          # snout, back, two fins, two flukes
+CELLS["thorn_hedge"] = [(0,0),(1,0),(2,0)]          # the green towers of the Druid (art/sw17.py, art/sw18.py): a hedge in a wavy line
+CELLS["bough_bow"] = [(0,0),(1,0),(1,1)]          # a bent branch, an elf at each end
+CELLS["owl_hollow"] = [(0,0),(1,-1),(-1,0)]          # the trunk and two boughs
+CELLS["wild_hives"] = [(0,0),(1,0),(1,1),(2,1)]          # a crooked branch
+CELLS["elven_treewalk"] = [(0,0),(1,0),(-1,0),(2,0),(-2,0)]; FRONT["elven_treewalk"] = 1          # a bridge between two trees
+CELLS["vine_serpent"] = [(0,0),(1,0),(1,1),(2,1),(3,0),(4,0),(4,1),(5,1)]; FRONT["vine_serpent"] = 4          # from the tail to the head
+CELLS["hundredeyed_peacock"] = [(0,0),(0,-1),(0,-2),(0,1),(1,0),(-1,1),(0,2),(1,1),(-1,2)]          # body, neck, head, and the fan behind him
 CELLS["twin_turrets"] = [(0,0),(1,0),(2,0),(2,1),(2,2)]; FRONT["twin_turrets"] = 8          # a turret at each end, a bent walk between them
 CELLS["seat_admiral"] = [(0,0),(0,1)]          # the old flagship of an allied Tide Admiral (art/castle_admiral.py): a stout ship hauled ashore, bow to the north
+CELLS["seat_druid"] = [(0,0),(0,1),(0,2)]          # the fallen oak of an allied Green Druid (art/castle_druid.py): one great hollow trunk that lies on the land, its door to the north

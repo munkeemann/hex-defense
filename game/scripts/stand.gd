@@ -2,12 +2,12 @@ extends Node3D
 ## What the title adds to the land: a rock in the foreground, the commanders on it, and the eye that wanders between the pages (front.gd). It goes when the day begins.
 ## The rock is laid out of the same pillars as the high land (High), but beside the board: nothing of it counts in the game.
 const FOOT := Vector2i(12, 39)          ## the left end of the rock, a hexagon south of the map
-## [columns, rows from FOOT, height]: for the commanders, from left to right; the first of them waits for the green one
-const ROCK := [[0, 1, 5.5], [1, 0, 6.0], [2, 1, 6.1], [3, 0, 6.0], [4, 1, 5.6]]
+## [columns, rows from FOOT, height]: for the commanders, from left to right
+const ROCK := [[0, 1, 5.9], [1, 0, 6.0], [2, 1, 6.1], [3, 0, 6.0], [4, 1, 5.6]]
 const UP := 1.5                   ## all of it stands so much higher: the horizon lies in the middle of the picture and the name in the sky
-const PLACE := {"marshal": 1, "thane": 2, "tollkeeper": 3, "admiral": 4}
+const PLACE := {"druid": 0, "marshal": 1, "thane": 2, "tollkeeper": 3, "admiral": 4}
 ## Where the eye stands, where it looks, how wide: one for each page.
-static var EYES := {"title": [Vector3(17.3, 12.0, 82.0), Vector3(18.6, 9.25, 60.0), 38.0], "people": [Vector3(18.7, 10.1, 78.2), Vector3(22.5, 7.5, 60.0), 36.0], "levels": [Vector3(17.0, 21.0, 84.0), Vector3(18.6, 23.0, 40.0), 40.0]}
+static var EYES := {"title": [Vector3(17.8, 12.0, 82.0), Vector3(19.1, 9.25, 60.0), 38.0], "people": [Vector3(18.7, 10.1, 78.2), Vector3(22.5, 7.5, 60.0), 36.0], "levels": [Vector3(17.0, 21.0, 84.0), Vector3(18.6, 23.0, 40.0), 40.0]}
 var g: Node3D
 var men := {}                     ## commander -> his figure
 var eye := []                     ## as it stands now

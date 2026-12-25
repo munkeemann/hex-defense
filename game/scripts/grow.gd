@@ -209,6 +209,7 @@ class Piece:                              ## what a step of growth gave
 	var also: Array[Vector2i] = []        ## and the others, where a piece joins roads (Three Roads)
 	var led: Array = []                    ## and those roads themselves: from where each comes in back to its old gate, for the picture of the choice
 	var gates: Array[int] = []            ## its new mouths
+	var sown := false                     ## are all its fields wheat that counts (Goods)
 	var site := {}                        ## the neutral site on it, if there is one: {"kind", "cells"} (Sites)
 	var extra := {}                       ## what Land has no list for yet: brook (fords in high water), oak, ruin, pier, field, cells of falling water; as Array[Vector2i]
 const NONE_CELL := Vector2i(-9999, -9999)
@@ -216,6 +217,7 @@ const NONE_CELL := Vector2i(-9999, -9999)
 var seed_ := 0; var home := ""; var mirror := 1
 var names: PackedStringArray = []; var log: Array = []          ## [card, mouth, turn, mirror] of every step
 var shown: PackedStringArray = []         ## the three cards of the last choice: what was left lying comes back seldom. Set by whoever lets the player choose (Run), not by offers(), which is also asked in the night on a copy
+var goods := false                        ## do wheat and crystals come with new land (Goods.lay), and are the three cards dealt by what each is worth
 var sites := false; var sited: Array = []          ## do neutral sites come with new land (Sites.seat), and which have come
 var gates: Array[Gate] = []; var castle := 0; var door := 0; var post := 0; var first: Piece; var last: Piece
 var lev: PackedInt32Array = []            ## level of owned land, VOID elsewhere
@@ -240,20 +242,23 @@ func _init(seed := 1, with_home := "", with_mirror := 0, empty := false) -> void
 func clone() -> Grow:
 	var g := _blank()
 	for k: String in ["seed_", "home", "mirror", "castle", "door", "post", "first", "last", "lev", "own", "arm", "kind", "rule", "flo", "sight", "out", "outk", "_south", "_sway", "_stamp", "_minz", "_wa", "_wb", "_wc", "_wd", "_P", "_plast", "_pline"]: var v: Variant = get(k); g.set(k, v.duplicate() if typeof(v) >= TYPE_PACKED_BYTE_ARRAY else v)          # duplicate() is what makes them its own; the copying itself waits
-	g.sites = sites; g.sited = sited.duplicate()
-	g.shown = shown.duplicate(); g.names = names.duplicate(); g.log = log.duplicate(); g._lines = _lines.duplicate(); g._par = _par.duplicate(); g._up = _up.duplicate(); g._bends = _bends.duplicate(); g._cache = _cache.duplicate()
+	g.goods = goods; g.sites = sites; g.sited = sited.duplicate()
+	g.passed = passed.duplicate(); g.shown = shown.duplicate(); g.names = names.duplicate(); g.log = log.duplicate(); g._lines = _lines.duplicate(); g._par = _par.duplicate(); g._up = _up.duplicate(); g._bends = _bends.duplicate(); g._cache = _cache.duplicate()
 	for q in gates: g.gates.append(q.clone())
 	return g
 func _blank() -> Grow: return Grow.new(0, "", 0, true)
 ## A new run of the level that is asked for, or of the kept one (its land is still to be laid piece by piece, as in log).
 static func begin(d: Dictionary) -> Grow: return Roads3.new(int(d.get("seed", 1)), d.get("home", ""), int(d.get("mirror", 0))) if d.get("level", "") == Roads3.LEVEL else Grow.new(int(d.get("seed", 1)), d.get("home", ""), int(d.get("mirror", 0)))
 ## All that has to be kept of a run. Grow.from() plays it again.
-func save() -> Dictionary: return {"rules": RULES, "seed": seed_, "home": home, "mirror": mirror, "log": log.duplicate(true), "shown": Array(shown), "sites": sites}
+func save() -> Dictionary: return {"rules": RULES, "seed": seed_, "home": home, "mirror": mirror, "log": log.duplicate(true), "shown": Array(shown), "sites": sites, "goods": goods, "passed": Array(passed)}
 static func from(d: Dictionary) -> Grow:
 	if d.get("rules") != RULES: return null
-	var g := begin(d); g.sites = d.get("sites", false)
+	var g := begin(d); g.sites = d.get("sites", false); if d.get("goods", false): g.enrich()
 	for c: Array in d.log: if g.add(c[0], int(c[1]), int(c[2]), int(c[3])) == null: return null
-	g.shown = PackedStringArray(d.get("shown", [])); return g
+	g.shown = PackedStringArray(d.get("shown", [])); g.passed = PackedStringArray(d.get("passed", [])); return g
+
+## From the first day on: the home gets its goods too. To be called once, before the world is made of it.
+func enrich() -> void: goods = true; Goods.lay(self, first)
 
 # ------------------------------------------------------------------ the slow waves
 ## sin(a + b) = sin a cos b + cos a sin b: one table for the columns, one for the rows, and a wave of four costs two products of four small numbers.
@@ -1458,6 +1463,7 @@ func allowed(card: String) -> bool:
 func offers() -> PackedStringArray:
 	_stamped()
 	if _cache.has("offers"): return _cache.offers
+	if goods or passed: _cache.offers = _deal(); return _cache.offers
 	var rng := Dice.new([seed_, log.size(), 7]); var n := log.size(); var may := []; var w := {}; var o := []; var ends := mouths().size(); var forks := 0; var late := names.slice(-3); var room := false
 	for k: String in CARDS:
 		if not allowed(k): continue
@@ -1478,6 +1484,31 @@ func offers() -> PackedStringArray:
 		var seen := o.map(func(k): return CARDS[k].role); var did := o.map(func(k): return CARDS[k].does); var fresh := may.filter(func(k): return not CARDS[k].does in did)          # three roads that do three different things come first, three purposes after that
 		if not _draw(fresh.filter(func(k): return not CARDS[k].role in seen), w, o, rng) and not _draw(fresh, w, o, rng) and not _draw(may, w, o, rng): break
 	var out_ := PackedStringArray(rng.permutation(o.size()).map(func(i): return o[i])); _cache.offers = out_; return out_
+## The scouts are sent out once more (Reroll): from now on three others lie here, none of these. The same seed gives the same others, and the next land begins anew.
+var passed: PackedStringArray = []
+func pass_over(three: PackedStringArray) -> void: passed = three.duplicate(); _stamp = -1
+## The three of a run with goods: one land that is clearly the stronger and one that is clearly the richer, and whatever this run has got few of so far more often than not in one of them.
+func _deal() -> PackedStringArray:
+	var rng := Dice.new([seed_, log.size(), 7 if passed.is_empty() else 8]); var n := log.size(); var may := []; var w := {}; var o := []; var forks := 0; var late := names.slice(-3); var few := Goods.short(self); var luck := rng.integers(10)
+	for k: String in CARDS:
+		if not allowed(k) or k in passed: continue
+		var q: int = CARDS[k].often
+		for _i in names.count(k): q = q * 45 / 100
+		if k in shown: q = q / 4
+		may.append(k); w[k] = maxi(1, q * 12 / 100 if k in late else q)
+	for k in names: if CARDS.has(k) and CARDS[k].fork: forks += 1
+	var draw := func(what: Callable) -> bool:          # three roads that do three different things if it can be
+		if o.any(what): return true
+		var pool := may.filter(what); var did := o.map(func(k): return CARDS[k].does); return _draw(pool.filter(func(k): return not CARDS[k].does in did), w, o, rng) or _draw(pool, w, o, rng)
+	var first_parts := n < 4 and not CARDS.keys().any(func(k): return CARDS[k].does == "parts" and (k in names or k in shown))          # the enemies choose their roads: one that parts lies there early
+	if not (first_parts and draw.call(func(k): return CARDS[k].does == "parts" and Goods.strong(k))): draw.call(Goods.strong)
+	if few and luck < 7: draw.call(func(k): return Goods.gives(k, few) >= (Goods.PATCH if few == "wheat" else 2))          # not each time
+	else: draw.call(Goods.rich)
+	if mouths().size() < MOUTHS and ((n >= 1 and forks == 0) or (n > 5 * forks + 2 and mouths().size() < 3)): draw.call(func(k): return CARDS[k].role == "fork")
+	while o.size() < 3:
+		var seen := o.map(func(k): return CARDS[k].role); var did := o.map(func(k): return CARDS[k].does); var fresh := may.filter(func(k): return not CARDS[k].does in did)
+		if not _draw(fresh.filter(func(k): return not CARDS[k].role in seen), w, o, rng) and not _draw(fresh, w, o, rng) and not _draw(may, w, o, rng): break
+	return PackedStringArray(rng.permutation(o.size()).map(func(i): return o[i]))
 func _draw(pool: Array, w: Dictionary, o: Array, rng: Dice) -> bool:
 	pool = pool.filter(func(k): return not k in o)
 	while pool:
@@ -1494,6 +1525,7 @@ func add(card: String, mouth: int, turn: int, m: int) -> Piece:
 	for i: int in fit.old: if fit.old[i] != gates[i].turns: moved.append(gates[i]); _keep_way(gates[i], fit.old[i])
 	for k in new.size(): _keep_way(gates[new[k]], fit.new[k])
 	_grow(segs, c, m, OWN); log.append([card, mouth, turn, m]); _doors(mouth); _misty(_mist_round(last.cells, moved)); _hand_over(new); last.closed = cell_of(g.cell)
+	if goods: Goods.lay(self, last)
 	if sites: Sites.seat(self, last)
 	return last
 ## The same on a copy: what add() would give, and nothing has changed.
@@ -1567,7 +1599,7 @@ func describe(card: String, mouth: int, turn: int, m: int) -> Dictionary:
 	var after: Array[int] = []; for i in p.gates: after.append(g.steps(i))
 	var lines: Array = p.gates.map(func(i): return Array(g.gates[i].tail[0]))          # the new road of each new gate; where it parts, both ways from the gate to the old one
 	for q: Dictionary in p.splits: var e: Gate = g.gates[p.gates[0]]; var two: Array = q.ways.map(func(y): return g._led([e.cell] + ([q.from] + y + [q.to]).map(func(v): return id_of(v)) + [g.gates[e.was].cell if e.was >= 0 else g.door])); if two.all(func(l): return l.size() > 1): lines = two
-	var rule_: String = c.gift[0] if c.gift else ""; var o := {"card": card, "role": c.role, "look": c.look, "why": c.why, "danger": c.danger, "rule": rule_, "gift": c.gift[1] if rule_ in gifts else "", "mouth": mouth, "turn": turn, "mirror": m, "piece": p, "roads": lines.map(func(l): return l.map(func(v): return cell_of(v))), "steps_before": steps(mouth), "steps_after": after, "hexagons": p.cells.size(), "fronts_added": p.gates.size() - 1 - p.also.size(), "fronts": g.mouths().size(), "wood": p.land.forest.size(), "crystal": p.land.crystal.size()}
+	var rule_: String = c.gift[0] if c.gift else ""; var o := {"card": card, "role": c.role, "look": c.look, "why": c.why, "danger": c.danger, "rule": rule_, "gift": c.gift[1] if rule_ in gifts else "", "mouth": mouth, "turn": turn, "mirror": m, "piece": p, "roads": lines.map(func(l): return l.map(func(v): return cell_of(v))), "steps_before": steps(mouth), "steps_after": after, "hexagons": p.cells.size(), "fronts_added": p.gates.size() - 1 - p.also.size(), "fronts": g.mouths().size(), "wood": p.land.forest.size(), "crystal": p.land.crystal.size(), "wheat": p.extra.field.size()}
 	var near := PackedByteArray(); near.resize(NN); near.fill(0); var good := near.duplicate(); var ring := PackedInt32Array(); var faces := PackedInt32Array([0, 0, 0])          # room for towers within two steps of the new road
 	for i in p.cells: var k := g.kind[i]; if g.lev[i] >= 0 and not SOLID[k] and k != BROOK and not g._skin(i) in [4, 5]: good[i] = 1
 	for v: Vector2i in p.site.get("cells", []): good[id_of(v)] = 0          # nobody builds on an old site

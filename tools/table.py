@@ -50,7 +50,7 @@ def worth():
         l = [mean[t] for t in mean if T[t][0] == k and t not in cold()]
         if l: m = sum(l) / len(l); print("tier %d: mean %d%s, the best %.2f times the worst (frost apart)" % (k, m, ", %+d%% on the tier below" % (100 * m / last - 100) if last else "", max(l) / max(min(l), 1))); last = m
 def runs():
-    S = seeds(A.get("seeds", "1-20")); n = int(A.get("at-once", 2)); size = max(1, min(4, len(S) // n)); jobs = []; more = ["--%s=%s" % (k, A[k]) for k in ("hard", "land", "cards", "commander", "ally", "like", "study") if k in A] + ["--long"] + (["--three"] if "three" in A else []); who = ("three" if "three" in A else "") + A.get("commander", "") + A.get("like", "") + A.get("study", "") + (("with" + A["ally"]) if "ally" in A else "")
+    S = seeds(A.get("seeds", "1-20")); n = int(A.get("at-once", 2)); size = max(1, min(4, len(S) // n)); jobs = []; more = ["--%s=%s" % (k, A[k]) for k in ("hard", "land", "cards", "commander", "ally", "like", "study") if k in A] + (["--block"] if "block" in A else []) + ["--long"] + (["--three"] if "three" in A else []); who = ("three" if "three" in A else "") + A.get("commander", "") + A.get("like", "") + A.get("study", "") + (("with" + A["ally"]) if "ally" in A else "")
     for sk in A.get("skill", "good,fair").split(","):
         for i in range(0, len(S), size): p = S[i:i + size]; jobs.append((who + "%s%d" % (sk, p[0]), ["--run", "--skill=" + sk, "--seed=%d" % p[0], "--runs=%d" % len(p)] + more))
     said = play(jobs, n)

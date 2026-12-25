@@ -10,6 +10,8 @@ const ROMAN := ["", "I", "II", "III", "IV"]
 const Shelf := preload("res://scripts/shelf.gd")
 const TowerList := preload("res://scripts/towerlist.gd")
 const Front := preload("res://scripts/front.gd")
+const Tally := preload("res://scripts/tally.gd")
+var tally: Tally                 ## which tower has done how much tonight, at the left edge
 var front: Node                  ## the screens round the game (front.gd)
 var g: Node3D
 var root := Control.new()
@@ -240,6 +242,7 @@ func setup(game: Node3D) -> void:
 	portrait.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: SkillTree.open(self))
 	var np := panel(portrait, Nine.make("nameplate", [0, 4, 0, 0])); np.position = Vector2(14, 138); np.custom_minimum_size = Vector2(154, 34); np.mouse_filter = Control.MOUSE_FILTER_IGNORE; framed.append(np); centred(text(np, Commanders.ALL[g.commander].short, 20, PALE, serif))
 	deck = Control.new(); deck.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(deck)
+	tally = Tally.new(); root.add_child(tally); tally.setup(self)
 	horn = button(root, ""); horn.custom_minimum_size = Vector2(164, 92); fix(horn, Control.PRESET_BOTTOM_RIGHT, Vector2(-10, -12)); horn.pressed.connect(func(): g.start_night()); horn.mouse_entered.connect(say.bind("horn", horn)); horn.mouse_exited.connect(unsay)
 	horn_glow = panel(horn, Nine.make("glow")); horn_glow.show_behind_parent = true; horn_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE; horn_glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); horn_glow.modulate.a = 0
 	var hl := centred(text(horn, "Sound\nthe Horn", 23, INK, serif)); hl.add_theme_constant_override("line_spacing", -9); hl.add_theme_color_override("font_shadow_color", Color(1, 0.93, 0.66, 0.6)); hl.add_theme_constant_override("shadow_offset_y", 1); hl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); hl.offset_top = 1; hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -292,6 +295,7 @@ func _input(e: InputEvent) -> void:
 		if e.keycode == KEY_ESCAPE and not over_: resume()
 		elif e.keycode == KEY_B and window.has_meta("skills") or e.keycode == KEY_L and window.has_meta("towers"): resume()          # the key that opened it closes it
 		elif e.keycode == KEY_TAB and window.has_meta("skills"): SkillTree.turn(self)
+		elif e.keycode == KEY_N and window == decree_w and is_instance_valid(others_b): if not others_b.disabled: others_b.pressed.emit()
 		elif is_instance_valid(main_b) and (e.keycode in [KEY_ENTER, KEY_KP_ENTER] or (e.keycode == KEY_SPACE and not over_)): main_b.pressed.emit()
 	elif e.pressed and not e.echo and g.state in [g.BUILD, g.NIGHT]:
 		if e.keycode == KEY_T and offered(): get_viewport().set_input_as_handled(); buy_offer(); return
@@ -303,6 +307,7 @@ func para(par: Node, t: String, size := 20, c := PALE) -> Label:
 func line_of_gold(par: Node, w: float) -> void: strip(par, [[0.0, Color(GOLD, 0.8)], [1.0, Color(GOLD, 0)]], 2).custom_minimum_size.x = w
 func show_play(on: bool) -> void:
 	for c in [stores, banner, tonight, deck, portrait, horn, speed_b, hint_bg]: c.visible = on
+	if not on: tally.visible = false; tally.out = 1.0
 	if small: portrait.visible = false
 func title() -> void: front.title()
 ## On the title at the lower right, only when GitHub has a newer version (updater.gd): one line and one button.
@@ -345,16 +350,16 @@ func kept_or_not() -> void: if g.state == g.BUILD and says_box: tell()
 func swing_says() -> String: return by("Hold mouse wheel: tilt, turn", "Hold R3: turn, tilt")
 const PAD_HELP := [["LS", "Move view"], ["RS", "Move pointer"], ["R3", "Held: turn, tilt"], ["LT RT", "Zoom out, in"], ["A", "Select, place"], ["B", "Cancel, back"], ["menu", "Pause"], ["L3", "To the enemy. Held: castle"],
 	["LB RB", "Towers, works"], ["sides", "Tower pages"], ["ends", "Raise, lower land"], ["X", "Turn tower"], ["X", "Else: castle, trader, skills, towers"], ["X", "Selected tower, held: take down"], ["sides", "Selected tower: upgrade"], ["Y", "Else, held: sound the horn"],
-	["sides", "Night: upgrade"], ["LB RB", "Night: slower, faster"]]
+	["sides", "Night: upgrade"], ["LB RB", "Night: slower, faster"], ["X", "Night: tower damage. ends: its rows"]]
 const KEY_HELP := [["W A S D", "Move view. Also: right-drag"], ["Wheel", "Zoom. Held: tilt, turn"], ["Q E", "Turn view"], ["C", "Held: top view"], ["G", "To the enemy"], ["Home", "To the castle"], ["Esc", "Cancel, back, pause"], ["F11", "Full screen"],
-	["1 to 7", "Towers, works"], ["Tab Z", "Tower tiers, pages"], ["L", "All towers"], ["F V", "Raise, lower land"], ["R", "Turn tower"], ["1 2", "Selected tower: upgrade"], ["Del", "Take down"], ["K", "Raise castle"], ["H T", "Hire, trader"], ["B", "Skills"], ["Space", "Sound the horn"],
-	["1 2", "Night: upgrade, no worker"], ["Tab", "Night: speed"]]
+	["1 to 7", "Towers, works"], ["Tab Z", "Tower tiers, pages"], ["L", "All towers"], ["F V", "Raise, lower land"], ["R", "Turn tower"], ["1 2", "Selected tower: upgrade"], ["Del", "Take down"], ["K", "Raise castle"], ["H T", "Hire, trader"], ["B", "Skills"], ["O", "Take the wager"], ["Space", "Sound the horn"],
+	["N", "Tower damage: fold, unfold"], ["1 2", "Night: upgrade, no worker"], ["Tab", "Night: speed"]]
 ## Everything the hands can do, on one page.
 func help() -> void:
 	if g.state == g.OVER: return
 	var c := open(900, false, "panel", 10); window.add_theme_stylebox_override("panel", Nine.make("panel", [44, 24, 44, 36])); c.custom_minimum_size.x = 820; halt()
 	helping = true; var pad_ := Gamepad.signs(); centred(text(c, "Buttons" if pad_ else "Keys and mouse", 40, PALE, serif)); golden(space(c, 0, 10), 1.3); var two := row(c, 28); two.alignment = BoxContainer.ALIGNMENT_CENTER; var l: Array = PAD_HELP if pad_ else KEY_HELP; if Gamepad.deck(): l = l.slice(0, 8) + [["L4", "Held: top view"], ["R4", "Turn tower"], ["R5", "To the enemy"]] + l.slice(8)
-	if not g.run: l = l.map(func(q): return ["H", "Hire"] if q[0] == "H T" else [q[0], q[1].replace("trader, ", "")])          # no trader comes to the first valley
+	if not g.run: l = l.filter(func(q): return q[0] != "O").map(func(q): return ["H", "Hire"] if q[0] == "H T" else [q[0], q[1].replace("trader, ", "")])          # neither trader nor wager in the first valley
 	for half in [l.slice(0, l.size() - 11), l.slice(l.size() - 11)]:
 		var v := col(two, 5); v.custom_minimum_size.x = 390
 		for q: Array in half:
@@ -396,9 +401,8 @@ func over(won: bool) -> void:
 	var words := "3 nights held" if won else "Lost in night %d" % (g.day + 1); var facts := [[castle_pic(), 0.26, Vector2(0, -13), "%d%%" % roundi(g.hp), 58, "castle left"], ["foe_goblin", 0.72, Vector2(0, -10), str(g.stats.slain), 74, "slain"], ["mini_gold", 0.80, Vector2(0, 0), str(g.stats.gold), 40, "gold earned"]]
 	if g.run: words = "Castle left: %d%%" % roundi(g.hp) if won else "Lost in night %d" % (g.day + 1); var held: int = g.day + int(won); facts = [[castle_pic(), 0.26, Vector2(0, -13), str(held), 58, "night held" if held == 1 else "nights held"], ["chip_raise", 0.46, Vector2(0, -16), str(g.run.added()), 74, "land added"], facts[1]]
 	if g.run and not won and g.has_method("night_says"): words = g.night_says()
-	var best: Tower = null
-	for x: Tower in g.towers.values(): if best == null or x.dealt > best.dealt: best = x
-	var top_ := [best.d.name, best.dealt] if best else []; if g.run and g.run.worth and (top_.is_empty() or g.run.worth[1] > top_[1]): top_ = g.run.worth
+	var best: Array = g.towers.values().map(func(t): return [t.id, t.dealt]); if g.run and g.run.worth: best.append([Data.TOWERS.keys().filter(func(id): return Data.TOWERS[id].name == g.run.worth[0]).front(), g.run.worth[1]])          # that one was sold
+	best = best.filter(func(q): return q[0] != null and q[1] >= 1.0); best.sort_custom(func(a, b): return a[1] > b[1]); var top_: Array = best.slice(0, 3).map(func(q): return ["chip_" + q[0], 0.46, Vector2(0, -16), Tally.short(q[1]), 58, Data.TOWERS[q[0]].short])
 	if g.run and Records.fell: g.sfx.play("horn", -8, 1.2)
 	var ways := []; var title_ := func(): get_tree().reload_current_scene()
 	if g.run:
@@ -458,6 +462,7 @@ func held() -> void:
 	var n: int = g.through - g.deeds.spared          # whom the shield of light took at the gate did no harm
 	announce("Night %d held" % g.day, "%d slain, %s" % [g.slain, "%d through, castle %d" % [n, ceili(g.held_with)] if n else "nobody through"], Color("ffe2a0")); big_sub.add_theme_color_override("font_color", PALE if n else Color("ffe2a0"))
 	if g.leaks: below(g.night_says(), BAD)
+	elif Wager.news(g) != "": below(Wager.news(g), GOLD)
 func cycle_speed(by_ := 1) -> void:
 	if not g.state in [g.DUSK, g.NIGHT]: return
 	if g.alarm: g.wave_away(); show_speed(); pop(speed_b, 1.08); return          # that is what the press was for: the speed itself stays
@@ -519,6 +524,8 @@ func lacking() -> Array:
 	return o
 func lacks_say(l: Array) -> String: return {"air": "No tower strikes flyers", "armor": "No tower breaks armor", "stealth": "No tower sees stealthed"}[l[0]] if l.size() == 1 else "No answer yet: " + ", ".join(l.map(func(k): return Data.TRAITS[k].name)) if l else ""
 ## "Hit by: Archer, Frost": who of this commander's towers answers it, first those the castle can build now. "" for whoever has no trait.
+## The great ones who have no other weakness: who takes a share of their health (Blows.bite).
+func eaten_by() -> String: var l: Array = Commanders.towers().filter(func(id): return Choices.shares(Data.TOWERS[id], Tower.law_of(id))); return "Best: " + ", ".join(l.slice(0, 4).map(Data.short)) if l else ""
 func answered_by(kind: String) -> String:
 	for k: String in Data.traits(kind):
 		if not ANSWER.has(k): continue
@@ -817,6 +824,7 @@ func changed() -> void:
 		for x in c.chips: afford(x[2], shut or (g.workers > 0 if x[0] == "worker" else g.res.get(x[0], 0) >= x[1]))
 		if c.lock: c.lock.visible = shut; c.row.modulate.a = 0.62 if shut else 1.0          # a closed tier only shows what it will cost one day
 		if c.none: c.none.visible = g.workers <= 0 and g.state == g.BUILD and not shut; c.row.visible = not c.none.visible
+	if g.run: for id in cards: if Data.TOWERS.has(id) and not Data.RUN.dearer.has(id): var now: Dictionary = g.cost_of(id); for x in cards[id].chips: if x[0] == "gold" and x[1] != now.gold: x[1] = now.gold; x[2].text = str(now.gold); afford(x[2], g.res.gold >= now.gold)          # cheaper for a day
 	purse.visible = Deed.silver(g)
 	for k in nums:
 		if g.res.get(k, 0) != had[k]: had[k] = g.res.get(k, 0); pop(nums[k], 1.18)
@@ -830,7 +838,9 @@ func changed() -> void:
 	for v: Vector2i in g.towers.keys() + g.works.keys():
 		if not fresh.has(v): fresh[v] = true; nudge_t = 0.0; g.marks.fresh = g.hover if g.tool != "" and g.state == g.BUILD else Vector2i(-999, -999)
 	for v: Vector2i in fresh.keys(): if not g.towers.has(v) and not g.works.has(v): fresh.erase(v)
-	gild(); inspect()
+	gild(); inspect(); if g.run: Wager.plaque(self)
+var wager: PanelContainer        ## the plaque above the horn (Wager)
+var wager_b: Button
 ## Beside the horn: so many workers have nothing to do, though a tower or an upgrade could be paid right now. It asks nothing and stops nothing.
 var horn_idle: PanelContainer
 var horn_free: Label
@@ -902,27 +912,27 @@ func inspect() -> void:
 	var made: int
 	if t:
 		made = t.day; var better := Choices.open(g, t); var f := field(info_box); var both := row(f, 8); var left := col(both, 1); left.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var is_ := {"dmg": t.dmg(), "wait": t.wait(), "range": t.base_range(), "many": t.many(), "hp": t.health(), "again": t.again()}; is_.law = t.law
-		for q in Choices.numbers(t.d):
-			var l := stat(left, q[1], Choices.shown(t, is_, q[0]), "-" if better else ""); if better: nexts[q[0]] = l.get_parent().get_child(-1)          # what it becomes is written there by Choices.peek
+		for q in Choices.numbers(t.d, t.law):
+			var l := stat(f if q[0] in ["bite", "gnaw"] else left, q[1], Choices.shown(t, is_, q[0]), "-" if better else ""); if better: nexts[q[0]] = l.get_parent().get_child(-1)          # what it becomes is written there by Choices.peek
 		if t.deed: Deed.panel(self, left, t)
 		var up_: int = t.cells.values().max() if t.cells else 0; if up_ > 0: stat(left, "Height", "+%d" % up_)
 		if t.base_range() > 0: aim_picture(both, t.id, t.side, t.base_range(), Vector2(92, 100), t.law)
-		Choices.signs(self, f, t.knows.keys())
+		Choices.signs(self, f, t.knows.keys() + (["bite"] if Choices.shares(t.d, t.law) else []))
 		var helps_: Array = t.gifts.keys().map(func(k): return Growth.SAY[k]) + decree_says(t.id, g.w.h[v]) + t.lent.map(func(r): return "%s: %s" % [r.name, r.get("text", "helps")])
-		var brief: bool = left.get_child_count() > 5 or left.get_child_count() > 4 and helps_.size() > 3 or t.deed != null and g.state == g.BUILD and not t.deed.options().is_empty()          # many numbers, or a switch, which needs the room of two lines: then the bonuses are only counted, and both sums of damage share a line
+		var rows_ := left.get_child_count() + Choices.shares(t.d, t.law).size(); var brief: bool = rows_ > 5 or rows_ > 4 and helps_.size() > 3 or t.deed != null and g.state == g.BUILD and not t.deed.options().is_empty()          # many numbers, or a switch, which needs the room of two lines: then the bonuses are only counted, and both sums of damage share a line
 		Choices.helps(self, info_box, helps_, brief)
 		if t.idle_says(g) != "": para(info_box, t.idle_says(g), 17, GOLD)
 		dealt_num = stat(f, "Damage dealt", "%d" % t.dealt) if t.dealt > 0 or g.state != g.BUILD else null          # by night it counts on (tick)
 		if g.state == g.BUILD and g.night_dealt.has(t.get_instance_id()):
 			var last: int = g.night_dealt[t.get_instance_id()]
-			if brief and dealt_num: dealt_num.text = "%d (%d)" % [t.dealt, last]; dealt_num.get_parent().get_child(0).text = "Dealt (last night)"; dealt_num = null
+			if brief and dealt_num: dealt_num.text = "%s (%s)" % [Tally.short(t.dealt) if t.dealt >= 10000.0 else str(int(t.dealt)), Tally.short(last) if last >= 10000 else str(last)]; dealt_num.get_parent().get_child(0).text = "Dealt (last night)"; dealt_num = null
 			else: stat(f, "Last night", "%d" % last)
 		if t.deed: Deed.switch_(self, info_box, t)
 		if g.may_better():
 			var slot := col(info_box, 5); slot.custom_minimum_size.y = 150; slot.alignment = BoxContainer.ALIGNMENT_CENTER          # as high with the cards as without them: nothing below ever moves up under the pointer
 			if better: Choices.cards(self, slot, t); Choices.peek(self, t, "")
 			else: var q := row(slot, 9); q.alignment = BoxContainer.ALIGNMENT_CENTER; pic(q, "tick", 34); var w := col(q, -3); text(w, "Fully upgraded", 24, GOLD, serif)
-	else: made = g.works[v].day; para(info_box, d.text, 18, Color("e4e6ee"))
+	else: made = g.works[v].day; para(info_box, work_says(id), 18, Color("e4e6ee")); stat(field(info_box), "Each dawn", brings_say(id, v))
 	if g.state == g.BUILD:
 		var back := roundi(Skills.number(g, "scrap", 0.6) * 100)          # the Thane may get more (Scrap)
 		down_b = button(info_box, by("Undo (full refund)" if made == g.day else "Take down (%d%% back)" % back, "Hold: undo (all back)" if made == g.day else "Hold: take down (%d%%)" % back), 18, "slim"); key_on(down_b, "Del"); down_b.set_meta("sure", made == g.day and (not t or t.lvl == 1)); down_b.set_meta("words", down_b.text); down_b.pressed.connect(func(): once(take_down)); if ask_t > 0 and info_at == v: ask()
@@ -981,6 +991,9 @@ func land(v: Vector2i, by := 0) -> String: return g.w.name_of(v, by)
 ## The same, or what stands there: for a hand that only looks.
 func place(v: Vector2i) -> String: return Sites.title(g, v) if g.w.feat.get(v, "") == "site" else Commanders.ALL[g.commander].short + "'s hill" if g.w.feat.get(v, "") == "marshal" else Data.PLACES.get(g.w.feat.get(v, ""), land(v))
 ## Extra stone that what the hand holds would need here.
+## The first valley has no wheat, so nothing is said of it there.
+func work_says(id: String) -> String: return "\n".join(Array(Data.WORKS[id].text.split("\n")).filter(func(l): return g.w.wheat or not "wheat" in l))
+func brings_say(id: String, v: Vector2i) -> String: var o: Dictionary = g.brings(id, v); return ", ".join(o.keys().map(func(k): return "+%d %s" % [o[k], k]))
 func height(v: Vector2i, by := 0) -> String: var l: int = g.w.h[v] + by; return ", height %d" % l if l >= 0 and l <= 7 else ""          # above that more height gives no more reach. "Level" is what a tower has, "height" what the ground has
 func footing(v: Vector2i) -> int: return g.footing(g.tool, v)
 func way(gate: int, d: Dictionary) -> Array: return g.way(gate, d.climb, d.get("float", false))
@@ -997,10 +1010,10 @@ func say(id: String, near: Control = null) -> void:
 	for c in tip_box.get_children(): c.free()
 	tip_box.custom_minimum_size.x = 296; var name_ := ""; var body := ""; var stats := []; var cost := {}; var more := ""; var takes := 0; var shut := ""
 	if Data.TOWERS.has(id): var d: Dictionary = Data.TOWERS[id]; var law := Tower.law_of(id); name_ = d.name; body = d.text; cost = g.cost_of(id); stats = [["Damage", "%d" % (d.dmg * law.get("dmg", 1.0))], ["Every", ("%.2f s" if d.cd < 0.5 else "%.1f s") % (d.cd * law.get("wait", 1.0))], ["Reach", str(Tower.reach_of(id))]] if d.kind != "deed" and not d.has("show") else Choices.first(id, law); if d.kind == "summon": stats = [["Soldiers", "%d" % (d.many + law.get("many", 0))], ["Health", "%d" % (d.hp * law.get("hp", 1.0))], ["Damage", "%d" % (d.dmg * law.get("dmg", 1.0))], ["Next squad", "%.0f s" % (d.again * law.get("again", 1.0) * law.get("wait", 1.0))]]
-	if Data.TOWERS.has(id): var d: Dictionary = Data.TOWERS[id]; more = "Front on their road" if d.kind == "summon" else ("Hits only these hexagons" if d.kind != "pour" else "Hits these if %d lower" % Tower.DROP) if d.has("sees") else "Needs its front %d lower" % Tower.DROP if d.kind == "pour" else ("Melee: road within %s" % ("1 level" if d.range < 2 else "2 levels")) if d.kind in Tower.CLOSE else ("Blind within %d\n" % (d.near - 1) if d.get("near", 0) > 1 else "") + "High ground: up to +3"; more = d.get("note", more if d.range > 0 else ""); takes = Data.size(id); shut = refusal(id) if Data.tier(id) > g.rank_for(id) else ""
-	elif Data.WORKS.has(id): var d: Dictionary = Data.WORKS[id]; name_ = d.name; body = d.text + "\n" + d.need; cost = g.cost_of(id)
+	if Data.TOWERS.has(id): var d: Dictionary = Data.TOWERS[id]; more = "Front on their road" if d.kind == "summon" else ("Hits only these hexagons" if d.kind != "pour" else "Hits these if %d lower" % Tower.DROP) if d.has("sees") else "Needs its front %d lower" % Tower.DROP if d.kind == "pour" else ("Melee: road within %s" % ("1 level" if d.range < 2 else "2 levels")) if d.kind in Tower.CLOSE else ("Blind within %d\n" % (d.near - 1) if d.get("near", 0) > 1 else "") + "High ground: up to +3"; more = d.get("note", more if d.range > 0 else ""); takes = Data.size(id); shut = refusal(id) if Data.tier(id) > g.rank_for(id) else ""; var law := Tower.law_of(id); var bites := Choices.shares(d, law); stats += bites.map(func(q): return [q[1], Choices.share_says(d, law, q[0])]); more += "\nKings lose half as much" if bites else ""
+	elif Data.WORKS.has(id): var d: Dictionary = Data.WORKS[id]; name_ = d.name; body = work_says(id) + "\n" + (d.need if g.w.wheat or id != "farm" else "Valley floor only"); cost = g.cost_of(id)
 	elif Data.TOOLS.has(id): name_ = Data.TOOLS[id].name; body = Data.TOOLS[id].text
-	elif Data.FOES.has(id): var d: Dictionary = Data.FOES[id]; name_ = d.name; body = (d.text if "pikes" in Commanders.towers() else d.text.replace(" Pikes throw him.", "")) + g.parts_say(id); stats = [["Castle", "%d" % (Data.RUN.hit[id] if g.run else d.hit)], ["Health", "%d" % roundi(d.hp * g.tough())], ["Speed", "%.1f" % d.speed]]; more = weak_to(d) if d.has("weak") else {"shields": "Tonight: shields, block 3 hits", "rise": "Tonight: rise once, 1/3 health"}.get(g.run.plan(g.day + 1).twist, "") if g.run and id == "orc" else answered_by(id)
+	elif Data.FOES.has(id): var d: Dictionary = Data.FOES[id]; name_ = d.name; body = (d.text if "pikes" in Commanders.towers() else d.text.replace(" Pikes throw him.", "")) + g.parts_say(id); stats = [["Castle", "%d" % (Data.RUN.hit[id] if g.run else d.hit)], ["Health", "%d" % roundi(d.hp * g.tough())], ["Speed", "%.1f" % d.speed]]; more = weak_to(d) if d.has("weak") else {"shields": "Tonight: shields, block 3 hits", "rise": "Tonight: rise once, 1/3 health"}.get(g.run.plan(g.day + 1).twist, "") if g.run and id == "orc" else answered_by(id); more = more if more or not "big" in Data.traits(id) else eaten_by()
 	elif id in ["boss", "purse"]: var q := lone(id); var d: Dictionary = Data.FOES[q[1]]; name_ = q[6]; body = "Boss\nFrost: half effect" if id == "boss" else "Comes last\nSlain: %d gold" % Data.TWISTS.purse.gold; stats = [["Castle", "%d" % g.run.hit(q[1], id)], ["Health", "%d" % roundi(d.hp * g.tough() * q[5])], ["Speed", "%.1f" % d.speed]]
 	elif id.begins_with("pick:"): name_ = id.get_slice(":", 1); body = id.split(":", true, 2)[2]
 	elif id.begins_with("ally_"): name_ = Commanders.ALL[id.trim_prefix("ally_")].name; var q: Tower = Alliance.house(g, id.trim_prefix("ally_")); body = "Your ally\nHouse: level %d of %d" % [q.lvl, Alliance.TOP] if q else "Your ally\nNo house yet: click to place it"
@@ -1048,7 +1061,7 @@ func say(id: String, near: Control = null) -> void:
 ## In its help: what it is there for, and the traits it answers, each sign with its word.
 func tells_job(id: String) -> void:
 	var can: Array = Data.TOWERS[id].get("can", []) + Tower.law_of(id).get("can", []); var j: String = Shelf.job(id); var q := row(tip_box, 5); q.custom_minimum_size.y = 26; q.add_child(Shelf.Mark.of(j, 24.0)); text(q, Shelf.name_of(j), 17, Shelf.color_of(j).lerp(PALE, 0.35))
-	Choices.signs(self, tip_box, can)
+	Choices.signs(self, tip_box, can + (["bite"] if Choices.shares(Data.TOWERS[id], Tower.law_of(id)) else []))
 func nudge(t: String, id := "") -> void:
 	## a refusal: in red, for two seconds, beside the hexagon or the card it is about
 	if g.marks.fresh.x > -900: g.marks.fresh = Vector2i(-999, -999); g.refresh_marks()
@@ -1118,6 +1131,7 @@ func beside(w: Vector2) -> Vector2:
 	for q in [Vector3(0, 0.5, 0), Vector3(-1.6, 1.5, 0), Vector3(1.6, 1.5, 0), Vector3(0, 2.6, 0), Vector3(0, 4.2, 0), Vector3(1.2, 0.5, 2.4)]: keep.append([eye.unproject_position(g.castle.position + q), 5.0])
 	var taken: Array[Rect2] = [Rect2(0, 0, 575, 186 if rank_b.visible else 166 if g.run else 118), says.get_global_rect() if says.visible else Rect2(), tonight.get_global_rect(), banner.get_global_rect().grow(24), Rect2(0, s.y - 215, 196, 215), Rect2(s.x - 190, s.y - 160, 190, 160), Rect2(0, s.y - (98 if low else 190), s.x, 200)]
 	if info.visible: taken.append(info.get_global_rect())
+	taken.append(tally.box())
 	if seals.visible: for c: Control in seals.get_children(): taken.append(c.get_global_rect())
 	var least := INF
 	for far in 3: for i in AROUND.size():
@@ -1158,6 +1172,7 @@ func line() -> Array:
 					if g.hits == 0: return ["No road in reach%s\n%s%s%s%s" % [turn if Tower.fan_of(Data.TOWERS[t]) < 360 or not g.turned else "", land(v), height(v), rock, more], GOLD, true]
 					var held: int = Drill.holds(g, t, Hex.stand(Data.shape(t), v, g.side), g.side) if Data.TOWERS[t].kind == "summon" else g.hits
 					return ["%s%s\n%s%s%s%s%s" % ["%s %d road hexagon%s" % ["Soldiers hold" if Data.TOWERS[t].kind == "summon" else "Hits", held, "" if held == 1 else "s"], "" if g.turned else turn, land(v), height(v), rock, tail, more], PALE, true]
+			if Data.WORKS.has(t) and g.w.h.has(v): return ["%s each dawn" % brings_say(t, v), PALE, true]
 			return [by("R turn   Right-click cancel", "X turn   B cancel") if Data.TOWERS.has(t) else by("Right-click cancel", "B cancel"), PALE, false]
 		if Alliance.waits(g): return [by("Space: place the house of your ally", "Hold Y: place the house of your ally"), GOLD, false]
 		if tier > reach_() and tier_t > 0.0 and deck.get_meta("build", false): return [opens(tier), GOLD, false]
@@ -1222,7 +1237,7 @@ func tick(dt: float) -> void:
 	if low != hp_bar.get_meta("low", false): hp_bar.set_meta("low", low); paint_bar(hp_bar, "low" if low else "life"); hp_num.add_theme_color_override("font_color", Color("ffb3a2") if low else PALE)
 	if low and g.state == g.NIGHT: hp_medal.offset_transform_enabled = true; hp_medal.offset_transform_scale = Vector2.ONE * (1.06 + 0.06 * sin(clock * 7.0))
 	if g.state in [g.DUSK, g.NIGHT]: wave_bar.max_value = maxi(1, g.total); follow(wave_bar, g.slain + g.through, 1.0 if still else minf(1, dt * 8)); if wave_bar.visible: banner_sub.text = slain()
-	move_cards(dt); turn_glyphs(); scouts.tick(dt)
+	move_cards(dt); turn_glyphs(); tally.tick(dt); scouts.tick(dt)
 	says.modulate.a = 0.0 if info.visible and info.position.y < says.position.y + says.size.y else 1.0          # a tall panel takes their place whole, never half
 	if absf(dark - g.night) > 0.01:
 		dark = g.night; var c := Color.WHITE.lerp(Color(0.80, 0.84, 0.96), dark); framed = framed.filter(func(x): return is_instance_valid(x) and not x.is_queued_for_deletion())
@@ -1237,6 +1252,7 @@ func tick(dt: float) -> void:
 	if g.hover != rest_at: rest_at = g.hover; rest = 0.0; if not g.marks.is_fresh(g.hover): g.marks.fresh = Vector2i(-999, -999)
 	if nudge_t > 0 and (g.tool != nudge_at[0] or g.picked != nudge_at[1] or ((g.hover != nudge_at[2] or g.side != nudge_at[3]) and nudge_age > 0.4 and not (offer and g.tool == ""))): nudge_t = 0.0          # the player has moved on
 	info_wait -= dt
+	if g.run: Wager.tick(self)
 	if dealt_num and info.visible and g.towers.has(g.picked): var d := "%d" % g.towers[g.picked].dealt; if d != dealt_num.text: dealt_num.text = d
 	if ask_t > 0: ask_t -= dt; if ask_t <= 0 and is_instance_valid(down_b): down_b.text = down_b.get_meta("words"); dress_down("normal")
 	var about: bool = g.tool != ""
@@ -1271,6 +1287,11 @@ func decree() -> void:
 		var d: Dictionary = Data.DECREES[id]; var b := button(c, "", 24, "blue"); b.custom_minimum_size.y = 114; emblem(b, d.icon, Vector2(98, 99), 1.1); var n := text(b, d.name, 28, GOLD, serif); n.position = Vector2(180, 18); var l := text(b, d.text, 22, PALE, light_); l.position = Vector2(180, 56)
 		b.pressed.connect(func(): if Time.get_ticks_msec() - since > 600: decreed(id))          # it opens where he may just be clicking on the land
 		if not first_b: first_b = b
+	others_b = null; if Reroll.can(g.run): others_b = Reroll.button(self, c, other_decrees); others_b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; key_on(others_b, "N")
+var others_b: Button             ## three others for gold (Reroll), once a morning
+func other_decrees() -> void:
+	if not Reroll.decrees(g.run): return
+	g.put_aside(); decree(); g.sfx.play("portal", -12); changed()
 ## The small picture of a building standing on its ground, or of what it brings; at = the middle of its foot.
 func emblem(par: Control, n: String, at: Vector2, k: float) -> TextureRect:
 	var s := sprite(par, n, Vector2.ZERO, k if n.begins_with("chip_") else k * 1.6); s.position = at - Vector2(s.size.x / 2, s.size.y if n.begins_with("chip_") else s.size.y * 1.06); return s
@@ -1302,4 +1323,6 @@ func seat_decrees() -> void:
 			if Data.DECREES[id].icon.begins_with("chip_"): var a := AtlasTexture.new(); a.atlas = e.texture; a.region = Rect2(Vector2.ZERO, e.texture.get_size() * Vector2(1, 0.84)); e.texture = a; e.size.y *= 0.84; e.position.y = 53 - e.size.y          # its tower and the grass; the earth below would fill the medal
 			else: e.position = Vector2(32, 36.5) - e.size * Vector2(0.5, 0.53)
 	seals.visible = deck.get_meta("build", false)
-	for i in seals.get_child_count(): seals.get_child(i).position = Vector2(20, -200 - 66 * i) if small else Vector2(188, -156 - 66 * i)
+	var up := 99; if tally and tally.visible and tally.out < 1.0: up = maxi(1, floori((root.size.y - (200 if small else 156) - tally.position.y - tally.back.size.y - 6) / 66.0) + 1)          # so many fit under the board of damage, the others stand beside them
+	if tally and small and tally.back.size.x < 200 or not small and tally and tally.back.size.x < 174: up = 99          # folded: it hides nothing
+	for i in seals.get_child_count(): seals.get_child(i).position = Vector2(20 + 66 * (i / up), -200 - 66 * (i % up)) if small else Vector2(188 + 66 * (i / up), -156 - 66 * (i % up))

@@ -59,6 +59,9 @@ func seventh() -> void:
 	await wait(0.7); cards = g.hud.window.get_meta("cards"); var i := maxi(0, mem.three.find_custom(func(x): return x.who == ("tollkeeper" if Commanders.drafts else "thane"))); await press(cards[i]); ok(not g.hud.main_b.disabled and g.hud.main_b.text.begins_with("Ally with"), "a card, then the golden button: %s" % g.hud.main_b.text); await press(g.hud.main_b)
 	var a: Dictionary = g.run.allies[0]; mem.who = a.who; var gift: String = Alliance.skills(a)[0].id; ok(not g.hud.modal() and g.run.allies.size() == 1 and a.who == mem.three[i].who and Commanders.allies == g.run.allies, "%s has joined" % a.who); ok(gift in g.skills and gift in g.morning.skills, "his first skill is a gift: %s" % gift); ok(Run.kept().allies == g.run.allies, "kept at once")
 	var id := Alliance.seat(a.who); var lent: Array = Alliance.loan(a.who); ok(lent.all(func(t): return t in Commanders.towers() and g.rank_for(t) == 0), "his towers are on the bar, closed as long as he has no house");
+	g.catch_up(); var gone: Array = range(1, 5).reduce(func(o, n): return o + Hud.tower_ids(n).filter(func(q): return not g.hud.cards.has(q)), []); ok(gone.is_empty(), "every tower of every tier keeps its card when an ally joins, missing: %s" % [gone])
+	for n in range(1, 5): g.hud.show_tier(n); ok(g.hud.page_ids().all(func(q): return g.hud.cards.has(q) and g.hud.cards[q].b.visible), "     tier %d shows its %d towers" % [n, g.hud.page_ids().size()])
+	g.hud.show_tier(1)
 	g.start_night(); ok(g.state == g.BUILD and g.tool == id, "the horn waits for his house and puts it into the hand"); g.hold("");
 	if g.tool != id: g.hold(id)
 	# placing it: free, no worker, turned with R, refused where no tower could stand

@@ -9,6 +9,7 @@ LIST=("check|1|90|bash tools/check.sh"
 	"hits|1|0|bash tools/hits.sh check"
 	"blows|1|200|bash tools/blows.sh"
 	"panel|2|300|bash tools/panel.sh"
+	"tally|1|900|bash tools/tally.sh"
 	"start|1|420|bash tools/start.sh check"
 	"runtest|1|450|bash tools/runtest.sh check"
 	"barcheck|3|420|bash tools/barcheck.sh"
@@ -26,9 +27,12 @@ LIST=("check|1|90|bash tools/check.sh"
 [ -e tools/roads3.sh ] && LIST+=("roads3|0|240|bash tools/roads3.sh runs --seeds=6 --grow=6" "roads3play|1|600|env SECS=560 bash tools/roads3.sh play")
 [ -e tools/towercheck.sh ] && LIST+=("towercheck|0|300|bash tools/towercheck.sh")
 [ -e tools/addtower.py ] && LIST+=("addtower|0|60|python tools/addtower.py tools/towers/sample_net.json --dry")
+[ -e tools/goods.sh ] && LIST+=("goods|1|300|bash tools/goods.sh")
 [ -e tools/fixed.sh ] && LIST+=("fixed|1|200|bash tools/fixed.sh")
+[ -e tools/trails.sh ] && LIST+=("trails|1|200|bash tools/trails.sh")
 [ -e tools/ford.sh ] && LIST+=("ford|1|200|bash tools/ford.sh")
 [ -e tools/tactics.sh ] && LIST+=("tactics|2|300|bash tools/tactics.sh")
+[ -e tools/choice.sh ] && LIST+=("choice|1|400|bash tools/choice.sh")
 [ -e tools/hand.sh ] && LIST+=("hand|1|200|bash tools/hand.sh")
 ask() { local n m s c q=(); IFS='|' read -r n m s c <<< "$1"; [ $s != 0 ] && q=(python tools/quiet.py $s); "${q[@]}" $c > $D/$n.txt 2>&1 < /dev/null; echo $? > $D/$n.code; }          # with nothing to read: wsl.exe would eat what this script still has to do
 fault() {          # the first line that says what is wrong, nothing if all is well

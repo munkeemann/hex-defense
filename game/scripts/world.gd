@@ -32,6 +32,7 @@ var lawn := {}
 # What only a run knows (run.gd fills it after every change of the land). In the first valley all of it stays empty.
 var kept := {}              ## cell -> why nobody builds or digs there: right before their gates
 var loose := false          ## loose rock and old stones feed a mine beside them
+var wheat := {}             ## golden fields (Goods): a farm beside them earns more. One may build in them, then that hexagon is gone
 var brook := {}             ## fords and brooks in high valleys, where the water stands at the height of the ground (Grow.Piece.extra)
 ## Does one wade here? In a brook as long as nobody has raised its bed: dug deeper it is water still.
 func wades(v: Vector2i) -> bool: return h[v] < 0 or brook.has(v) and h[v] <= land.h[v]
@@ -39,20 +40,20 @@ func wades(v: Vector2i) -> bool: return h[v] < 0 or brook.has(v) and h[v] <= lan
 # ------------------------------------------------------------------ changing it: only through these, so the ways below stay true
 func set_level(v: Vector2i, l: int) -> void: _dig(v, l); _stale()
 func _dig(v: Vector2i, l: int) -> void:
-	h[v] = l; var i: int = _id[v]; _lv[i] = l; _join(i)
+	_give_way([v], true); h[v] = l; var i: int = _id[v]; _lv[i] = l; _join(i)
 	for k: int in _steps:
 		_price(k, i)
 		for d in 6: var u := Hex.next(v, d); if _id.has(u): _price(k, _id[u]); if _low.has(u): _price(k, _low[u])
 ## A building stands on these hexagons; every one of them remembers the first.
 func build(cells: Array[Vector2i]) -> void:
 	for v in cells: occ[v] = cells[0]; _shut[_id[v]] = -1
-	_stale()
+	_give_way(cells, false); _stale()
 func floor_(cells: Array[Vector2i], key: Vector2i) -> void:
 	for v in cells: base[v] = key; _shut[_id[v]] = -1
-	_stale()
+	_give_way(cells, false); _stale()
 func clear(cells: Array[Vector2i]) -> void:
 	for v in cells: occ.erase(v); _shut[_id[v]] = -1 if blocked(v) else FAR
-	_stale()
+	_give_way(cells, true); _stale()
 ## Does a big building stand here? Its paving lies on this hexagon.
 func paved(v: Vector2i) -> bool: return occ.has(v) and (occ[v] != v or range(6).any(func(d): return occ.get(Hex.next(v, d)) == v))
 func _stale() -> void: _ways = {}; _roads = {}; age += 1
@@ -61,27 +62,60 @@ var age := 0          ## goes up whenever the land or a building has changed: wh
 func put_back(heights: Dictionary) -> void: h.merge(heights, true); occ.clear(); base.clear(); _index()
 
 # ------------------------------------------------------------------ their roads: part of the land, like its rivers
-## Neither is ever moved by an order of the player. A road is laid when its land comes, in pieces from stop to stop and between two forks (Run.legs), and from then on it is only looked up: whatever is dug or built, they walk where they walked. New land lays new pieces and leaves the old ones alone. Kept with the run.
+## Neither is ever moved by an order of the player: the paved road with its stairs, bridges and fords, and all water. (Who climbs or floats leaves it here and there: such a trail does give way, see below.) A road is laid when its land comes, in pieces from stop to stop and between two forks (Run.legs), and from then on it is only looked up: whatever is dug or built, they walk where they walked. New land lays new pieces and leaves the old ones alone. Kept with the run.
 var laid := {}              ## [from, to, climb, floats] -> that piece of road; with a fifth word: [..., 0 or 1] the way that is left where one of the two sides of a fork is shut
-var fixed := {}             ## every hexagon of all their roads -> why nothing is built or dug there: ROAD, or whose trail it is
+var fixed := {}             ## every hexagon of the paved roads -> why nothing is built or dug there (ROAD)
 var stones := {}            ## the old roads that nobody walks any more (Three Roads): one may build on them, not dig
 const ROAD := "Roads are fixed"
 const OLD := "Old road under it"          ## its stones are gone here since somebody has built on it
-const TRAILS := {[2, false]: "Goblin trail: fixed", [1, true]: "Lich trail: fixed"}          ## who climbs or floats leaves the paved road here and there
 const WATER := "Water is fixed"
-## A piece of road. The first time it is looked for on the land as it lies then, and laid for good.
+## A piece of road. The first time it is looked for on the land as it lies then, and laid for good; a trail lies there as long as nobody disturbs it.
 func lay(from: Vector2i, to: Vector2i, climb := 1, floats := false) -> Array[Vector2i]:
 	var key := [from, to, climb, floats]; if not laid.has(key): laid[key] = _search(from, to, climb * 2 + int(floats), false)
-	return laid[key]
+	return trail(key) if strays(climb, floats) else laid[key]
 ## The same past these hexagons (shut), the other side of a fork: which = the side that is shut.
 func lay_past(from: Vector2i, to: Vector2i, shut: Dictionary, which: int) -> Array[Vector2i]:
 	var key := [from, to, 1, false, which]; if laid.has(key): return laid[key]
 	var on: Array = shut.keys().filter(func(v): return _id.has(v)); var was := on.map(func(v): return _shut[_id[v]]); for v in on: _shut[_id[v]] = -1
 	laid[key] = _search(from, to, 2, false); for i in on.size(): _shut[_id[on[i]]] = was[i]
 	return laid[key]
-## All of them are known: [[way, climb, floats], ...]. What is paved has the first word.
+## All of them are known: [[way, climb, floats], ...]. Only what is paved stays free.
 func fix(ways: Array) -> void:
-	fixed = {}; for q: Array in ways: for v: Vector2i in q[0]: if q[1] == 1 and not q[2] or not fixed.has(v): fixed[v] = TRAILS.get([q[1], q[2]], ROAD)
+	fixed = {}; for q: Array in ways: if not strays(q[1], q[2]): for v: Vector2i in q[0]: fixed[v] = ROAD
+# ---- trails: who climbs or floats leaves the paved road, and there the player may build and dig (owner, 25 December 2026: "only the road unchangeable")
+## A trail lies as it was laid until something stands on it or its ground is dug; then it is the quickest way on the land as it is now, and it comes back when all is as it was. So it hangs on nothing but the land and what stands there, and a kept run needs no word about it. The paved road is always open to them: nobody can be walled in.
+static func strays(climb: int, floats: bool) -> bool: return climb > 1 or floats
+var strayed := 0            ## goes up whenever a trail may lie elsewhere,
+var moved := {}             ## and which one it was: as laid -> strayed then
+var afresh := 0             ## strayed when all of them were forgotten
+var _trails := {}           ## as laid -> [its way now, what it costs; -1: it lies as it was laid]
+func trail(key: Array) -> Array[Vector2i]:
+	if not _trails.has(key):
+		var p: Array[Vector2i] = laid[key]; var whole := range(1, p.size() - 1).all(func(i): return _shut[_id[p[i]]] > 0 and h[p[i]] == land.h[p[i]])
+		if whole: _trails[key] = [p, -1]
+		else: p = _search(key[0], key[1], key[2] * 2 + int(key[3]), false, true); _trails[key] = [p, _paid]
+	return _trails[key][0]
+## Something changed on these hexagons: only the trails it can matter to are looked for anew. opens: it may also have opened a shorter way; that would lead over one of them, and no step costs less than a thousand.
+func _give_way(cells: Array, opens: bool) -> void:
+	var l := _trails.keys().filter(func(k): return _minds(k, cells, opens)); if l: strayed += 1; for k in l: _trails.erase(k); moved[k] = strayed
+func _forget() -> void: _trails = {}; strayed += 1; afresh = strayed
+func _minds(key: Array, cells: Array, opens: bool) -> bool:
+	var q: Array = _trails[key]; for v in cells: if q[0].has(v) or opens and q[1] >= 0 and ((Hex.dist(key[0], v) + Hex.dist(v, key[1])) * 1000 <= q[1] or laid[key].has(v)): return true
+	return false
+## As if something stood on these hexagons already (up = 0), or as if the one were dug: what is asked of the ways now is what they would be, until back(). false = no trail cares, and there is nothing to take back.
+var _real := []
+func suppose(cells: Array[Vector2i], up: int) -> bool:
+	if _real or cells.any(func(v): return not _id.has(v)) or not _trails.keys().any(func(k): return _minds(k, cells, up != 0)): return false
+	_real = [_trails, _ways, cells, up, cells.map(func(v): return _shut[_id[v]])]; _trails = _trails.duplicate(); _ways = _ways.duplicate(); _ways.erase("drill")
+	if up: _dig(cells[0], h[cells[0]] + up)
+	else: for v in cells: _shut[_id[v]] = -1
+	if up == 0: _give_way(cells, false)
+	return true
+func back() -> void:
+	var r := _real; _real = []; if r[3]: _dig(r[2][0], h[r[2][0]] - r[3])
+	for i in r[2].size(): _shut[_id[r[2][i]]] = r[4][i]
+	strayed += 1; for k in r[0]: if not _trails.has(k) or not is_same(_trails[k], r[0][k]): moved[k] = strayed
+	_trails = r[0]; _ways = r[1]
 ## Is this water of any kind, a ford, a brook in high land or a mountain lake?
 func wet(v: Vector2i) -> bool: return wades(v) or feat.get(v, "") == "tarn"
 
@@ -99,6 +133,9 @@ func footing(v: Vector2i) -> bool: return skin(v) in [3, 4, 5]
 ## Rock a mine on v can be driven into: bare rock, or the wall of a table mountain that rises beside it.
 func is_face(u: Vector2i, v: Vector2i) -> bool: return h.has(u) and (footing(u) or moor.has(u) and h[u] > h[v] or loose and feat.get(u, "") in ["rocks", "pier", "ruin", "cutstone", "ore"])
 func faces(v: Vector2i) -> int: return near(v, is_face.bind(v))
+func golden(v: Vector2i) -> int: return near(v, func(u): return wheat.has(u) and not occ.has(u) and fixed.get(u, "") != ROAD)
+## The same, and also where something is only supposed to stand (suppose): what the hand is shown has to be what comes.
+func shut(v: Vector2i) -> bool: return _shut[_id[v]] < 0
 func blocked(v: Vector2i) -> bool: return occ.has(v) or base.has(v) or feat.get(v, "") in WALLS
 
 ## Height feet stand at on a level. In water people use the stepping stones; floaters glide over it.
@@ -120,7 +157,7 @@ var _shut := PackedInt64Array()            ## FAR where one may walk, -1 where s
 var _steps := {}                           ## climb * 2 + floats -> the price of each step, a thousand for a plain one
 var _ways := {}                            ## answers, kept until something changes
 func _index() -> void:
-	_id = {}; _low = {}; _at = []; _steps = {}; _stale()
+	_id = {}; _low = {}; _at = []; _steps = {}; _forget(); _stale()
 	for v: Vector2i in h: _id[v] = _at.size(); _at.append(v)
 	for v: Vector2i in land.under: _low[v] = _at.size(); _at.append(v)
 	var n := _at.size(); _lv.resize(n); _nb.resize(n * 6); _shut.resize(n)
@@ -131,7 +168,7 @@ func _index_more(fresh: Array[Vector2i]) -> void:
 	var n0 := _at.size(); var same := land.under.is_empty() and n0 + fresh.size() == h.size()
 	if same: for i in n0: if _lv[i] != h[_at[i]] or (_shut[i] < 0) != blocked(_at[i]): same = false; break
 	if not same: _index(); return
-	_stale(); for v in fresh: _id[v] = _at.size(); _at.append(v)
+	_forget(); _stale(); for v in fresh: _id[v] = _at.size(); _at.append(v)
 	var n := _at.size(); _lv.resize(n); _nb.resize(n * 6); _shut.resize(n); var edge := {}
 	for i in range(n0, n): var v := _at[i]; _lv[i] = h[v]; _shut[i] = -1 if blocked(v) else FAR
 	for i in range(n0, n):
@@ -159,7 +196,9 @@ func path(from: Vector2i, to: Vector2i, climb := 1, floats := false, ignore_bloc
 	var key := [from, to, climb, floats, ignore_blocks]
 	if not _ways.has(key): _ways[key] = _search(from, to, climb * 2 + int(floats), ignore_blocks)
 	return _ways[key]
-func _search(from: Vector2i, to: Vector2i, kind: int, ignore_blocks: bool) -> Array[Vector2i]:
+## firm: of ways that cost the same always the same one, by where they lie, not by the order in which they were found. So a trail stays when something is built beside it, and is the same after loading.
+var _paid := 0                             ## what the last one costs
+func _search(from: Vector2i, to: Vector2i, kind: int, ignore_blocks: bool, firm := false) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []; var n := _at.size()
 	if not _id.has(from) or not _id.has(to): return out
 	if not _steps.has(kind):
@@ -181,7 +220,18 @@ func _search(from: Vector2i, to: Vector2i, kind: int, ignore_blocks: bool) -> Ar
 				var v := nb[i]
 				if p < cost[v]: cost[v] = p; came[v] = u; trays[(p / 1000) & 31].append(v); left += 1
 		b += 1
+	_paid = cost[goal]
 	if cost[goal] >= FAR: return out
+	if firm:
+		var x := goal
+		while x != start:
+			var best := -1
+			for d in 6:
+				var v := Hex.next(_at[x], d)
+				for u: int in [_id.get(v, -1), _low.get(v, -1)]:
+					if u < 0 or cost[u] < 0 or best >= 0 and _at[best] <= _at[u]: continue
+					for i in range(u * 6, u * 6 + 6): if nb[i] == x and cost[u] + steps[i] == cost[x]: best = u; break
+			came[x] = best; x = best
 	var w := goal
 	while w != start: out.append(_at[w]); w = came[w]
 	out.append(from); out.reverse(); return out
@@ -320,7 +370,7 @@ func why_here(id: String, v: Vector2i) -> String:
 		if f != "crystal": return Data.WORKS.mana_well.need
 	elif f != "": return {"forest": "Forest: lumber camp beside it", "rocks": "Boulders in the way", "crystal": "Crystal spring: mana well only"}.get(f, "Taken")
 	if wades(v): return WET
-	if id == "farm" and h[v] != 0: return Data.WORKS.farm.need
+	if id == "farm" and h[v] != 0 and not wheat.has(v): return Data.WORKS.farm.need if wheat else "Valley floor only"
 	if id == "lumber_camp" and near(v, func(u): return feat.get(u, "") == "forest") == 0: return Data.WORKS.lumber_camp.need
 	if id == "mine" and faces(v) == 0: return Data.WORKS.mine.need
 	if steep(v) and not Data.TOWERS.get(id, {}).get("steep", false): return STEEP

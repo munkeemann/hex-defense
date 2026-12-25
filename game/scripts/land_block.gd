@@ -309,7 +309,7 @@ func strip(roads: Array) -> void:
 ## How to turn a piece so that one sees what it is worth: its crystal, stone, oak, kings, falls, wood, gate. yaw of the eye, degrees it looks down. Worked out on the thread (Choose.ready).
 static func best_side(p, eye_yaw: float, lean: float) -> float:
 	var h: Dictionary = p.land.h; var top := 0.0; var gems := []; for v in h: top = maxf(top, h[v] * Hex.LEVEL)
-	for l: Array in [[p.land.crystal, 3.0], [p.extra.get("oak", []), 4.0], [p.extra.get("ruin", []), 2.0], [p.extra.get("pier", []), 1.0], [p.land.rocks, 0.8], [p.land.falls.map(func(f): return f.foot), 3.0], [p.land.kings.map(func(k): return k[0]), 3.0], [p.land.ice, 0.4], [p.land.forest, 0.3], [p.land.spawn, 2.5], [p.site.get("cells", []), 3.0]]: for v in l[0]: gems.append([v, l[1]])
+	for l: Array in [[p.land.crystal, 3.0], [p.extra.get("oak", []), 4.0], [p.extra.get("field", []), 0.6], [p.extra.get("ruin", []), 2.0], [p.extra.get("pier", []), 1.0], [p.land.rocks, 0.8], [p.land.falls.map(func(f): return f.foot), 3.0], [p.land.kings.map(func(k): return k[0]), 3.0], [p.land.ice, 0.4], [p.land.forest, 0.3], [p.land.spawn, 2.5], [p.site.get("cells", []), 3.0]]: for v in l[0]: gems.append([v, l[1]])
 	var best := 0.0; var most := -INF; var full := h; var high := top          # a gate behind the crown of the oak is not seen either
 	if p.extra.get("oak", []):
 		full = h.duplicate(); high += 9 * Hex.LEVEL

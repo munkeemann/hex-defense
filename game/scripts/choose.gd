@@ -9,6 +9,7 @@ extends CanvasLayer
 signal chosen(card: String, mouth: int, turn: int, mirror: int)
 signal landed
 signal closed
+signal others
 const ROLE := {"room": ["Open land", Color("a6dc8c")], "strong": ["Strong place", Color("9cc6ff")], "riches": ["Riches", Color("ffc876")], "wonder": ["Wonder", Color("d3b0ff")], "fork": ["Two roads", Color("ff9c86")], "bend": ["Bends north", Color("ffd98a")], "join": ["Joins 2 roads", Color("ffd23f")]}
 static var CARD := Vector2(404, 214); const GAP := 20.0          ## on a small screen wider (setup): its words are larger there
 const SUN := 1.0           ## how much of the day's light is spent while one chooses: the sun stands in the notch, as on the picture of the first level. It glides back afterwards
@@ -43,7 +44,7 @@ var from: Transform3D                   ## where the game's camera stands: the g
 var from_fov := 40.0
 var glide := 0.0
 var t := 0.0
-var add_b: Button; var look_b: Button; var turn_b: Button; var turn_a: Button; var flip_b: Button; var other_b: Button; var tools: Control; var head: Control; var bar: Control
+var add_b: Button; var look_b: Button; var turn_b: Button; var turn_a: Button; var flip_b: Button; var other_b: Button; var others_b: Button; var tools: Control; var head: Control; var bar: Control
 var title: Label; var under: Label
 var pad := false                        ## a gamepad gave the last order: the buttons then show its letters
 var keys: Array = []                    ## [label, on the keyboard, on the pad]
@@ -129,6 +130,20 @@ func changed(i: int) -> void: let_go(); click(); begin_block(i); write(i); shown
 func front() -> int: return pick if pick >= 0 else -1 if around else hot          ## the card the land shows now. Once one is chosen it is this one, wherever the mouse goes: what is seen is what is added
 func click() -> void: g.sfx.play("click", -9)
 func hud_no() -> void: g.sfx.play("click", -10, 0.6)
+func ask_others() -> void:
+	if not others_b or not others_b.visible or busy or sure: return
+	if others_b.disabled: hud_no(); return
+	others.emit()
+## Three other lands take the place of these (Reroll), the camera stays.
+func renew(l: Array) -> void:
+	cards = l; pick = -1; hot = -1; let_go(); nag = 0.0; var all := {}; for c in cards: for d in c.at: all[d.mouth] = true
+	mouths = all.keys(); mouths.sort_custom(func(a, b): return grow.gates[a].x < grow.gates[b].x); var first := first_places(grow, cards); mouth = first[0]; if is_instance_valid(larder): larder.queue_free()
+	larder = null; for i in 3: at[i] = first[1][i]
+	for i in 3:
+		if fresh[i]: fresh[i].drop(); fresh[i] = null
+		if blocks[i]: blocks[i].queue_free(); blocks[i] = null
+		met[i] = false; begin_block(i); var f := face(hud, cards[i].card, 150.0); var old := _faces_small[i]; old.add_sibling(f); old.queue_free(); _faces_small[i] = f
+	g.sfx.play("portal", -12); others_b.visible = false; aim(); shown = -2; signs(); fill(); show_card(); flash = 1.0
 # ------------------------------------------------------------------ blocks
 func begin_block(i: int) -> void:
 	if fresh[i]: fresh[i].drop(); fresh[i] = null
@@ -202,7 +217,7 @@ func _process(dt: float) -> void:
 	if not out and glide < 1.0: glide = minf(glide + dt / 1.5, 1.0); if glide == 1.0: busy = false; show_card()
 	if around: steer(dt)
 	elif not busy and not sure and not hud.modal(): step_cards(dt)
-	button(dt); paint()
+	button(dt); paint(); if others_b: others_b.visible = not around and not out and not sure and Reroll.can_land(g.run); others_b.disabled = g.run.g.res.gold < Reroll.price(g.run)
 	for i in ([pick, 0, 1, 2] if pick >= 0 else [0, 1, 2]):          # one piece of work a frame, the chosen block first
 		if fresh[i]:
 			var a := Time.get_ticks_usec(); var done: bool = fresh[i].work(); laid_ms.append((Time.get_ticks_usec() - a) / 1000.0); if done: swap(i)
@@ -287,7 +302,7 @@ func hands(on: bool) -> void:
 func dress(k: Array) -> void:
 	var plate: Control = k[0].get_parent(); var s: Control = plate.get_node_or_null("Pad"); k[0].visible = not pad; plate.self_modulate.a = 0.0 if pad else 1.0
 	if s: s.visible = pad
-	elif pad: s = Gamepad.Sign.of("ends" if k[2] == "Up" else k[2], hud.bold); s.name = "Pad"; plate.add_child(s); s.set_anchors_preset(Control.PRESET_CENTER); s.offset_left = -s.custom_minimum_size.x / 2; s.offset_right = s.custom_minimum_size.x / 2; s.offset_top = -15; s.offset_bottom = 15
+	elif pad: s = Gamepad.Sign.of(k[2].to_lower() if k[2] in ["Up", "Down"] else k[2], hud.bold); s.name = "Pad"; plate.add_child(s); s.set_anchors_preset(Control.PRESET_CENTER); s.offset_left = -s.custom_minimum_size.x / 2; s.offset_right = s.custom_minimum_size.x / 2; s.offset_top = -15; s.offset_bottom = 15
 ## Remembers the letter on a button; key_on() has just put it there.
 func letter(b: Button, key: String, on_pad: String) -> void:
 	for l: Label in b.find_children("*", "Label", true, false): if l.text == key: hud.key_signs = hud.key_signs.filter(func(q): return q[1] != l); keys.append([l, key, on_pad]); if pad: l.text = on_pad; dress(keys[-1])          # from here on it is ours
@@ -319,7 +334,7 @@ func _input(e: InputEvent) -> void:
 	if (e is InputEventKey and e.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE] or e is InputEventJoypadButton and e.button_index == JOY_BUTTON_A) and not e.pressed: let_go(); return
 	if e is InputEventKey and not Gamepad.GRIPS.has(e.keycode) or e is InputEventJoypadButton: hands(e is InputEventJoypadButton)
 	if e is InputEventKey and e.pressed and not e.echo: k = e.keycode
-	elif e is InputEventJoypadButton and e.pressed: k = {JOY_BUTTON_A: KEY_ENTER, JOY_BUTTON_B: KEY_ESCAPE, JOY_BUTTON_X: KEY_X, JOY_BUTTON_Y: KEY_L, JOY_BUTTON_LEFT_SHOULDER: KEY_Q, JOY_BUTTON_RIGHT_SHOULDER: KEY_E, JOY_BUTTON_DPAD_LEFT: KEY_LEFT, JOY_BUTTON_DPAD_RIGHT: KEY_RIGHT, JOY_BUTTON_DPAD_UP: KEY_TAB, JOY_BUTTON_DPAD_DOWN: KEY_TAB}.get(e.button_index, 0)
+	elif e is InputEventJoypadButton and e.pressed: k = {JOY_BUTTON_A: KEY_ENTER, JOY_BUTTON_B: KEY_ESCAPE, JOY_BUTTON_X: KEY_X, JOY_BUTTON_Y: KEY_L, JOY_BUTTON_LEFT_SHOULDER: KEY_Q, JOY_BUTTON_RIGHT_SHOULDER: KEY_E, JOY_BUTTON_DPAD_LEFT: KEY_LEFT, JOY_BUTTON_DPAD_RIGHT: KEY_RIGHT, JOY_BUTTON_DPAD_UP: KEY_TAB, JOY_BUTTON_DPAD_DOWN: KEY_N}.get(e.button_index, 0)
 	else: return
 	if k == KEY_F11: Screen.fill(not Screen.full); g.keep_view()
 	if k in [0, KEY_F11, KEY_F4, KEY_ALT]: return
@@ -342,6 +357,7 @@ func _input(e: InputEvent) -> void:
 		KEY_X: flip()
 		KEY_TAB: next_mouth(-1 if e is InputEventKey and e.shift_pressed else 1)
 		KEY_L: look_round(true)
+		KEY_N: ask_others()
 		KEY_ESCAPE: if pick >= 0: pick = -1; let_go(); nag = 0.0; click(); say_title(); fill(); show_card() 
 		else: hud.menu()
 # ------------------------------------------------------------------ the words and signs
@@ -352,6 +368,7 @@ func frame() -> void:
 	add_b = hud.button(root, "Add this land", 26); add_b.custom_minimum_size = Vector2(300, 60); add_b.button_down.connect(press); add_b.button_up.connect(let_go); hud.key_on(add_b, "Enter", true); letter(add_b, "Enter", "A"); for s in ["normal", "hover", "pressed", "disabled"]: add_b.get_theme_stylebox(s).content_margin_left = 92; add_b.get_theme_stylebox(s).content_margin_right = 26
 	fill_ = Panel.new(); var glowing := StyleBoxFlat.new(); glowing.bg_color = Color(1.0, 0.72, 0.22, 0.40); glowing.set_corner_radius_all(9); glowing.border_width_right = 4; glowing.border_color = Color(1, 0.97, 0.82, 1.0); fill_.add_theme_stylebox_override("panel", glowing); var add_mat := CanvasItemMaterial.new(); add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD; fill_.material = add_mat; fill_.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_b.add_child(fill_); fill_.position = Vector2(13, 10); fill_.size = Vector2(0, 38)
 	look_b = hud.button(root, "Look around first", 20, "slim"); hud.key_on(look_b, "L"); letter(look_b, "L", "Y"); room_for(look_b, 48); look_b.pressed.connect(func(): look_round(true))
+	if g.get("run"): others_b = Reroll.button(hud, root, ask_others); hud.key_on(others_b, "N"); letter(others_b, "N", "Down"); others_b.visible = false
 	tools = hud.col(root, 6); turn_a = small("Turn", "Q", func(): turn(-1), "mini_turn", true); turn_b = small("Turn", "E", func(): turn(1), "mini_turn"); flip_b = small("Mirror", "X", flip, "mini_mirror"); other_b = small("Other gate", "Tab", next_mouth, "")
 	tip = hud.panel(root, Nine.make("hint", [16, 6, 16, 8])); tip.mouse_filter = Control.MOUSE_FILTER_IGNORE; tip.z_index = 5; tip_l = hud.text(tip, "", 18, Hud.PALE, hud.light_); tip.visible = false
 	bar = hud.panel(root, Nine.make("panel", [26, 16, 26, 18])); var r := hud.row(bar, 18)
@@ -409,13 +426,13 @@ func write(i: int) -> void:
 	else: hud.text(r2, "%d %s, as now" % [d.fronts, "gate" if d.fronts == 1 else "gates"], 18, Hud.PALE, hud.light_)
 	var st: Dictionary = {} if far_ else d.piece.site; var sr := Sites.sign(hud, c, st.kind, r.position.x + r.get_combined_minimum_size().x + 12.0, CARD.x - (22.0 if pad else 58.0), 44.0) if st else null
 	tips[i] = [[r1, "Road to the castle: %d steps now, %s after" % [d.steps_before, len_]], [r2, "Enemy gates: %d now, %d after" % [was, d.fronts]]]; if sr: tips[i].append([sr, "Tower beside it: " + Sites.says(st.kind)])
-	var z := hud.row(c, 9); z.position = Vector2(20, 168); z.size.y = 32          # only what is there, each with its word: the pad has no mouse to ask with
-	for q: Array in [["size_3", d.room3, "place" if d.room3 == 1 else "places", "Level sites by the road: 3 hexagons (Mangonel)"], ["size_7", d.room7, "place" if d.room7 == 1 else "places", "Level sites by the road: 7 hexagons (Colossus)"], ["wood", d.wood, "wood", "Forest: lumber camps"], ["mana", d.crystal, "crystal", "Crystal: mana wells"], ["stone", d.stone, "stone", "Rock faces at the 3 best mine sites"]]:
-		if q[1] == 0 and not q[0].begins_with("size"): continue
-		var h := hud.row(z, 4); if q[0].begins_with("size"): hud.pic(h, q[0], 24)
-		else: hud.coin(h, q[0], 25)
-		hud.text(h, str(q[1]), 20, Hud.PALE if q[1] > 0 else Hud.DIM); hud.text(h, q[2], 17, Hud.DIM, hud.light_); tips[i].append([h, q[3]])
-	var room: float = (CARD.x - 44.0) / maxf(z.get_combined_minimum_size().x, 1.0); if room < 1.0: z.scale = Vector2(room, room); z.position.y += 16.0 * (1.0 - room)          # five kinds with large numbers: a little smaller, so that nothing leaves the card
+	var z := hud.row(c, 13); z.position = Vector2(20, 166); z.size.y = 34; var few := Goods.short(grow) if grow.goods else ""          # the four goods always stand in the same places, none is a faint 0: so three cards are compared at a glance. What this run has little of so far stands in gold
+	for q: Array in [["wheat", d.wheat, "Wheat: farms beside it earn more"], ["mana", d.crystal, "Crystal: mana wells"], ["stone", d.stone, "Rock faces at the 3 best mine sites"], ["wood", d.wood, "Forest: lumber camps"], ["size_3", d.room3, "Level sites by the road: 3 hexagons (Mangonel)"], ["size_7", d.room7, "Level sites by the road: 7 hexagons (Colossus)"]]:
+		if q[0] == "size_3": var cut := hud.space(z, 1, 26); cut.size_flags_vertical = Control.SIZE_SHRINK_CENTER; var bar := ColorRect.new(); bar.color = Color(Hud.GOLD, 0.4); bar.size = Vector2(1.5, 26); cut.add_child(bar)
+		var h := hud.row(z, 5); var ic := hud.pic(h, q[0], 26) if q[0].begins_with("size") else hud.coin(h, q[0], 28); var need: bool = few != "" and few == {"wheat": "wheat", "mana": "crystal"}.get(q[0], "-")
+		if q[1] == 0: ic.modulate.a = 0.35
+		hud.text(h, str(q[1]), 22, Hud.GOLD if need else Hud.PALE if q[1] > 0 else Hud.DIM); tips[i].append([h, q[2]])
+	var room: float = (CARD.x - 40.0) / maxf(z.get_combined_minimum_size().x, 1.0); if room < 1.0: z.scale = Vector2(room, room); z.position.y += 16.0 * (1.0 - room)          # large numbers: a little smaller, so that nothing leaves the card
 func arrow(par: Control) -> void: var av := hud.space(par, 13, 14); av.size_flags_vertical = Control.SIZE_SHRINK_CENTER; var ar := hud.pic(av, "chevron", 13); ar.size = Vector2(13, 13); ar.pivot_offset = Vector2(6.5, 6.5); ar.rotation = -PI / 2
 ## A sign over a place of the land: a gate to come, or an open mouth to choose.
 func pin(sign_: String, words: String, tint: Color, press_ := Callable(), key := "") -> Control:
@@ -445,7 +462,7 @@ func spot(p: Vector3) -> Vector2: return eye.unproject_position(p) if not eye.is
 func dock(c: Control, p: Vector3, n: Array) -> void:
 	var s := spot(p); var size: Vector2 = c.get_meta("panel").size; var half := size.x / 2 + 12; var me := Rect2(s.x - half, s.y - size.y - 8, half * 2, size.y + 24); var free := Rect2(12, 150, root.size.x - 24, root.size.y - 14 - CARD.y - 150).encloses(me)
 	for i in 3: var h := rest(i); free = free and not Rect2(h[0] - h[2] / 2, h[1] - h[2] * 0.38, h[2], h[2] * 0.76).intersects(me)
-	for r in [head.get_global_rect(), tools.get_global_rect(), look_b.get_global_rect()]: free = free and not r.grow(6).intersects(me)
+	for r in [head.get_global_rect(), tools.get_global_rect(), look_b.get_global_rect()] + ([others_b.get_global_rect()] if others_b and others_b.visible else []): free = free and not r.grow(6).intersects(me)
 	var bow: Control = c.get_meta("bow"); bow.get_parent().visible = not free; (c.get_meta("tip") as Control).visible = free
 	if free: c.position = s - Vector2(0, 8); return
 	var right := int(s.x > root.size.x / 2); c.position = Vector2(root.size.x - half - 6 if right else half + 6, 300.0 + n[right] * 54.0); n[right] += 1; bow.rotation = (s - c.position).angle() - PI / 2
@@ -464,7 +481,8 @@ func lay_out(k: float) -> void:
 	var on := glide * float(fly < 0); for i in 3:
 		var c := faces[i]; var y := card_y(i) + (1.0 - smoothstep(0.35 + i * 0.12, 0.72 + i * 0.12, glide)) * 330.0 + float(around) * 340.0; c.position = Vector2(card_x(i), lerpf(c.position.y, y, k) if c.position.y > 0 else y); var gl: Control = c.get_node("glow"); gl.modulate.a = maxf(lerpf(gl.modulate.a, 1.0 if i == pick else 0.5 if i == hot else 0.0, k), 0.9 * smoothstep(0.0, 0.5, flash)); c.modulate = Color.WHITE if front() < 0 or i == front() or i == pick else Color(0.80, 0.83, 0.92)
 	head.modulate.a = on; tools.modulate.a = on; look_b.modulate.a = on; look_b.visible = not around; bar.visible = around; if pick >= 0: add_b.size = add_b.custom_minimum_size; add_b.position = Vector2(card_x(pick) + (CARD.x - add_b.size.x) / 2, root.size.y - 68)
-	look_b.position = Vector2(20, 18); tools.size = Vector2.ZERO; tools.position = Vector2(root.size.x - tools.get_combined_minimum_size().x - 20, 18); if around: bar.size = Vector2.ZERO; bar.position = Vector2((root.size.x - bar.get_combined_minimum_size().x) / 2, root.size.y - bar.get_combined_minimum_size().y - 14)
+	look_b.position = Vector2(20, 18); if others_b: others_b.position = Vector2(20, 24 + look_b.size.y); others_b.modulate.a = on
+	tools.size = Vector2.ZERO; tools.position = Vector2(root.size.x - tools.get_combined_minimum_size().x - 20, 18); if around: bar.size = Vector2.ZERO; bar.position = Vector2((root.size.x - bar.get_combined_minimum_size().x) / 2, root.size.y - bar.get_combined_minimum_size().y - 14)
 	var edge := [0, 0]
 	for c in pins:
 		var m: int = c.get_meta("mouth"); var p: Vector3 = g.w.pos(Grow.cell_of(grow.gates[m].cell)) + Vector3(0, 2.6, 0); c.visible = glide >= 1.0 and fly < 0 and not (m == mouth and front() >= 0)

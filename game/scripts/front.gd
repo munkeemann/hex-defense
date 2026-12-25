@@ -3,8 +3,8 @@ extends Node
 ## Each of them is a sheet over the whole picture that Hud knows as its open window: so the pad finds its buttons there as in every other window. One of them is always lit, whoever leads: pad, mouse or keys.
 const Stand := preload("res://scripts/stand.gd")
 const TAN := Color("f6dfb8"); const DEEP := Color("2a1420"); const SOFT := Color("e6d8c8")
-const PLAYS := {"marshal": "Many towers, side by side", "thane": "Few towers, heavy blows", "tollkeeper": "Silver for every grave", "admiral": "Throws them back down the road"}
-const HUES := {"marshal": ["f2f4fa", "3f74e0"], "thane": ["d8412c"], "tollkeeper": ["55497a"], "admiral": ["1f9aa8"]}
+const PLAYS := {"marshal": "Many towers, side by side", "thane": "Few towers, heavy blows", "tollkeeper": "Silver for every grave", "admiral": "Throws them back down the road", "druid": "Stronger with every dawn"}
+const HUES := {"marshal": ["f2f4fa", "3f74e0"], "thane": ["d8412c"], "tollkeeper": ["55497a"], "admiral": ["1f9aa8"], "druid": ["4f9a3c"]}
 const LEVELS := [["first", "The First Valley", "3 nights, to learn"], ["grow", "A Growing Valley", "12 nights, ever more land"], ["roads3", "Three Roads", "12 nights, lead them into one"]]
 static var anew_ := false            ## "Again" after the First Valley: the scene comes anew and its first day begins at once
 static var page := ""                ## of the title: "" the list, "people", "levels". It outlives the screen, for a new leader makes a new one (Game.lead)
@@ -156,17 +156,19 @@ func pause() -> void:
 	entry(c, "Start over", func(): h.close(); get_tree().reload_current_scene(), 42); entry(c, "Quit", func(): g.leave(), 42)
 
 # ------------------------------------------------------------------ the end
-## Beside the figures of the painting, whose right third is left empty for it: what happened, three numbers, who did most, the record, and where to go from here. facts: [picture, size, shift, number, room, word].
+## Beside the figures of the painting, whose right third is left empty for it: what happened, three numbers, the three towers that did most, the record, and where to go from here. facts, top: [picture, size, shift, number, room, word].
 func over(won: bool, words_: String, facts: Array, top: Array, ways: Array) -> void:
 	sheet("over"); dusk("right", 900, 0.90, Color("141a3c") if won else Color("240c16")); var pale := SOFT if won else Color("ecc4b8"); var c := h.col(box, 2); c.set_anchors_preset(Control.PRESET_CENTER_RIGHT); c.grow_vertical = Control.GROW_DIRECTION_BOTH; c.offset_left = -500; c.offset_right = -40; c.offset_top = 0; c.offset_bottom = 0
 	words(c, "The valley holds!" if won else "The castle has fallen", 50, Color("ffd777") if won else Color("ffd0bd")); var l := words(c, words_, 22, pale, h.light_); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; h.space(c, 0, 6); h.line_of_gold(c, 420); h.space(c, 0, 8)
-	var r := h.row(c, 26)
-	for k: Array in facts:
-		var u := h.col(r, 0); u.set_meta("fact", k[5]); var q := h.row(u, 6); var room := h.space(q, k[4] * 0.8, 48); var i := h.sprite(room, k[0], Vector2.ZERO, k[1] * 0.8); i.position = (room.custom_minimum_size - i.size) / 2 + k[2] * 0.8; words(q, k[3], 34, TAN); words(u, k[5], 19, pale, h.light_)
-	h.space(c, 0, 6); if top: words(c, "Best tower: %s, %d damage" % top, 19, pale, h.light_)
+	three(c, facts, pale); h.space(c, 0, 6); if top: words(c, "Best tower" if top.size() == 1 else "Best towers", 19, pale, h.light_); three(c, top, pale)
 	if g.run and Records.best() > 0: words(c, ("New record: " if Records.fell else "Best: ") + Records.nights(Records.best()), 23 if Records.fell else 19, Color("ffd267") if Records.fell else pale, h.serif if Records.fell else h.light_)
 	h.space(c, 0, 12)
 	for w: Array in ways: var b := entry(c, w[0], w[1], 46 if w == ways[0] else 36); if w == ways[0]: h.main_b = b; lit = b
+## Side by side: a picture and its number, and below it in small letters what it is.
+func three(c: Control, l: Array, pale: Color) -> void:
+	var r := h.row(c, 26)
+	for k: Array in l:
+		var u := h.col(r, 0); u.set_meta("fact", k[5]); var q := h.row(u, 6); var room := h.space(q, k[4] * 0.8, 48); var i := h.sprite(room, k[0], Vector2.ZERO, k[1] * 0.8); i.position = (room.custom_minimum_size - i.size) / 2 + k[2] * 0.8; words(q, k[3], 34, TAN); words(u, k[5], 19, pale, h.light_)
 
 # ------------------------------------------------------------------ the settings
 ## One narrow panel of stone, the same from the title and from the pause; beside it the valley goes on (or stands still).

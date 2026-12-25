@@ -7,7 +7,8 @@ const LOAN := {
 	"marshal": {"towers": ["archer", "pikes", "knight", "drill_ring", "boiling_oil", "bastion"], "lend": ["light", "order"], "creature": "angel"},
 	"thane": {"towers": ["axes", "kettle", "hammer", "rockets", "magma", "volcano"], "lend": ["fire", "forge"], "creature": "wyrm"},
 	"tollkeeper": {"towers": ["grave_lantern", "coffin_nailer", "roost_tree", "ledger_house", "toll_house", "nine_black_bells"], "lend": ["feathers", "silver"], "creature": "gargoyle"},
-	"admiral": {"towers": ["conch_horn", "harpoon_skiff", "eel_run", "spire", "whirlpool_ring", "kraken_cradle"], "lend": ["fleet", "tide"], "creature": "ray"}}
+	"admiral": {"towers": ["conch_horn", "harpoon_skiff", "eel_run", "spire", "whirlpool_ring", "kraken_cradle"], "lend": ["fleet", "tide"], "creature": "ray"},
+	"druid": {"towers": ["thorn_hedge", "bough_bow", "owl_hollow", "wild_hives", "elven_treewalk", "vine_serpent"], "lend": ["claws", "growth"], "creature": "owl"}}
 const SHARE := 0.6            ## what a level of his house costs, as a share of the same rank of the castle
 const TOP := 4
 const STEP := 0.13            ## how high the paving of a house lies
@@ -217,7 +218,7 @@ static func rim(b: Button, on: bool) -> void:
 	for k: String in ["normal", "hover", "pressed", "disabled"]:
 		var e := StyleBoxFlat.new(); e.set_corner_radius_all(12); e.set_border_width_all(4 if on else 2); e.bg_color = Color("2b489f") if on else Color("263f8c") if k == "hover" else Color("1c2f6b"); e.border_color = Color("ffd257") if on else Color("ffe39a") if k == "hover" else Color("8a7440"); e.shadow_size = 9 if on else 4; e.shadow_color = Color(1.0, 0.82, 0.34, 0.35) if on else Color(0.01, 0.02, 0.07, 0.5); b.add_theme_stylebox_override(k, e)
 static func picked(h: Hud, i: int) -> void:
-	var g := h.g; g.run.ally(i); var a: Dictionary = g.run.allies[-1]; h.close(); g.sfx.play("horn", -8); g.put_aside(); h.sorted.clear(); g.later(h.deal_jobs() + [h.seat_decrees, h.changed]); h.announce(short(a.who), "Place the house", Commanders.ALL[a.who].color); wake(a.who)
+	var g := h.g; g.run.ally(i); var a: Dictionary = g.run.allies[-1]; h.close(); g.sfx.play("horn", -8); g.put_aside(); h.sorted.clear(); g.later(h.deal_jobs() + h.unseen + [h.seat_decrees, h.changed]); h.announce(short(a.who), "Place the house", Commanders.ALL[a.who].color); wake(a.who)
 	h.asks = true          # as soon as these words have faded: the house, or a decree that is due as well
 ## What he brings is loaded while the player looks for a place: his creature must not cost a frame in the night.
 static func wake(who: String) -> void: for q: Array in [["units", creature(who)], ["towers", "drill_soldier"]]: if ResourceLoader.exists("res://assets/%s/%s.glb" % q): Models.scene(q[0], q[1])

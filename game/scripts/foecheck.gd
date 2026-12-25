@@ -2,7 +2,7 @@ extends "res://scripts/hitshow.gd"
 ## Flying, stealthed, armored, healing, raising: does each do what its card says, with and without the tower that has the answer? tools/foes.sh
 func go() -> void:
 	g = get_parent(); await frames(3)
-	if g.run: plans(); print("FOES failures: ", bad); g.leave(mini(bad, 1)); return
+	if g.run: plans(); watcher(); print("FOES failures: ", bad); g.leave(mini(bad, 1)); return
 	g.hud.begin(); g.begin_day(false); await frames(5); g.set_process(false); g.quiet = true; g.fx.quiet = true; road = g.way(0)
 	in_the_air(); over_all(); unseen_(); armor(); shaman(); necromancer(); await seen_()
 	print("FOES failures: ", bad); get_tree().quit(mini(bad, 1))
@@ -150,3 +150,12 @@ func plans() -> void:
 		if not met.has("harpy") and not met.has("wyvern") or not met.has("ironclad") and not met.has("juggernaut") or not met.has("sneak") and not met.has("shade"): none.append(sd)
 	ok(crowd_.is_empty(), "never more than six faces in the panel %s" % [crowd_.slice(0, 2)]); ok(early.is_empty(), "nobody comes before his night %s" % [early.slice(0, 4)]); ok(many.is_empty(), "never more than two new ones in a night %s" % [many.slice(0, 4)]); print("     in how many of 60 valleys each comes: ", come); print("     most in one night: ", most); ok(none.size() <= 6, "flyers, armor and stealth in nearly every valley; not all three in %d: %s" % [none.size(), none])
 	ok(["harpy", "wyvern", "ironclad", "juggernaut", "sneak", "shade", "shaman", "necromancer", "champion"].all(func(k): return come.get(k, 0) >= 12), "each of the nine comes in at least every fifth")
+## The playing bot looks up: before a night with many on foot and a few in the air it builds a tower that strikes them on their line, for the fair one too, on most evenings.
+func watcher() -> void:
+	var sky := 0; var tried := 0; g.hud.begin(); g.day = 3; g.begin_day(false)
+	for sd in 8:
+		for t: Tower in g.towers.values(): g.remove(t.cell)
+		g.run.plan(4).groups = [[0.0, "goblin", 60, 0.75, 0], [5.0, "harpy", 4, 0.8, 0]]; g.workers = 3; g.res.merge({"gold": 400, "wood": 200, "stone": 100, "mana": 100}, true)
+		var b: Node = load("res://scripts/bot.gd").new(); b.g = g; b.rng.seed = sd; var ids: Array = Commanders.towers().filter(func(id): return Data.tier(id) <= g.rank); b.look("fair", ids); if b.bare().size() != 1: bad += 1; print("FAIL one bare line in the sky: ", b.bare().size())
+		b.skyward("fair", ids); tried += 1; sky += int(b.bare().is_empty()); b.free()
+	ok(sky >= 4, "a fair bot sees to a bare line in the sky on %d of %d evenings" % [sky, tried])

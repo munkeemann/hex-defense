@@ -90,6 +90,8 @@ Some cards could do more than give ground. These words stay off the card until t
 
 ### Rules for the offer
 
+Since 25 December 2026 (`goods` in the save, `Grow._deal`): one of the three is strong, one is rich (a riches card, a whole field or two springs), in seven of ten draws one brings what the run is short of; then a fork if one is due (rule 4) and different purposes (rule 6). Rule 5 fell away. Three Roads does the same beside the road that goes on toward one gate (`Roads3._worth`). Runs without `goods` still draw by the rules below. How much each land brings: `Goods.LANDS`, measured by `tools/goods.sh stat`.
+
 1. The draw depends only on the seed, on how many pieces were added, and on the land as it is. Loading a game gives the same three cards.
 2. Weight of a card = how common it is x 0.45 for every time it is already in this run x 0.12 if it is among the last three pieces.
 3. Wonders come once per run, Fortress Rock too. Only Lake beyond the Pass may come again. `places()` gives an empty list for a card that may not come.

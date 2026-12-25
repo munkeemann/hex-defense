@@ -1,4 +1,4 @@
-# The little signs of what a tower's picks do (Ups) and of the kinds of enemy it has an answer to: python art/signs.py -> game/assets/ui/sign_<what>.png, seal.png, seal_empty.png, mini_air.png, mini_armor.png, mini_sight.png
+# The little signs of what a tower's picks do (Ups) and of the kinds of enemy it has an answer to: python art/signs.py -> game/assets/ui/sign_<what>.png, seal.png, seal_empty.png, mini_air.png, mini_armor.png, mini_sight.png, mini_wheat.png
 # Plain shapes, drawn eight times as large and made small, so they are smooth. x to the right, y down, from -1 to 1.
 import math, os
 from PIL import Image, ImageDraw, ImageFilter, ImageChops
@@ -62,6 +62,8 @@ def knock(p):
     p.line([(-0.55, 0), (0.45, 0)], 0.24); p.fill([(0.35, -0.42), (0.95, 0), (0.35, 0.42)]); p.line([(-0.82, -0.72), (-0.82, 0.72)], 0.22)
 def gold(p): p.dot(0, 0, 0.92); p.dot(0, 0, 0.70, 0); p.dot(0, 0, 0.58); p.line([(0, -0.30), (0, 0.30)], 0.15, 0)
 def mend(p): p.fill(curve([(0, -0.52), (0.42, -0.86), (0.90, -0.52), (0.78, 0.08), (0.0, 0.92), (-0.78, 0.08), (-0.90, -0.52), (-0.42, -0.86)]))
+def bite(p):          # a heart with a piece bitten out of it
+    mend(p); [p.dot(x, y, r, 0) for x, y, r in ((0.98, -0.62, 0.34), (0.66, -0.20, 0.30), (0.92, 0.22, 0.34), (0.50, -0.84, 0.20))]
 def twin(p): arrow(p, -0.42, 0.88, -0.62, 0.17, 0.40); arrow(p, 0.42, 0.62, -0.92, 0.17, 0.40)
 def through(p): p.line([(-0.62, -0.12), (0.62, -0.12)], 0.20); p.line([(-0.62, 0.40), (0.62, 0.40)], 0.20); p.line([(0, 0.98), (0, -0.4)], 0.36, 0); arrow(p, 0, 0.95, -1.0, 0.17, 0.44)          # a spear through two ranks
 def finish(p):
@@ -81,6 +83,11 @@ def sight(p):
 def water(p):          # a drop over two waves
     p.fill(curve([(0, -1.0), (0.34, -0.42), (0.44, -0.02), (0.0, 0.34), (-0.44, -0.02), (-0.34, -0.42)]))
     for y in (0.50, 0.84): p.line([(-0.95 + 0.095 * i, y + 0.10 * math.sin(i * 0.94)) for i in range(21)], 0.17)
+def wheat(p):          # one full ear, leaning a little
+    g = curve([(0, -0.27), (0.21, 0.0), (0.0, 0.27), (-0.21, 0.0)]); lean = lambda l: turn(l, 0.12, (0, 0.9)); p.line(lean([(0, -0.5), (0, 0.98)]), 0.12)
+    p.fill(lean(move(g, 0, -0.78, 0.95)))
+    for y in (-0.42, -0.06, 0.30):
+        for s in (-1, 1): p.fill(lean(move(turn(g, s * 0.62), s * 0.29, y, 0.92)))
 def big(p): p.fill([(-0.82, 0.62), (-0.95, -0.52), (-0.44, -0.02), (0, -0.82), (0.44, -0.02), (0.95, -0.52), (0.82, 0.62)]); p.line([(-0.76, 0.80), (0.76, 0.80)], 0.15); [p.dot(x, y, 0.13) for x, y in ((-0.95, -0.60), (0, -0.90), (0.95, -0.60))]
 def grow(m, r): return m.filter(ImageFilter.GaussianBlur(r)).point(lambda v: min(255, int(v * 5)))
 def paint(m, top, low, rim, edge=16):                      # the shape, lighter above, in a dark edge that lifts it off any ground
@@ -88,10 +95,11 @@ def paint(m, top, low, rim, edge=16):                      # the shape, lighter 
     out = Image.new("RGBA", (N, N), rim + (0,)); out.putalpha(grow(m, edge)); col = col.convert("RGBA"); col.putalpha(m); return Image.alpha_composite(out, col)
 def rgb(h): return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 def save(i, n, px): i.resize((px, px), Image.LANCZOS).save(os.path.join(OUT, n + ".png"))
-SIGNS = {"dmg": dmg, "wait": wait, "range": rng, "splash": splash, "many": many, "chain": chain, "hotter": hotter, "stagger": stagger, "arc": arcs, "near": near, "sweep": sweep, "slow": slow, "burn": burn, "sick": sick, "blaze": blaze, "armor": armor, "mark": mark, "knock": knock, "gold": gold, "mend": mend, "twin": twin, "through": through, "finish": finish, "bless": bless, "first": first, "freeze": freeze, "air": air, "sight": sight, "big": big, "water": water}
+SIGNS = {"bite": bite, "dmg": dmg, "wait": wait, "range": rng, "splash": splash, "many": many, "chain": chain, "hotter": hotter, "stagger": stagger, "arc": arcs, "near": near, "sweep": sweep, "slow": slow, "burn": burn, "sick": sick, "blaze": blaze, "armor": armor, "mark": mark, "knock": knock, "gold": gold, "mend": mend, "twin": twin, "through": through, "finish": finish, "bless": bless, "first": first, "freeze": freeze, "air": air, "sight": sight, "big": big, "water": water}
 if __name__ == "__main__":
     for n, f in SIGNS.items(): p = Pen(); f(p); save(paint(p.m, rgb("fff6dc"), rgb("f0cf86"), (18, 14, 34)), "sign_" + n, 80)
-    for n, f, a, b in (("air", air, "f0d4ff", "c98cf2"), ("armor", armor, "f2f5fa", "aeb9cb"), ("sight", sight, "e2e8ff", "9fb0e6"), ("water", water, "c4f1ff", "4cb8ee")): p = Pen(); f(p); save(paint(p.m, rgb(a), rgb(b), (12, 14, 34), 20), "mini_" + n, 88)
+    for n, f, a, b in (("air", air, "f0d4ff", "c98cf2"), ("armor", armor, "f2f5fa", "aeb9cb"), ("sight", sight, "e2e8ff", "9fb0e6"), ("water", water, "c4f1ff", "4cb8ee"), ("bite", bite, "ffd9fa", "f07fe0")): p = Pen(); f(p); save(paint(p.m, rgb(a), rgb(b), (12, 14, 34), 20), "mini_" + n, 88)
+    p = Pen(); wheat(p); i = paint(p.m, rgb("fff09a"), rgb("f2a81e"), (12, 14, 34), 16); i = i.crop(i.getbbox()); i.resize((round(88 * i.width / i.height), 88), Image.LANCZOS).save(os.path.join(OUT, "mini_wheat.png"))          # as narrow as it is, like the other goods
     six = lambda r: [(r * math.cos(math.radians(60 * i)), r * math.sin(math.radians(60 * i))) for i in range(6)]
     for n, rim, rim2, c1, c2 in (("seal", "ffe39a", "c08a2e", "3a5fb4", "1c2f6e"), ("seal_empty", "6f7896", "4b5370", "232b45", "171d33")):
         out = Pen(); out.fill(six(1.16)); inn = Pen(); inn.fill(six(0.98)); a = paint(out.m, rgb(rim), rgb(rim2), (10, 10, 26), 14); g = Image.linear_gradient("L").resize((N, N)); e = Image.composite(Image.new("RGB", (N, N), rgb(c2)), Image.new("RGB", (N, N), rgb(c1)), g).convert("RGBA"); e.putalpha(inn.m); save(Image.alpha_composite(a, e), n, 96)

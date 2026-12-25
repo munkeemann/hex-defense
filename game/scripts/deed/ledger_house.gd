@@ -1,5 +1,5 @@
 extends Deed
-## Ledger House: the clerk writes down the strongest in reach. As long as that one lives, wherever he goes, all towers hurt him more; his death pays silver. Then the pause runs, and the next name is written.
+## Ledger House: the clerk writes down the strongest in reach. As long as that one lives, wherever he goes, the interest eats a share of his health (Blows.gnaw), and all towers hurt him a little more; his death pays silver. Then the pause runs, and the next name is written.
 const LATE := 0.40            ## Late Fees grow to so much at most
 const BEAT := 0.25
 var book := []                ## [enemy, seconds in debt, does his death pay, at the gate, his hexagon]
@@ -25,7 +25,7 @@ func post(f: Foe, from: Vector3) -> void:
 	w.tween_callback(func(): n.position = over; n.scale = Vector3.ONE * 1.25; g.fx.sparks(n.global_position, Color(0.72, 0.52, 1.0), 6, 2.0, 0.16)); w.tween_property(n, "rotation:y", 40.0 * TAU, 160.0).as_relative()
 func paid_off(f: Foe) -> void: var n := f.get_node_or_null("Debt"); if n: n.queue_free()
 func press(x: Array) -> void:
-	Deed.mark(x[0], 1.0 + num("more") + minf(LATE, num("late") * x[1]), BEAT * 2.5); if num("slows") > 0.0: Deed.slow(x[0], 0.75, 0.6); Deed.crack(x[0], 0.6)
+	Blows.gnaw(x[0], t, t.gnaw()); Deed.mark(x[0], 1.0 + num("more") + minf(LATE, num("late") * x[1]), BEAT * 2.5); if num("slows") > 0.0: Deed.slow(x[0], 0.75, 0.6); Deed.crack(x[0], 0.6)
 func step(dt: float) -> void:
 	beat -= dt; var due := beat <= 0.0; if due: beat = BEAT
 	for x: Array in book.duplicate():

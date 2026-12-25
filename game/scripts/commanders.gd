@@ -74,8 +74,26 @@ const ALL := {
 				{"id": "pearls", "name": "Pearl Divers", "text": "+15 mana a dawn", "cost": {"gold": 90, "stone": 20}, "does": {"pearls": 15}},
 				{"id": "salt", "name": "Salt Water", "text": "Thrown or held: armor off 4 s", "cost": {"gold": 140, "mana": 45}, "does": {"salt": 4.0}},
 				{"id": "shore", "name": "Shore Lights", "text": "Towers within 2 of water: +15% damage", "cost": {"gold": 230, "mana": 70}, "does": {"shore": 1.15}},
-				{"id": "crab", "name": "Sea Change", "text": "Every 10 s the strongest becomes a crab", "cost": {"gold": 460, "mana": 160}, "does": {"crab": 1}}]}}}}
-const ORDER := ["marshal", "thane", "tollkeeper", "admiral"]
+				{"id": "crab", "name": "Sea Change", "text": "Every 10 s the strongest becomes a crab", "cost": {"gold": 460, "mana": 160}, "does": {"crab": 1}}]}}},
+	"druid": {"name": "The Green Druid", "short": "The Druid", "say": "Acorns. Owls. Tomorrow.", "color": Color("8fd06a"), "colors": ["green"], "unit": "druid", "start": {"wood": 30, "stone": -20},          # what he builds is wood, and everything of his grows with the dawns it stands (grove.gd)
+		"towers": ["thorn_hedge", "burr_thistle", "bough_bow", "mangonel", "owl_hollow", "wild_hives", "elven_treewalk", "trebuchet", "vine_serpent", "hundredeyed_peacock"],
+		"tree": {
+			"roots": {"name": "Roots", "skills": [
+				{"id": "ivy", "name": "Ankle Ivy", "text": "Every blow slows: 10% for 1 s", "cost": {"gold": 80, "wood": 30}, "does": {"ivy": 0.1}},
+				{"id": "edge", "name": "Wood's Edge", "text": "Towers beside woods: +15% damage", "cost": {"gold": 130, "wood": 50}, "does": {"wooded": 1.15}},
+				{"id": "overgrown", "name": "Tall Grass", "text": "All on foot: 10% slower", "cost": {"gold": 240, "wood": 80, "mana": 20}, "does": {"grass": 0.9}},
+				{"id": "wakes", "name": "The Wood Wakes", "text": "Woods by the road strike at night", "cost": {"gold": 450, "wood": 140, "mana": 90}, "does": {"wakes": 1}}]},
+			"claws": {"name": "Claws", "skills": [
+				{"id": "prey", "name": "Easy Prey", "text": "Slowed enemies: +15% damage", "cost": {"gold": 90, "wood": 25}, "does": {"vs": {"slowed": 1.15}}},
+				{"id": "eyes", "name": "Night Eyes", "text": "Owls, Hives, Peacock: +20% damage, spot stealth", "cost": {"gold": 130, "wood": 45}, "does": {"who": ["owl_hollow", "wild_hives", "hundredeyed_peacock"], "dmg": 1.2, "can": ["sight"]}},
+				{"id": "herd", "name": "Thin the Herd", "text": "Fells below 12% health, kings 6%", "cost": {"gold": 240, "wood": 80, "mana": 30}, "does": {"finish": 0.12, "kings": 0.5}},
+				{"id": "owl", "name": "The Brown Owl", "text": "An owl hunts who slips past the towers", "cost": {"gold": 460, "wood": 100, "mana": 120}, "does": {"owl": 1}}]},
+			"growth": {"name": "Growth", "skills": [
+				{"id": "rings", "name": "Tree Rings", "text": "Each dawn a tower stands: +3% damage, 24% at most", "cost": {"gold": 80, "wood": 35}, "does": {"grow": 0.03}},
+				{"id": "windfall", "name": "Windfall", "text": "Each Lumber Camp: +6 wood a dawn", "cost": {"gold": 100, "wood": 20}, "does": {"windfall": 6}},
+				{"id": "long_roots", "name": "Long Roots", "text": "Towers 5 dawns old: +1 reach", "cost": {"gold": 240, "wood": 90, "mana": 20}, "does": {"old": 5}},
+				{"id": "summers", "name": "Hundred Summers", "text": "Towers grow twice as fast, without end", "cost": {"gold": 460, "wood": 160, "mana": 60}, "does": {"summers": 2.0}}]}}}}
+const ORDER := ["marshal", "thane", "tollkeeper", "admiral", "druid"]
 ## Towers that belong to everybody, whoever leads.
 const SHARED := ["caltrop_barrow", "watch_post", "swinging_log", "foragers_hut", "barrel_ramp", "long_parapet", "giant_slingshot", "salvage_yard", "hound_kennels", "war_drum", "great_storehouse", "chain_carousel", "mast_nets", "stone_terrace", "falling_wall", "great_turntable", "council_ring", "great_portcullis"]
 static var now := "marshal"          ## who leads in this scene (Game._ready)
@@ -97,6 +115,7 @@ static func led() -> Array: return ORDER.filter(func(c): return drafts or [1, 2,
 static func figure(id: String) -> Node3D:
 	if Toll.is_there("units", ALL[id].unit): return Models.make("units", ALL[id].unit)
 	var o := Models.make("units", "marshal"); if id == "admiral": Tide.dye(o, true)
+	elif id == "druid": Grove.dye(o, true)
 	else: Toll.darken(o, true)
 	return o
 static func has(id: String) -> bool: return ALL.has(id)

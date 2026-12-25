@@ -3,7 +3,8 @@ extends "res://scripts/hitshow.gd"
 var t: Tower
 func go() -> void:
 	g = get_parent(); await frames(3); g.hud.begin(); g.begin_day(false); await frames(5); g.set_process(false); loud(false)
-	numbers(); archers(); await seen_archers(); fire(); oil(); spear(); squire(); animals(); stops(); again(); spoils(); neighbours(); wise(); same(); await seen()
+	if "--only=share" in OS.get_cmdline_user_args(): await share(); print("BLOWS failures: ", bad); get_tree().quit(mini(bad, 1)); return
+	await share(); numbers(); archers(); await seen_archers(); fire(); oil(); spear(); squire(); animals(); stops(); again(); spoils(); neighbours(); wise(); same(); await seen()
 	print("BLOWS failures: ", bad); get_tree().quit(mini(bad, 1))
 func loud(on: bool) -> void: g.quiet = not on; g.fx.quiet = not on
 func near_(a: float, b: float, much := 0.01) -> bool: return absf(a - b) < much
@@ -18,6 +19,35 @@ func hit(f: Foe, n := 10.0) -> float: var was := f.hp; g.strike(f, n, t); return
 func idle(secs: float) -> void:
 	for x: Tower in g.towers.values(): x.cool = 99.0; x.wind = -1.0
 	for i in roundi(secs * 20): g.step(0.05)
+## A tower that takes this share of health with every blow, or gnaws at them so.
+func biter(share_: float, gnaw_ := []) -> Tower:
+	stand("archer"); t.law = {"bite": share_}; if gnaw_: t.law.gnaw = gnaw_
+	t.busy = true; return t
+## So many seconds of a hail of blows that hurt by their share alone: how long until he falls, 99 if he does not.
+func hail(f: Foe, every: float, secs := 60.0) -> float:
+	var s := 0.0; var next := 0.0; f.speed = 0.0
+	while s < secs:
+		if next <= 0.0: g.strike(f, 0.001, t); next += every
+		if f.dead: return s
+		g.step(0.05); t.cool = 99.0; next -= 0.05; s += 0.05
+	return 99.0
+func with_(kind: String, hp: float) -> Foe: var f := foe(kind); f.hp = hp; f.full = hp; return f
+## A share of health (Blows.bite): the one rule for every tower that has it.
+func share() -> void:
+	biter(0.03); var f := with_("troll", 1000.0); ok(near_(hit(f), 40.0), "share: 10 damage and 3%% take %.1f from a troll of 1000" % lost(f)); f = with_("juggernaut", 1000.0); hit(f); ok(near_(lost(f), 33.5), "armor weakens the blow, not the share: %.1f" % lost(f))
+	f = with_("goblin", 30.0); hit(f); ok(near_(lost(f), 10.9), "to a goblin of 30 it is %.1f more" % (lost(f) - 10.0)); f = with_("troll", 1000.0); f.tag = "boss"; hit(f); ok(near_(lost(f), 25.0), "a king loses half the share, never nothing: %.1f" % (lost(f) - 10.0))
+	f = with_("troll", 1000.0); f.woes.mark = [1.2, 9.0]; hit(f); ok(near_(lost(f), 42.0), "marks make the blow harder, not the share"); f = with_("troll", 1000.0); f.shield = 1; hit(f); ok(lost(f) == 0.0, "a shield stops both"); f = with_("troll", 1000.0); t.dealt = 0.0; t.bitten = 0.0; hit(f); ok(near_(t.dealt, 40.0) and near_(t.bitten, 30.0), "and it is the tower's doing")
+	f = with_("troll", 1000.0); f.hp = 20.0; hit(f, 1.0); ok(f.dead, "it can fell him")
+	f = with_("troll", 1e6); for i in 40: g.strike(f, 0.001, t)
+	ok(near_(lost(f), 150000.0, 1.0), "forty blows at once: %d%% of him, no more" % roundi(100 * lost(f) / f.full))
+	var far := []; for hp: float in [500.0, 5e4, 5e6]: far.append(snappedf(hail(with_("troll", hp), 0.7), 0.05))
+	ok(far.max() - far.min() < 0.06 and far[0] > 17.0 and far[0] < 26.0, "one tower, 3%% every 0.7 s: a troll of 500, 50,000 and 5,000,000 falls after %s s" % [far])
+	var many_ := hail(with_("troll", 5e4), 0.05); var king := with_("troll", 5e4); king.tag = "boss"; var his := hail(king, 0.05); ok(many_ > 16.0 and many_ < 18.0 and his > 33.0 and his < 38.0, "fourteen such towers at once: %.1f s; a king %.1f s" % [many_, his])
+	biter(0.0, [0.02, 4.0]); f = with_("troll", 1000.0); f.speed = 0.0; g.strike(f, 0.001, t); idle(6.0); ok(near_(lost(f), 80.0, 0.5) and not f.woes.has("gnaw"), "gnaw: 2%% a second for 4 s, then it is over: %.1f" % lost(f))
+	var other := raise("archer", ground("archer", 0.4)); other.law = {"gnaw": [0.01, 4.0]}; other.busy = true; f = with_("troll", 1000.0); f.speed = 0.0; g.strike(f, 0.001, t); g.strike(f, 0.001, other); idle(6.0); ok(near_(lost(f), 80.0, 0.5), "of two only the worse one bites: %.1f" % lost(f))
+	var law_ := {}; Tower.add(law_, {"bite": 0.02}); Tower.add(law_, {"bite": 0.01, "gnaw": [0.01, 3.0]}); Tower.add(law_, {"gnaw": [0.0, 2.0]}); ok(near_(law_.bite, 0.03, 1e-6) and law_.gnaw == [0.01, 5.0], "picks and decrees add up"); ok(Choices.numbers(Data.TOWERS.archer, law_).slice(-2) == [["bite", "Health"], ["gnaw", "Health/s"]] and Choices.shown(t, {"law": law_}, "bite") == "-3%" and Choices.sign_of({"does": {"bite": 0.02, "dmg": 1.1}}) == "bite", "and the window says -3%")
+	biter(0.04); loud(true); f = with_("troll", 1000.0); f.seen = true; var before: int = g.fx.get_child_count(); hit(f); ok(f.gone > 0.03 and g.fx.get_child_count() > before and f.lost == 0.0, "one sees it: the piece in his bar, the number over him"); g.foes.assign([f]); f.woes.clear(); var x := Woes.of(g); for i in 60: x._process(0.05)
+	ok(f.gone == 0.0, "and it goes out again"); loud(false); clear(); await frames(1)
 func numbers() -> void:
 	stand("archer", ["b", "a", "b"]); ok(near_(hit(foe()), 10) and near_(hit(foe("harpy")), 20), "vs: the Falcon Bow strikes flyers twice as hard, nobody else"); ok(t.base_range() == int(Data.TOWERS.archer.range) + 2 and t.knows.has("sight"), "the Longbow reaches one further, the Lookout sees"); hit(foe("ironclad")); ok(near_(hit(foe("ironclad")), 3.5), "without Bodkin Bows armor holds"); stand("archer", ["b", "b"]); ok(near_(hit(foe("ironclad")), 10), "with them it does not")
 	stand("ballista", ["a", "b", "a"]); var king := foe("orc"); king.tag = "boss"; ok(near_(hit(foe("troll")), 20) and near_(hit(king), 20) and near_(hit(foe()), 10), "vs: Giant Slayer knows trolls and any king")

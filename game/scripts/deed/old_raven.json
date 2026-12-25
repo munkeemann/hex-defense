@@ -2,7 +2,7 @@
 	"row": {
 		"tier": 4, "name": "The Old Raven", "short": "Old Raven", "job": "damage", "text": "Once a night it wakes and flies the whole road.",
 		"cost": {"gold": 640, "stone": 150, "silver": 20}, "kind": "deed", "can": ["air"], "arc": 0, "range": 6,
-		"dmg": 420.0, "cd": 1.0, "own": {"toll": 6, "flights": 1, "again": 0.0, "shadow": 0.0, "beak": 0.0, "second": 0.0}, "show": [["dmg", "Damage"], ["toll", "A flight", "health"], ["range", "Its line"]], "worth": 480.0,
+		"dmg": 360.0, "bite": 0.08, "cd": 1.0, "own": {"toll": 6, "flights": 1, "again": 0.0, "shadow": 0.0, "beak": 0.0, "second": 0.0}, "show": [["dmg", "Damage"], ["toll", "A flight", "health"], ["range", "Its line"]], "worth": 480.0,
 		"silver": true, "wind": 1.1, "over": true, "note": "Iron feathers for all on the road\nTwice for all in its line"
 	},
 	"cells": [[0, 0], [1, 0], [-1, 0], [0, -1], [0, -2], [-1, 1], [-2, 2]], "front": 4, "from": [1],

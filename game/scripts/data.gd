@@ -55,9 +55,9 @@ const TIERS := ["", "Militia", "Guard", "Crown", "Legends"]
 ## What it costs to raise the castle to that rank (a worker for the day as well): it opens the towers of that tier at once. In the first valley, which has only three days, so much of it.
 const RANKS := [{}, {}, {"gold": 100, "wood": 30, "stone": 40}, {"gold": 280, "wood": 60, "stone": 110, "mana": 30}, {"gold": 480, "wood": 90, "stone": 200, "mana": 50}]
 const RANKS_FIRST := 0.5
-## gives: each dawn; the camp for every forest, the mine for every rock face beside it. A work should pay for itself in two or three days, not in one: then it is a choice against a tower.
+## gives: each dawn; the camp for every forest, the mine for every rock face beside it; wheat: gold more for every golden hexagon beside the farm (Goods). A work should pay for itself in two or three days, not in one: then it is a choice against a tower.
 const WORKS := {
-	"farm": {"name": "Farm", "text": "+30 gold a dawn\n+1 worker a day", "gives": {"gold": 30}, "cost": {"gold": 40, "wood": 10}, "need": "Valley floor only"},
+	"farm": {"name": "Farm", "text": "+30 gold a dawn\n+5 for each wheat beside it\n+1 worker a day", "gives": {"gold": 30}, "cost": {"gold": 40, "wood": 10}, "wheat": 5, "need": "Valley floor or wheat"},
 	"lumber_camp": {"name": "Lumber Camp", "text": "Per forest, each dawn:\n+12 wood", "gives": {"wood": 12}, "cost": {"gold": 30}, "need": "Beside a forest only", "short": "Lumber"},
 	"mine": {"name": "Mine", "text": "Per rock face, each dawn:\n+10 stone, +4 gold", "gives": {"stone": 10, "gold": 4}, "cost": {"gold": 40, "wood": 15}, "need": "Beside a rock face only"},
 	"mana_well": {"name": "Mana Well", "text": "+30 mana a dawn", "gives": {"mana": 30}, "cost": {"gold": 40, "stone": 10}, "need": "Crystal spring only"}}
@@ -125,6 +125,7 @@ const RUN := {
 	"mortar": [0, 0, 5, 10, 20],  ## stone on top for every hexagon the tower stands on
 	"dearer": {"farm": 30, "lumber_camp": 15, "mine": 25, "mana_well": 15},          ## gold more for every one that already stands
 	"budget": [1300, 2500, 4300, 11000, 20500, 21500, 34500, 54500, 65500, 75500, 90000, 79500],          ## the health of all enemies of a night together (one gate)
+	"late": 0.15,             ## from the fourth night on more enemies than that, not tougher ones: a little more every night, on the twelfth and after it so much more
 	"tough": [1.0, 1.15, 1.35, 1.6, 1.9, 2.2, 2.6, 3.0, 3.5, 4.0, 4.6, 5.2],          ## how much more each of them has: so the crowd does not grow without end
 	"endless": 1.16,
 	"front": 0.3,             ## each further gate brings so much more
@@ -207,9 +208,31 @@ static func count(day: int) -> Dictionary:
 	return n
 
 ## The decrees of a run: on these mornings the seed lays three of them before the player, he picks one, and it holds until the run ends. None comes twice in a run (Run.dealt).
-## who = the towers or works it speaks of; high = it holds for every tower that stands on this height or above instead. What it does: dmg, wait (the pause between two blows): so many times as much; range, splash: so much more; colder: so much less of their pace the frost leaves them. gains = each dawn, for every work in who if there is one; up_stone = so much of the stone for making a tower better; whose = only these commanders have any use for it.
+## who = the towers or works it speaks of; high = it holds for every tower that stands on this height or above instead. What it does: bite: so much more of the enemy's health with every blow (Blows.bite); dmg, wait (the pause between two blows): so many times as much; range, splash: so much more; colder: so much less of their pace the frost leaves them. gains = each dawn, for every work in who if there is one; up_stone = so much of the stone for making a tower better; whose = only these commanders have any use for it.
 ## from, until = the days it may lie there: what pays by the dawn is worth nothing at the end, and a tower of the later tiers is no help at the beginning.
 const DECREE_DAYS := [2, 6, 10]          ## never a morning with new land
+## Three others for gold, once a morning, at the land or at the decrees (Reroll): what the first one costs and how much more each further one of the run.
+const WAGER := {
+	"from": 3,                ## the first night there may be one (or the one after it), then every second or third (Wager.turn)
+	"most": 26,               ## never more enemies on top than this,
+	"part": [0.07, 0.27],     ## and what they are of the whole night lies between these: else another wager is offered
+	"let": 0.1,               ## so many of all of that kind may come through, rounded down: of nine trolls none
+	"goods": {"gold": [40, 12], "wood": [30, 5], "stone": [25, 6], "mana": [20, 5]}}          ## what "1" of them means: so much, and so much more for every night
+## foe, share = so much of tonight's enemies comes on top; gain = what tomorrow brings: "worker" hands for the day, goods by the table above, "towers" and "skills" cost only so much of their price for the day
+const WAGERS := {
+	"column": {"foe": "orc", "share": 0.15, "gain": {"worker": 1}},
+	"mob": {"foe": "goblin", "share": 0.12, "gain": {"wood": 1.0}},
+	"pack": {"foe": "wolf_rider", "share": 0.15, "gain": {"stone": 1.0}},
+	"flock": {"foe": "harpy", "share": 0.13, "gain": {"mana": 1.0}},
+	"trolls": {"foe": "troll", "share": 0.17, "gain": {"worker": 1}},
+	"iron": {"foe": "ironclad", "share": 0.15, "gain": {"stone": 1.2}},
+	"thieves": {"foe": "sneak", "share": 0.13, "gain": {"skills": 0.6}},
+	"wings": {"foe": "wyvern", "share": 0.17, "gain": {"gold": 1.0}},
+	"shades": {"foe": "shade", "share": 0.15, "gain": {"skills": 0.6}},
+	"engine": {"foe": "juggernaut", "share": 0.2, "gain": {"worker": 2}},
+	"host": {"foe": "orc", "share": 0.2, "gain": {"towers": 0.8}},
+	"riders": {"foe": "wolf_rider", "share": 0.18, "gain": {"gold": 1.0}}}
+const REROLL := {"gold": 40, "more": 30}
 const DECREES := {
 	"fletchers": {"name": "Fletchers", "text": "Archer Tower: +1 reach, 20% faster", "icon": "chip_archer", "who": ["archer"], "range": 1, "wait": 0.8},
 	"shield": {"name": "Shield Wall", "text": "Pike Wall, Marble Knight: +40% damage", "icon": "chip_pikes", "who": ["pikes", "knight"], "dmg": 1.4},
@@ -239,6 +262,7 @@ const DECREES := {
 	"wages": {"name": "Full Wages", "text": "Hiring Hall: duelists +30% damage, health", "icon": "chip_hiring_hall", "who": ["hiring_hall"], "dmg": 1.3, "hp": 1.3, "from": 6},
 	"wings": {"name": "Stone Wings", "text": "Gargoyle Ledge, Black Bells: cost 1 health less", "icon": "chip_gargoyle_ledge", "who": ["gargoyle_ledge", "nine_black_bells"], "own": {"fare": -1}, "from": 6},
 	"irons": {"name": "Cold Iron", "text": "Black Ferry, Mausoleum: +1 reach, 15% faster", "icon": "chip_locked_mausoleum", "who": ["black_ferry", "locked_mausoleum"], "range": 1, "wait": 0.85, "from": 6},
+	"shroud": {"name": "Measured Shrouds", "text": "Coffin Nailer, Old Raven: +2% of health a hit", "icon": "chip_coffin_nailer", "who": ["coffin_nailer", "old_raven"], "bite": 0.02},
 	"dues": {"name": "Grave Tax", "text": "+5 silver a dawn", "icon": "mini_silver", "gains": {"silver": 5}, "until": 6, "whose": ["tollkeeper"]},
 	# of the Marshal, in the place of his frost and his spire
 	"recruits": {"name": "Good Recruits", "text": "Drill Yard: soldiers +30% damage, health", "icon": "chip_drill_ring", "who": ["drill_ring"], "dmg": 1.3, "hp": 1.3},
@@ -248,4 +272,12 @@ const DECREES := {
 	"barbs": {"name": "Long Harpoons", "text": "Harpoon Skiff: +1 reach, +25% damage", "icon": "chip_harpoon_skiff", "who": ["harpoon_skiff"], "range": 1, "dmg": 1.25},
 	"monsoon": {"name": "Monsoon", "text": "Rain Drum: +1 reach, soaks 2 s longer", "icon": "chip_rain_drum", "who": ["rain_drum"], "range": 1, "own": {"wet": 2.0}},
 	"voltage": {"name": "Angry Eels", "text": "Eel Run: +25% damage, leaps to 1 more", "icon": "chip_eel_run", "who": ["eel_run"], "dmg": 1.25, "chain": 1},
-	"depths": {"name": "Out of the Deep", "text": "Whirlpool, Gulper, Kraken: 20% faster", "icon": "chip_kraken_cradle", "who": ["whirlpool_ring", "gulper_serpent", "kraken_cradle"], "wait": 0.8, "from": 6}}
+	"depths": {"name": "Out of the Deep", "text": "Whirlpool, Gulper, Kraken: 20% faster", "icon": "chip_kraken_cradle", "who": ["whirlpool_ring", "gulper_serpent", "kraken_cradle"], "wait": 0.8, "from": 6},
+	# of the Green Druid alone
+	"briars": {"name": "Black Briars", "text": "Thorn Hedge: +40% damage", "icon": "chip_thorn_hedge", "who": ["thorn_hedge"], "dmg": 1.4},
+	"burrs": {"name": "Sticky Year", "text": "Burr Thistle: +1 reach, 20% faster", "icon": "chip_burr_thistle", "who": ["burr_thistle"], "range": 1, "wait": 0.8},
+	"yew": {"name": "Bows of Yew", "text": "Bough Bow, Treewalk: +25% damage", "icon": "chip_bough_bow", "who": ["bough_bow", "elven_treewalk"], "dmg": 1.25},
+	"moonless": {"name": "Moonless Nights", "text": "Owl Hollow: +1 reach, +25% damage", "icon": "chip_owl_hollow", "who": ["owl_hollow"], "range": 1, "dmg": 1.25},
+	"clover": {"name": "Clover Summer", "text": "Wild Hives: stings 25% faster", "icon": "chip_wild_hives", "who": ["wild_hives"], "wait": 0.75},
+	"elder": {"name": "Elder Beasts", "text": "Vine Serpent, Peacock: +30% damage", "icon": "chip_vine_serpent", "who": ["vine_serpent", "hundredeyed_peacock"], "dmg": 1.3, "from": 6},
+	"sapling": {"name": "Good Rain", "text": "+15 wood a dawn", "icon": "mini_wood", "gains": {"wood": 15}, "until": 6, "whose": ["druid"]}}

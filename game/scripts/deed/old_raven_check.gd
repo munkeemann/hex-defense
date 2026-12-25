@@ -9,6 +9,7 @@ static func run(c: Node) -> void:
 	a = far.call("orc", 0.1); c.ok(not o.ready(), "one orc does not wake it, twelve are still to come (at their fullest at %d s)" % o.wakes[0][0]); c.g.night_t = 27.0
 	for j in 10: far.call("orc", 0.05 + j * 0.05)
 	c.ok(o.ready(), "with the road full it wakes")
+	var row: Dictionary = t.d; night.call(1); var big: Foe = far.call("troll", 0.6); fly.call(); c.ok(c.near_(c.lost(big), t.dmg() + 0.08 * big.full, 0.5), "a feather takes 8%% of his health beside its %d: %d of %d" % [t.dmg(), c.lost(big), big.full]); t.d = row.duplicate(); t.d.bite = 0.0          # from here on the feathers alone
 	night.call(1); a = far.call("orc", 0.05); var b: Foe = far.call("troll", 0.9); var h: Foe = far.call("harpy", [0.5, 0.35, 0.65, 0.2].filter(func(x): return not t.cells.has(c.road[int(c.road.size() * x)]))[0]); var i_: Foe = far.call("ironclad", 0.3); var in_line: Foe = null; var l: Array = c.reach(t); if l: in_line = c.foe("orc"); in_line.frozen = 99.0
 	fly.call(); c.ok([a, b, h].all(func(f): return c.near_(c.lost(f), t.dmg())), "first and last on the road and a harpy lose %d each: %d %d %d" % [t.dmg(), c.lost(a), c.lost(b), c.lost(h)]); c.ok(c.lost(i_) < t.dmg() and c.lost(i_) > 0.0, "armor turns a part of it: %d" % c.lost(i_)); if in_line: c.ok(c.near_(c.lost(in_line), 2.0 * t.dmg()), "in its line twice")
 	c.g.night_t = 200.0; c.ok(o.flown == 1 and o.memory.last >= 4 and not o.ready(), "once a night (%d struck)" % o.memory.last); night.call(1); a = far.call("orc", 0.2); c.g.night_t = 3.0; c.ok(o.ready(), "the next night again")

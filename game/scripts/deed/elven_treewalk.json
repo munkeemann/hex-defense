@@ -1,0 +1,12 @@
+{
+	"row": {"tier": 3, "name": "Elven Treewalk", "short": "Treewalk", "job": "damage", "can": ["air"], "text": "Five arrows, five enemies.", "cost": {"gold": 330, "wood": 50}, "kind": "deed", "arc": 120, "range": 4, "dmg": 75.0, "cd": 1.3, "many": 5, "wind": 0.15, "own": {"help": 0.0}, "show": [["dmg", "Each arrow"], ["many", "Enemies"], ["wait", "Every"], ["range", "Reach"]], "worth": 195.0, "lamp": ["ffd890", 0.6, 3.0, 1.6]},
+	"cells": [[0, 0], [1, 0], [-1, 0], [2, 0], [-2, 0]], "front": 1,
+	"ups": [
+		{"a": {"name": "Full Quivers", "text": "20% faster", "does": {"wait": 0.8}, "look": "five leaf-wrapped quivers on the hand rope"},
+		 "b": {"name": "Long Bows", "text": "+1 reach, +10% damage", "does": {"range": 1, "dmg": 1.1}, "look": "a rack of tall pale bows on each trunk"}},
+		{"a": {"name": "Moon Lanterns", "text": "Sees stealthed, +10% damage", "does": {"can": ["sight"], "dmg": 1.1}, "look": "four round silver-blue lanterns under the deck"},
+		 "b": {"name": "Evening Song", "text": "Towers within 2: 10% faster", "does": {"bless": [2, 0.9]}, "look": "a silver harp leaning on the left trunk"}},
+		{"a": {"name": "Two More", "text": "+2 elves, +2 enemies", "does": {"many": 2}, "look": "two more elves on small round platforms"},
+		 "b": {"name": "Shared Prey", "text": "Idle elves help, half damage", "does": {"own": {"help": 0.5}}, "look": "a carved white stag's head with gold antlers", "sign": "dmg"}}
+	]
+}

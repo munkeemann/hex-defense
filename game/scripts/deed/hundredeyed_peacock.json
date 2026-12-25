@@ -1,0 +1,12 @@
+{
+	"row": {"tier": 4, "name": "Hundred-Eyed Peacock", "short": "Peacock", "job": "control", "can": ["air", "sight"], "text": "Watched: cannot hide, run or fly.", "cost": {"gold": 740, "wood": 80, "mana": 110}, "kind": "deed", "arc": 120, "range": 6, "dmg": 88.0, "cd": 1.0, "many": 8, "wind": 0.3, "own": {"watch": 4.0, "parting": 1.0}, "show": [["dmg", "Each look"], ["many", "Watches"], ["watch", "For", "s"], ["range", "Reach"]], "worth": 360.0, "note": "Then they are free for 4 s\nPulls flyers down", "lamp": ["9fe8d0", 0.8, 3.6, 1.4]},
+	"cells": [[0, 0], [0, -1], [0, -2], [0, 1], [1, 0], [-1, 1], [0, 2], [1, 1], [-1, 2]], "front": 0,
+	"ups": [
+		{"a": {"name": "More Eyes", "text": "Watches 4 more", "does": {"many": 4}, "look": "four large violet-gold eyes at the rim of the fan"},
+		 "b": {"name": "Long Stare", "text": "Watches 2 s longer", "does": {"own": {"watch": 2.0}}, "look": "gold lashes round the inner eyes", "sign": "freeze"}},
+		{"a": {"name": "Evil Eye", "text": "Watched: +20% damage from all", "does": {"mark": [1.2, 1.1]}, "look": "one red eye in the middle of the fan"},
+		 "b": {"name": "Piercing Gaze", "text": "Breaks armor", "does": {"can": ["armor"]}, "look": "thin steel-bright quills between the feathers"}},
+		{"a": {"name": "Parting Look", "text": "Last look: 2.5x damage", "does": {"own": {"parting": 1.5}}, "look": "a crest of white-gold plumes", "sign": "twin"},
+		 "b": {"name": "Full Fan", "text": "Fan of 180°, +1 reach", "does": {"arc": 60, "range": 1}, "look": "a row of white under-feathers"}}
+	]
+}

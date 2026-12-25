@@ -58,12 +58,19 @@ static func shard() -> Mesh:
 	flat.call(six.call(0.50), Color("16304a"), 0.0); flat.call(six.call(0.40), Color("bfe9ff"), 0.01); var way := [Vector2(0.10, 0.42), Vector2(-0.09, 0.16), Vector2(0.08, 0.02), Vector2(-0.06, -0.20), Vector2(0.05, -0.42)]
 	for i in way.size() - 1: var s: Vector2 = (way[i + 1] - way[i]).orthogonal().normalized() * 0.055; flat.call([way[i] - s, way[i] + s, way[i + 1] + s, way[i + 1] - s], Color("16304a"), 0.02)
 	flat.call([Vector2(0.06, 0.05), Vector2(0.09, -0.03), Vector2(0.32, 0.14)], Color("16304a"), 0.02); return st.commit()
+## A share of his health is gone (Blows.bite): the piece shines pale violet in his bar before it vanishes, and over the great ones it stands in numbers, all of a second in one.
+const BITE := Color("ff9df0")
+static func bites(game: Node3D, f: Foe, share: float) -> void:
+	f.gone = minf(f.gone + share, 0.35); f.gone_for = 0.45; if f.size < 1.5 or f.hidden: return
+	f.lost += share; if game.night_t - f.lost_at < 1.1 or f.lost < 0.005: return
+	game.fx.label(f.at + Vector3(0, f.size * 0.5, 0), "-%d%%" % roundi(f.lost * 100.0), BITE, 40); f.lost = 0.0; f.lost_at = game.night_t
 func _process(dt: float) -> void:
 	t += dt; var many := {}; for k in SIGNS: many[k] = 0
 	var n := 0; var c := 0; var b := 0; var s := 0; var far: float = clampf(g.zoom / 22.0, 1.0, 1.9)          # from far away a little larger, or one would not see them
 	if g.state in [g.NIGHT, g.OVER]:
 		var big := lerpf(1.0, far, 0.5); var t11 := t * 11.0; var t6 := t * 6.0; var tongues := fires.multimesh; var axis := Vector3(0, 0, 1); var small := Basis.from_scale(Vector3.ONE * 0.36 * far)
 		for f: Foe in g.foes:
+			if f.gone > 0.0: f.gone_for -= dt; if f.gone_for <= 0.0: f.gone = maxf(0.0, f.gone - dt * 0.25)
 			var w: Dictionary = f.woes; if w.is_empty() or not f.seen: continue          # whatever is asked of him more than once is asked once: with 120 of them each question counts
 			var ill := false; var hot := w.has("burn"); var marked := w.has("mark"); var rest := w.size() - int(hot) - int(marked)
 			if hot and rest and w.has("sick"): hot = false; for q: Array in w.burn.values(): var sick: bool = is_instance_valid(q[2]) and q[2].law.has("sick"); ill = ill or sick; hot = hot or not sick

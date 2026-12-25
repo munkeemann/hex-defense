@@ -26,7 +26,7 @@ func promised(id: String, sign_: String) -> float: var n: int = Commanders.skill
 func near(a: float, b: float) -> bool: return absf(a - b) < 0.02 * maxf(1.0, absf(b))
 func night(kinds := []) -> void: g.queue = kinds; g.deeds.clear(g); g.queue = []; g.state = g.NIGHT
 func all(ok_: Callable) -> void:
-	ok = ok_; order(); light(); realm(); fire(); forge(); greed(); silver(); debts(); feathers(); tide(); fleet(); pearl(); buying(); lent()
+	ok = ok_; order(); light(); realm(); fire(); forge(); greed(); silver(); debts(); feathers(); tide(); fleet(); pearl(); roots(); claws(); growth(); buying(); lent()
 	for who: String in Commanders.ORDER: for s: Dictionary in Commanders.skills(who): ok.call(seen.has(s.id), "%s has a check" % s.id)
 	close()
 
@@ -130,6 +130,28 @@ func pearl() -> void:
 	var king := foe("juggernaut", 9); foe("orc", 8); for t_ in 14: g.deeds.step(g, 0.25)
 	ok.call(king.woes.has("crab") and king.bare_for > 0.0 and king.rate() < 0.8 and near(king.woes.mark[0], 1.25), "Sea Change: the strongest is a crab: slow, without armor, easier to hit"); for t_ in 100: Blows.step(g, 0.05)
 	ok.call(not king.woes.has("crab"), "for a while"); g.state = g.BUILD
+## A hexagon beside a wood, and one far from any.
+func by_wood(beside: bool) -> Vector2i:
+	for v: Vector2i in g.w.h: if g.w.feat.get(v, "") != "forest" and not g.w.occ.has(v) and (g.w.near(v, func(u): return g.w.feat.get(u, "") == "forest") > 0) == beside: return v
+	return Vector2i.ZERO
+func roots() -> void:
+	game("druid"); var t := tower("archer", Vector2i(6, 8)); var o := foe("orc", 8); lost(o, 10.0, t); ok.call(near(o.rate(), 1.0), "nothing learnt: a blow slows nobody"); learn("ivy"); lost(o, 10.0, t); ok.call(near(o.rate(), 0.9), "Ankle Ivy: a tenth slower"); g.strike(foe("orc", 9), 10.0, null); ok.call(near(g.foes[-1].rate(), 1.0), "only from the blow of a tower")
+	var a := tower("archer", by_wood(true)); var b := tower("archer", by_wood(false)); var n := b.dmg(); learn("edge"); ok.call(near(a.dmg(), n * 1.15) and near(b.dmg(), n), "Wood's Edge: 15% more beside a wood, elsewhere nothing")
+	learn("overgrown"); var w := foe("goblin", 9); var bird := foe("harpy", 9); ok.call(near(w.rate(), 0.9) and near(bird.rate(), 1.0), "Tall Grass: whoever walks a tenth slower, no flyer"); var far: Array = g.way(0); ok.call(far == w.path, "and no road has moved")
+	g.w.feat[Hex.next(far[far.size() - 6], 0)] = "forest"; learn("wakes"); night(); ok.call(g.deeds.grove.trees.size() > 0 and g.deeds.grove.trees.size() <= 8, "The Wood Wakes: %d woods beside the road" % g.deeds.grove.trees.size()); for q: Foe in g.foes.duplicate(): g.foes.erase(q); q.free()
+	var v: Vector2i = g.deeds.grove.trees[0][0]; var i := far.find_custom(func(u): return Hex.dist(u, v) <= 2); var x := foe("orc", far.size() - 1 - i); bird = foe("harpy", 1); bird.cell = x.cell; var other := foe("orc", 0); other.cell = Vector2i(-50, -50); for k in 80: g.deeds.step(g, 0.05)
+	ok.call(x.hp < x.full and x.slow > 0.0 and other.hp == other.full and bird.hp == bird.full, "they strike whoever walks by, nobody farther off or in the air"); g.state = g.BUILD
+func claws() -> void:
+	game("druid"); var t := tower("archer", Vector2i(6, 8)); var o := foe("troll", 8); var dry := foe("troll", 9); Deed.slow(o, 0.8, 5.0); var was := lost(o, 10.0, t); learn("prey"); ok.call(near(lost(o, 10.0, t), was * 1.15) and near(lost(dry, 10.0, t), was), "Easy Prey: 15% more on whoever is slowed")
+	var owls := tower("owl_hollow", Vector2i(10, 4)); var hives := tower("wild_hives", Vector2i(16, 4)); var n := hives.dmg(); var m := t.dmg(); learn("eyes"); ok.call(near(hives.dmg(), n * 1.2) and hives.knows.has("sight") and owls.knows.has("sight") and near(t.dmg(), m), "Night Eyes: beasts strike harder and see the stealthed, archers do not")
+	learn("herd"); var weak := foe("troll", 7); weak.hp = weak.full * 0.12; lost(weak, weak.full * 0.04, t); ok.call(weak.dead, "Thin the Herd: below 12% he falls"); var king := foe("juggernaut", 7); king.tag = "boss"; king.hp = king.full * 0.08; lost(king, 0.5, t); ok.call(not king.dead, "a king at 8% stands"); king.hp = king.full * 0.055; lost(king, 0.5, t); ok.call(king.dead, "at 6% he falls too")
+	learn("owl"); for q: Foe in g.foes.duplicate(): g.foes.erase(q); q.free()
+	night(); var near_ := foe("orc", 3); var seen_ := foe("orc", 2); var thief := foe("sneak", 9); thief.hidden = true; t.cells = {seen_.cell: 0, near_.cell: 0}; owls.cells = {}; hives.cells = {}; ok.call(Grove.quarry(g) == thief, "The Brown Owl looks for whom no tower has before it"); for k in 60: g.deeds.step(g, 0.05)
+	ok.call(thief.hp < thief.full and near_.hp == near_.full, "and strikes him"); g.foes.erase(thief); thief.free(); var bird := foe("harpy", 12); t.cells[bird.cell] = 0; t.knows.air = true; ok.call(Grove.quarry(g) == bird, "nobody like that: a flyer"); g.state = g.BUILD
+func growth() -> void:
+	game("druid"); g.day = 1; var t := tower("archer", Vector2i(6, 8)); t.day = 1; var n := t.dmg(); var r := t.base_range(); learn("rings"); ok.call(near(t.dmg(), n), "Tree Rings: a new tower has none"); g.day = 5; g.uphold(); ok.call(near(t.dmg(), n * 1.12), "four dawns: 12%"); g.day = 20; g.uphold(); ok.call(near(t.dmg(), n * 1.24), "24% at most")
+	ok.call(Grove.dawn(g).is_empty(), "no camp, no wood"); learn("windfall"); g.works[Vector2i(2, 2)] = {"id": "lumber_camp"}; g.works[Vector2i(2, 3)] = {"id": "lumber_camp"}; ok.call(Grove.dawn(g).get("wood", 0) == 12, "Windfall: 6 wood for each of two camps"); g.works.clear()
+	g.day = 5; learn("long_roots"); ok.call(t.base_range() == r, "Long Roots: not after four dawns"); g.day = 6; g.uphold(); ok.call(t.base_range() == r + 1, "after five it reaches one farther"); g.day = 20; learn("summers"); ok.call(near(t.dmg(), n * (1.0 + 0.06 * 19)), "Hundred Summers: twice as fast and without end")
 ## The Marshal with the Thane's Fire beside him.
 func lent() -> void:
 	game("marshal"); var plain := Commanders.towers().duplicate(); ok.call(not "axes" in plain and Commanders.skill("marshal", "tinder").is_empty() and Commanders.open_skills("marshal").size() == 12, "alone he has his own towers and twelve skills")

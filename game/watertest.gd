@@ -74,6 +74,7 @@ func strikes() -> void:
 		var t := Tower.new(); g.add_child(t); t.setup(id, spot, g.w)
 		var f := put("newtling", 2, 1.0, gate); var may := Swim.reaches(t, f); if may != Swim.reaches_from(id): wrong.append(id)
 		(yes if may else no).append(id); var was := f.hp; g.strike(f, 10.0, t, true); var got := was - f.hp; var want := 0.0 if not may else 15.0 if t.knows.has("water") else 5.0 if t.d.has("splash") else 10.0
+		if may: want += t.bite() * f.full          # and its share of his health, which water does not change
 		if absf(got - want) > 0.01 and not t.law.has("vs"): wrong.append([id, got, want])
 		if Traits.may(t, f) != may: wrong.append([id, "aims"])
 		t.free()
