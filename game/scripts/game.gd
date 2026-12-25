@@ -90,9 +90,9 @@ const REACH_IN := 11.0         ## the middle of the picture lies this far beyond
 var mouse := Vector2.ZERO
 
 func _ready() -> void:
-	Steady.begin()
+	Steady.begin(); get_tree().auto_accept_quit = false          # leave() ends it
 	var args: Array = Array(OS.get_cmdline_user_args())
-	quiet = "--bot" in args; Tower.fog = 0; Tower.laws = []
+	quiet = "--bot" in args; Tower.fog = 0; Tower.laws = []; Sites.held = []; Commanders.lent = []
 	if args.any(func(a): return a.begins_with("--shot")): RenderingServer.render_loop_enabled = false
 	if args.is_empty(): recall_view()
 	for a: String in args: if a.begins_with("--lean="): want_lean = clampf(float(a.trim_prefix("--lean=")), FLAT, STEEP); lean = want_lean          # for pictures
@@ -105,7 +105,7 @@ func _ready() -> void:
 	look = home_view(); want = look; board = null; if run and not quiet: growth = Growth.new(); add_child(growth); growth.begin(self)          # a run draws its land with a board and a scenery of its own
 	Foe.in_run = run != null; if not board: board = Board.new()
 	add_child(board); board.setup(w); marks = Marks.new(); add_child(marks); marks.setup(board); flight = Flight.new(); add_child(flight); flight.setup(self)
-	fx = Fx.new(); fx.quiet = quiet; add_child(fx); sfx = Sfx.new(); sfx.quiet = quiet or "--padcheck" in args or "--smoke" in args or "--runsmoke" in args or "--runcheck" in args or "--barcheck" in args or args.any(func(a): return a.begins_with("--shot")); add_child(sfx)
+	fx = Fx.new(); fx.quiet = quiet; add_child(fx); sfx = Sfx.new(); sfx.quiet = quiet or "--padcheck" in args or "--updatecheck" in args or "--smoke" in args or "--runsmoke" in args or "--runcheck" in args or "--barcheck" in args or args.any(func(a): return a.begins_with("--shot")); add_child(sfx)
 	stage(); Deck.open(self); if growth: growth.staged()
 	if not quiet: life = Life.new(); add_child(life); life.setup(self)
 	Diary.open(self)
@@ -122,8 +122,11 @@ func _ready() -> void:
 	elif "--blowcheck" in args: add_child(load("res://scripts/blowcheck.gd").new())
 	elif "--panelcheck" in args: add_child(load("res://scripts/panelcheck.gd").new())
 	elif "--splittest" in args: add_child(load("res://splittest.gd").new())
+	elif "--sitecheck" in args: add_child(load("res://scripts/sitecheck.gd").new())
+	elif "--sitesmoke" in args: add_child(load("res://scripts/sitesmoke.gd").new())
 	elif "--foecheck" in args: add_child(load("res://scripts/foecheck.gd").new())
 	elif "--padcheck" in args: add_child(load("res://scripts/padcheck.gd").new())
+	elif "--updatecheck" in args: add_child(load("res://scripts/updatecheck.gd").new())
 	elif "--smoke" in args: add_child(load("res://scripts/smoke.gd").new())
 	elif "--shot=start" in args: Growth.foresee(); load("res://scripts/startshow.gd").watch(self)
 	elif args.any(func(a): return a.begins_with("--shot")): add_child(load("res://scripts/%s.gd" % ("runshow" if run else "batchshow" if args.any(func(a): return a.begins_with("--shot=batch")) else "hitshow" if args.any(func(a): return a.begins_with("--shot=hits")) else "hordeshow" if args.any(func(a): return a.begins_with("--shot=horde")) else "demo")).new())
@@ -218,7 +221,8 @@ var crest_of := []
 func set_night(n: float) -> void: night = n; light.set_night(n)
 
 func fresh() -> void:
-	skills = []; res = (Data.RUN.start if run else Data.START).duplicate(); hp = Data.CASTLE_HP; day = 0; rank = 1; workers = hands(0); hired = 0; hired_on = -1; morning = save()
+	skills = []; res = (Data.RUN.start if run else Data.START).duplicate(); hp = Data.CASTLE_HP; day = 0; rank = 1; workers = hands(0); hired = 0; hired_on = -1; if run and run.three(): for k: String in Data.ROADS3.more: res[k] += Data.ROADS3.more[k]
+	morning = save()
 	if life: life.fresh()
 func worker_total() -> int: return hands(day) + works.values().filter(func(x): return x.id == "farm" and x.day < day).size() + (hired_today if hired_on == day else 0)
 ## Gold buys one more pair of hands for the day: from the second day on, once a day, and dearer each time.
@@ -249,11 +253,11 @@ func hire() -> void:
 func save() -> Dictionary:
 	catch_up()
 	return {"skills": skills.duplicate(), "stats": stats.duplicate(), "h": w.h.duplicate(), "res": res.duplicate(), "hp": hp, "day": day, "rank": rank, "workers": workers, "hired": hired, "hired_today": hired_today if hired_on == day else 0, "deals": deals if deals_on == day else 0, "towers": towers.values().map(func(t): return [t.id, t.cell, t.lvl, t.day, t.spent.duplicate(), t.side, t.hands, t.dealt, t.picks.duplicate()]), "works": works.keys().map(func(v): return [works[v].id, v, works[v].day, works[v].spent.duplicate()])}
-## May a tower from a file be built where it stood? Its ground may have another shape by now (data.gd), or it is no tower any more. What can happen to one that stands is no reason: a small one was raised with its ground until that is a crag, and new land has laid stones of a road (w.kept) where it already stood.
+## May a tower from a file be built where it stood? Its ground may have another shape by now (data.gd), or it is no tower any more. What can happen to one that stands is no reason: a small one was raised with its ground until that is a crag, new land has laid stones of a road (w.kept) where it already stood, and high fords were no water once (w.brook).
 func still_stands(id: String, v: Vector2i, turned: int, sites: Array) -> bool:
 	if not Data.TOWERS.has(id): return false
 	var on := Hex.stand(Data.shape(id), v, turned); if on.any(func(u): return not w.h.has(u) or w.occ.has(u) or u in sites): return false
-	var bad := w.misfits(id, on); bad.erase("why"); for u in bad: if not w.kept.has(u) and (on.size() > 1 or bad[u] != World.STEEP): return false
+	var bad := w.misfits(id, on); bad.erase("why"); for u in bad: if not w.kept.has(u) and (on.size() > 1 or bad[u] != World.STEEP) and not (w.brook.has(u) and bad[u] == World.WET): return false
 	return w.open_if(on)
 ## Says that some were not built again: by day, with no window open, and only after what the day itself has to say (that this is his one second try, or who comes tonight) has been read.
 func tell_back(n: int) -> void:
@@ -276,6 +280,7 @@ func restore(m: Dictionary) -> void:
 	if run and not stats.has("met"):          # a run from before the game counted them: all who came in its nights
 		stats.met = []; for i: int in day: for k: String in count(i): if not k in stats.met: stats.met.append(k)
 	returned = 0; var sites: Array = m.works.map(func(k): return k[1])          # those that cannot stand there any more are not built, and all that was paid for them is in the stores again
+	Sites.mute = true
 	for t in m.towers:
 		if not still_stands(t[0], t[1], t[5], sites): returned += 1; workers += t[6] if t[3] == day else 0; for k in t[4]: res[k] += t[4][k]
 		else: put_tower(t[0], t[1], true, t[5]); towers[t[1]].hands = t[6]; towers[t[1]].dealt = t[7]; towers[t[1]].lvl = t[2] if t.size() > 8 or t[2] < 2 else t[2] + 1; towers[t[1]].picks = t[8].duplicate() if t.size() > 8 else []; towers[t[1]].day = t[3]; towers[t[1]].spent = t[4].duplicate(); towers[t[1]].show_level(); towers[t[1]].aim_cells(w)
@@ -285,7 +290,7 @@ func restore(m: Dictionary) -> void:
 	for i in gates.size(): wake(i, awake(i))
 	pace(); hold(""); pick(NOWHERE); if light_tw: light_tw.kill()
 	create_tween().tween_method(set_night, night, 0.0, 1.0); begin_day(false)
-	Blows.blessings(self)
+	Blows.blessings(self); Sites.look(self); Sites.mute = false
 	if returned and not quiet: tell_back(returned)
 
 # ------------------------------------------------------------------ what a run does differently (run.gd); without one everything is as in the first valley
@@ -295,6 +300,8 @@ func open_land(args: Array) -> World:
 	var how := Run.coming; Run.coming = {}
 	for a: String in args: if a.begins_with("--shot=run"): how = {"seed": int(a.trim_prefix("--shot=run").get_slice("_", 0))}          # pictures (runshow.gd)
 	if how.is_empty() and "--run" in args: how = {"seed": 1}; for a: String in args: if a.begins_with("--seed="): how.seed = int(a.get_slice("=", 1))
+	if how and "--three" in args: how.level = Roads3.LEVEL
+	Run.level = how.get("level", "")
 	if how.has("load"): how = Run.kept(); kept_run = how; went_on = not how.is_empty()
 	if how.is_empty(): return World.new()
 	if Run.foreseen(how): run = Run.seen.run; run.g = self; return Run.take_seen()
@@ -310,15 +317,27 @@ func go_on() -> void:
 	if k and k.get("land", false): morning_land(); return
 	run.keep(save(), false, again); if torn: hud.torn(again)
 	if again: start_night()
-## Before the game is left: by day a run is kept as it stands.
-func put_aside() -> void: if run and not quiet and state == BUILD: run.keep(save())
+## Before the game is left: by day a run is kept as it stands. False only if there was something to keep and it could not be written.
+func put_aside() -> bool: return not run or quiet or state != BUILD or run.keep(save())
+## Not everybody says that he leaves: the power goes, Steam ends the game. So what was ordered by day is kept too: when the pause menu opens, when another window comes to the front, and else every KEEP seconds. Only if there is something new, and the whole day is compared, so no order has to say that it was given.
+const KEEP := 20.0
+var keep_in := KEEP
+func keep_new() -> void:
+	keep_in = KEEP; if not run or quiet or state != BUILD or leaving: return
+	var now := save(); if now.hash() != run.wrote: run.keep(now)
+## Out of the game, as soon as nothing is read from the disk any more. Quit in the first seconds after the start it stood still for ever.
+func leave(code := 0) -> void:
+	while Growth.reading(): await get_tree().process_frame
+	get_tree().quit(code)
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST: put_aside()
+	if what == NOTIFICATION_WM_CLOSE_REQUEST: put_aside(); leave()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT: keep_new()
 	elif what == NOTIFICATION_EXIT_TREE and not leaving: Run.hush()
 ## The title: this one leads now, on his hill and in everything on the screen. The first valley lies there already, so nothing has to start anew.
 func lead(id: String) -> void:
 	if state != TITLE or leaving or run or id == commander or not Commanders.has(id): return          # leaving: the picture for the new valley comes down already, and that one is his who stood here when it was asked for
 	commander = id; Commanders.picked = id; Commanders.now = id; keep_view()
+	Growth.Painting.fetch("arrival")          # the other one has a picture of his own: read now, not when the curtain falls
 	uphold(); morning = save(); marshal.queue_free(); castle.queue_free(); stand_up(); hud.visible = false; hud.queue_free(); hud = Hud.new(); add_child(hud); if pad: pad.hud = hud
 	hud.setup(self); if hud.face_b: hud.first_b = hud.face_b; hud.shade.modulate.a = 1.0; salute()
 	if not quiet and not "--cold" in OS.get_cmdline_user_args():
@@ -329,7 +348,11 @@ func anew(how := {}) -> void:
 	if leaving: return
 	put_aside(); Run.coming = how; leaving = true; pace()
 	if quiet: get_tree().reload_current_scene(); return
-	var c := Growth.Curtain.new(); get_tree().root.add_child(c); c.fall("" if how.is_empty() else "Back to your valley" if how.has("load") else "A growing valley", "" if how.is_empty() else "Day %d" % (Run.kept().get("now", {}).get("day", 0) + 1) if how.has("load") else "Twelve nights", get_tree().reload_current_scene)
+	var c := Growth.Curtain.new(); get_tree().root.add_child(c); c.fall("" if how.is_empty() else "Back to your valley" if how.has("load") else "Three roads" if how.has("level") else "A growing valley", "" if how.is_empty() else "Day %d" % (Run.kept_of(how.get("level", "")).get("now", {}).get("day", 0) + 1) if how.has("load") else "Twelve nights", again)
+## The scene once more, as soon as nothing is read from the disk any more (leave).
+func again() -> void:
+	while Growth.reading(): await get_tree().process_frame
+	get_tree().reload_current_scene()
 var leaving := false
 ## Won, and it goes on without end.
 func go_beyond() -> void: run.endless = true; next_day(); collect(); morning_land()
@@ -351,7 +374,7 @@ func parts_say(kind: String) -> String:
 	for i in w.land.spawn.size(): if run and run.parts(i): return {[0]: "\nRoad forks: quickest way", [1]: "\nRoad forks: long way"}.get(sides(kind, i), "\nRoad forks: both ways")
 	return ""
 func sides(kind: String, gate: int, tag := "") -> Array: return run.sides(kind, gate, tag) if run else [0]
-func hands(n: int) -> int: var l: Array = Data.RUN.workers if run else Data.WORKERS; return l[mini(n, l.size() - 1)]
+func hands(n: int) -> int: var l: Array = Data.ROADS3.workers if run and run.three() else Data.RUN.workers if run else Data.WORKERS; return l[mini(n, l.size() - 1)]
 func best_level() -> int: return Data.RUN.levels if run else 3
 func dawn_gift() -> Dictionary:
 	if not run: var d: Dictionary = Data.DAWN.duplicate(); d.gold += toll(); return d
@@ -405,10 +428,14 @@ func take_land(card: String, mouth: int, turn: int, mirror: int) -> void:
 ## The world has got new land (or has been swapped for one that has it): roads and towers learn of it.
 func learn_land() -> void:
 	run.settle(w); run.weather(); for t: Tower in towers.values(): run.bless(t); t.aim_cells(w)
+	Sites.look(self)          # a tower at the edge of the old land may touch what has come
 ## The new land lies there, with its gates: the day begins.
 func land_lies(p: Grow.Piece) -> void:
-	Diary.land(p); learn_land(); if not quiet: var c := Hex.centre(p.closed); fly_to(Vector3(c.x, 0, c.y - 6.0))
-	begin_day()
+	Diary.land(p); learn_land(); if not quiet: var c := Growth.eye_on(p); fly_to(Vector3(c.x, 0, c.y))
+	begin_day(); if p.also.is_empty() or not hud or quiet: return
+	var say := func() -> void: hud.announce("Three roads, one gate" if p.also.size() > 1 else "Two roads, one gate", Grow.card_of(p.card).gift[1], Hud.GOLD); hud.big_sub.add_theme_color_override("font_color", Hud.PALE)
+	if soon: soon.append(say)          # after the words of the morning, or those would take its place
+	else: say.call()
 ## No number of a gate outlives new land, so all of them are set up again.
 func stand_gates() -> void:
 	for n in gates: n.queue_free()
@@ -418,7 +445,13 @@ func stand_gates() -> void:
 func lanes(x: World) -> Array:
 	var o := []; for c in run.courses_of(x):
 		var p := Run.walk(x, c); o.append(p); if c.any(func(s): return s[2]): var q := Run.walk(x, c, 1, false, 1); if q != p: o.append(q)
-	o.append([x.land.gate, x.land.door]); return o
+	o.append_array(still_roads(x, o)); o.append([x.land.gate, x.land.door]); return o
+
+## Three Roads: the roads that were led over. Nobody comes that way any more, but their stones lie there.
+func still_roads(x: World, live := []) -> Array:
+	if not run or not run.three(): return []
+	if live.is_empty(): for c in run.courses_of(x): live.append(Run.walk(x, c))
+	return Roads3.stones(x, run.grow.old_roads(), live)
 
 # ------------------------------------------------------------------ days and nights
 func begin_day(income := true) -> void:
@@ -437,6 +470,8 @@ func collect() -> void: for q in gains(): give(q[0], q[1], q[2])
 func gains() -> Array:
 	var o := []; var lift := 0.0; var gift := dawn_gift(); for k in gift: o.append([k, gift[k], castle.position + Vector3(0, 3.4 + lift, 0)]); lift += 0.8
 	if run: for p: Grow.Piece in run.with("mana"): o.append(["mana", Data.GIFTS.mana.mana, board.over(p.land.falls[0].foot if p.land.falls else p.closed) + Vector3(0, 1.2, 0)])          # from its falls
+	if Sites.held: o.append_array(Sites.gains(self))
+	if run: for p: Grow.Piece in run.with("market"): o.append(["gold", Data.GIFTS.market.gold[p.also.size() - 1], Market.pays(self, p)])          # where roads were joined
 	for v: Vector2i in works:
 		var at := board.spot(v) + Vector3(0, 1.5, 0); var id: String = works[v].id; var n := w.near(v, func(u): return w.feat.get(u, "") == "forest") if id == "lumber_camp" else w.faces(v) if id == "mine" else 1
 		for k: String in Data.WORKS[id].gives: o.append([k, Data.WORKS[id].gives[k] * n, at]); at.y += 0.7
@@ -464,20 +499,21 @@ func roads() -> Array:
 	var out := []
 	for i in w.land.spawn.size():
 		out.append(way(i)); if run and run.parts(i): var p := way(i, 1, false, 1); if p != out[-1]: out.append(p)
-	out.append([w.land.gate, w.land.door])
+	out.append_array(still_roads(w, out)); out.append([w.land.gate, w.land.door])
 	return out
 func show_routes() -> void:
-	marks.routes = []; if flight: flight.show_ways(skies(day) if state == BUILD else [])
-	if state != BUILD: return
-	var taken := []
+	if flight: flight.show_ways(skies(day) if state == BUILD else [])
+	if state != BUILD: marks.routes = []; return
+	var taken := []; var show := []
 	var list := routes_on(day); list.sort_custom(func(a, b): return a[1] * 2 + a[3] < b[1] * 2 + b[3])
 	for k in list:
 		var p := way.callv(k) as Array[Vector2i]; var c := Color("5cffb0") if k[2] else (Color("b9f04e") if k[1] > 1 else Color("ff5a3c"))
 		if p in taken: continue
-		taken.append(p); marks.routes.append([p, Color(c, 0.95), [0.0, 0.26, -0.26][mini(taken.size() - 1, 2)]])
+		taken.append(p); show.append([p, Color(c, 0.95), [0.0, 0.26, -0.26][mini(taken.size() - 1, 2)]])
+	marks.show_routes(show)
 ## What the decrees and the commander's skills do for towers: after every change of them.
 func uphold() -> void:
-	Tower.laws = (run.decrees.map(func(k): return Data.DECREES[k]) if run else []) + Skills.laws(self)
+	Tower.laws = (run.decrees.map(func(k): return Data.DECREES[k]) if run else []) + Skills.laws(self) + Sites.laws()
 	for t: Tower in towers.values(): t.aim_cells(w)
 	Deeds.stand(self); Foe.hush = Deeds.peace(self)
 func start_night() -> void:
@@ -555,7 +591,8 @@ func finish(won: bool) -> void:
 func _process(dt: float) -> void:
 	var real := dt / maxf(Engine.time_scale, 0.001)
 	if quiet: return
-	if soon: soon.pop_front().call()
+	keep_in -= real; if soon: soon.pop_front().call()
+	elif keep_in <= 0.0: keep_new()          # never in a frame that has something else to do
 	fly(real); step(minf(dt, 0.1)); march(dt); draw_bars(); watch()
 	if state != TITLE: point(); glide(real)
 	hud.tick(real)
@@ -630,7 +667,7 @@ func guard(dt: float) -> void:
 	if yard_of != home: yard_of = home; yard = {}; for q: Array in Hex.near(home.x & 1, 4): yard[home + q[1]] = true
 	for f: Foe in foes:
 		if yard.has(f.cell) and not f.hidden and f.progress() < least: least = f.progress(); best = f
-	if best: castle_cd = 0.8; loose("arrow", castle.position + Vector3(0.9, 2.0, 0.6), best, bow(), null)
+	if best: castle_cd = maxf(castle_cd, -dt) + 0.8; loose("arrow", castle.position + Vector3(0.9, 2.0, 0.6), best, bow(), null)
 func bow() -> float: return 7.0 * (1.0 + Data.RUN.bow * day if run else 1.0) * Skills.number(self, "bow", 1.0)
 
 # ------------------------------------------------------------------ shots
@@ -667,6 +704,7 @@ func throw_beasts(t: Tower, f: Foe, n: float) -> void:
 ## Where somebody will be in so many seconds if nothing stops him: round every bend of his road, on his own side of it, and slower where he is slower.
 func will_be(f: Foe, secs: float) -> Vector3:
 	var i := f.i; var s := f.s; secs -= maxf(f.frozen, 0.0)
+	if f.duel != null and f.held(): secs = 0.0          # a soldier holds him: there he stays
 	while secs > 0.0 and not f.at_gate and not f.air:
 		var last := i >= f.path.size() - 1; var pace: float = f.d.speed / 1.732 * (f.haste[mini(i, f.haste.size() - 1)] if f.haste else 1.0) * (1.0 if f.slow <= 0.0 else f.chill if f.bulk == 1.0 else (1.0 + f.chill) / 2) * Foe.hush.get(f.path[i], 1.0); var end := f.stop if last else 1.0
 		if s + pace * secs < end: s += pace * secs; break
@@ -740,7 +778,7 @@ func run_on(x: Shot, dt: float) -> void:
 			"pierce": fx.sparks(f.chest(), Color(1, 0.93, 0.7), 6, 3.6, 0.2); fx.chips(f.chest(), Color("d9cdb0"), 4); fx.jolt(f, away, 0.16, 0.55, 0.34); sfx.play("hit", -12, 0.8)
 			"spear": speared(f, away)
 			"blast": fx.burst(f.chest(), fx.sphere, Models.mat("glow_fire"), 4, 1.5, 0.55, 0.26, 1.0, 1.8, 50.0, 0.2); fx.jolt(f, away, 0.05, 0.38, 0.3)
-			"quake": f.reels = f.reels or f.frozen <= 0.0; f.frozen = maxf(f.frozen, x.stagger); fx.jolt(f, away, 0.62, 0.42, 0.46); if not x.tower.d.get("anvil", false): fx.dust(f.position, 4, 0.24)
+			"quake": Blows.shake(f, x.stagger); fx.jolt(f, away, 0.62, 0.42, 0.46); if not x.tower.d.get("anvil", false): fx.dust(f.position, 4, 0.24)
 		if not quiet and x.kind == "quake" and x.tower.d.get("anvil", false): FxForge.of(self).struck(x, f, away)
 		if x.kind == "spear" and f != x.foe: x.nr += 1; strike(f, x.dmg * pow(x.tower.law.get("through", 0.0), x.nr), x.tower); continue
 		strike(f, x.dmg, x.tower)
@@ -893,7 +931,7 @@ func why_not(id: String, v: Vector2i, turned := 0) -> String:
 			for u in on: red[u] = true
 			var f := Hex.front(Data.TOWERS[id].shape, turned); var ahead := Hex.centre(v) + f * 1.7; var u := Hex.at(ahead.x, ahead.y)
 			if Data.TOWERS[id].has("sees"): return "Front must be %d lower and dry" % Tower.DROP          # painted: its yellow hexagons count, not the one ahead
-			return "Front must be dry land" if w.h.get(u, 0) < 0 else "Front must be %d lower" % Tower.DROP
+			return "Front must be dry land" if w.h.has(u) and w.wades(u) else "Front must be %d lower" % Tower.DROP
 		if Data.TOWERS.has(id) and Data.TOWERS[id].kind == "summon" and not Drill.fits(self, id, on, turned):
 			for u in on: red[u] = true
 			return DRILL_WHY
@@ -936,7 +974,7 @@ func why_not_dig(id: String, v: Vector2i) -> String:
 	if id == "lower":
 		if w.h[v] >= 0 and w.near(v, func(u): return w.land.tarn_level.get(u, -9) >= w.h[v]): return "Holds the mountain lake"
 		if w.h[v] <= -2: return "Lowest already"
-		if w.h[v] <= 0 and t: return "Would flood your tower"
+		if t and (w.h[v] <= 0 or w.brook.has(v) and w.h[v] <= w.land.h[v] + 1): return "Would flood your tower"
 		if w.h[v] == 0 and w.near(v, func(u): return w.h[u] < 0) == 0: return "Deeper only beside water"
 	return ""
 func use(id: String, v: Vector2i, turned := 0) -> bool:
@@ -944,12 +982,16 @@ func use(id: String, v: Vector2i, turned := 0) -> bool:
 	if state != BUILD: return false
 	if why.begins_with("You need"): hud.wants = cost_of(id, v)
 	if why != "": sfx.play("click", -10, 0.6); hud.nudge(why); return false
+	var was := for_nothing()
 	var c := cost_of(id, v); pay(c); workers -= 1
 	if id == "raise" or id == "lower": dig(v, 1 if id == "raise" else -1)
 	elif Data.TOWERS.has(id): put_tower(id, v, false, turned); towers[v].spent = c
 	else: put_work(id, v); works[v].spent = c
 	Diary.order(id, v, turned, c); board.road = roads(); later([hud.changed, func(): if id in ["raise", "lower"]: for t: Tower in towers.values(): if Hex.dist(t.cell, v) < 15: t.aim_cells(w),          # only land that moves can open or close a view
-		regrow, show_routes, stand_idlers]); return true
+		regrow, show_routes, stand_idlers, tell_idle.bind(was)]); return true
+## The towers that stand there for nothing now (Tower.idle_says). Who has just become one of them by an order is told of once, or the player finds out in the middle of the night.
+func for_nothing() -> Array: return [] if quiet else towers.values().filter(func(t): return t.idle_says(self) != "")
+func tell_idle(was: Array) -> void: for t: Tower in for_nothing(): if not t in was: hud.shout("%s: %s" % [t.d.name, t.idle_says(self).to_lower()], Color("ffd37a")); return
 ## What follows from an order is done in the next few frames, one thing in each: no click may cost a frame the hand can feel.
 var soon: Array[Callable] = []
 func later(jobs: Array) -> void:
@@ -1012,7 +1054,7 @@ func upgrade(t: Tower, pick_ := "a") -> void:
 	if t.owes(): pick_owed(t, pick_); return
 	var c := up_cost(t); var night_ := state == NIGHT; var s := "Wait a moment" if not may_better() else "Fully upgraded" if t.lvl >= best_level() else "No workers left today" if workers <= 0 and not night_ else short_of(c)
 	if s.begins_with("You need"): hud.wants = c
-	if s != "": hud.nudge(s); return
+	if s != "": sfx.play("click", -10, 0.6); hud.nudge(s); return
 	pay(c); if night_: stats.nightly = true
 	else: workers -= 1; t.hands += int(t.day == day)
 	t.lvl += 1; t.picks.append(pick_); t.aim_cells(w); Diary.say("better", {"pick": pick_, "id": t.id, "at": Diary.at(t.cell), "to": t.lvl, "price": c}.merged({"night": snappedf(night_t, 0.1)} if night_ else {}))
@@ -1026,6 +1068,7 @@ func remove(v: Vector2i) -> void:
 	if state != BUILD: return
 	v = w.occ.get(v, v); if not towers.has(v) and not works.has(v): return
 	if towers.has(v): Drill.clear(self, towers[v])
+	var was := for_nothing()
 	var spent: Dictionary; var made: int; var hands := 1; var on := towers[v].foot as Array[Vector2i] if towers.has(v) else Hex.foot(v); finish_orders(on); Diary.say("down", {"id": towers[v].id if towers.has(v) else works[v].id, "at": Diary.at(v), "same_day": (towers[v].day if towers.has(v) else works[v].day) == day})
 	if run and towers.has(v) and towers[v].dealt > (run.worth[1] if run.worth else 0.0): run.worth = [towers[v].d.name, towers[v].dealt]
 	if towers.has(v): spent = towers[v].spent; made = towers[v].day; hands = towers[v].hands; towers[v].queue_free(); towers.erase(v)
@@ -1036,7 +1079,7 @@ func remove(v: Vector2i) -> void:
 	for k in spent: res[k] += spent[k] if made == day else int(spent[k] * Skills.number(self, "scrap", 0.6))
 	if made == day: workers += hands
 	Blows.blessings(self)
-	w.clear(on); Deeds.stand(self); sfx.play("sell", -6); puff(on, 14, 0.4); pick(NOWHERE); board.road = roads(); later([hud.changed, regrow, show_routes, stand_idlers])
+	w.clear(on); Deeds.stand(self); sfx.play("sell", -6); puff(on, 14, 0.4); pick(NOWHERE); board.road = roads(); later([hud.changed, regrow, show_routes, stand_idlers, tell_idle.bind(was)])
 
 # ------------------------------------------------------------------ workers you can see
 ## site: the scaffold that stands there until they are done.
@@ -1232,7 +1275,7 @@ func point() -> void:
 		else: v = under_mouse(); asked_ = asked; asked_n = 0; found_ = v
 	if v == hover and at_mouse == at_was: look_ahead(Time.get_ticks_usec() + HURRY); return
 	at_was = at_mouse; v = anchor_for(v)
-	if v != hover: hover = v; refresh_marks(HURRY)
+	if v != hover: hover = v; if not ring_alone(): refresh_marks(HURRY)
 	else: look_ahead(Time.get_ticks_usec() + HURRY)
 const HURRY := 600          ## microseconds: after that long the roads of a preview are worked out further in the next frame
 ## The roads as they would be with what the hand holds: [ground, levels higher]. Drawn once all of them are known.
@@ -1283,7 +1326,7 @@ func refresh_marks(hurry := 0) -> void:
 	if tool == "" :
 		if towers.has(picked):
 			for c in towers[picked].cells: paint[c] = REACH if towers[picked].cells[c] == 0 else REACH_UP
-			var t: Tower = towers[picked]; line = Color(0.65, 0.88, 1, 0.95); marks.aim(t.foot, t.cells, Glyph.blind_of(w, t.id, t.foot, t.side, t.base_range(), t.law), t.front(), t.arc(), their_road())
+			var t: Tower = towers[picked]; line = Color(0.65, 0.88, 1, 0.95); marks.aim(t.foot, t.cells, Glyph.blind_of(w, t.id, t.foot, t.side, t.base_range(), t.law, t.cells), t.front(), t.arc(), their_road())
 		elif tower_at(v):
 			for c in tower_at(v).cells: paint[c] = Color(REACH, 0.18)
 			line = Color(0.6, 0.85, 1, 0.7)
@@ -1298,10 +1341,10 @@ func refresh_marks(hurry := 0) -> void:
 			if swift: glide(1.0)
 			elif shown and ghost.visible: ghost.position = ghost_was
 		if Data.TOWERS.has(tool) and fits:
-			var sees := Tower.cells_for(w, tool, on, side, Tower.reach_of(tool)); var d: Dictionary = Data.TOWERS[tool]; var road := their_road(); hits = 0; for c in sees: lifted = maxi(lifted, sees[c])
+			var sees := Tower.cells_for(w, tool, on, side, reach_here(tool, v)); var d: Dictionary = Data.TOWERS[tool]; var road := their_road(); hits = 0; for c in sees: lifted = maxi(lifted, sees[c])
 			for c in sees: paint[c] = ROAD if road.has(c) else REACH if sees[c] == 0 else REACH_UP; hits += int(road.has(c))
 			line = Color(0.65, 0.88, 1, 0.95) if hits else Color(1.0, 0.88, 0.50, 0.9); if hits == 0: good = Color(1.0, 0.86, 0.36, 1)
-			marks.aim(on, sees, Glyph.blind_of(w, tool, on, side, Tower.reach_of(tool)), Hex.front(d.shape, side), Tower.fan_of(d), road); if on.any(func(u): return road.has(u)): aimed = {"on": on, "sees": sees, "paint": paint, "line": line}          # it stands on their road: they will walk another way, and that one counts
+			var blind := Glyph.blind_of(w, tool, on, side, reach_here(tool, v), {}, sees); marks.aim(on, sees, blind, Hex.front(d.shape, side), Tower.fan_of(d), road); if on.any(func(u): return road.has(u)): aimed = {"on": on, "sees": sees, "blind": blind, "paint": paint, "line": line}          # it stands on their road: they will walk another way, and that one counts
 		elif turns_help(tool, on): marks.aim(on, {}, {}, Hex.front(Data.TOWERS[tool].shape, side), Tower.fan_of(Data.TOWERS[tool]), {})          # one sees where its front is
 		if on.size() > 1:          # all its ground: green-blue where it fits, red where it does not
 			if hits != 0: good = Color(0.35, 1, 0.86, 1)
@@ -1312,12 +1355,24 @@ func refresh_marks(hurry := 0) -> void:
 	if ahead: look_ahead(since + hurry if hurry else 1 << 60)
 	else: show_routes()
 	marks.points(rings); marks.pale(hits == 0); marks.paint(paint, line)
+	lit = lit_by()
+## The hand moves on while a tower is picked: as long as all this is as it was when its reach was painted, that lies there already and only the ring goes along. A volcano has three hundred hexagons.
+var lit := []
+func lit_by() -> Array:
+	var t: Tower = towers.get(picked) if tool == "" and not state in [TITLE, OVER] and board.lift.is_empty() else null
+	return [t.get_instance_id(), t.cells, t.law, w.age, day, state, board.drawn, board.heaps.size(), marks.far(), marks.dusk()] if t else []
+func ring_alone() -> bool:
+	if lit.is_empty() or lit != lit_by(): return false
+	why = ""; var rings := {}; for u in (tower_at(hover).foot if tower_at(hover) else [hover]): if w.h.has(u): rings[u] = Color(1, 1, 1, 0.75)
+	marks.points(rings); return true
 const ROAD := Color(0.10, 0.50, 1, 0.98)          ## their road where the tower in the hand would hit it
 var aimed := {}
 ## Once their new road round the tower in the hand is known, that one is painted.
 func aim_again() -> void:
 	var road := their_road(); hits = 0; for c in aimed.sees: aimed.paint[c] = ROAD if road.has(c) else REACH if aimed.sees[c] == 0 else REACH_UP; hits += int(road.has(c))
-	var d: Dictionary = Data.TOWERS[tool]; marks.aim(aimed.on, aimed.sees, Glyph.blind_of(w, tool, aimed.on, side, Tower.reach_of(tool)), Hex.front(d.shape, side), Tower.fan_of(d), road); marks.paint(aimed.paint, aimed.line); marks.pale(hits == 0); aimed = {}
+	var d: Dictionary = Data.TOWERS[tool]; marks.aim(aimed.on, aimed.sees, aimed.blind, Hex.front(d.shape, side), Tower.fan_of(d), road); marks.paint(aimed.paint, aimed.line); marks.pale(hits == 0); aimed = {}
+## How far a tower would reach from this hexagon: near the ice the frost reaches further (Run.gifts_at, Tower.base_range).
+func reach_here(id: String, v: Vector2i) -> int: return Tower.reach_of(id) + (Data.GIFTS.frost.range if run and run.gifts_at(id, v).has("frost") else 0)
 var hits := -1               ## how many hexagons of their road the tower in the hand would reach from here, -1 = it is not about that
 ## Every hexagon they will walk tonight, and the road of a gate that still sleeps. With a tower in the hand or picked that strikes flyers also what they cross.
 func their_road() -> Dictionary:
@@ -1366,6 +1421,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if state == TITLE and k in [KEY_LEFT, KEY_RIGHT, KEY_TAB] and not hud.helping: lead(Commanders.ORDER[(Commanders.ORDER.find(commander) + 1) % Commanders.ORDER.size()]); return
 		if state == TITLE:
 			if k in [KEY_ENTER, KEY_SPACE] and is_instance_valid(hud.main_b): hud.main_b.pressed.emit()
+			elif k == KEY_U and is_instance_valid(hud.news_b) and hud.news_b.is_visible_in_tree(): hud.news_b.pressed.emit()
 			return
 		match k:
 			KEY_ESCAPE: if tool != "": hold(tool) 
@@ -1376,12 +1432,14 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_TAB: if state == BUILD: hud.next_tier(-1 if e.shift_pressed else 1)
 			else: hud.cycle_speed()
 			KEY_K: raise_rank()
+			KEY_Z: if state == BUILD: hud.next_page(-1 if e.shift_pressed else 1)
 			KEY_Q: turn_view((ceilf(want_yaw / (PI / 3) - 0.02) - 1.0) * PI / 3 - want_yaw)          # to the next of the six directions, wherever the mouse has turned it
 			KEY_E: turn_view((floorf(want_yaw / (PI / 3) + 0.02) + 1.0) * PI / 3 - want_yaw)
-			KEY_X, KEY_HOME: if run: fly_to(home_view())
-			KEY_G: if run: next_band() if state == NIGHT else next_gate()
+			KEY_X, KEY_HOME: fly_to(home_view())
+			KEY_G: next_band() if state == NIGHT else next_gate()
 			KEY_T: hud.trader()
 			KEY_B: SkillTree.open(hud)
+			KEY_L: hud.TowerList.open(hud)
 			KEY_U: hud.ask_pick()
 			KEY_DELETE: remove(picked)
 			_:

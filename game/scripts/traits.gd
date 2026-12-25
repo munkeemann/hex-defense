@@ -30,11 +30,14 @@ static func look(g: Node3D) -> void:
 	var any := false; for f: Foe in g.foes: if f.sneaks: any = true; break
 	if not any: return
 	var seen := {}; for t: Tower in g.towers.values(): if t.knows.has("sight"): seen.merge(t.cells)
+	if Sites.held: seen.merge(Sites.eyes(g))
 	var home: Vector2i = g.w.land.castle; var far: int = maxi(LAST, int(Skills.number(g, "vigil", 0)))
 	for f: Foe in g.foes:
 		if not f.sneaks: continue
 		var h := not seen.has(f.cell) and Hex.dist(f.cell, home) > far and f.duel == null; if h == f.hidden: continue
-		f.hidden = h; if g.quiet or not f.model: continue
+		f.hidden = h
+		if not h: g.entered.append(f.cell)          # towers that sleep because nobody they see came near look again
+		if g.quiet or not f.model: continue
 		f.cloak(h); if not h: g.fx.flash(f.chest(), Color(0.75, 0.88, 1.0), 1.7 * f.size, 0.22); g.fx.ring(f.position, Color(0.70, 0.84, 1.0, 0.8), 0.9 * f.size + 0.3, 0.4)
 const GREEN := Color(0.32, 1.0, 0.50)
 ## The shaman: everybody round him who bleeds gets a share of his health back.
@@ -52,6 +55,7 @@ static func thread(g: Node3D, f: Foe, to: Vector3) -> void:
 const LIES := 9.0
 static func fell(g: Node3D, f: Foe) -> void:
 	if f.air or f.kind == "skeleton" or f.d.has("raises") or g.w.h.get(f.cell, -9) < -1 or f.at_gate or f.tag == "boss" or not g.foes.any(func(o): return o.casts and o != f): return
+	if f.d.get("float", false) and range(f.i, f.path.size()).any(func(k): return g.w.level_on(f.path, k) < -1): return          # he floated: his bones would have to walk through deep water
 	g.fallen.append([LIES, f.cell, f.path, f.i, f.s, f.lane, f.from, f.haste])
 ## The necromancer: the last who fell near him stands up where he fell, as a skeleton, and walks on.
 static func raise(g: Node3D, f: Foe, d: Dictionary) -> void:

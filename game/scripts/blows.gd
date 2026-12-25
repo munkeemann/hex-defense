@@ -1,8 +1,9 @@
 class_name Blows
 ## What the picks (Ups) and some rows (Data.TOWERS, burn) do beside the plain damage of a blow. Rules only; what one sees of it is in woes.gd.
-## What an enemy bears stands in Foe.woes:  burn = {tower: [damage a second, ticks left, tower]}, mark = [so many times the damage, seconds], free = seconds until he can be staggered or frozen again, again = until he can be knocked back, push = steps he still flies back, sick = one of those that burn him is a sickness, first = {tower: true}, tar = it is not frost that slows him.
+## What an enemy bears stands in Foe.woes:  burn = {tower: [damage a second, ticks left, tower]}, mark = [so many times the damage, seconds], free = seconds until he can be staggered or frozen again, again = until he can be knocked back, push = steps he still flies back, sick = one of those that burn him is a sickness, first = {tower: true}, tar = it is not frost that slows him, shook = seconds until a quake can shake him again.
 const TICK := 0.5             ## fire bites twice a second
-const FREE := 2.0             ## whoever stood still walks so long before anybody can stop him again (Roar, Static, Heart of Winter; a quake always can)
+const FREE := 2.0             ## whoever stood still walks so long before anybody can stop him again (Roar, Static, Heart of Winter; a quake can sooner)
+const SHOOK := 0.4            ## a quake after so little, or after half of what the last one held him if that is more: no number of hammers holds anybody for ever
 const KNOCK := 4.0            ## and so long before he is thrown back again
 const TWIN := 0.16            ## the second blow of two follows so soon
 const PICKED := ["burn", "sunder", "mark", "knock", "finish", "first", "blaze", "freeze", "slow", "stagger"]          ## a tower with none of them has nothing to do after its blow
@@ -50,6 +51,10 @@ static func fire_on(t: Tower, v: Vector2i, n: float) -> void:
 static func hold(f: Foe, secs: float, shaken: bool) -> bool:
 	if f.frozen > 0.0 or f.woes.get("free", 0.0) > 0.0: return false
 	f.frozen = secs; f.reels = shaken; f.woes.free = secs + FREE; return true
+## A quake shakes him: it asks nobody whether he has stood still just now, only whether another quake has let him go yet.
+static func shake(f: Foe, secs: float) -> void:
+	if secs <= 0.0 or f.woes.has("shook"): return
+	f.reels = f.reels or f.frozen <= 0.0; f.frozen = maxf(f.frozen, secs); f.woes.shook = secs + maxf(SHOOK, secs * 0.5)
 static func shove(f: Foe, steps: float) -> void:
 	if f.woes.get("again", 0.0) > 0.0: return
 	f.woes.again = KNOCK; f.woes.push = steps; f.at_gate = false; f.now = ""; f.swing = -1.0; f.hit_t = 0.0
@@ -87,7 +92,7 @@ static func step(g: Node3D, dt: float) -> void:
 		if f.frozen > 0.0 and w.get("free", 0.0) < FREE: w.free = FREE          # whatever holds him, a star or a fall from the saddle too
 		if w.is_empty(): continue
 		if w.has("mark"): w.mark[1] -= dt; if w.mark[1] <= 0.0: w.erase("mark")
-		for k: String in ["free", "again"]: if w.has(k): w[k] -= dt; if w[k] <= 0.0: w.erase(k)
+		for k: String in ["free", "again", "shook"]: if w.has(k): w[k] -= dt; if w[k] <= 0.0: w.erase(k)
 		if w.has("push"): fly_back(g, f, dt)
 		if w.has("tar") and f.slow <= 0.0: w.erase("tar")
 		if bites and w.has("burn"):

@@ -8,7 +8,9 @@ Installing (once)
 3. Go back to Gaming Mode. Hex Defense is in the library, under Non-Steam.
 
 A new version
-In Desktop Mode: application menu > Games > Update Hex Defense. Your valley, your settings and your matches stay.
+The title of the game says when there is one: press Y, it is fetched (about 120 MB) and the game starts again as the new
+version, in Gaming Mode. Your valley, your settings and your matches stay.
+The other way, should the game not start: in Desktop Mode, application menu > Games > Update Hex Defense.
 
 Your matches
 The game writes down how each match went. They stay on the Deck. Only if you once got the game from a PC with serve.py

@@ -31,14 +31,14 @@ The game must be **started without any word behind `--`** on the Deck: words the
 | Right trackpad, touch screen | the mouse |
 | RT / LT | closer / further away |
 | LB / RB | the tower or workplace before / after, through every open tier. Only those you can pay for today |
-| D-pad left / right | a tower chosen that can be made better: the left or the right card of its next step. Else the tier before / after |
+| D-pad left / right | a tower chosen that can be made better: the left or the right card of its next step. Else the page of towers before / after: his own of a tier, the shared ones of that tier, then the next tier. LB and RB go on from there |
 | D-pad up / down | raise / lower the land: takes the tool in the hand, A does it |
 | A | takes, places, chooses, presses |
 | B | puts away what is in the hand, closes the panel, back |
 | X, something in the hand | turns it by one side (held: goes on turning) |
 | X, a building chosen | **held**: undo (built today) or take down |
 | X, while a refusal says "X: 220 gold" | opens the trader at the row of what is missing, whatever is in the hand |
-| X, neither | the pointer goes to the castle's orders, one after the other: raise the castle, hire, trader, skills. A gives the order, B goes back |
+| X, neither | the pointer goes to the castle's orders, one after the other: raise the castle, hire, trader, skills, the sheet of all towers. A gives the order, B goes back |
 | Y, a tower chosen | shows its two cards; if nothing can be bought, says why |
 | Y, no tower chosen | **held**: sounds the horn and ends the day (A held with the pointer on the horn does the same) |
 | L3 (press the left stick) | flies to the next enemy gate. Held: back to the castle |
@@ -62,6 +62,7 @@ The game must be **started without any word behind `--`** on the Deck: words the
 | Left stick, D-pad | from button to button |
 | A | presses it; after the trackpad, what the trackpad points at |
 | B or Menu | closes the window, where there is a way back |
+| Y, on the title | gets a newer version, if the title says that there is one; again: stops |
 
 ## New land in the morning
 

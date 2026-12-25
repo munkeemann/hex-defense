@@ -5,10 +5,10 @@ tag_room, _strong, _riches, _wonder, _fork    a hexagon in the colour of its pur
 mini_road, _front, _danger, _turn, _mirror    signs that stay readable at 18 pixels
 The pictures of the land itself (land_*.png) are taken in the game: tools/choose.sh faces, then  python art/ui_land.py --faces"""
 import sys, os
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); ALL = ["tag_room", "tag_strong", "tag_riches", "tag_wonder", "tag_fork", "mini_road", "mini_front", "mini_danger", "mini_turn", "mini_mirror"]
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); ALL = ["tag_room", "tag_strong", "tag_riches", "tag_wonder", "tag_fork", "tag_bend", "tag_join", "mini_road", "mini_front", "mini_danger", "mini_turn", "mini_mirror"]
 if not any(a.startswith("--only=") for a in sys.argv): sys.argv.append("--only="+",".join(ALL))
 PIECES = '''
-    P_.clear(); ENAMEL.update(kroom="2f7d3a", kstrong="1f5fc0", kriches="b06a12", kwonder="6a35b0", kfork="a8241c"); IV = lambda: plain("fff4d8", .5)
+    P_.clear(); ENAMEL.update(kroom="2f7d3a", kstrong="1f5fc0", kriches="b06a12", kwonder="6a35b0", kfork="a8241c", kbend="1c7a80", kjoin="b8860f"); IV = lambda: plain("fff4d8", .5)
     def cut(q, z, h, m, b=.012): P = smoothpath(q); loft([P.ring(0, z, seam=0), P.ring(.002, z+h*.6, seam=0), P.ring(b, z+h, seam=0)], m, cap=True)
     def arrow(pts, w, z, h, m, head=2.3):
         """A flat band along a line with a point at its end."""
@@ -37,7 +37,9 @@ PIECES = '''
         w_ = ("fff2c0", "ffe08a", "f0b040", "ffd060"); shard(-.088, -.045, .045, .105, .42, w_); shard(.090, -.040, .045, .115, -.42, w_); shard(0, .010, .062, .160, 0, ("ffffff", "fff0b8", "f6c050", "ffe08a"))
     def s_wonder(): star(0, 0, .06, .185, .09, .30, gold(1), n=4); star(0, 0, .055, .115, .07, .36, IV(), n=4, turn=math.pi/4)
     def s_fork(): arrow([(0, -.165), (0, -.05), (-.03, .0), (-.085, .055)], .052, .06, .035, IV()); arrow([(0, -.05), (.03, .0), (.085, .055)], .052, .061, .035, IV())
-    for n_, f_ in (("kroom", s_room), ("kstrong", s_strong), ("kriches", s_riches), ("kwonder", s_wonder), ("kfork", s_fork)): P_[n_.replace("k", "tag_", 1)] = (lambda a, b: lambda: tag(a, b))(n_, f_)
+    def s_bend(): arrow([(.05+.115*math.cos(a), -.02+.115*math.sin(a)) for a in [rad(-20-i*16) for i in range(9)]]+[(-.066, .02)], .052, .06, .035, IV())          # a road that turns upward (Three Roads)
+    def s_join(): arrow([(-.125, -.150), (-.110, -.095), (-.035, -.035), (0, .015)], .050, .06, .035, IV(), 0); arrow([(.125, -.150), (.110, -.095), (.035, -.035), (0, .015)], .050, .061, .035, IV(), 0); arrow([(0, -.02), (0, .02), (0, .070)], .056, .063, .036, IV())          # two that become one
+    for n_, f_ in (("kroom", s_room), ("kstrong", s_strong), ("kriches", s_riches), ("kwonder", s_wonder), ("kfork", s_fork), ("kbend", s_bend), ("kjoin", s_join)): P_[n_.replace("k", "tag_", 1)] = (lambda a, b: lambda: tag(a, b))(n_, f_)
     def m_road():          # a road that winds away, with a point
         pts = [(.115*math.sin(i/22*math.pi*1.75+.35), -.205+.29*i/22) for i in range(23)]; arrow(pts, .088, 0, .06, plain("ffcf8a", .55), 2.3)
     def m_front():         # the enemy's gate: dark stone, red light

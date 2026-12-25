@@ -17,28 +17,29 @@ func go() -> void:
 		if Data.TOWERS.has(id): await one(id)
 		else: ok(false, "there is no tower called %s" % id)
 	print("TOWERCHECK failures: ", bad); get_tree().quit(1 if bad else 0)
-## Every tier: up to five cards, whole, side by side, between the marshal and the horn, and nothing beside them moves.
+## Every page of every tier: up to six cards, whole, side by side, between the marshal and the horn, and nothing beside them moves.
 func bar() -> void:
 	var h: Hud = g.hud; h.deal(); h.changed(); await frames(3); var farm: Vector2 = h.cards.farm.b.global_position; var least := 1.0; var wide_: float = h.deck.get_global_rect().size.x; var free: float = h.horn.get_global_rect().position.x - (10.0 if h.small else h.portrait.get_global_rect().end.x)
 	ok(wide_ <= free and h.deck.get_global_rect().end.x <= h.horn.get_global_rect().position.x, "the bar is %.0f wide, there are %.0f beside the horn; it is drawn at %d%%" % [wide_, free, roundi(h.deck.scale.x * 100)])
 	for t in range(1, 5):
-		h.show_tier(t); await frames(2); var purse: Dictionary = g.res.duplicate(); for k in g.res: g.res[k] = 0          # with an empty purse every number sits on its red plate: wider it never gets
-		h.changed(); await frames(2); var l := Hud.tower_ids(t); ok(l.size() in [2, 3, 4, 5] and h.cards.farm.b.global_position == farm and h.cards.farm.kl.text == "4", "tier %d: %d towers, the farm stays where it is, on 4" % [t, l.size()]); var end := -INF; var says := []
-		for id: String in l + ["farm"]:
-			var c: Dictionary = h.cards[id]; var r: Rect2 = c.b.get_global_rect(); var key: Rect2 = c.key.get_global_rect(); var room: float = c.b.size.x; var words: float = c.label.get_theme_font("font").get_string_size(c.label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, c.label.get_theme_font_size("font_size")).x; var pays: float = c.row.get_combined_minimum_size().x
-			if words > room - 2 or pays > room + 1: ok(false, "%s: its name is %.0f wide, its price %.0f, the card %.0f" % [id, words, pays, room])
-			if key.position.x < end - 1.0: ok(false, "%s: its key lies on the card before it" % id)
-			end = maxf(r.end.x, c.glyph.get_global_rect().end.x) - 8.0 if c.glyph else r.end.x; least = minf(least, c.label.get_theme_font_size("font_size") / float(Hud.px(18))); says.append("%s %s (%.0f, price %.0f)" % [c.kl.text, c.label.text, room, pays])
-		print("     ", ", ".join(says)); g.res.merge(purse, true); h.changed()
+		for p in h.pages(t).size():
+			h.show_tier(t, p); await frames(2); var purse: Dictionary = g.res.duplicate(); for k in g.res: g.res[k] = 0          # with an empty purse every number sits on its red plate: wider it never gets
+			h.changed(); await frames(2); var l: Array = h.page_ids(); ok(l.size() in range(1, 7) and h.cards.farm.b.global_position == farm and h.cards.farm.kl.text == "4", "tier %d: %d towers, the farm stays where it is, on 4" % [t, l.size()]); var end := -INF; var says := []
+			for id: String in l + ["farm"]:
+				var c: Dictionary = h.cards[id]; var r: Rect2 = c.b.get_global_rect(); var key: Rect2 = c.key.get_global_rect(); var room: float = c.b.size.x; var words: float = c.label.get_theme_font("font").get_string_size(c.label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, c.label.get_theme_font_size("font_size")).x; var pays: float = c.row.get_combined_minimum_size().x
+				if words > room - 2 or pays > room + 1: ok(false, "%s: its name is %.0f wide, its price %.0f, the card %.0f" % [id, words, pays, room])
+				if key.position.x < end - 1.0: ok(false, "%s: its key lies on the card before it" % id)
+				end = maxf(r.end.x, c.glyph.get_global_rect().end.x) - 8.0 if c.glyph else r.end.x; least = minf(least, c.label.get_theme_font_size("font_size") / float(Hud.px(18))); says.append("%s %s (%.0f, price %.0f)" % [c.kl.text, c.label.text, room, pays])
+			print("     ", ", ".join(says)); g.res.merge(purse, true); h.changed()
 	print("     the smallest name is drawn at %d%%" % roundi(least * 100))
 func one(id: String) -> void:
-	var h: Hud = g.hud; var d: Dictionary = Data.TOWERS[id]; var i := Hud.tower_ids(d.tier).find(id); var key := Hud.TOWER_KEYS.substr(i, 1); h.show_tier(d.tier); await frames(2)
+	var h: Hud = g.hud; var d: Dictionary = Data.TOWERS[id]; h.bring(id); var i := h.page_ids().find(id); var key := Hud.TOWER_KEYS.substr(i, 1); await frames(2)
 	var c: Dictionary = h.cards.get(id, {}); if c.is_empty(): ok(false, "%s has no card" % id); return
 	ok(c.on and c.label.text == Data.short(id) and c.kl.text == key and c.im.texture != null, "%s: a card called %s, on key %s%s" % [d.name, c.label.text, c.kl.text, "" if Nine.pic("card_" + id) else " (a scaffold, its picture is not made yet)"])
 	await tap(OS.find_keycode_from_string(key)); ok(g.tool == id, "the key %s takes it in the hand" % key); g.hold("")
 	await h.say(id); var t_ := " ".join(h.tip_box.find_children("*", "Label", true, false).map(func(l): return l.text)); ok(h.tip.visible and t_.contains(d.name) and t_.contains(d.text), "its help: %s" % t_); h.unsay()
 	if g.pad:          # the buttons LB and RB walk along the bar
-		g.pad.last = ""; var seen := {}; for n in 20: g.pad.cycle(1); seen[g.tool] = true
+		g.pad.last = ""; var seen := {}; for n in Commanders.towers().size() + 5: g.pad.cycle(1); seen[g.tool] = true
 		ok(Commanders.towers().all(func(k): return seen.has(k)), "LB and RB come by every tower"); g.hold("")
 	if d.has("sees"): painted(id)
 	var show = load("res://scripts/hitshow.gd").new(); show.g = g; var at := []

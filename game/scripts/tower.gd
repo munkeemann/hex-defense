@@ -163,7 +163,8 @@ func as_if(w: World, l: int, p: Array) -> Dictionary:
 	var was := [law, lvl]; law = law_of(id, w.h.get(cell, 0), p); lvl = l; var o := {"dmg": dmg(), "wait": wait(), "range": base_range(), "many": many(), "hp": health(), "again": again(), "law": law, "cells": cells_for(w, id, foot, side, base_range(), law)}; law = was[0]; lvl = was[1]; return o
 ## How far round it a stone strikes, and the pace the frost leaves them.
 func splash() -> float: return d.splash + law.get("splash", 0.0)
-func slow() -> float: return law.get("slow", d.get("slow", 1.0))
+func slow(l := law) -> float: var s: float = l.get("slow", d.get("slow", 1.0)); return maxf(s - l.colder, COLDEST) if l.has("colder") else s
+const COLDEST := 0.4          ## however many make the frost colder, so much of their pace it leaves them
 func arc() -> int: return fan_of(d, law)
 ## How wide it sees, for whoever draws it. A painted range is no fan: it always has a front (359: an arrow), and never is one straight row.
 static func fan_of(t: Dictionary, more := {}) -> int: return 359 if t.has("sees") else mini(360, t.arc + more.get("arc", 0))
@@ -187,7 +188,7 @@ static func law_of(k: String, height := 0, chosen := []) -> Dictionary:
 	for row: Dictionary in Ups.learnt(k, chosen): add(o, row)
 	return o
 const TIMES := ["dmg", "wait", "hp", "again"]
-const PLUS := ["range", "splash", "many", "chain", "hotter", "stagger", "arc", "near", "sweep", "slow_for", "reach", "gold"]
+const PLUS := ["range", "splash", "many", "chain", "hotter", "stagger", "arc", "near", "sweep", "slow_for", "colder", "reach", "gold"]
 const ELSE := ["name", "text", "icon", "who", "tier", "high", "all", "skill", "from", "until", "gains", "up_stone"]
 static func add(o: Dictionary, row: Dictionary) -> void:
 	for x: String in row:
@@ -206,6 +207,10 @@ func aim_cells(w: World) -> void:
 	law = law_of(id, w.h.get(cell, 0), picks); knows = {}; for k: String in d.get("can", []) + law.get("can", []): knows[k] = true
 	busy = d.has("burn") or d.has("blaze") or d.kind in ["frost", "quake"] or Blows.PICKED.any(func(k): return law.has(k))
 	alone = false; cells = cells_for(w, id, foot, side, base_range(), law)
+## Why it stands there for nothing, "" if it does not: the land or their road has changed since it was built, and it cannot turn.
+func idle_says(g: Node3D) -> String:
+	if d.kind == "summon" and not Drill.fits(g, id, foot, side): return "No road at its front"
+	return "Nothing below it" if d.kind == "pour" and cells.is_empty() else ""
 ## What it can hit from this ground, turned like this: hexagon -> how many hexagons of that it owes to its height (World.reach).
 static func cells_for(w: World, k: String, on: Array[Vector2i], turn_: int, r: int, more := {}) -> Dictionary:
 	var t: Dictionary = Data.TOWERS[k]; if t.has("sees"): return painted(w, k, on, turn_, r - int(t.range))
@@ -224,7 +229,7 @@ static func painted(w: World, k: String, on: Array[Vector2i], turn_: int, more :
 	if w.plain: for v in cells: if not v in on: out[v] = 0
 	if w.plain: return out          # the little pictures show all of it
 	out = w.painted(on, cells, t.kind in LOBS or t.kind in CLOSE, Hex.guns(t.shape, on), only)
-	if t.kind == "pour": for v: Vector2i in out.keys(): if w.h[v] < 0 or w.h[on[0]] - w.h[v] < DROP: out.erase(v)          # never into water
+	if t.kind == "pour": for v: Vector2i in out.keys(): if w.wades(v) or w.h[on[0]] - w.h[v] < DROP: out.erase(v)          # never into water
 	return out
 const DROP := 2          ## levels: whoever pours oil stands at least so much higher than those he pours it on
 const LOBS := ["ball", "lava"]          ## over hills

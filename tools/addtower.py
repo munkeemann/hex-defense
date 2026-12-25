@@ -8,7 +8,7 @@ tools/towercheck.sh net.tower.json plays the tower in a copy of the game first.
 
 The file (the Tower Workshop's to_game.py writes it, tools/towers/sample_net.json is one):
   id        small letters, digits and _          name, short   short = on the card, at most 10 letters          text   at most six words
-  tier      1 to 4, a commander has five of a tier     cost          {"gold": 70, "wood": 20}, also stone and mana
+  tier      1 to 4, a commander has ten of a tier      cost          {"gold": 70, "wood": 20}, also stone and mana
   cells     [[q, r], ...], 1 to 7 hexagons that touch: q = columns to the right, r = down the column. They may lie anywhere
   front     0 to 11, where it looks: 0 = north, then steps of 30 degrees clockwise
   arc       how wide it sees, in degrees: 360 = all round, 0 = one straight row          range, near   in hexagons; near = blind closer than that, 0 = never
@@ -20,7 +20,7 @@ If wanted: commander ("marshal" if nothing is said, or "thane"), can ["air", "ar
 import difflib, json, keyword, math, os, re, subprocess, sys
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); GODOT = os.environ.get("GODOT") or os.path.expanduser("~/OneDrive/Documents/Godot/Godot_v4.7.1-stable_win64_console.exe")
 DATA, WHO, HEX, TOWER, SHAPES, LOOK, UI = "game/scripts/data.gd", "game/scripts/commanders.gd", "game/scripts/hex.gd", "game/scripts/tower.gd", "art/shapes.py", "art/look.py", "art/ui.py"
-GOODS = ("gold", "wood", "stone", "mana"); AROUND = [(0, -1), (1, -1), (1, 0), (0, 1), (-1, 1), (-1, 0)]; MOST = 5          # towers a commander has in a tier
+GOODS = ("gold", "wood", "stone", "mana"); AROUND = [(0, -1), (1, -1), (1, 0), (0, 1), (-1, 1), (-1, 0)]; MOST = 10          # towers a commander may have of his own in a tier: two pages of the bar
 CANS = ("air", "armor", "sight"); SHELLS = {"ball": ("stone", "boulder", "animal"), "arrow": ("arrow", "spear")}; LEADS = {"marshal": "the Marshal", "thane": "the Thane"}
 MUST = ("id", "name", "short", "text", "tier", "cost", "cells", "front", "arc", "range", "near", "dmg", "cd", "kind"); MAY = ("slow_for", "steep", "lamp", "from", "wind", "thrust", "throws", "shell", "look", "commander", "can", "burn", "anvil", "sees", "door", "crew"); PAINT = 60; AWAY = 9          # so many painted hexagons at most, so far from its ground
 KIND_SAYS = {"arrow": "one shot at one enemy", "volley": "many shots at once", "ball": "thrown over hills", "pierce": "one bolt through a row", "melee": "a blow by hand", "bolt": "leaping lightning", "frost": "slows", "blast": "fire over its fan", "beam": "a ray that grows hot", "quake": "shakes them", "axe": "a thrown axe", "spit": "burning oil over its fan",
@@ -280,7 +280,7 @@ def add(files, d):
     wrong += [c for c in LEADS if [x for x in h[c].value if x != i] != g[c].value or (i in h[c].value) != (c == who)]
     if wrong or t.get("name") != name or t.get("dmg") != float(real(d["dmg"])) or t.get("sees", []) != sees or h["TOWER_IDS"].value != list(h["TOWERS"].value) or [tuple(c) for c in h["HEX"].value[shape]["cells"]] != ([tuple(c) for c in g["HEX"].value[old]["cells"]] if old else cells) or h["CELLS"].value.get(shape) is None or i not in h["CARDS"].value: raise SystemExit("addtower.py could not write %s cleanly (%s). Nothing was changed." % (i, ", ".join(wrong) or "its row"))
     same = [x["name"] for x in T.values() if x["shape"] == old] if old else []; close = k in g["CLOSE"].value; n = len(sees) or reaches(cells, front, guns, close, int(d["arc"]), near, int(d["range"])); key = [x for x in h["TOWER_IDS"].value if x in h[who].value and h["TOWERS"].value[x]["tier"] == tier].index(i)
-    return new, "%s: %s, tier %d (%s), key %s, on %d hexagon%s, %s.%s" % (name, LEADS[who], tier, g["TIERS"].value[tier], "12389"[key], len(cells), "" if len(cells) == 1 else "s", "hits %d painted ones" % n if sees else "reaches %d of level ground" % n, " It stands on the same ground as the %s." % " and the ".join(same) if same else "")
+    return new, "%s: %s, tier %d (%s), key %s%s, on %d hexagon%s, %s.%s" % (name, LEADS[who], tier, g["TIERS"].value[tier], "12389"[key % 5], " of page %d" % (key // 5 + 1) if key > 4 else "", len(cells), "" if len(cells) == 1 else "s", "hits %d painted ones" % n if sees else "reaches %d of level ground" % n, " It stands on the same ground as the %s." % " and the ".join(same) if same else "")
 def load():
     out = {}
     for p in (DATA, WHO, HEX, TOWER, SHAPES, LOOK, UI):

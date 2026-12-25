@@ -25,11 +25,11 @@ func run() -> void:
 func part(n: int) -> void:
 	if step == 1:
 		if n == 1: Run.forget(); start(int(arg("seed", "4")))
-		else: ok(not Run.kept().is_empty(), "part %d: a run is kept" % n); bad_ = bad; g.anew({"load": true})
+		else: ok(not Run.kept_of(Roads3.LEVEL if "--three" in OS.get_cmdline_user_args() else "").is_empty(), "part %d: a run is kept" % n); bad_ = bad; g.anew({"load": true})
 		bot.free(); return
 	await wait(0.4); if n > 1: ok(g.day == n * 3 - 3 and g.state in [g.BUILD, g.LAND], "part %d goes on with day %d" % [n, g.day + 1])
 	bot.rng.seed = int(arg("seed", "4")) * 10 + n; while g.day < n * 3 and g.state != g.OVER:
-		if g.state == g.LAND: await until(func(): return g.growth.choice != null, 30.0); var had: int = g.w.h.size(); var d := await chosen(bot.rng.randi() % 3, bot.rng.randi() % 3); ok(g.w.h.size() == had + d.hexagons and g.state == g.BUILD, "day %d: %s, now %d hexagons, %d gates" % [g.day + 1, d.card, g.w.h.size(), g.gates.size()]); whole("day %d" % (g.day + 1))
+		if g.state == g.LAND: await until(func(): return g.growth.choice != null, 30.0); var had: int = g.w.h.size(); var joins: Array = range(3).filter(func(i): return g.growth.choice.cards[i].role == "join"); var d := await chosen(joins[0] if joins else bot.rng.randi() % 3, bot.rng.randi() % 3); ok(g.w.h.size() == had + d.hexagons and g.state == g.BUILD, "day %d: %s, now %d hexagons, %d gates" % [g.day + 1, d.card, g.w.h.size(), g.gates.size()]); whole("day %d" % (g.day + 1)); if joins: await joined(d)
 		for k in Data.RES: g.res[k] += 150 + 60 * g.day
 		bot._sees.clear(); g.workers = 14; bot.build("good"); g.hp = 100.0; await dig(3); await wait(0.8); whole("day %d, built and dug" % (g.day + 1)); gifts(); await looks(); g.workers = 0
 		await tap(KEY_G); ok(range(g.gates.size()).any(func(i): return Vector2(g.want.x - g.w.pos(g.w.land.spawn[i]).x, g.want.z - g.w.pos(g.w.land.spawn[i]).z).length() < 6.0), "day %d: G flies to a gate" % (g.day + 1)); await tap(KEY_X); await night("night %d" % (g.day + 1))
@@ -76,6 +76,8 @@ func dig(n: int) -> void:
 	for t in ["raise", "lower"]:
 		var l: Array = g.w.h.keys().filter(func(v): return g.why_not(t, v) == ""); for i in n: if l: var v: Vector2i = l.pop_at(bot.rng.randi() % l.size()); if g.why_not(t, v) == "": g.workers += 1; g.use(t, v); await wait(0.15)
 	await until(func(): return g.crew.is_empty() and g.board.lift.is_empty(), 12.0); await wait(0.3)
+## The edge of higher ground in front takes the look by a hair, between two of the wide steps covered() makes: the slow and certain answer names the same ground, and it is higher than what was looked at, so it lies before it.
+func grazed(got: Vector2i, other: Node3D, high: float) -> bool: return other == null and g.w.h.has(got) and g.board.y_of(got) > high and first_ground(g.mouse) == got
 ## Every building is found where one points at it, their roads are shown, a place says what it is, and the eye stays over the land.
 func looks() -> void:
 	var missed := []; var n := 0; g.want_zoom = 30.0
@@ -84,7 +86,7 @@ func looks() -> void:
 		for y in [0.1, 0.5, 0.9]:
 			if y > tall: continue
 			g.mouse = g.cam.unproject_position(t.position + Vector3(0, y, 0)); var got: Vector2i = g.under_mouse(); var other: Node3D = g.towers[got] if g.towers.has(got) else g.works[got].node if g.works.has(got) else null; n += 1
-			if got != v and not (other and other.position.distance_to(g.cam.position) < t.position.distance_to(g.cam.position) - 0.5) and not covered(t.position + Vector3(0, y, 0), v): missed.append([v, y, got])
+			if got != v and not (other and other.position.distance_to(g.cam.position) < t.position.distance_to(g.cam.position) - 0.5) and not covered(t.position + Vector3(0, y, 0), v) and not grazed(got, other, t.position.y + y): missed.append([v, y, got])
 	ok(missed.is_empty(), "day %d: %d looks at %d buildings find them %s" % [g.day + 1, n, g.towers.size() + g.works.size(), missed]); ok(g.marks.routes.size() >= range(g.gates.size()).filter(func(i): return g.awake(i)).size(), "day %d: a road is shown for every gate that opens tonight" % (g.day + 1))
 	g.want = Vector3(900, 0, -900); await wait(0.1); ok(g.w.land.box.grow(0.5).has_point(Vector2(g.want.x, g.want.z)), "day %d: the eye stays over the land" % (g.day + 1)); g.want_zoom = Daylight.PLAY; g.want = g.home_view(); await wait(0.1)
 	var said := {}; for v: Vector2i in g.w.feat: var s: String = g.growth.about(v); if s: said[g.hud.place(v)] = s
@@ -133,6 +135,11 @@ func chosen(card := 0, turns := 0) -> Dictionary:
 func until(f: Callable, secs := 20.0) -> bool:
 	var t := Time.get_ticks_msec(); while not f.call() and Time.get_ticks_msec() - t < secs * 1000: await get_tree().process_frame
 	return f.call()
+## Three Roads: a piece that led roads together says so, its market stands where one sees it, and there its gold comes in.
+func joined(d: Dictionary) -> void:
+	var p: Grow.Piece = g.run.pieces[-1]; ok(await until(func(): return g.hud.big.text.ends_with("one gate") and g.hud.big_sub.text == Grow.card_of(d.card).gift[1], 8.0), "%s: the ribbon says %s, %s" % [d.card, g.hud.big.text, g.hud.big_sub.text])
+	ok(g.w.land.spawn.size() == g.gates.size() and g.gates.size() == g.run.grow.mouths().size(), "%s: %d gates stand" % [d.card, g.gates.size()]); ok(g.growth.wonders.has_meta("market%d" % p.index), "%s: a market stands there" % d.card)
+	ok(g.gains().any(func(q): return q[0] == "gold" and q[1] == Data.GIFTS.market.gold[p.also.size() - 1]), "%s: it brings %d gold each dawn" % [d.card, Data.GIFTS.market.gold[p.also.size() - 1]])
 func hold_enter(c: Choose) -> void:
 	var e := InputEventKey.new(); e.keycode = KEY_ENTER; e.pressed = true; Input.parse_input_event(e); await until(func(): return g.growth.next != null or g.growth.piece != null, 6.0); e = InputEventKey.new(); e.keycode = KEY_ENTER; e.pressed = false; Input.parse_input_event(e); await get_tree().process_frame
 ## The land as the game draws it is the land the rules know, and whoever stands on it stands on its ground.

@@ -90,6 +90,7 @@ func first_day() -> void:
 	rich(); p = pad.pos; await tap(JOY_BUTTON_X); ok(pad.over() == g.hud.rank_b, "X with empty hands goes to the castle's orders"); await tap(JOY_BUTTON_B); ok(pad.pos.distance_to(p) < 60.0 and g.rank == 1, "B comes back, nothing was ordered"); await tap(JOY_BUTTON_X); await tap(JOY_BUTTON_A); await frames(3); ok(g.rank == 2, "A raises the castle"); await tap(JOY_BUTTON_B)
 	await tap(JOY_BUTTON_DPAD_LEFT); ok(g.hud.tier == 1, "the cross goes from tier to tier"); await tap(JOY_BUTTON_DPAD_RIGHT); ok(g.hud.tier == 2, "and back"); seen = []; for i in n_ + Hud.tower_ids(2).size() + 1: await tap(JOY_BUTTON_RIGHT_SHOULDER); seen.append(g.tool)
 	ok(Hud.tower_ids(2).all(func(id): return id in seen) and Hud.tower_ids(1).all(func(id): return id in seen), "RB now goes through both open tiers"); await tap(JOY_BUTTON_B)
+	await shelves()
 	# menus
 	await tap(JOY_BUTTON_START); await frames(3); ok(g.hud.modal() and Engine.time_scale < 0.01 and pad.lit == g.hud.main_b, "Menu pauses, the light is on: %s" % lit()); ok(await go_to("Rumble"), "down to: %s" % lit()); await tap(JOY_BUTTON_A); ok(not Gamepad.shakes, "A switches the shaking off"); await tap(JOY_BUTTON_A); ok(Gamepad.shakes, "and on")
 	await volumes()
@@ -179,13 +180,26 @@ func beside() -> void:
 	await wait(0.2); ok(pad.by_mouse and g.want.distance_to(at) > 0.5 and g.mouse.distance_to(p + Vector2(85, 0)) < 1.0, "the left stick moves the view beside it, and takes nothing from it: %s" % g.mouse); lean(JOY_AXIS_LEFT_X, 0.0); await frames(2)
 	await tap(JOY_BUTTON_START); await frames(4); var q: Button = pad.stops().filter(func(b): return b.text.begins_with("Buttons"))[0]; for i in 4: await mouse(q.get_global_rect().get_center() + Vector2(3 * i, 0))
 	await tap(JOY_BUTTON_A); await frames(2); ok(g.hud.helping, "A presses what the trackpad points at"); await tap(JOY_BUTTON_B); await frames(3); Gamepad._deck = was
-	await push(JOY_AXIS_RIGHT_X, 0.7, 0.1); await wait(0.5); p = pad.pos; await tap(JOY_BUTTON_START); await frames(3); lean(JOY_AXIS_RIGHT_Y, 1.0); await wait(0.1); await tap(JOY_BUTTON_B); await frames(4); lean(JOY_AXIS_RIGHT_Y, 0.0); await frames(3); ok(not g.hud.modal() and pad.gesture.is_empty(), "a stick still pushed when its window closes"); await tap(JOY_BUTTON_BACK); await frames(3); p = pad.before; await tap(JOY_BUTTON_B); await frames(1); await frames(2); ok(pad.pos.distance_to(p) < 40.0, "after a window the pointer is where it was: %s, %s" % [p, pad.pos])
+	await push(JOY_AXIS_RIGHT_X, 0.7, 0.1); await wait(0.5); p = pad.pos; await tap(JOY_BUTTON_START); await frames(3); lean(JOY_AXIS_RIGHT_Y, 1.0); await wait(0.1); await tap(JOY_BUTTON_B); await frames(4); lean(JOY_AXIS_RIGHT_Y, 0.0); await frames(3); ok(not g.hud.modal() and pad.gesture.is_empty(), "a stick still pushed when its window closes"); await wait(0.5); await tap(JOY_BUTTON_BACK); await frames(3); p = pad.before; await tap(JOY_BUTTON_B); await frames(1); await frames(2); ok(pad.pos.distance_to(p) < 40.0, "after a window the pointer is where it was: %s, %s" % [p, pad.pos])
 	pad.move_to(g.hud.horn.get_global_rect().get_center()); await frames(2); await tap(JOY_BUTTON_A); await wait(0.2); ok(pad.over() == g.hud.horn and g.state == g.BUILD and pad.note_t > 0.0, "one press on the horn ends no day either: %s" % pad.note)
 func given_up() -> void:
 	ok(g.state == g.TITLE and Gamepad.on, "back at the title"); await frames(3); ok(lit().begins_with("Go on"), "the light on: %s" % lit()); await tap(JOY_BUTTON_DPAD_DOWN); await frames(2); ok(await go_to("New valley", JOY_BUTTON_DPAD_RIGHT), "down, right: %s" % lit())
 	await tap(JOY_BUTTON_A); ok(lit().begins_with("Give up day") and g.state == g.TITLE, "one press only asks: %s" % lit()); await tap(JOY_BUTTON_A)
 
 # ------------------------------------------------------------------ hands that plan nothing
+## The cross goes through the pages of the bar, one after the other, as far as the next tier that is still closed; and the sheet of all towers.
+func shelves() -> void:
+	var h: Hud = g.hud; h.show_tier(1); var want_ := []; for t in range(1, mini(g.rank + 1, 4) + 1): for p in h.pages(t).size(): want_.append([t, p])
+	var seen := []; for i in want_.size(): seen.append([h.tier, h.page]); await tap(JOY_BUTTON_DPAD_RIGHT)
+	ok(seen == want_ and h.tier == 1 and h.page == 0, "the cross goes through %d pages and round again" % want_.size()); await tap(JOY_BUTTON_DPAD_LEFT); ok([h.tier, h.page] == want_[-1], "and backwards"); h.show_tier(1)
+	if h.paged():
+		await tap(JOY_BUTTON_DPAD_RIGHT); await tap(JOY_BUTTON_RIGHT_SHOULDER); ok(g.tool == h.page_ids()[0], "RB then begins on this page: %s" % g.tool); var i: int = h.page_ids().size(); if i > 1: await tap(JOY_BUTTON_RIGHT_SHOULDER); ok(g.tool == h.page_ids()[1], "and goes on: %s" % g.tool)
+		await tap(JOY_BUTTON_B); for k in 6: if pad.over() != h.list_b: await tap(JOY_BUTTON_X)
+		ok(pad.over() == h.list_b, "X comes to the sheet of all towers"); await tap(JOY_BUTTON_A)
+	else: h.TowerList.open(h)
+	await wait(0.3); await frames(3); ok(h.modal() and h.window.has_meta("towers") and pad.lit == h.first_b and pad.lit.name == "T_" + h.page_ids()[0], "it is open, the light stands on %s" % (String(pad.lit.name) if pad.lit else "nothing")); var c: Dictionary = h.window.get_meta("cards"); var cross := []; for t in range(1, 5): var own := Hud.tower_ids(t).filter(func(q): return not Hud.Shelf.shared(q)); var all_ := Hud.tower_ids(t).filter(Hud.Shelf.shared); if own and all_: pad.lit = c[own[-1]]; pad.step(Vector2.RIGHT); if pad.lit != c[all_[0]]: cross.append(own[-1])
+	ok(cross.is_empty(), "right from the last of his own to the first shared one of that row: %s" % [cross]); pad.lit = h.first_b
+	await tap(JOY_BUTTON_DPAD_RIGHT); await frames(3); var id := String(pad.lit.name).trim_prefix("T_"); ok(id == Hud.tower_ids(h.tier)[1] or h.page > 0, "the cross goes to the next: %s" % id); await tap(JOY_BUTTON_A); await frames(3); ok(not h.modal() and g.tool == id, "A takes it in the hand"); await tap(JOY_BUTTON_B); h.show_tier(2)
 ## tools/padcheck.sh 1280x800 --monkey=7: a minute and a half of any button in any order, mouse and keys in between. Whatever comes, the pad must never lose its light, its pointer or the time.
 static var dice: RandomNumberGenerator
 static var ends := 0
@@ -197,7 +211,7 @@ func monkey(first: int) -> void:
 	if dice == null: dice = RandomNumberGenerator.new(); dice.seed = first; ends = Time.get_ticks_msec() + 95000; Run.forget(); Run.coming = {}
 	for b_ in Gamepad.BUTTONS: var up_ := InputEventJoypadButton.new(); up_.button_index = b_; Input.parse_input_event(up_)          # what the hands of the last scene still held
 	await frames(3)
-	var all := Gamepad.BUTTONS.keys(); var keys := [KEY_1, KEY_2, KEY_3, KEY_R, KEY_F, KEY_V, KEY_TAB, KEY_U, KEY_K, KEY_H, KEY_T, KEY_G, KEY_ESCAPE, KEY_F6, KEY_F7, KEY_F8, KEY_F9]
+	var all := Gamepad.BUTTONS.keys(); var keys := [KEY_1, KEY_2, KEY_3, KEY_R, KEY_F, KEY_V, KEY_TAB, KEY_U, KEY_K, KEY_H, KEY_T, KEY_G, KEY_ESCAPE, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_Z, KEY_Z, KEY_L, KEY_8, KEY_9, KEY_0]
 	while Time.get_ticks_msec() < ends:
 		var k := dice.randf(); var b: JoyButton = [JOY_BUTTON_A, JOY_BUTTON_B, all[dice.randi() % all.size()], all[dice.randi() % all.size()]][dice.randi() % 4]; var did := ""
 		if g.hud.modal(): for q: Button in g.hud.window.find_children("*", "Button", true, false): if "uit" in q.text: q.disabled = true          # it may do all but leave

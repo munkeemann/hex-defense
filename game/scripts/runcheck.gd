@@ -6,6 +6,7 @@ static var was := {}
 var bot: Node
 func run() -> void:
 	g = get_parent(); await wait(0.25); bad = bad_; bot = load("res://scripts/bot.gd").new(); bot.g = g; bot.rng.seed = 5; bot._sees.clear(); step += 1
+	if step == 1: for at_: String in [Run.file(), Records.file()]: load("res://scripts/keepcheck.gd").unblock(at_)          # a check that broke off may have left its full disk behind
 	if "--kept" in OS.get_cmdline_user_args(): await owners_run(); return
 	for a: String in OS.get_cmdline_user_args(): if step == 1 and a.begins_with("--from="): Run.forget(); step = int(a.get_slice("=", 1)) - 1; again(); return          # --from=21: only the last ones (the Thane), half a minute
 	match step:
@@ -28,7 +29,7 @@ func run() -> void:
 		17: await half_written()
 		18: await records()
 		19: await given_up()
-		20: await told(); await asked(); g.state = g.OVER; Run.forget(); again()
+		20: await told(); await asked(); await load("res://scripts/keepcheck.gd").run(self); g.state = g.OVER; Run.forget(); again()
 		21, 22, 23, 24: await load("res://scripts/thanecheck.gd").step(self, step - 20)
 	bad_ = bad; bot.free()
 	if step == 24: Run.forget(); tidy(); print("RUN CHECK failures: ", bad); get_tree().quit(mini(bad, 1))
@@ -216,32 +217,52 @@ func decree_kept() -> void:
 func numbers(t: Tower) -> Array: return [t.dmg(), t.base_range(), t.wait(), t.splash() if t.d.has("splash") else 0.0]
 func anywhere(id: String) -> void:
 	for v: Vector2i in g.w.h: for i in 6: var on := Hex.stand(Data.shape(id), v, i); if not on.any(func(u): return not g.w.h.has(u) or g.w.occ.has(u)) and g.w.misfits(id, on).is_empty() and g.w.open_if(on): g.put_tower(id, v, true, i); return
+## Two hundred runs of one commander, played by somebody who picks the first, the second or the third card. Whoever has nine cards that never run out never sees one twice.
+func decks(who: String) -> void:
+	var many := {}; var short := 0; var dead := {}; var twice := 0; var again_ := 0; var his: Array = Data.DECREES.keys().filter(func(k): return Run.suits(k, who)); var last: int = Data.DECREE_DAYS[-1]
+	for sd in 200:
+		var r := Run.new(); r.g = g; r.seed_ = sd; r.commander = who; var u := {}; var was_: int = g.day
+		for day in Data.DECREE_DAYS:
+			g.day = day - 1; r.deal(); short += int(r.asked.size() != 3); again_ += int(r.asked.any(func(k): return k in r.decrees)); for k in r.asked: twice += int(u.has(k)); u[k] = true; many[k] = many.get(k, 0) + 1; if not k in his: dead[k] = true
+			if r.asked: r.decrees.append(r.asked[sd % r.asked.size()])
+		g.day = was_
+	var own: Array = his.filter(func(k): return Data.DECREES[k].get("until", 99) >= last); var name_: String = Commanders.ALL[who].name
+	ok(short == 0 and again_ == 0, "%s, two hundred runs: three cards on every one of these mornings, none he has already (short %d, again %d)" % [name_, short, again_]); ok(dead.is_empty(), "every one speaks of something he can build: %s" % [dead.keys()])
+	ok(many.size() == his.size() and (twice == 0 or own.size() < 9), "all his %d come, %d twice in a run: %s" % [his.size(), twice, many])
 func decree_none() -> void:
 	await wait(0.4); ok(g.run.decrees == ["siege"] and g.run.asked.is_empty() and Tower.laws.size() == 1, "after a night that was left it still holds"); ok(range(13).filter(func(n): return g.run.dealt(n).size() == 3) == [1, 5, 9] and range(13).all(func(n): return n in [1, 5, 9] or g.run.dealt(n).is_empty()), "three to pick from on the mornings of day 2, 6 and 10, on no other")
-	g.run.decrees = ["crown"]; g.run.deal(); ok(g.run.asked.is_empty(), "another version of the game deals other cards: who has picked today is not asked twice"); g.run.decrees = [g.run.dealt(5)[0]]; g.day = 5; g.run.deal(); ok(g.run.asked == g.run.dealt(5).slice(1), "and what he has already is not laid before him again, the others are: %s" % [g.run.asked]); g.day = 1; g.run.asked = []; g.run.decrees = ["siege"]
-	var many := {}; var twice := 0
-	for sd in 200:
-		var r := Run.new(); r.seed_ = sd; var u := {}
-		for k in r.dealt(1) + r.dealt(5) + r.dealt(9): u[k] = true; many[k] = many.get(k, 0) + 1
-		twice += int(u.size() != 9)
-	ok(twice == 0 and many.size() == Data.DECREES.size(), "two hundred runs: none twice in one, and every one of them comes: %s" % many)
+	g.run.decrees = ["crown"]; g.run.deal(); ok(g.run.asked.is_empty(), "another version of the game deals other cards: who has picked today is not asked twice"); g.run.decrees = [g.run.dealt(5)[0]]; g.day = 5; g.run.deal(); ok(g.run.asked.size() == 3 and not g.run.decrees[0] in g.run.asked and g.run.dealt(5).slice(1).all(func(k): return k in g.run.asked), "and what he has already is not laid before him again, the others are, and one moves up: %s" % [g.run.asked]); g.day = 1; g.run.asked = []; g.run.decrees = ["siege"]
+	var idle := Data.DECREES.keys(); for who: String in Commanders.ALL: decks(who); idle = idle.filter(func(k): return not Run.suits(k, who))
+	ok(idle.is_empty(), "every decree is of use to somebody: %s" % [idle])
 	for v in g.towers.keys(): g.remove(v); g.towers.erase(v)
 	g.state = g.BUILD; g.rank = 4; g.workers = 99; for k in Data.RES: g.res[k] = 99999
 	g.run.decrees = []; g.run.uphold(); for id: String in Commanders.towers(): anywhere(id)
+	for id: String in Commanders.ALL.thane.towers: if not id in Commanders.towers(): anywhere(id)          # the Thane's beside them, for his decrees
 	for v: Vector2i in g.w.h: if g.works.is_empty() and g.why_not("mine", v) == "": g.put_work("mine", v, true)
-	ok(g.towers.size() == Commanders.towers().size() and g.works.size() == 1, "one of each stands there, and a mine: %d of %d" % [g.towers.size(), Commanders.towers().size()])
+	var each := {}; for id: String in Commanders.towers() + Commanders.ALL.thane.towers: each[id] = true
+	ok(g.towers.size() == each.size() and g.works.size() == 1, "one of each stands there, and a mine: %d of %d" % [g.towers.size(), each.size()])
 	var before := {}; var count := func() -> void: before.clear(); for t: Tower in g.towers.values(): before[t] = numbers(t) + [t.slow() if t.d.has("slow") else 0.0, Tower.reach_of(t.id), g.up_cost(t).get("stone", 0)]; before[null] = g.dawn_gift()
 	count.call(); var bare: Dictionary = before.duplicate(true); var tried := 0
 	for id: String in Data.DECREES:
 		var d: Dictionary = Data.DECREES[id]; g.run.decrees = [id]; g.run.uphold(); count.call(); var wrong := []; tried += 1
 		for t: Tower in g.towers.values():
 			var on: bool = t.id in d.get("who", []) or g.w.h[t.cell] >= d.get("high", 99); var b: Array = bare[t]; var shoots: int = int(not t.d.kind in Tower.CLOSE)
-			var want := [b[0] * (d.get("dmg", 1.0) if on else 1.0), b[1] + (d.get("range", 0) * shoots if on else 0), b[2] * (d.get("wait", 1.0) if on else 1.0), b[3] + (d.get("splash", 0.0) if on else 0.0), d.slow if on and d.has("slow") else b[4], b[5] + (d.get("range", 0) * shoots if on else 0), int(b[6] * d.get("up_stone", 1.0) / 5.0) * 5]
+			var want := [b[0] * (d.get("dmg", 1.0) if on else 1.0), b[1] + (d.get("range", 0) * shoots if on else 0), b[2] * (d.get("wait", 1.0) if on else 1.0), b[3] + (d.get("splash", 0.0) if on else 0.0), b[4] - (d.get("colder", 0.0) if on else 0.0), b[5] + (d.get("range", 0) * shoots if on else 0), int(b[6] * d.get("up_stone", 1.0) / 5.0) * 5]
 			for i in want.size(): if not is_equal_approx(float(before[t][i]), float(want[i])): wrong.append([t.id, i, before[t][i], want[i]])
 		for k in Data.RES: if before[null].get(k, 0) != bare[null].get(k, 0) + d.get("gains", {}).get(k, 0): wrong.append([k, before[null].get(k, 0)])
 		ok(wrong.is_empty(), "%s: %s, and nothing else %s" % [d.name, d.text, wrong])
 	var f: Foe; g.run.decrees = ["winter"]; g.run.uphold(); g.spawn([0.0, "goblin", 0, 1.0, "", ""]); f = g.foes[-1]; f.take_cold(g.towers.values().filter(func(t): return t.id == "frost")[0].slow(), 1.0); ok(is_equal_approx(f.chill, 0.55), "whom the frost holds in a deep winter walks at %d%% of his pace" % roundi(f.chill * 100)); empty()
 	var high: Array = g.towers.values().filter(func(t): return g.w.h[t.cell] >= 3); ok(high.size() > 0, "and %d towers of %d stood high enough for High Ground" % [high.size(), g.towers.size()])
+	# a frost tower near the ice reaches one further, and the hand has to say so before it is built: a place from where only that one more reaches their road
+	var shore := []; var roads_: Dictionary = g.their_road(); for u: Vector2i in g.w.h: for i in 6:
+		if shore or g.why_not("frost", u, i) != "": continue
+		var n := []; for far in [0, 1]: n.append(Tower.cells_for(g.w, "frost", Hex.stand(Data.shape("frost"), u, i), i, Tower.reach_of("frost") + far).keys().filter(func(v): return roads_.has(v)).size())
+		if n[0] == 0 and n[1] > 0: shore = [u, i, n[1]]
+	var bowl := Grow.Piece.new(); bowl.card = "Glacier Bowl"; bowl.land = Land.new(); bowl.land.ice.append(shore[0]); var says_ := []; g.hold("frost"); g.side = shore[1]
+	for near_ice in [false, true]:
+		if near_ice: g.run.pieces.append(bowl)
+		g.hover = shore[0]; g.refresh_marks(); says_.append([g.hits, "Near the ice" in g.hud.line()[0]])
+	ok(says_ == [[0, false], [shore[2], true]], "a Frost Crystal in the hand near the ice: %s, it would hit %d" % [says_, shore[2]]); g.run.pieces.erase(bowl); g.hold("")
 	g.run.decrees = []; g.run.decided = -1; g.run.second = true; g.day = 9; g.run.keep(g.save(), false, true); g.state = g.OVER; again({"load": true})
 ## A run from before the decrees that was left twice in the night of day 10: that night begins again at once, only the pick comes first.
 func decree_torn() -> void:
@@ -302,6 +323,8 @@ func told() -> void:
 	var goblins := func(n: int) -> void: for i in n: g.spawn([0.0, "goblin", 0, 1.0, "", ""])
 	goblins.call(2); var old: int = rings.call(); g.foes[0].hurt(99999.0, g); ok(rings.call() == old, "one falls, another still walks: no ring"); g.foes[0].hurt(99999.0, g); ok(rings.call() == old + 1 and g.foes.is_empty(), "the last one of the night falls in a ring of gold"); g.step(0.05); ok(g.state == g.DAWN and g.night_says() == "Nobody through" and g.hud.big_sub.text == "2 slain, nobody through" and g.hud.big_low.text == "", "a night with nobody through: %s / %s" % [g.hud.big_sub.text, g.night_says()]); await until(func(): return g.state == g.BUILD); await wait(0.3); ok(lines()[-1] == "Last night: nobody through", "and all day long: %s" % [lines()])
 	g.restore(g.save()); await wait(0.7); ok(g.night_says() == "" and g.leaks.is_empty() and not "Last night: nobody through" in lines(), "after loading there is no last night: %s" % [lines()])
+	var told_ := []; g.through = 2; for n in [2, 1]: g.deeds.spared = n; g.hud.held(); told_.append(g.hud.big_sub.text.get_slice(", ", 1))
+	g.through = 0; g.deeds.spared = 0; ok(told_ == ["nobody through", "1 through"], "two at the gate, the shield of light takes both, then only one: %s" % [told_])
 	# a run from before the game counted whom it had met: its earlier nights say so, or on the second morning old acquaintances would wear the tag
 	var kept_: Dictionary = g.save(); kept_.stats.erase("met"); g.restore(kept_); await wait(0.7); var came := {}; for i in g.day: came.merge(g.count(i))
 	ok(g.day == 3 and g.stats.met.size() == came.size() and came.keys().all(func(k): return k in g.stats.met) and new_ones() == g.hud.faces.keys().filter(func(k): return Data.FOES.has(k) and not came.has(k)), "an old run knows whom it has met: %s, new: %s" % [g.stats.met, new_ones()])

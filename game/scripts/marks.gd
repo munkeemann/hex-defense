@@ -9,7 +9,10 @@ var edge := MeshInstance3D.new()
 var hover := MeshInstance3D.new()
 var arrows := MultiMeshInstance3D.new()
 var routes: Array = []:           ## [path, colour, side offset]
-	set(v): routes = v; lines = []; plans = {}; slips = []
+	set(v): routes = v; lines = []; plans = {}; slips = []; laid = [board.w, board.w.age, board.ways] if board else []
+var laid := []                    ## the land and its paving when these routes were set
+## Shows these routes. If the same ones lie there already, on the same land, all that is known of them stays.
+func show_routes(l: Array) -> void: if l != routes or laid.is_empty() or not is_same(laid[0], board.w) or laid[1] != board.w.age or not is_same(laid[2], board.ways): routes = l
 var lines := []                   ## for each route its way over the ground, looked up once every STEP and kept: filled as the arrows come by, so a new road costs nothing at once
 var slips := []                   ## for each route and each of its hexagons how far its count is ahead: where two roads share the ground they also share the count, so their arrows take turns
 var plans := {}                   ## [routes that show] -> what is drawn of them (plan)
@@ -225,38 +228,58 @@ func _process(dt: float) -> void:
 	# few and large: one a hexagon where a road runs alone; where roads share the ground their colours take turns. Seen from far away they are larger still and stand further apart
 	var eye := clampf(far() * 0.873, 0.9, 1.7) * 1.55; var gap := (1.44 if many < 2 else 1.02 * many) * (1.0 if eye < 1.78 else (1.2 if eye < 2.3 else 1.4)); dist = fmod(dist + dt / maxf(Engine.time_scale, 0.01) * 0.9, gap)
 	if show.is_empty():
-		if arrows.multimesh.instance_count: arrows.multimesh.instance_count = 0
+		if arrows.multimesh.visible_instance_count: arrows.multimesh.visible_instance_count = 0
 		return
-	var crowd: Dictionary = plans[show].crowd; var n := 0; var tr := []; var tight := gap / maxf(1.0, roundf(gap / (0.84 * eye)))          # where a road runs alone its arrows close up
+	var crowd: Dictionary = plans[show].crowd; var lies: Dictionary = plans[show].lies; var o := 0; var b := nums; var room := b.size(); look_through(get_viewport().get_camera_3d()); var tight := gap / maxf(1.0, roundf(gap / (0.84 * eye)))          # where a road runs alone its arrows close up
 	for a: Array in plans[show].rows:
-		var j: int = a[0]; var r: Array = routes[j]; var full: float = (r[0].size() - 1.6) * 1.732; var c := Color(hue(r[1]), 1.0)
+		var j: int = a[0]; var r: Array = routes[j]; var full: float = (r[0].size() - 1.6) * 1.732; var c := Color(hue(r[1]), 1.0); var p: Array[Vector2i] = r[0]; var end := p.size() - 1
 		for run: Array in a[2]:
 			var from := maxf(run[0], 0.9); var till := minf(run[1], full); var first := from + fposmod(dist + gap * a[1] / many - run[2] - from, gap) - gap; var k := -1
 			while true:
 				k += 1; var at := first + tight * k
 				if at >= till: break
 				if at < from: continue
-				var t := at / STEP; var w := int(t); var q := spot(j, w); var here: Transform3D = q[0][(w + LEG / 2) % LEG]; var ahead: Transform3D = spot(j, w + 1)[0][(w + 1 + LEG / 2) % LEG]; var main := absf(fposmod(at - first + 0.01, gap) - 0.01) < 0.02
-				if not main and crowd[q[2]] > 1: continue          # between them there is room for the other colours
-				var big := eye * (1.0 if q[1] else 1.28); c.a = r[1].a * clampf(minf(at - 0.9, full - at) * 1.2, 0, 1)          # over grass and water they are larger, with a darker edge
-				tr.append([Transform3D(here.basis.scaled_local(Vector3(big, 1, big)), here.origin.lerp(ahead.origin, t - w)), c, 0.0 if q[1] else 1.0]); n += 1
-	if arrows.multimesh.instance_count != n: arrows.multimesh.instance_count = n
-	for i in n: arrows.multimesh.set_instance_transform(i, tr[i][0]); arrows.multimesh.set_instance_color(i, tr[i][1]); arrows.multimesh.set_instance_custom_data(i, Color(tr[i][2], 0, 0, 0))
-## What is drawn of these routes: a road that several enemies of one colour walk is drawn once, so where it parts both ways have arrows and where it joins again there is one row. crowd: how many colours share a hexagon; rows: [route, which colour, its stretches [from, to, count ahead]].
+				var t := at / STEP; var w := int(t); var v := p[mini((w + LEG / 2) / LEG, end)]; var there: Variant = inside.get(v); if there == null: there = sees(v, lies[v])
+				if not there or crowd[v] > 1 and absf(fposmod(at - first + 0.01, gap) - 0.01) >= 0.02: continue          # outside the picture; or one of those between the others, where that room is for the other colours
+				var q := spot(j, w); var here: Transform3D = q[0][(w + LEG / 2) % LEG]; var ahead: Transform3D = spot(j, w + 1)[0][(w + 1 + LEG / 2) % LEG]
+				var big := eye * (1.0 if q[1] else 1.28); var x := here.basis.x * big; var y := here.basis.y; var z := here.basis.z * big; var m := here.origin.lerp(ahead.origin, t - w)          # over grass and water they are larger, with a darker edge
+				if o >= room: room += 64 * ARROW; b.resize(room)
+				b[o] = x.x; b[o + 1] = y.x; b[o + 2] = z.x; b[o + 3] = m.x; b[o + 4] = x.y; b[o + 5] = y.y; b[o + 6] = z.y; b[o + 7] = m.y; b[o + 8] = x.z; b[o + 9] = y.z; b[o + 10] = z.z; b[o + 11] = m.z
+				b[o + 12] = c.r; b[o + 13] = c.g; b[o + 14] = c.b; b[o + 15] = r[1].a * clampf(minf(at - 0.9, full - at) * 1.2, 0, 1); b[o + 16] = 0.0 if q[1] else 1.0; o += ARROW
+	var mm := arrows.multimesh; if mm.instance_count != room / ARROW: mm.instance_count = room / ARROW
+	if o: mm.buffer = b
+	if mm.visible_instance_count != o / ARROW: mm.visible_instance_count = o / ARROW
+	if arrows.custom_aabb != plans[show].box: arrows.custom_aabb = plans[show].box
+## The numbers of all arrows, handed over in one piece as those of the bars are (Game.draw_bars): three rows of its place and turn, its colour, how wild the ground is. There is room for more of them than are drawn.
+const ARROW := 20
+var nums := PackedFloat32Array()
+## Which hexagons lie in the picture: asked once for each, and again only when the camera has moved.
+const MARGIN := 5.0
+var inside := {}
+var eye_was := []
+var into := Transform3D()
+var wide := Vector2.ZERO
+func look_through(eye: Camera3D) -> void:
+	var now := [eye.global_transform, eye.fov, get_viewport().get_visible_rect().size] if eye else []; if now == eye_was: return
+	eye_was = now; inside.clear(); if eye: into = eye.global_transform.affine_inverse(); var up := tan(deg_to_rad(eye.fov) * 0.5); wide = Vector2(up * maxf(get_viewport().get_visible_rect().size.aspect(), 1.0), up)
+func sees(v: Vector2i, lies: Vector3) -> bool:
+	var q := into * lies; var yes: bool = eye_was.is_empty() or absf(q.x) < MARGIN - q.z * wide.x and absf(q.y) < MARGIN - q.z * wide.y; inside[v] = yes; return yes
+## What is drawn of these routes: a road that several enemies of one colour walk is drawn once, so where it parts both ways have arrows and where it joins again there is one row. crowd: how many colours share a hexagon; rows: [route, which colour, its stretches [from, to, count ahead]]; lies: where each of their hexagons is; box: the room all of it takes.
 func plan(show: Array) -> Dictionary:
 	if slips.is_empty(): share()
-	var hues := []; var crowd := {}; var rows := []; var drawn := {}
+	var hues := []; var crowd := {}; var rows := []; var drawn := {}; var lies := {}; var box := AABB(board.w.pos(routes[show[0]][0][0]), Vector3.ZERO)
 	for j: int in show:
 		var c := hue(routes[j][1]); if not c in hues: hues.append(c); drawn[c] = {}
 		var p: Array = routes[j][0]; var slip: PackedFloat32Array = slips[j]; var seen_: Dictionary = drawn[c]; var mine := []; var gone := true
 		for i in p.size():
+			if not lies.has(p[i]): lies[p[i]] = board.w.pos(p[i]); box = box.expand(lies[p[i]])
 			if seen_.has(p[i]): gone = true; continue
 			seen_[p[i]] = true; crowd[p[i]] = crowd.get(p[i], 0) + 1
 			if gone or absf(mine[-1][2] - slip[i]) > 0.01: mine.append([(i - 0.5) * 1.732, (i + 0.5) * 1.732, slip[i]])
 			else: mine[-1][1] = (i + 0.5) * 1.732
 			gone = false
 		if mine: rows.append([j, hues.find(c), mine])
-	return {"hues": hues.size(), "crowd": crowd, "rows": rows}
+	return {"hues": hues.size(), "crowd": crowd, "rows": rows, "lies": lies, "box": box.grow(1.5)}
 func share() -> void:
 	var count := {}          # hexagon -> how far along its road the first route that runs through it is there
 	for r in routes:

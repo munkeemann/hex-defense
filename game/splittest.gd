@@ -142,6 +142,27 @@ func await_castle(q: Array) -> void:
 	ok(first > 0.0 and last - first < p.window * 1.35 + 8.0 and last < Data.RUN.longest + 25.0, "they reach the castle within %.0f seconds of each other (planned %.0f), the last after %.0f, whichever way they take" % [last - first, p.window, last]); ok(q[0][0] >= -0.01, "nobody starts before the horn: %.2f" % q[0][0])
 
 # ------------------------------------------------------------------ the real game: arrows, faces, what the hand sees, and the log of the match
+## All arrows in slow words, one after the other and also those outside the picture: [place and turn, colour, how wild the ground is]. Marks hands them over as one list of numbers.
+func slow_arrows() -> Array:
+	var m: Marks = g.marks; var show := range(m.routes.size()); var p: Dictionary = m.plans[show]; var eye := clampf(m.far() * 0.873, 0.9, 1.7) * 1.55; var gap: float = (1.44 if p.hues < 2 else 1.02 * p.hues) * (1.0 if eye < 1.78 else (1.2 if eye < 2.3 else 1.4)); var tight := gap / maxf(1.0, roundf(gap / (0.84 * eye))); var o := []
+	for a: Array in p.rows:
+		var r: Array = m.routes[a[0]]; var full: float = (r[0].size() - 1.6) * 1.732
+		for run_: Array in a[2]:
+			var from := maxf(run_[0], 0.9); var first: float = from + fposmod(m.dist + gap * a[1] / p.hues - run_[2] - from, gap) - gap
+			for k in 999:
+				var at := first + tight * k; if at >= minf(run_[1], full): break
+				if at < from: continue
+				var t := at / Marks.STEP; var q := m.spot(a[0], int(t)); if absf(fposmod(at - first + 0.01, gap) - 0.01) >= 0.02 and p.crowd[q[2]] > 1: continue
+				var here: Transform3D = q[0][(int(t) + 7) % 14]; var next: Transform3D = m.spot(a[0], int(t) + 1)[0][(int(t) + 8) % 14]; var big := eye * (1.0 if q[1] else 1.28)
+				o.append([Transform3D(here.basis.scaled_local(Vector3(big, 1, big)), here.origin.lerp(next.origin, t - int(t))), Color(Marks.hue(r[1]), r[1].a * clampf(minf(at - 0.9, full - at) * 1.2, 0, 1)), 0.0 if q[1] else 1.0])
+	return o
+func arrows_true(where: String) -> void:
+	var m: Marks = g.marks; m._process(0.0); var l := slow_arrows(); var n := m.arrows.multimesh.visible_instance_count; var i := 0; var lost := 0
+	for a: Array in l:
+		var b := m.nums.slice(i * 20, i * 20 + 20) if i < n else PackedFloat32Array(); var t: Transform3D = a[0]
+		if b and Transform3D(Vector3(b[0], b[4], b[8]), Vector3(b[1], b[5], b[9]), Vector3(b[2], b[6], b[10]), Vector3(b[3], b[7], b[11])).is_equal_approx(t) and Color(b[12], b[13], b[14], b[15]).is_equal_approx(a[1]) and b[16] == a[2]: i += 1
+		elif g.cam.is_position_in_frustum(t.origin): lost += 1
+	ok(i == n and lost == 0 and n > 0, "%s: %d of %d arrows are drawn, each where the slow words have it%s" % [where, n, l.size(), "" if lost == 0 else ", but %d are missing in the picture" % lost])
 func hues_of(k: String) -> int: return g.hud.faces[k].hues.size() if g.hud.faces.has(k) else 0
 func look() -> void:
 	await wait(0.4); var n := put_in(g.run, g.w); var luck := RandomNumberGenerator.new(); luck.seed = int(arg("seed", "1"))
@@ -153,9 +174,10 @@ func look() -> void:
 	ok(n > 0 and g.state == g.BUILD, "a run whose road parts %d times" % n); g.board.road = g.roads(); g.board.paving(); g.show_routes(); g.hud.foes_panel(); await wait(0.2)
 	var one: Array = g.way(0); var two: Array = g.way(0, 1, false, 1); var own: Array = two.filter(func(v): return not v in one); ok(own.size() > 2, "%d steps, the long way round %d" % [one.size() - 1, two.size() - 1]); ok(own.all(func(v): return g.board.on_road(v)), "both ways are paved")
 	ok(g.marks.routes.any(func(r): return r[0] == two), "both have arrows: %d roads shown for %s" % [g.marks.routes.size(), g.count()]); var p: Dictionary = g.marks.plans.values()[0]; var drawn := {}; for r in p.rows: for x in r[2]: for i in range(roundi(x[0] / 1.732 + 0.5), roundi(x[1] / 1.732 - 0.5) + 1): var k := [r[1], g.marks.routes[r[0]][0][i]]; drawn[k] = drawn.get(k, 0) + 1
-	ok(drawn.values().max() == 1 and own.all(func(v): return range(p.hues).any(func(h): return drawn.has([h, v]))), "each colour once on every hexagon, on both ways"); ok(g.marks.arrows.multimesh.instance_count > one.size() * 0.5, "%d arrows" % g.marks.arrows.multimesh.instance_count)
-	var paths: Array = g.hud.paths_of("orc"); ok(paths.size() == 2 and hues_of("orc") >= 1, "the panel knows both ways of the orcs"); g.marks.only = paths; await wait(0.1); ok(g.marks.plans.size() >= 1 and g.marks.arrows.multimesh.instance_count > 0, "and shows them alone"); g.marks.only = []
-	await g.hud.say("orc", g.hud.tonight); ok(g.hud.tip_box.find_children("*", "Label", true, false).any(func(l): return l.text.contains("Where the road parts")), "and says so in words"); g.hud.unsay()
+	ok(drawn.values().max() == 1 and own.all(func(v): return range(p.hues).any(func(h): return drawn.has([h, v]))), "each colour once on every hexagon, on both ways"); ok(slow_arrows().size() > one.size() * 0.5, "%d arrows" % slow_arrows().size())
+	var was_: Array = [g.want, g.want_zoom]; arrows_true("at home"); g.want_zoom = g.farthest(); g.want = g.w.pos(one[one.size() / 2]); g.aim_camera(1.0); g.aim_camera(1.0); arrows_true("from far away"); g.want = g.w.pos(own[own.size() / 2]); g.want_zoom = 16.0; g.aim_camera(1.0); g.aim_camera(1.0); arrows_true("close to where the road parts"); g.want = was_[0]; g.want_zoom = was_[1]
+	var paths: Array = g.hud.paths_of("orc"); ok(paths.size() == 2 and hues_of("orc") >= 1, "the panel knows both ways of the orcs"); g.marks.only = paths; await wait(0.1); ok(g.marks.plans.size() >= 1 and g.marks.arrows.multimesh.visible_instance_count > 0, "and shows them alone"); g.marks.only = []
+	await g.hud.say("orc", g.hud.tonight); ok(g.hud.tip_box.find_children("*", "Label", true, false).any(func(l): return l.text.contains("Road forks")), "and says so in words"); g.hud.unsay()
 	# the hand over their road: no frame may take long, and the arrows show the other way
 	g.res = FREE.duplicate(); g.workers = 40; g.hud.changed(); var q: Dictionary = {}; for c in g.run.courses[0]: for s in c[2]: if Run.other_way(g.w, s): q = s
 	var side := 0 if g.w.path(q.from, q.to).any(func(v): return q.cut[0].has(v)) else 1; var over: Array = one + own + q.cut[side].keys(); g.set_process(false); g.marks.set_process(false)
@@ -175,6 +197,8 @@ func look() -> void:
 	g.set_process(true); g.marks.set_process(true)
 	# real keys: turned, refused, built
 	await tap(KEY_1); await tap(KEY_R); await tap(KEY_R); await click(g.w.land.gate); var free_: Array = g.w.h.keys().filter(func(v): return not v in one and not v in two and Hex.dist(v, g.w.land.gate) in range(3, 7) and g.why_not("archer", v) == ""); await click(free_[0]); ok(g.towers.has(free_[0]) or g.towers.size() == 1, "a tower stands"); await tap(KEY_ESCAPE)
+	g.set_process(false); g.hold(""); g.pick(g.towers.keys()[0]); g.hover = one[3]; g.refresh_marks(); g.hover = one[4]; var stays: bool = g.ring_alone(); g.w._stale(); var dug: bool = g.ring_alone(); g.refresh_marks(); g.board.lift[one[4]] = 0.1; var moving: bool = g.ring_alone(); g.board.lift.erase(one[4]); var rested: bool = g.ring_alone(); g.day += 1; var later: bool = g.ring_alone(); g.day -= 1; g.pick(g.NOWHERE); g.set_process(true)
+	ok(stays and rested and not (dug or moving or later or g.ring_alone()), "with a tower picked only the ring goes along with the hand, until the land, a dig or the day changes what it reaches")
 	var put := 0; for v in q.cut[side]: if g.why_not("archer", v) == "": put += int(g.use("archer", v, 0))
 	for v in q.cut[side]: for i in 4: if Run.other_way(g.w, q).size() > 0 and g.why_not("raise", v) == "": g.workers += 1; g.use("raise", v)
 	ok(Run.other_way(g.w, q).is_empty(), "the quick way is really shut, not only made longer than the other one")

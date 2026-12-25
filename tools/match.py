@@ -80,6 +80,7 @@ def report(path):
         elif w == "cards": print("\nNEW LAND of %s" % ", ".join(x["cards"]), end="")
         elif w == "decree": made.append("decree: %s (of %s)" % (DECREE.get(x["id"], x["id"]), ", ".join(DECREE.get(k, k) for k in x["offered"])))
         elif w == "land": print(": took %s%s, now %s" % (x["card"], " (its road parts)" if x.get("splits") else "", many(x["gates"], "gate")))
+        elif w == "site": made.append("; ".join(["claimed the old site: " + k for k in x["won"]] + ["lost the old site: " + k for k in x["lost"]]))
         elif w == "left": tell_orders(); print("   left the game (%s)" % x["state"])
         elif w == "horn":
             tell_orders(); hand = {k: n for k, n in x["in_hand"].items() if k in TOWERS}

@@ -22,8 +22,9 @@ const GROWN := "res://scripts/grown.gd"        ## the drawing of grown land, if 
 var drawn: GDScript = load(GROWN) if ResourceLoader.exists(GROWN) else null
 ## A run some days old: its home, and so many pieces that were added.
 func seat(number: int, adds: int, with := "") -> void:
-	own_land = Grow.new(number); var pieces := []; var a := Time.get_ticks_msec()
+	own_land = (Roads3.new(number) if arg.has("three") else Grow.new(number)); var pieces := []; var a := Time.get_ticks_msec()
 	for i in adds:
+		if own_land is Roads3: var r: Array = own_land.aim(arg.has("wait")); pieces.append(own_land.add(r[0], r[1], r[2], r[3])); continue          # --three: roads that are led together
 		var c: String = with if with != "" and own_land.places(with, true).size() > 0 else own_land.offers()[0]; var q: Array = own_land.places(c)[0]; pieces.append(own_land.add(c, q[0], q[1], q[2])); if c == with: with = ""
 	var more := {}; w = World.new(own_land.first.land); if drawn: drawn.note(more, own_land.first)
 	for p in pieces:

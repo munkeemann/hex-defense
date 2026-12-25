@@ -160,7 +160,7 @@ This is what makes the land worth fighting for. A road that runs straight is ove
 - Every node knows where the river runs and how wide it is. Deep channel with a wadeable edge. The width shrinks slowly from the castle upstream.
 - A deep channel is forced along the middle, also through the walls of rock: there it runs in a gorge. It is open where the road crosses, and at about five more hexagons in a whole land, mostly where a fork begins. The isles of The Golden Oak and Lake Home stand in it.
 - Lake beyond the Pass has a dry stretch. Behind it the water has no link with the castle's river any more.
-- In a high valley (floor level 3) the water stands at the height of the floor. All of it is deep (TARN, which the game knows), except where the lane or a ford crosses (BROOK, which the game takes for plain ground and does not draw as water yet).
+- In a high valley (floor level 3) the water stands at the height of the floor. All of it is deep (TARN, which the game knows), except where the lane or a ford crosses (BROOK: whoever walks through it is slowed as in low water, `World.wades`).
 
 ### Falling water
 
@@ -423,6 +423,17 @@ Everything is in `grow.gd`: a line in the list of cards, and its landforms in `_
 5. Run the three tests of `tools/growtest.sh` and `tools/growstat.sh runs`.
 
 Other brushes: `table, step, spur, gorge, shelf, fall, hang, bowl, fan, ledge, lake, wood, field, put`. `hang` (with `hang` in the numbers of the card) is a shelf with falling water that looks for its own place. A promise that needs a new rule goes into `gift: ["rule", "words"]`, never into `why`. The small picture of the card: `tools/choose.sh faces` and `python art/ui_land.py --faces`.
+
+## 8b. Three Roads (24 Dec 2026)
+`scripts/roads3.gd`, class `Roads3`, is `Grow` with another home and other rules of where a card fits; `Grow.begin(save)` makes the right one of the two. Everything else (run, choice, drawing) asks the same questions as before.
+- **The home** has three mouths. The road at 12 o'clock is the middle one, the roads at 4 and 8 leave to the south and look for a way up. Its three rivers run together in the south.
+- **A bend** (role `bend`) fits only at a side road and turns it north.
+- **A join** (role `join`) goes on at the middle road and leads one side road (or both, Three Kings' Meet) into it, `NEAR` units before its end. The way of the side road is searched among seven curves; it may be 84 units long at most. Land that the roads close in is filled with rock, so that nothing lies open that nobody owns.
+- **After a join** the enemies of the new gate walk only the middle road. The side roads keep their stones (`old_roads`, `stones`), their gates are `idle`. `fronts_added` is negative.
+- **The offer**: the first card is Three Kings' Meet if it fits, else a join of two, else a bend. While all three gates are open and a join of two is offered, the second card is a bend: one may join now, or bend the third road first and join all at once. No forks here, no pieces that change the level.
+- **The market** (`Market`, `assets/wonders/market.glb`) stands on a free hexagon where a side road comes in; it makes way for a tower like all that grows. Two of them for Three Kings' Meet, unless both roads come in at the same place.
+- **The nights** (`ROADS3` in `data.gd`): what comes in the growing valley with one gate, times `share`, over all gates together. While the roads are apart it is about half and less (least of all in nights 4 to 6), for every tower there watches only one of them; then it rises to four fifths. It never comes to all of it: fewer enemies in the first half also leave less gold. Measured on seeds 31 to 46: the bot of middling skill (`fair`) loses about as much of the castle in nights 1 to 7 as in the growing valley and wins 8 of 16 runs (there 11 of 16), the good one wins all.
+- **Check**: `tools/roads3.sh runs --seeds=12 --grow=6`; `tools/runtest.sh whole3 4` plays all twelve nights with real clicks and joins roads as soon as that is offered.
 
 ## 9. Where the reviews disagreed
 

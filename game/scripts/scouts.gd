@@ -22,7 +22,7 @@ func tick(dt: float) -> void:
 	wait_ -= dt; if wait_ <= 0.0: wait_ = 0.2; bands = g.bands()
 	look(); queue_redraw()
 func look() -> void:
-	signs = []; var eye: Camera3D = g.cam; var s: Vector2 = hud.root.size; var free_ := Rect2(0, 70, s.x, s.y - 130); var edge := Rect2(46, 158, s.x - 92, s.y - 158 - 52); var mid := edge.get_center()          # free of the panels above
+	signs = []; var eye: Camera3D = g.cam; var s: Vector2 = hud.root.size; var free_ := Rect2(0, 70, s.x, s.y - 130); var edge := Rect2(46, 158, s.x - 92, s.y - 158 - (98 if hud.hint_bg.visible and hud.hint.text != "" else 52)); var mid := edge.get_center()          # free of the panels above and of the hint below
 	for b in bands:
 		if signs.size() >= 6 or not is_instance_valid(b[0]) or b[0].dead: continue
 		var p: Vector3 = b[0].position; var at := eye.unproject_position(p) if not eye.is_position_behind(p) else Vector2.INF

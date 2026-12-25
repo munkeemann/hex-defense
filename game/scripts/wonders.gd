@@ -6,8 +6,8 @@ extends Node3D
 ##     o.built(w)                                                                             after something was built, taken down or paved: wheat and leaves make way
 ## Models: art/wonders.py -> assets/wonders. Everything of one kind in one piece of land is one batch.
 const PLACES := {"oak": "The Golden Oak", "pier": "Giants' bridge", "ruin": "Fallen fortress", "cutstone": "Cut stone", "ore": "Ore rock"}          ## for Data.PLACES
-const WHY := {"oak": "The Golden Oak", "pier": "Old bridge", "ruin": "Ruin", "cutstone": "Fallen stones in the way", "ore": "Ore rock in the way"}          ## for World.taken
-const KEPT := ["oak", "pier", "ruin", "cutstone", "ore"]          ## for World.WALLS: nobody walks or builds there, and Board draws nothing of its own
+const WHY := {"oak": "The Golden Oak", "pier": "Old bridge", "ruin": "Ruin", "cutstone": "Fallen stones in the way", "ore": "Ore rock in the way", "site": "Old site: build beside it"}          ## for World.taken
+const KEPT := ["oak", "pier", "ruin", "cutstone", "ore", "site"]          ## for World.WALLS: nobody walks or builds there, and Board draws nothing of its own
 var b: Board
 var light: Node3D
 var stands := {}                         ## cell -> [[batch, number, transform], ...]: what makes way for a building or a road
@@ -34,7 +34,7 @@ static func claim(w: World, p: Grow.Piece) -> void:
 	for k: String in ["oak", "pier", "ruin"]: for v: Vector2i in x.get(k, []): w.feat[v] = k
 	for k: String in ["cutstone", "ore"]: for v in loose(p, k): w.feat[v] = k
 	var coat: Dictionary = w.get_meta("coat", {}); for v in fields(w, p) + x.get("brook", []): coat[v] = true          # wheat and fords: the board plants no grass of its own there
-	w.set_meta("coat", coat)
+	w.set_meta("coat", coat); Sites.mark(w, p)
 ## Is this hexagon under wheat or high water? Board.nature_in() leaves it bare.
 static func coated(w: World, v: Vector2i) -> bool: return w.has_meta("coat") and w.get_meta("coat").has(v)
 ## The wheat of a piece: a little wider than the cells the map names, for it is only a coat; anybody may walk and build in it.
@@ -99,13 +99,14 @@ static func seen(w: World, v: Vector2i, up := 1.0, more := {}) -> bool:         
 	for k in range(1, 20): var u := v + Vector2i(0, k); if (w.h.has(u) or more.has(u)) and World.foot(w.h.get(u, more.get(u, 0))) > y + up + (k * Hex.S3 - Hex.S3 * 0.5) * 0.7265: return false
 	return true
 static func _kinds(n: String) -> Array: return ["vc", "leaf"] if n == "oak" else ["vc", "metal"] if n.begins_with("ore") else ["vc"]
-## Many of one thing. list: [transform, custom data, cell or null]: with a cell it makes way there.
+## Many of one thing. list: [transform, custom data, cell or null]: with a cell it makes way there. A fourth, the cell again: it stays under a building and only goes up and down with its ground.
 func many(home: Node3D, n: String, vc: Material, list: Array, shadow := true, gone := 0.0) -> MultiMeshInstance3D:
 	if list.is_empty(): return null
 	var mi := MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = skin(n, vc); mm.instance_count = list.size(); mi.multimesh = mm
 	for i in list.size():
 		mm.set_instance_transform(i, list[i][0]); mm.set_instance_custom_data(i, list[i][1])
 		if list[i].size() > 2 and list[i][2] != null: stands.get_or_add(list[i][2], []).append([mm, i, list[i][0]])
+		if list[i].size() > 3: along.get_or_add(list[i][3], []).append([mm, i, list[i][0], b.y_of(list[i][3])])
 	if not shadow: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if gone > 0.0: mi.visibility_range_end = gone; mi.visibility_range_end_margin = 3.0
 	home.add_child(mi); return mi
@@ -121,6 +122,7 @@ func take(p: Grow.Piece) -> void:
 	if x.get("field", []): wheat(home, p)
 	if x.get("brook", []): ford(home, p)
 	rubble(home, "cutstone", loose(p, "cutstone")); rubble(home, "ore", loose(p, "ore"))
+	Sites.stage(self, home, p)
 	match p.card:
 		"Crescent Lake": lilies(home, p)
 		"The Old Wood": elders(home, p)
@@ -130,6 +132,7 @@ func take(p: Grow.Piece) -> void:
 		"Lake beyond the Pass": pass_stones(home, p)
 		"The Narrows": wards(home, p)
 		"Twin Tables", "Ford of the Islands": pines(home, p)
+		_: if p.card in Market.CARDS: Market.stand(self, home, p)
 	for v: Vector2i in stands: if not base.has(v): base[v] = b.y_of(v); dry[v] = p.land.h.get(v, 0) >= 0
 	hearts[p.index] = _heart(p); built(b.w)
 ## The whole land at once, if it is not handed over piece by piece.
@@ -150,15 +153,19 @@ func _heart(p: Grow.Piece) -> Vector2:
 func built(w: World) -> void:
 	for v: Vector2i in stands:
 		var off: bool = w.occ.has(v) or b.on_road(v) or dry.get(v, false) and w.h[v] < 0          # what grew on dry ground does not stand in the water that was let in
+		if afloat.has(v) and w.h[v] >= 0: off = true          # and what swam there does not lie on dry land
 		if off == hidden.has(v): continue
 		if off: hidden[v] = true
 		else: hidden.erase(v)
 		ride(v)
 ## The player digs: what stands on that ground goes along.
 func ride(v: Vector2i) -> void:
-	for s in stands.get(v, []): var tr: Transform3D = s[2]; tr.origin.y += b.y_of(v) - base.get(v, b.y_of(v)); s[0].set_instance_transform(s[1], tr.scaled_local(Vector3.ONE * 0.001) if hidden.has(v) else tr)
+	for s in stands.get(v, []): var tr: Transform3D = s[2]; tr.origin.y += 0.0 if afloat.has(v) else b.y_of(v) - base.get(v, b.y_of(v)); s[0].set_instance_transform(s[1], tr.scaled_local(Vector3.ONE * 0.001) if hidden.has(v) else tr)
+	for s in along.get(v, []): var tr: Transform3D = s[2]; tr.origin.y += b.y_of(v) - s[3]; s[0].set_instance_transform(s[1], tr)
+var along := {}                          ## cell -> [[batch, number, transform, how high the cell lay], ...]: walls that nothing makes way for
 var base := {}                           ## cell -> how high it lay when its things were laid
 var dry := {}                            ## cells that were no water then
+var afloat := {}                         ## cells whose things swim: they stay on the water when its bed is dug
 
 ## ---- the Golden Oak: the most beautiful thing in a run. Its trunk takes one hexagon; below its crown towers find room.
 func oak(home: Node3D, p: Grow.Piece, v: Vector2i) -> void:
@@ -179,7 +186,7 @@ func fortress(home: Node3D, p: Grow.Piece) -> void:
 	var k := keep_at(p); var r: Array = p.extra.ruin; var l := own_level(p, r[0]); var top := r.duplicate(); var seen_ := {}; var y := l * Hex.LEVEL; for v in r: seen_[v] = true
 	for v in top: for d in 6: var u := Hex.next(v, d); if not seen_.has(u) and own_level(p, u) == l and p.land.h.has(u) and Hex.centre(u).distance_to(k) < 12.0: seen_[u] = true; top.append(u)
 	var stone := warm_mat("stone"); many(home, "fort_keep", warm_mat("keep"), [[turned(0.0, Vector3(k.x, y, k.y)), PLAIN]]); var walls := {}; var c := middle(top)
-	var line := []          # [middle of the edge, kind, how it lies]
+	var line := []          # [middle of the edge, kind, how it lies, the hexagon it stands on]
 	for v: Vector2i in top:
 		for d in 6:
 			if d == 3 or v in r or own_level(p, Hex.next(v, d)) > l - 3 or b.on_road(v): continue          # open toward the player: whoever stands there is seen
@@ -187,11 +194,11 @@ func fortress(home: Node3D, p: Grow.Piece) -> void:
 			if far > 1.95: continue
 			var tall := 3 if far < 0.95 else 2 if far < 1.45 else 1; var kind: String = "abc"[3 - tall]
 			if tall == 3 and far > 0.75: kind = "e" if side < 0 else "d"
-			line.append([m, kind, turned(Hex.dir_yaw(d), at(v))])
+			line.append([m, kind, turned(Hex.dir_yaw(d), at(v)), v])
 	while line:          # only where a real piece of wall comes together, never a stone alone
 		var run := [line.pop_back()]
 		for e: Array in run: for q: Array in line.duplicate(): if q[0].distance_to(e[0]) < 0.95: line.erase(q); run.append(q)
-		if run.size() > 2: for e: Array in run: (walls.get_or_add(e[1], []) as Array).append([e[2], PLAIN])
+		if run.size() > 2: for e: Array in run: (walls.get_or_add(e[1], []) as Array).append([e[2], PLAIN, null, e[3]])
 	for n: String in walls: many(home, "fort_wall_" + n, stone, walls[n])
 	if light and light.has_method("lamp"): light.lamp(Vector3(k.x + 0.1, y + 1.25, k.y + 0.15), Color("ff9d3c"), 4.5, 5.0).set_meta("eve", 0.9)          # somebody still keeps a fire there
 
@@ -235,7 +242,7 @@ func lilies(home: Node3D, p: Grow.Piece) -> void:          ## Crescent Lake: sti
 	var c := middle(p.land.forest) if p.land.forest else middle(p.land.h.keys()); var kinds := {"a": [], "b": []}
 	for v: Vector2i in p.land.h:
 		if p.land.h[v] >= 0 or Hex.centre(v).distance_to(c) > 6.2 or rolled(v, 5) > 0.42 or b.on_road(v): continue
-		var y := Hex.centre(v); kinds["ab"[int(rolled(v, 7) * 1.999)]].append([turned(rolled(v, 6) * TAU, Vector3(y.x, Hex.WATER + 0.015, y.y)), PLAIN, v])
+		var y := Hex.centre(v); kinds["ab"[int(rolled(v, 7) * 1.999)]].append([turned(rolled(v, 6) * TAU, Vector3(y.x, Hex.WATER + 0.015, y.y)), PLAIN, v]); afloat[v] = true
 	for k: String in kinds: many(home, "lily_" + k, b.plant_mat, kinds[k], false)
 func elders(home: Node3D, p: Grow.Piece) -> void:          ## The Old Wood: a few trees far older than the rest
 	var l: Array = p.land.forest.duplicate(); l.sort_custom(func(u, v): return own_level(p, u) * 1.0 + rolled(u, 3) > own_level(p, v) * 1.0 + rolled(v, 3)); var got := []

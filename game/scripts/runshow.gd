@@ -1,6 +1,6 @@
 extends "res://scripts/demo.gd"
 ## True pictures of a growing valley: tools/shot.sh run4_day1,run4_choice,run4_day3,run4_night3,run4_day7,run4_wide7,run4_end9 (run<seed>_<what><day>)      -> out/hex_run4_day1.png ...
-##   day<n> | wide<n> (all the way out) | hero<n> (the picture's camera, in the evening) | gate<n> (at the first enemy gate) | piece<n> (the newest land) | split<n> (where a road parts) | tower<n> (a tower picked, one that the land helps if there is one)
+##   day<n> | wide<n> (all the way out) | hero<n> (the picture's camera, in the evening) | gate<n> (at the first enemy gate) | piece<n> (the newest land) | split<n> (where a road parts) | meet<n> (with --three: where roads were led together) | tower<n> (a tower picked, one that the land helps if there is one)
 ##   tree<n> (the commander's skills: --gold=900 --learnt=ranks,drill) | eve<n> (the sun goes down) | moon<n> (the moon comes up) | night<n> | better<n> (a tower picked in the night) | fight<n> (close to the enemy, --after=40 seconds into the night) | trader<n> | decree<n> (n = 2, 6, 10), decreed<n> (the first one was just picked) | end<n> | won<n>        choice<n>, then chosen, rise40, rise90, rise150, after (the clock of the rising land in hundredths): new land in the morning of day n
 ##   the morning: dawn<n> (night n was held, twelve came through) | morrow<n> (day n after such a night) | calm<n> (nobody came through) | idle<n> (two workers, 200 gold: the tag at the horn), busy<n> (no worker: none) | asked<n> (an upgrade is refused for stone, the trader offers it), poor<n> (the gold is not there) | dig<n> (the hint about high ground) | last<n> (the last enemy of the night falls, --after=5 frames later)      --goods=stone,wood what is missing
 ##   brown<n>, grey<n>, snow<n>, earth<n> (over the largest table top, grey crag, snow or brown rock; --zoom=22 --hour=night --south=3 --bare=1)
@@ -15,21 +15,24 @@ func run() -> void:
 		if a.begins_with("--shot="): list = a.substr(7).split(",")
 		if a.begins_with("--out="): out = a.substr(6)
 		if a.begins_with("--size="): var win := get_window(); win.mode = Window.MODE_WINDOWED; win.size = Vector2i(int(a.get_slice("=", 1).get_slice("x", 0)), int(a.get_slice("x", 1))); await frames(3)
-	bot = load("res://scripts/bot.gd").new(); bot.g = g; bot.rng.seed = 3; bot._sees.clear()
+	Sites.told = Array(arg("sites", "").split(",", false)); bot = load("res://scripts/bot.gd").new(); bot.g = g; bot.rng.seed = 3; bot._sees.clear()
 	for s in list:
 		var what := s.get_slice("_", 1); var x := RegEx.create_from_string("[0-9]+").search(what); var k := what.rstrip("0123456789"); var n: int = int(x.get_string()) if x else 0
 		if k in ["chosen", "rise", "after"]: await chosen(k, n); await snap(s); continue
 		if k == "live": await live(n); continue
 		if k == "fall": await fall(n / 100.0); await snap(s); Engine.time_scale = 1.0; continue
 		if k == "cost": var c: Node = load("res://scripts/cost.gd").new(); c.g = g; c.bot = bot; add_child(c); await c.cost(n); continue
-		if k in ["step", "trace"]: var c: Node = load("res://scripts/stepcost.gd").new(); c.g = g; c.bot = bot; add_child(c); await c.measure_step(n) if k == "step" else await c.trace(n); continue
+		if k in ["step", "trace", "hand"]: var c: Node = load("res://scripts/stepcost.gd").new(); c.g = g; c.bot = bot; add_child(c); await c.call("measure_step" if k == "step" else k, n); continue
 		deciding = k.begins_with("decree"); await day(n if n else g.day + 1, k == "choice"); g.light.pass_day(0.0); g.set_night(0.0); g.light.turning = false; g.light.morning = false
 		match k:
 			"choice": await until(func(): return g.growth.choice != null); var c: Choose = g.growth.choice; await until(func(): return not c.busy and c.fresh == [null, null, null]); await sleep(0.8); await snap(s); continue
 			"wide": g.want_zoom = g.farthest(); g.want = g.w.pos(g.w.path(g.w.land.spawn[0], g.w.land.gate)[g.way(0).size() / 2])
 			"hero": g.workers = 0; g.want_zoom = g.w.land.stand.w; g.light.pass_day(1.0); g.hud.root.visible = false
 			"gate": g.next_gate()
+			"meet":          # Three Roads: where the roads come together, --zoom=70, --bare=1 without the plates
+				var l: Array = g.run.grow.old_roads(); if l: var at_: Vector2 = Hex.centre(l[-1][0]); g.fly_to(Vector3(at_.x, 0, at_.y + float(arg("south", "0")))); g.want_zoom = float(arg("zoom", "60")); g.hud.root.visible = arg("bare", "") == ""; g.marks.visible = arg("bare", "") == ""
 			"piece": var h: Vector2 = g.growth.wonders.heart(g.run.pieces[-1]); g.fly_to(Vector3(h.x, 0, h.y)); g.want_zoom = 24.0
+			"site": await old_sites(s); continue
 			"split":          # the valley grows until its road parts
 				for i in 4:
 					if range(g.w.land.spawn.size()).any(func(j): return g.run.parts(j)): break
@@ -78,6 +81,27 @@ func run() -> void:
 		if k == "decreed": g.hud.decree(); g.hud.decreed(g.run.asked.filter(func(q): return g.towers.values().any(func(t): return Tower.touches(Data.DECREES[q], t.id, g.w.h[t.cell])))[0]); await sleep(0.3)          # the rings round the towers it helps are gone after a second
 		await snap(s); g.hud.root.visible = true
 	bot.free(); get_tree().quit()
+## Every neutral site from near by, first with nobody beside it, then held by an archer: site8 --sites=garden,armory,falcons,watch,anvil,star --zoom=15 --hour=night
+func old_sites(s: String) -> void:
+	if arg("hour", "") == "night": g.workers = 0; g.light.pass_day(1.0); g.set_night(1.0); g.light.tilt = 0.0
+	for p: Grow.Piece in Sites.all(g):
+		for t: Tower in g.towers.values(): if t.foot.any(func(u): return Sites.rim(p.site).has(u)): g.remove(t.cell)
+		g.fly_to(g.w.pos(p.site.cells[0])); g.want_zoom = float(arg("zoom", "15")); g.marks.visible = arg("bare", "1") == "0"
+		var by: Array = Sites.rim(p.site).keys().filter(func(v): return g.w.h.has(v) and g.w.why_here("archer", v) == "")
+		if arg("bare", "1") == "0":          # --bare=0: with the signs of the game, the mouse on the site, then an archer in the hand beside it
+			g.workers = 3; g.want.z += 2.0; g.aim_camera(1.0); await frames(4); g.set_process(false)
+			for q in ["", "archer"]:
+				g.hold(q); g.hover = p.site.cells[0] if q == "" else by[0]; g.refresh_marks()
+				for i in 8: g.hud.tick(0.1)
+				await sleep(0.4); await snap("%s_%s_%s" % [s, p.site.kind, "mouse" if q == "" else "hand"])
+			g.hold(""); g.set_process(true); continue
+		if arg("bare", "1") == "2":          # --bare=2: held, with the towers of the last rank in the bar and the words that tell of it
+			g.rank = int(arg("rank", "4")); g.workers = 3; for q in Data.RES: g.res[q] = 900
+			await sleep(1.5); g.hud.big.visible = true; g.hud.big_sub.visible = true; g.put_tower("archer", by[0], true, 0); g.hud.tier = g.rank; g.hud.deal(); g.hud.changed(); g.aim_camera(1.0); await sleep(0.9); await snap("%s_%s_won" % [s, p.site.kind]); g.remove(by[0]); await sleep(0.7); await snap("%s_%s_lost" % [s, p.site.kind]); await sleep(3.0); continue
+		for held in [false, true]:
+			if held and by: g.put_tower("archer", by[0], true, 0)
+			g.hud.visible = arg("bare", "1") == "0"; g.aim_camera(1.0); await frames(6); await sleep(1.2); g.aim_camera(1.0); await frames(2); print("SITE ", p.site.kind, " held: ", Sites.held, "  says: ", Sites.title(g, p.site.cells[0]), " | ", Sites.about(g, p.site.cells[0])); await snap("%s_%s_%s" % [s, p.site.kind, "held" if held else "free"])
+	g.hud.visible = true
 ## Over the middle of the largest place whose tops are of one kind and height.
 func over(k: String) -> void:
 	var kind: int = {"brown": 3, "grey": 1, "snow": 2, "earth": 0}[k]; var best := -1.0; var at := Vector2i.ZERO; var here := {}; for v: Vector2i in g.w.h: if High.sort(g.board, v) == kind and (k != "earth" or World.look(g.w.h[v]) == 3): here[v] = true
@@ -137,7 +161,7 @@ func chosen(k: String, n: int) -> void:
 	if c and c.pick < 0: c.choose(int(arg("card", "1"))); await sleep(1.6); await until(func(): return c.fresh == [null, null, null])
 	if k == "chosen": return
 	if c and c.fly < 0: c.add_it()
-	if k == "after": await until(func(): return g.growth.choice == null); await sleep(0.8); return
+	if k == "after": await until(func(): return g.growth.choice == null); await sleep(float(arg("wait", "0.8"))); return
 	await until(func(): return up.stage_ == 3 and up.clock >= n / 100.0); print("RISE at %.2f" % up.clock)
 func arg(k: String, none: String) -> String:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--" + k + "="): return a.get_slice("=", 1)

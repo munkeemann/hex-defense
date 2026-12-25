@@ -44,6 +44,9 @@ func light() -> void:
 	for k in ["air", "stealth"]: o.bear([k]); ok.call(near(lost(o, 10.0, t), plain * 1.5), "Dawnstar: +50%% on %s" % k)
 	game("marshal", ["angel"]); night(); var bird := foe("goblin", 2); bird.bear(["air"]); var weak := foe("orc", 1); var strong := foe("troll", 3); var out := foe("troll", 14); g.deeds.step(g, 1.1)
 	ok.call(near(strong.full - strong.hp, g.deeds.angel_dmg(g)) and bird.dead and weak.hp == weak.full and out.hp == out.full, "Angel of Dawn: strikes who flies and the strongest, not the others"); var hp: float = strong.hp; g.deeds.step(g, 1.0); ok.call(strong.hp == hp, "and rests"); g.deeds.step(g, 1.6); ok.call(strong.hp < hp, "2.5 s")
+	var times := [0, 0, 0]; strong.hp = 1e9; weak.hp = 1e9; for i in 1000:          # 70 seconds in steps that go into none of the pauses: what a step runs over counts for the next
+		var was := [g.castle_cd, g.deeds.angel_in, g.deeds.burn_in]; g.guard(0.07); g.deeds.step(g, 0.07); var now := [g.castle_cd, g.deeds.angel_in, g.deeds.burn_in]; for k in 3: times[k] += int(now[k] > was[k])
+	ok.call(times[0] >= 87 and times[1] >= 27 and times[2] >= 139, "the castle's bowmen, the angel and burning ground lose no time in large steps: %s of 87, 28 and 140" % [times])
 func realm() -> void:
 	game("marshal"); g.next_day(); var plain: float = g.hp; learn("menders"); g.hp = 60.0; g.next_day(); ok.call(near(g.hp, plain + 4.0), "Menders: +4 a dawn")
 	game("marshal"); g.day = 2; var was: int = g.dawn_gift().gold; learn("toll"); ok.call(g.dawn_gift().gold == was + 20 * g.w.land.spawn.size() and Data.DAWN.gold == was, "Road Toll: +20 gold for each gate"); g.day = 0; ok.call(g.toll() == 20 * range(g.w.land.spawn.size()).filter(g.awake).size(), "only those that are open")

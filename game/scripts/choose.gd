@@ -9,7 +9,7 @@ extends CanvasLayer
 signal chosen(card: String, mouth: int, turn: int, mirror: int)
 signal landed
 signal closed
-const ROLE := {"room": ["Open land", Color("a6dc8c")], "strong": ["Strong place", Color("9cc6ff")], "riches": ["Riches", Color("ffc876")], "wonder": ["Wonder", Color("d3b0ff")], "fork": ["Two roads", Color("ff9c86")]}
+const ROLE := {"room": ["Open land", Color("a6dc8c")], "strong": ["Strong place", Color("9cc6ff")], "riches": ["Riches", Color("ffc876")], "wonder": ["Wonder", Color("d3b0ff")], "fork": ["Two roads", Color("ff9c86")], "bend": ["Bends a side road north", Color("ffd98a")], "join": ["Joins 2 roads", Color("ffd23f")]}
 static var CARD := Vector2(404, 214); const GAP := 20.0          ## on a small screen wider (setup): its words are larger there
 const SUN := 1.0           ## how much of the day's light is spent while one chooses: the sun stands in the notch, as on the picture of the first level. It glides back afterwards
 const RIPE := 0.45; const HOLD := 0.5          ## seconds until the gold button wakes after a click, and how long it wants to be held
@@ -48,7 +48,7 @@ var title: Label; var under: Label
 var pad := false                        ## a gamepad gave the last order: the buttons then show its letters
 var keys: Array = []                    ## [label, on the keyboard, on the pad]
 var stepped := 0.0                      ## the stick goes from card to card: until the next step
-var pins: Array[Control] = []; var gate_pins: Array[Control] = []
+var pins: Array[Control] = []; var gate_pins: Array[Control] = []; var site_pin: Control = null; var site_at := Vector3.ZERO
 var drag := false; var swing := false; var shown := -2; var laid_ms: Array = []
 var fly := -1; var fly_t := 0.0; var fly_from := Transform3D.IDENTITY
 var _faces_small: Array[Control] = []
@@ -77,7 +77,7 @@ static func early(game: Node3D, own, ready_cards: Array) -> Larder: var l := Lar
 static func first_places(_own, l: Array) -> Array:
 	var best := -1; var low := INF
 	for c in l: for d in c.at: if d.get("hidden", 0.0) + absf(d.turn) * 0.02 + (0.0 if c == l[0] else 0.5) < low: low = d.get("hidden", 0.0) + absf(d.turn) * 0.02 + (0.0 if c == l[0] else 0.5); best = d.mouth
-	var m: int = l[0].at[0].mouth if best < 0 else best; return [m, l.map(func(c): return first_in(c, m, 0, c.at[0].mirror))]
+	var m: int = l[0].at[0].mouth if best < 0 else best; return [m, l.map(func(c): var q := first_in(c, m, 0, c.at[0].mirror); return q if q >= 0 or not _own is Roads3 else 0)]          # three roads: what fits only at another gate still shows itself (away)
 static func first_in(c: Dictionary, m: int, turn_: int, mirror: int) -> int:
 	var best := -1; var low := INF
 	for k in c.at.size(): var d: Dictionary = c.at[k]; var far: float = absf(d.turn - turn_) + (0.0 if d.mirror == mirror else 9.0) + 4.0 * d.get("hidden", 0.0); if d.mouth == m and far < low: low = far; best = k
@@ -104,22 +104,23 @@ func back_rig() -> Dictionary: return want.duplicate()
 # ------------------------------------------------------------------ what is on offer here
 func now(i: int) -> Dictionary: return cards[i].at[at[i]] if at[i] >= 0 else {}
 func here(i: int) -> Array: return range(cards[i].at.size()).filter(func(k): return cards[i].at[k].mouth == mouth)
-func first_at(i: int, m: int, turn_: int, mirror: int) -> int: return first_in(cards[i], m, turn_, mirror)
+func first_at(i: int, m: int, turn_: int, mirror: int) -> int: var q := first_in(cards[i], m, turn_, mirror); return q if q >= 0 or not grow is Roads3 else maxi(at[i], 0)
+func away(i: int) -> bool: return at[i] >= 0 and cards[i].at[at[i]].mouth != mouth          ## Three Roads: the card shows a place at another gate; picked, the picture goes there
 func go_mouth(m: int) -> void:
 	if m == mouth or busy or sure: return
 	mouth = m; var old := at.duplicate()
 	for i in 3: var d: Dictionary = cards[i].at[maxi(old[i], 0)]; at[i] = first_at(i, m, d.turn, d.mirror); begin_block(i)
-	if pick >= 0 and at[pick] < 0: pick = -1
+	if pick >= 0 and (at[pick] < 0 or away(pick)): pick = -1
 	let_go(); click(); aim(); signs(); fill(); show_card()
 func next_mouth(k := 1) -> void: if mouths.size() > 1: go_mouth(mouths[posmod(mouths.find(mouth) + k, mouths.size())])
 ## Turning goes through the places that fit, in order of their angle; it stops at neither end but begins again.
 func turn(k: int) -> void:
-	var i := front(); if i < 0 or at[i] < 0 or busy or sure: return
+	var i := front(); if i < 0 or at[i] < 0 or busy or sure or away(i): return
 	var d := now(i); var l := here(i).filter(func(q): return cards[i].at[q].mirror == d.mirror); l.sort_custom(func(a, b): return cards[i].at[a].turn < cards[i].at[b].turn)
 	if l.size() < 2: hud_no(); return
 	at[i] = l[posmod(l.find(at[i]) + k, l.size())]; changed(i)
 func flip() -> void:
-	var i := front(); if i < 0 or at[i] < 0 or busy or sure: return
+	var i := front(); if i < 0 or at[i] < 0 or busy or sure or away(i): return
 	var d := now(i); var l := here(i).filter(func(q): return cards[i].at[q].mirror != d.mirror); if l.is_empty(): hud_no(); return
 	l.sort_custom(func(a, b): return absf(cards[i].at[a].turn - d.turn) < absf(cards[i].at[b].turn - d.turn)); at[i] = l[0]; changed(i)
 func changed(i: int) -> void: let_go(); click(); begin_block(i); write(i); shown = -2; show_card()
@@ -162,15 +163,16 @@ func hold_blocks(k: float, dt := 0.0) -> void:
 		b.carry(eye.project_position(dot, h[3]), size, (0.0 if still else sin(t * 0.5 + i) * 0.05) + (1.0 - glide) * (1.0 - glide) * 1.6 + b.facing * h[4])          # the chosen one turns as it will lie
 # ------------------------------------------------------------------ the land under the blocks
 func show_card() -> void:
-	var i := front(); var d := now(i) if i >= 0 else {}; var key := -1 if d.is_empty() else i * 1000 + at[i]
+	var i := front(); var d := now(i) if i >= 0 and not away(i) else {}; var key := -1 if d.is_empty() else i * 1000 + at[i]
 	add_b.visible = pick >= 0 and not around; tools_on(); say_title()
 	if key == shown: return
 	shown = key
 	for q in gate_pins: q.queue_free()
-	gate_pins.clear()
+	gate_pins.clear(); if site_pin: site_pin.queue_free(); site_pin = null
 	if d.is_empty(): ghost.leave(); old_gate(true); return
 	var m = grow.gates[mouth]; ghost.show_piece(d.piece, d.roads, Vector2(m.x, m.z), eye_of(view(m)), g.w.h); old_gate(false)
-	for p in ghost.stops: gate_pins.append(pin("mini_front", "New enemy gate" if ghost.stops.size() == 1 else "Enemy gate", Hud.BAD))
+	for p in ghost.stops: gate_pins.append(pin("mini_front", "One gate for all" if d.fronts_added == -2 else "One gate for both" if d.fronts_added == -1 else "New enemy gate" if ghost.stops.size() == 1 else "Enemy gate", Hud.BAD if d.fronts_added >= 0 else Color("a6dc8c")))
+	if d.piece.site: site_pin = pin("mini_site", Sites.cry(d.piece.site.kind), Sites.TINT); site_at = Sites.top(d.piece)
 ## The gate at the mouth moves to the end of the new land, so it steps aside while that is shown.
 func old_gate(on: bool) -> void:
 	for i in g.gates.size(): if is_instance_valid(g.gates[i]): g.gates[i].visible = on or g.w.land.spawn[i] != Grow.cell_of(grow.gates[mouth].cell)
@@ -271,6 +273,7 @@ func choose(i: int) -> void:
 	if busy or around or sure: return
 	if at[i] < 0:          # it fits at another mouth: go there
 		go_mouth(cards[i].at[0].mouth)
+	elif away(i): go_mouth(now(i).mouth)
 	if pick != i: click(); ripe = 1.0 if still else 0.0; down = false; held = 0.0; nag = 0.0
 	pick = i; hot = i if hot >= 0 else -1; say_title(); fill(); show_card()
 func hands(on: bool) -> void:
@@ -367,7 +370,7 @@ func tools_on() -> void:
 static func face(h: Hud, name_: String, wide := 132.0) -> Control:
 	var c := h.space(h.root, wide, wide * 0.70 + 26); c.get_parent().remove_child(c)
 	var t_ := TextureRect.new(); t_.texture = Nine.pic("land_" + slug(name_)); t_.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t_.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t_.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(t_); t_.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); t_.offset_bottom = -26
-	var k := h.sprite(c, "tag_" + Grow.CARDS[name_].role, Vector2(0, -2)); k.size = Vector2(44, 40); var l := h.centred(h.text(c, name_, 18, Hud.PALE, h.serif)); l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); l.offset_top = -26; l.clip_text = false; return c
+	var k := h.sprite(c, "tag_" + Grow.card_of(name_).role, Vector2(0, -2)); k.size = Vector2(44, 40); var l := h.centred(h.text(c, name_, 18, Hud.PALE, h.serif)); l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); l.offset_top = -26; l.clip_text = false; return c
 static func slug(n: String) -> String: return n.to_lower().replace("'", "").replace(",", "").replace(" ", "_")
 func card(i: int) -> Control:
 	var c := Control.new(); c.custom_minimum_size = CARD; c.size = CARD; root.add_child(c); var glow := NinePatchRect.new(); c.add_child(glow); glow.name = "glow"; glow.texture = Nine.pic("glow"); for s in 4: glow.set_patch_margin(s, 156)
@@ -386,20 +389,23 @@ func fill() -> void: for i in 3: write(i)
 func write(i: int) -> void:
 	var c: Control = faces[i].get_node("in"); for q in c.get_children(): c.remove_child(q); q.queue_free()
 	var k: Dictionary = cards[i]; var d := now(i); var role: Array = ROLE[k.role]; var on := i == front()
-	var tg := hud.sprite(c, "tag_" + k.role, Vector2(14, 12)); tg.size = Vector2(66, 60); var n := hud.text(c, k.card, 28, Hud.GOLD if i == pick else Hud.PALE, hud.serif); n.position = Vector2(86, 11); var r := hud.text(c, role[0], 18, role[1]); r.position = Vector2(87, 43)
+	var tg := hud.sprite(c, "tag_" + k.role, Vector2(14, 12)); tg.size = Vector2(66, 60); var n := hud.text(c, k.card, 28, Hud.GOLD if i == pick else Hud.PALE, hud.serif); n.position = Vector2(86, 11); var r := hud.text(c, "Joins 3 roads" if d.get("fronts_added", 0) == -2 else role[0], 18, role[1]); r.position = Vector2(87, 43)
 	var ky := hud.sprite(c, "key_on" if on else "key", Vector2(CARD.x - 52, 16), 0.92); ky.visible = not pad; var kl := hud.centred(hud.text(ky, str(i + 1), 18, Hud.INK if on else Hud.PALE)); kl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); kl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; kl.offset_top = 3
 	if d.is_empty(): var no := hud.para(c, "Fits only at another gate", 20, Hud.DIM); no.position = Vector2(26, 86); no.size = Vector2(CARD.x - 52, 90); return
+	if away(i): var o_ := hud.text(c, "Other gate", 16, Hud.DIM, hud.light_); o_.position = Vector2(CARD.x - 26 - hud.wide_of("Other gate", 16, hud.light_), 47)
 	for q: Array in [[d.gift if d.gift else d.why, "pip_now", 74, Hud.PALE], [d.danger, "mini_danger", 100, Color("ffb3a2")]]:
 		var s := hud.pic(c, q[1], 22); s.position = Vector2(20, q[2] + 1); s.size = Vector2(22, 22); var size := 19; while size > 15 and hud.wide_of(q[0], size, hud.light_) > CARD.x - 66: size -= 1
 		var l := hud.text(c, q[0], size, q[3], hud.light_); l.position = Vector2(48, q[2] - 1 + (19 - size) / 2)
 	var ln := hud.strip(c, [[0.0, Color(Hud.GOLD, 0.0)], [0.12, Color(Hud.GOLD, 0.55)], [0.88, Color(Hud.GOLD, 0.55)], [1.0, Color(Hud.GOLD, 0)]], 1); ln.position = Vector2(20, 130); ln.size = Vector2(CARD.x - 40, 1.5)
 	var was: int = d.fronts - d.fronts_added; var len_ := " and ".join(d.steps_after.map(func(q): return str(q)))
 	var a := hud.row(c, 6); a.position = Vector2(20, 135); a.size.y = 30; var r1 := hud.row(a, 6); hud.coin(r1, "road", 26)
-	hud.text(r1, "%d" % d.steps_before, 20, Hud.DIM); arrow(r1); hud.text(r1, len_, 20, Hud.PALE); if d.steps_after.size() == 1: hud.text(r1, "steps", 18, Hud.DIM, hud.light_)
+	hud.text(r1, ", ".join(d.joined.map(func(q): return str(q))) if d.has("joined") else "%d" % d.steps_before, 20, Hud.DIM); arrow(r1); hud.text(r1, len_, 20, Hud.PALE); if d.steps_after.size() == 1: hud.text(r1, "steps", 18, Hud.DIM, hud.light_)
 	hud.space(a, 6, 1); var r2 := hud.row(a, 6); hud.coin(r2, "front", 26)
 	if d.fronts_added > 0: hud.text(r2, str(was), 20, Hud.DIM); arrow(r2); hud.text(r2, "%d gates" % d.fronts, 18, Color("ff9c86"))
+	elif d.fronts_added < 0: hud.text(r2, str(was), 20, Hud.DIM); arrow(r2); hud.text(r2, "%d %s" % [d.fronts, "gate" if d.fronts == 1 else "gates"], 18, Color("a6dc8c"))
 	else: hud.text(r2, "%d %s, as now" % [d.fronts, "gate" if d.fronts == 1 else "gates"], 18, Hud.PALE, hud.light_)
-	tips[i] = [[r1, "Road to the castle: %d steps now, %s after" % [d.steps_before, len_]], [r2, "Enemy gates: %d now, %d after" % [was, d.fronts]]]
+	var st: Dictionary = d.piece.site; var sr := Sites.sign(hud, c, st.kind, r.position.x + r.get_combined_minimum_size().x + 12.0, CARD.x - (22.0 if pad else 58.0), 44.0) if st else null
+	tips[i] = [[r1, "Road to the castle: %d steps now, %s after" % [d.steps_before, len_]], [r2, "Enemy gates: %d now, %d after" % [was, d.fronts]]]; if sr: tips[i].append([sr, "Tower beside it: " + Sites.says(st.kind)])
 	var z := hud.row(c, 9); z.position = Vector2(20, 168); z.size.y = 32          # only what is there, each with its word: the pad has no mouse to ask with
 	for q: Array in [["size_3", d.room3, "place" if d.room3 == 1 else "places", "Level sites by the road: 3 hexagons (Mangonel)"], ["size_7", d.room7, "place" if d.room7 == 1 else "places", "Level sites by the road: 7 hexagons (Colossus)"], ["wood", d.wood, "wood", "Forest: lumber camps"], ["mana", d.crystal, "crystal", "Crystal: mana wells"], ["stone", d.stone, "stone", "Rock faces at the 3 best mine sites"]]:
 		if q[1] == 0 and not q[0].begins_with("size"): continue
@@ -462,6 +468,10 @@ func lay_out(k: float) -> void:
 		if c.has_meta("bow"): dock(c, p, edge)
 		else: put(c, p)
 	for i in gate_pins.size(): put(gate_pins[i], ghost.stops[i] + Vector3(0, 3.4, 0)); gate_pins[i].visible = glide >= 1.0 and fly < 0; gate_pins[i].modulate.a = smoothstep(0.88, 0.97, ghost.how)
+	if site_pin:          # it gives way to the signs of the gates and to the block
+		put(site_pin, site_at); site_pin.visible = glide >= 1.0 and fly < 0; site_pin.modulate.a = smoothstep(0.80, 0.92, ghost.how); var mine: Vector2 = site_pin.get_meta("panel").size
+		if front() >= 0: var h := rest(front()); var up: float = h[1] - h[2] * 0.36; if site_pin.position.y > up and absf(site_pin.position.x - h[0]) < (h[2] + mine.x) / 2: site_pin.position.y = up; (site_pin.get_meta("tip") as Control).hide()          # never behind the block
+		for q in gate_pins: if absf(q.position.y - site_pin.position.y) < 46.0 and absf(q.position.x - site_pin.position.x) < (mine.x + q.get_meta("panel").size.x) / 2 + 8: site_pin.position.y = q.position.y + (46.0 if site_pin.position.y > q.position.y or q.position.y < 230.0 else -46.0)
 	if gate_pins.size() == 2:          # two signs never cover each other
 		var a := gate_pins[0]; var b := gate_pins[1]; var gap: float = (a.get_meta("panel").size.x + b.get_meta("panel").size.x) / 2 + 8 - absf(a.position.x - b.position.x)
 		if gap > 0.0 and absf(a.position.y - b.position.y) < 44.0: var left := signf(a.position.x - b.position.x); a.position.x += gap / 2 * left; b.position.x -= gap / 2 * left

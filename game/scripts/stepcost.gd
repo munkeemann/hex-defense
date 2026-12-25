@@ -2,6 +2,7 @@ extends "res://scripts/runshow.gd"
 ## What the scripts of a night cost, part by part, and whether a night still goes as it did. No picture, no window: tools/stepcost.sh
 ##   --shot=run7_step11            seed 7 on day 11: 130 of all kinds who do not fall, 24 towers of all kinds at work        --foes=130  --towers=24  --n=600 frames
 ##   --shot=run7_trace11           the night of day 11 as it is played, frame by frame (start it with --fixed-fps 60): who fell, where and when, what each tower did, castle and gold. --jitter=1: frames of uneven length, --fast=3: and as the button for speed makes them, --hard=9: so many times their health, so that some get through, --into=file: every line of it
+##   --shot=run7_hand7             day 7, the hand moves along their roads: what each new hexagon costs with some towers in it, with empty hands and with a tower picked; the arrows, the hint while the view moves, the horn. "seen" is a sum over all one sees and reads there: the same number before and after a change = nothing looks different
 const KINDS := ["goblin", "goblin", "orc", "goblin", "wolf_rider", "orc", "troll", "orc", "goblin", "lich"]
 func _ready() -> void: Engine.max_fps = 0
 func arm(n: int, many: int) -> void:
@@ -83,3 +84,31 @@ func trace(n: int) -> void:
 	for t: Tower in g.towers.values(): log_.append("%s %s level %d: %.4f" % [t.id, t.cell, t.lvl, t.dealt])
 	print("TRACE seed %d day %d dice %d%s: %d frames, slain %d of %d, through %d, castle %.2f, gold %d, damage %.3f, sum %d" % [g.run.seed_, n, r, " uneven" if arg("jitter", "") == "1" else "", k, g.slain, g.total, g.through, g.hp, g.res.gold, g.towers.values().reduce(func(a, t): return a + t.dealt, 0.0), hash("\n".join(log_))])
 	if arg("into", ""): FileAccess.open(arg("into", ""), FileAccess.WRITE).store_string("\n".join(log_))
+## What a day costs whoever looks for a place. Each number: us on average / in the middle / 95 of 100 / worst.
+func hand(n: int) -> void:
+	await arm(n, int(arg("towers", "16"))); g.set_process(false); g.rank = 4; g.workers = 99; for r in Data.RES: g.res[r] = 99999
+	g.want = g.home_view(); g.want_zoom = Daylight.PLAY; g.aim_camera(1.0); g.aim_camera(1.0); await frames(3); var on := {}; for p: Array in g.roads(): for v: Vector2i in p: on[v] = true
+	var spots := []; for v: Vector2i in g.w.h: if range(6).any(func(d): return on.has(Hex.next(v, d))): spots.append(v)
+	spots.sort(); var few := range(int(arg("n", "60"))).map(func(i): return spots[i * 37 % spots.size()]); var out := {}; var order := []; var seen := 0
+	var took := func(k: String, us: int) -> void:
+		if not out.has(k): order.append(k); out[k] = []
+		out[k].append(us)
+	print("STEP hand day %d, %d hexagons, %d of road, %d towers: us on average / in the middle / 95 of 100 / worst" % [n, g.w.h.size(), on.size(), g.towers.size()])
+	var volcano := g.NOWHERE as Vector2i; for t: Tower in g.towers.values(): if t.id == "volcano": volcano = t.cell
+	for id: String in ["archer", "drill_ring", "trebuchet", "volcano", "raise", "", "picked"]:
+		g.w._stale(); if id in ["", "picked"]: g.hold(""); g.pick(volcano if id == "picked" else g.NOWHERE)
+		else: g.hold(id)
+		var name_ := "empty" if id == "" else id.replace("_", "")
+		for i in few.size():
+			g.side = i % 6; var v: Vector2i = few[i]; g.at_mouse = Hex.centre(v); g.hover = v; var t := Time.get_ticks_usec(); if id != "picked" or not g.has_method("ring_alone") or not g.ring_alone(): g.refresh_marks(g.HURRY)
+			var a := Time.get_ticks_usec() - t; var worst := a
+			while g.ahead: t = Time.get_ticks_usec(); g.look_ahead(t + g.HURRY); worst = maxi(worst, Time.get_ticks_usec() - t)
+			t = Time.get_ticks_usec(); g.marks._process(0.01); var b := Time.get_ticks_usec() - t; g.hud.rest = 1.0; g.hud.nudge_t = 0.0; t = Time.get_ticks_usec(); g.hud.tick(0.0); var c := Time.get_ticks_usec() - t; took.call(name_, worst); took.call(name_ + "Arrows", b); took.call(name_ + "Hud", c)
+			seen = hash([seen, g.why, g.red.keys(), g.hits, g.lifted, g.hud.hint.text, g.hud.spot, g.hud.spot_side, g.marks.routes.map(func(r): return [r[0], r[1]]), g.marks.strikes.multimesh.instance_count, g.marks.stripes.multimesh.instance_count, g.marks.rims.multimesh.instance_count, g.marks.steps.multimesh.instance_count, g.marks.fills.multimesh.instance_count, g.marks.beam_at if g.marks.beam.visible else null]); if "--say" in OS.get_cmdline_user_args(): print("SEEN ", name_, " ", i, " ", v, " ", seen)
+			if i % 10 == 0: await frames(1)
+	g.hold("trebuchet"); g.side = 0; g.hover = few[0]; g.refresh_marks(); g.hud.tick(0.0)          # the view moves, the tower stays over its hexagon
+	for i in 120: g.want.x += 0.1 if i / 30 % 2 else -0.1; g.aim_camera(1.0); var t := Time.get_ticks_usec(); g.hud.tick(0.0); took.call("moving", Time.get_ticks_usec() - t); t = Time.get_ticks_usec(); g.marks._process(0.01); took.call("arrows", Time.get_ticks_usec() - t); if i % 10 == 0: await frames(1)
+	for i in 120: var t := Time.get_ticks_usec(); g.marks._process(0.01); took.call("still", Time.get_ticks_usec() - t); if i % 10 == 0: await frames(1)          # nobody moves anything: the arrows alone
+	g.hold(""); g.pick(g.NOWHERE); var q := []; for i in 5: var t := Time.get_ticks_usec(); q = g.run.muster(n); took.call("horn", Time.get_ticks_usec() - t)
+	for k: String in order: var l: Array = out[k]; l.sort(); print("   %-18s %6d %6d %6d %6d" % [k, l.reduce(func(x, y): return x + y, 0) / l.size(), l[l.size() / 2], l[l.size() * 95 / 100], l[-1]])
+	print("STEP seen %d, the night %d" % [seen, hash(q)])

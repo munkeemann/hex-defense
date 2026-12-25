@@ -23,7 +23,7 @@ var thrown := 0                  ## tonight: riders thrown by pikes,
 var hoard := false               ## and whether a king has left his hoard
 
 static func wanted() -> bool: return OS.get_cmdline_user_args().is_empty() or "--diary" in OS.get_cmdline_user_args()
-static func folder() -> String: return "user://" + Run.file().get_file().trim_suffix(".run").replace("valley", "matches")
+static func folder() -> String: return "user://" + Run.file().get_file().trim_suffix(".run").trim_suffix("_" + Run.level if Run.level else "").replace("valley", "matches")          # all levels in one folder
 static func open(game: Node3D) -> void:
 	me = null; if not wanted(): return
 	me = Diary.new(); me.g = game; me.name = "Diary"; me.file = game.kept_run.get("diary", ""); me.process_mode = Node.PROCESS_MODE_ALWAYS; game.add_child(me)
@@ -86,7 +86,7 @@ func _day() -> void:
 	var t := Time.get_ticks_msec()
 	if not began:
 		began = t; _was = t; var back := file != "" and FileAccess.file_exists(folder().path_join(file)); if not back: file = fresh_name()
-		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true); put("back" if back else "start", {"commander": g.commander, "date": Time.get_date_string_from_system(), "version": version(), "level": "a growing valley" if g.run else "the first valley", "seed": g.run.seed_ if g.run else 0, "home": g.run.grow.home if g.run else "", "nights": g.nights()})
+		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true); put("back" if back else "start", {"commander": g.commander, "date": Time.get_date_string_from_system(), "version": version(), "level": "three roads" if g.run and g.run.three() else "a growing valley" if g.run else "the first valley", "seed": g.run.seed_ if g.run else 0, "home": g.run.grow.home if g.run else "", "nights": g.nights()})
 	pace.clear(); since = t; hand = {}; turns = 0; turned = 0; refused = 0; idle = 0.0; put("day", stand())
 func fresh_name() -> String:
 	var n := Time.get_datetime_string_from_system().replace("T", "_").replace(":", "-"); var o := n; var i := 1

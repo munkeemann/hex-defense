@@ -2,7 +2,7 @@ extends "res://scripts/hitshow.gd"
 ## Flying, stealthed, armored, healing, raising: does each do what its card says, with and without the tower that has the answer? tools/foes.sh
 func go() -> void:
 	g = get_parent(); await frames(3)
-	if g.run: plans(); print("FOES failures: ", bad); get_tree().quit(mini(bad, 1)); return
+	if g.run: plans(); print("FOES failures: ", bad); g.leave(mini(bad, 1)); return
 	g.hud.begin(); g.begin_day(false); await frames(5); g.set_process(false); g.quiet = true; g.fx.quiet = true; road = g.way(0)
 	in_the_air(); over_all(); unseen_(); armor(); shaman(); necromancer(); await seen_()
 	print("FOES failures: ", bad); get_tree().quit(mini(bad, 1))
@@ -61,6 +61,9 @@ func unseen_() -> void:
 	fresh(); var m := raise("mangonel", ground("mangonel")); in_ = reach(m); f = one("sneak", in_[in_.size() / 2], 0.5, 100.0); f.frozen = 1e9; for i in 120: g.step(0.05)
 	var alone_ := lost(f); var o := one("orc", in_[in_.size() / 2], 0.5, 100.0); o.frozen = 1e9; m.alone = false; for i in 120: g.step(0.05)
 	ok(alone_ == 0.0 and lost(f) > 0.0, "no stone is aimed at him, one that falls beside him hurts him")
+	fresh(); a = raise("archer", ground("archer")); in_ = reach(a); f = one("sneak", in_[in_.size() / 2], 0.5, 100.0); f.frozen = 1e9; for i in 20: g.step(0.05)
+	var slept := a.alone; var man := Drill.Man.new(); g.add_child(man); man.foe = f; f.duel = man; for i in 60: g.step(0.05)
+	ok(slept and not f.hidden and lost(f) > 0.0, "a soldier bumps into him: the tower that slept wakes and shoots: %.0f" % lost(f)); f.duel = null; man.free()
 	# what it costs: a hundred of them and forty towers
 	fresh(); var l := []; for i in 100: l.append(one("sneak", 1 + i % (road.size() - 3), 0.5, 100.0))
 	var spots: Array = g.w.h.keys().filter(func(v): return g.w.why_here("archer", v) == "" and not v in road).slice(0, 40); for v in spots: raise("archer", [v, 0]).knows.sight = true
@@ -93,6 +96,10 @@ func necromancer() -> void:
 	# a necromancer that ends at the gate leaves the night to its skeletons as well
 	fresh(); n = one("necromancer", 8); y = one("goblin", 9); n.chant = 9.0; y.hurt(1e6, g); idle(0.1); g.queue.clear(); n.hurt(1e6, g); g.hp = 50.0; var hp: float = g.hp; for i in 4000: if g.state == g.NIGHT: g.step(0.05)
 	ok(g.day == day + 1 and near_(hp - g.hp, Data.FOES.skeleton.hit, 10.1), "or it reaches the castle, and then it ends too"); g.day = day
+	fresh(); y = one("orc", 9); y.rises = 1; y.hurt(1e6, g); idle(0.2); ok(not y.dead and y.frozen > 0.0 and y._tint != 2, "an orc that stands up again wears no crust of ice")
+	var lie := []; var wet: Vector2i = road.slice(13).filter(func(v): return not g.w.land.under.has(v))[0]; var lay: int = g.w.h[wet]
+	for deep: int in [lay, -2]: fresh(); n = one("necromancer", 8); n.speed = 0.0; g.w.h[wet] = deep; one("lich", 10).hurt(1e6, g); one("orc", 10).hurt(1e6, g); lie.append(g.fallen.size())
+	g.w.h[wet] = lay; ok(lie == [2, 1], "a lich that falls before deep water cannot be raised, before dry land he can: %s" % [lie])
 ## With models and effects: hidden ones look hidden, and nothing is left behind.
 func seen_() -> void:
 	g.quiet = false; g.fx.quiet = false; fresh(); var kinds := Data.FOES.keys(); for i in kinds.size(): var f := one(kinds[i], 3 + i, 0.5, 10.0) if not Data.FOES[kinds[i]].has("fly") else up(kinds[i], road[3 + i], 10.0); f.hp *= 0.6
@@ -103,6 +110,7 @@ func seen_() -> void:
 	var s: Array = g.foes.filter(func(x): return x.hidden); ok(s.size() == 2 and s.all(func(x): return x.skin.all(func(m): return m.material_override == Foe.unseen)) and g.foes.filter(func(x): return not x.hidden).all(func(x): return x.skin.all(func(m): return m.material_override != Foe.unseen)), "%d hidden ones are air, all others are not" % s.size())
 	for x: Tower in g.towers.values(): x.knows.sight = true; for f: Foe in s: x.cells[f.cell] = 0
 	g.step(0.05); ok(s.all(func(x): return not x.hidden and x.skin.all(func(m): return m.material_override == null) and x.skin.any(func(m): return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON)), "seen again they are solid, with a shadow")
+	var sly_: Foe = s[0]; sly_.hidden = true; sly_.cloak(true); sly_.hurt(1e9, g); ok(sly_.dead and sly_.skin.all(func(m): return m.material_override == null) and sly_.skin.any(func(m): return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON), "who dies unseen is seen to fall, with his shadow")
 	warned()
 	for x: Foe in g.foes.duplicate(): x.hurt(1e9, g)
 	for i in 90: await frames(1)

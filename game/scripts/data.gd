@@ -153,6 +153,8 @@ const TWISTS := {
 const BOSSES := {
 	6: {"say": "The Troll King", "boss": ["troll", 1, 2.0], "hit": 25, "name": "The Troll King", "hoard": {"stone": 120, "mana": 60}, "share": {"troll": 0.25, "orc": 0.45, "goblin": 0.3, "ironclad": 0.08, "harpy": 0.07}, "knock": 3, "gap": 0.8, "all": true},
 	12: {"say": "The Lich King. Last night.", "boss": ["lich", 1, 1.1], "hit": 40, "name": "The Lich King", "hoard": {"stone": 200, "mana": 100}, "share": {"lich": 0.2, "troll": 0.2, "orc": 0.3, "wolf_rider": 0.15}, "one": {"necromancer": 0.15, "wyvern": 0.15, "juggernaut": 0.15}, "knock": 4, "gap": 0.75, "all": true}}
+## THREE ROADS (roads3.gd): the enemy comes from three sides at once. share: how much of what comes in the growing valley comes here, all gates together, night by night. grow_on 1: new land after nights 1, 3, 5 ...
+const ROADS3 := {"grow_on": 1, "share": [0.6, 0.5, 0.42, 0.35, 0.36, 0.4, 0.46, 0.51, 0.58, 0.66, 0.76, 0.82], "more": {"gold": 120, "wood": 40, "stone": 20}, "workers": [5, 5, 6, 6, 6, 6, 7, 7, 7, 7, 7, 8]}          ## more: on top of what a run begins with; with one hand more in the first days it is enough for one tower a side and two works
 ## What the cards promise beyond the ground (the names are Grow.gifts). near = how many hexagons away it still works.
 const GIFTS := {
 	"wade": {"pace": 0.6},                                  ## whoever wades walks so much slower
@@ -161,6 +163,7 @@ const GIFTS := {
 	"frost": {"dmg": 2.0, "range": 1, "near": 7},           ## frost towers near the glacier
 	"oak": {"cd": 0.75, "near": 6},                         ## all towers near the oak
 	"loot": {"gold": 2},                                    ## what the enemies of the second road leave behind
+	"market": {"gold": [30, 90]},                           ## each dawn where two roads were joined, where three were (Three Roads)
 	"boulders": {}}                                         ## loose rock counts as rock for a mine
 const LAND := ["Valley floor", "Low hill", "High hill", "Terrace"]          ## by level; above that it is rock (land_name)
 const PLACES := {"castle": "Your castle", "portal": "Their gate", "forest": "Woods", "crystal": "Crystal spring", "rocks": "Boulders", "king": "Stone king", "marshal": "The Marshal's hill", "tarn": "Mountain lake", "bridge": "Stone bridge", "ice": "Glacier", "oak": "The Golden Oak", "pier": "Giants' bridge", "ruin": "Fallen fortress", "cutstone": "Cut stone", "ore": "Ore rock"}
@@ -185,7 +188,7 @@ static func count(day: int) -> Dictionary:
 	return n
 
 ## The decrees of a run: on these mornings the seed lays three of them before the player, he picks one, and it holds until the run ends. None comes twice in a run (Run.dealt).
-## who = the towers or works it speaks of; high = it holds for every tower that stands on this height or above instead. What it does: dmg, wait (the pause between two blows): so many times as much; range, splash: so much more; slow = the pace the frost leaves them. gains = each dawn, for every work in who if there is one; up_stone = so much of the stone for making a tower better.
+## who = the towers or works it speaks of; high = it holds for every tower that stands on this height or above instead. What it does: dmg, wait (the pause between two blows): so many times as much; range, splash: so much more; colder: so much less of their pace the frost leaves them. gains = each dawn, for every work in who if there is one; up_stone = so much of the stone for making a tower better.
 ## from, until = the days it may lie there: what pays by the dawn is worth nothing at the end, and a tower of the later tiers is no help at the beginning.
 const DECREE_DAYS := [2, 6, 10]          ## never a morning with new land
 const DECREES := {
@@ -197,7 +200,13 @@ const DECREES := {
 	"quarry": {"name": "Quarrymen", "text": "Each Mine: +5 stone a dawn", "icon": "chip_mine", "who": ["mine"], "gains": {"stone": 5}, "until": 6},
 	"tithe": {"name": "Tithe", "text": "+40 gold a dawn", "icon": "mini_gold", "gains": {"gold": 40}, "until": 6},
 	"masons": {"name": "Masons", "text": "Upgrades: half the stone", "icon": "mini_stone", "up_stone": 0.5},
-	"winter": {"name": "Deep Winter", "text": "Frost Crystal: slows by 45%", "icon": "chip_frost", "who": ["frost"], "slow": 0.55},
+	"winter": {"name": "Deep Winter", "text": "Frost Crystal: slows 12% more", "icon": "chip_frost", "who": ["frost"], "colder": 0.12},
 	"storm": {"name": "Storm Callers", "text": "Wizard Spire: +25% damage, 15% faster", "icon": "chip_spire", "who": ["spire"], "dmg": 1.25, "wait": 0.85, "from": 6},
 	"bears": {"name": "Bear Crews", "text": "Bear Cannon: 20% faster", "icon": "chip_cannon", "who": ["cannon"], "wait": 0.8, "from": 6},
-	"crown": {"name": "Crown Works", "text": "Bastion, Cathedral, Colossus: +30% damage", "icon": "chip_bastion", "who": ["bastion", "cathedral", "colossus"], "dmg": 1.3, "from": 6}}
+	"crown": {"name": "Crown Works", "text": "Bastion, Cathedral, Colossus: +30% damage", "icon": "chip_bastion", "who": ["bastion", "cathedral", "colossus"], "dmg": 1.3, "from": 6},
+	# of the Thane alone (Run.suits: nobody is offered what he cannot build). A commander needs nine that never run out, or in the end cards come back that he has passed over
+	"arms": {"name": "Strong Arms", "text": "Axe Throwers: +1 reach, 20% faster", "icon": "chip_axes", "who": ["axes"], "range": 1, "wait": 0.8},
+	"coals": {"name": "White Coals", "text": "Fire Kettle, Magma Vent: +30% damage", "icon": "chip_kettle", "who": ["kettle", "magma"], "dmg": 1.3},
+	"smiths": {"name": "Master Smiths", "text": "Forge Hammer: +40% damage", "icon": "chip_hammer", "who": ["hammer"], "dmg": 1.4},
+	"powder": {"name": "Black Powder", "text": "Rocket Battery: wider splash, 15% faster", "icon": "chip_rockets", "who": ["rockets"], "splash": 0.4, "wait": 0.85},
+	"deepfire": {"name": "Deep Fire", "text": "Volcano Forge, Iron Dragon: +30% damage", "icon": "chip_volcano", "who": ["volcano", "dragon"], "dmg": 1.3, "from": 6}}

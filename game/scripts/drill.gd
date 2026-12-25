@@ -65,7 +65,9 @@ static func fits(g: Node3D, id: String, on: Array[Vector2i], turn: int) -> bool:
 ## The same once it stands there: a tower on their road sends them another way.
 static func still_fits(g: Node3D, id: String, on: Array[Vector2i], turn: int) -> bool:
 	var r := roads(g); if not on.any(func(u): return r.has(u)): return true
-	var was: Array = [g.w._if.duplicate(), g.w._if_dig]; g.w.suppose(on); var ok := fits(g, id, on, turn); g.w.suppose(was[0], was[1]); return ok
+	var v := front(Tower.cells_for(g.w, id, on, turn, 1)); var by := []; var others := []
+	for i: int in g.w.land.spawn.size(): for k: Array in [[1, 0], [1, 1], [2, 0]]: var q := [i, k[0], false, k[1]]; (by if g.way.callv(q).has(v) else others).append(q)
+	var was: Array = [g.w._if.duplicate(), g.w._if_dig]; g.w.suppose(on); var ok := (by + others).any(func(q): return g.way.callv(q).has(v)); g.w.suppose(was[0], was[1]); return ok          # one new road past its front is enough: those that come by now are asked first, and mostly the first of them still does
 ## The road its soldiers hold tonight, front first: for the alarm at the gate (Game.fire_tonight).
 static func post(g: Node3D, t: Tower) -> Array:
 	var v := front(t.cells); var o := [v]

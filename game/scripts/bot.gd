@@ -147,6 +147,7 @@ func look(sk: String, ids: Array) -> void:
 			if cools(id): for u in p.hits: n += cover.get(u, 0.0)
 			else: for u in p.hits: n += mine.get(u, 0.0)
 			p.luck = rng.randf_range(0.5, 1.0) if sk == "fair" else 1.0; p.worth = n if cools(id) else worth(id, n) * by_law(id, g.w.h[p.cell]); if n > 0.0: l.append(p)
+			if sk != "fair" and Sites.free_at(g, id, p.cell, p.turn): p.luck *= 1.4          # he takes a site along if the place is nearly as good
 		l.sort_custom(func(a, b): return a.worth * a.luck > b.worth * b.luck); _best[id] = l.slice(0, 250)
 ## Every place of a tower from which it hits their road. digs: also those where one hexagon lies a step too high or too low.
 func places(id: String, free: Dictionary, digs: bool) -> Array[Place]:
@@ -424,7 +425,7 @@ func table() -> void:
 					seed(sd * 100 + night); var t := fight(""); var all := dealt(); got += all if with else -all; note = "%d on %d hexagons, %.1f of road each, night of %d s" % [n, n * Data.size(id), n_road / maxf(n, 1), t]
 				print("WORTH %s night %d seed %d: %d paid, %d damage of %d, %d for every 100 | %s" % [id, night, sd, paid, got, purse * 150.0, got * 100 / maxf(paid, 1), note])
 func open_run(sd: int) -> void:
-	g.run = Run.new(); g.w = g.run.open(g, {"seed": sd}); g.board.w = g.w; g.board.bh = g.w.h.duplicate(); g.fresh(); g.state = g.BUILD; _land = 0; g.run.uphold()
+	g.run = Run.new(); g.w = g.run.open(g, {"seed": sd, "level": Roads3.LEVEL if has("three") else "", "sites": arg("sites", "") != "no"}); g.board.w = g.w; g.board.bh = g.w.h.duplicate(); g.fresh(); g.state = g.BUILD; _land = 0; g.run.uphold(); Sites.look(g)          # --sites=no: a valley without the old sites
 
 # ------------------------------------------------------------------ runs
 func valleys() -> void:
@@ -442,17 +443,18 @@ func valleys() -> void:
 				if g.hp <= 0: log_.append("   still standing: %s" % ", ".join(g.foes.map(func(f): return "%s%s %d%%" % [f.kind, " (boss)" if f.bulk > 1.0 else "", 100 * f.hp / f.full])))
 				if not g.state in [g.BUILD, g.LAND] or g.day >= int(arg("days", "99")): break
 			var good: bool = g.hp > 0 and g.state == g.OVER; won += int(good); var n: int = g.run.past.size() - int(not good); ends.append(n)
-			print("RUN %s seed %d: %s %d nights, castle %d, longest night %d s, ranks on day %s, gold left %d a day, %d towers %d works, damage %s, skills %s, %s (%d ms: land %d, building %d, nights %d)" % [sk, sd, "WON" if good else "FELL after", n, g.hp, slow, "/".join(ranks), left.reduce(func(a, b): return a + b, 0) / left.size(), g.towers.size(), g.works.size(), by_tower(), " ".join(g.skills) if g.skills else "none", ", ".join(land + g.run.decrees), Time.get_ticks_msec() - since, cost[0] / 1000, cost[1] / 1000, cost[2] / 1000])
+			print("RUN %s seed %d: %s %d nights, castle %d, longest night %d s, ranks on day %s, gold left %d a day, %d towers %d works, damage %s, skills %s, sites %d of %d, %s (%d ms: land %d, building %d, nights %d)" % [sk, sd, "WON" if good else "FELL after", n, g.hp, slow, "/".join(ranks), left.reduce(func(a, b): return a + b, 0) / left.size(), g.towers.size(), g.works.size(), by_tower(), " ".join(g.skills) if g.skills else "none", Sites.held.size(), Sites.all(g).size(), ", ".join(land + g.run.decrees), Time.get_ticks_msec() - since, cost[0] / 1000, cost[1] / 1000, cost[2] / 1000])
 			if has("long"): for l in log_: print("     ", l)
 		ends.sort(); print("SUM %s: %d runs, %d won, nights held %s" % [sk, ends.size(), won, " ".join(ends.map(func(x): return str(x)))])
 ## Which card, and where: [card, mouth, turn, mirror]. A fair player likes the look of one and puts it at the first place; a good one counts what it brings.
 func land_for(sk: String) -> Array:
 	var gr: Grow = g.run.grow; var off := Array(gr.offers())
+	if gr is Roads3 and arg("land", "") == "" and (sk != "fair" or rng.randf() < 0.5): return gr.aim(rng.randf() < 0.4)          # three roads: a good player wants them in one, a fair one every other time
 	if arg("land", "") == "random": var c: String = off[rng.randi() % off.size()]; var l := gr.places(c); return [c] + l[rng.randi() % l.size()]
 	if sk == "fair" and arg("cards", "") == "": var c: String = off[rng.randi() % off.size()]; return [c] + gr.places(c)[0]
 	var top := []; var most := -INF; var want := arg("cards", "")
-	if want: var pool := off.filter(func(c): return Grow.CARDS[c].fork.is_empty() == (want == "nofork")); if pool: off = pool
+	if want: var pool := off.filter(func(c): return Grow.card_of(c).fork.is_empty() == (want == "nofork")); if pool: off = pool
 	for c: String in off:
-		var at: Array = gr.places(c)[0]; var d := gr.describe(c, at[0], at[1], at[2]); var s: float = (-1.2 if want == "" else 0.0) * d.fronts_added + 0.15 * minf(d.room3, 12) + 0.05 * minf(d.wood, 12) + 0.5 * minf(d.crystal, 2) + 0.1 * minf(d.stone, 9) + (1.0 if d.role == "strong" else 1.5 if d.rule in ["kings", "oak", "frost"] else 0.0)
+		var at: Array = gr.places(c)[0]; var d := gr.describe(c, at[0], at[1], at[2]); var s: float = (-1.2 if want == "" else 0.0) * d.fronts_added + (6.0 if d.role == "join" else 2.5 if d.role == "bend" else 0.0) + 0.15 * minf(d.room3, 12) + 0.05 * minf(d.wood, 12) + 0.5 * minf(d.crystal, 2) + 0.1 * minf(d.stone, 9) + (1.0 if d.role == "strong" else 1.5 if d.rule in ["kings", "oak", "frost"] else 0.0)
 		if s > most: most = s; top = [c] + at
 	return top

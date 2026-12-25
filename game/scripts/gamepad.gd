@@ -138,7 +138,7 @@ func over() -> Control: return get_viewport().gui_get_hovered_control()
 func picking() -> bool: return g.growth != null and is_instance_valid(g.growth.choice)          ## new land is being chosen: choose.gd reads the pad itself
 func playing() -> bool: return g.state in [g.BUILD, g.NIGHT, g.DUSK, g.DAWN] and not hud.modal() and not picking()
 func _process(dt: float) -> void:
-	dt = minf(dt / maxf(Engine.time_scale, 0.001), 0.1); note_t -= dt; arrow.queue_redraw()
+	dt = minf(dt / maxf(Engine.time_scale, 0.0001), 0.1); note_t -= dt; arrow.queue_redraw()          # a window makes the world exactly that slow (Game.pace_now)
 	if not on: return
 	holding(dt)
 	if hud.modal(): window(dt); return
@@ -215,7 +215,7 @@ func by_night(b: String) -> void:
 	match b:
 		"left", "right" when Choices.open(g, g.towers.get(g.picked)): hud.pick_now("a" if b == "left" else "b")
 		"y": if g.towers.has(g.picked): hud.ask_pick()
-		"rb": hud.cycle_speed()
+		"rb": if g.alarm or g.speed < 3.0: hud.cycle_speed()          # faster, never round to slow; after the alarm it gives the speed back
 		"lb": hud.cycle_speed(-1)
 func by_day(b: String) -> void:
 	var some: bool = Data.TOWERS.has(g.tool)
@@ -255,7 +255,8 @@ func holding(dt: float) -> void:
 		hold.t += dt; if hold.t >= hold.need: var f: Callable = hold.do; hold = {}; trail.append("held"); f.call()
 	elif down("x") and g.state == g.BUILD and Data.TOWERS.has(g.tool) and not hud.modal(): again -= dt; if again <= 0.0: again = 0.24; g.turn_tool(1); loosen()
 func down(b: String) -> bool: return not (held.get(b, {}) as Dictionary).is_empty()
-func say(t: String) -> void: note = t; note_t = 2.4
+func say(t: String) -> void:
+	note = t; note_t = 2.4; if hud.cards.has(hud.tip_for): hud.unsay()          # under the help of a card no hint shows
 func seek() -> void:
 	loosen(); if g.state == g.NIGHT: g.next_band() 
 	else: g.next_gate()
@@ -279,18 +280,19 @@ func cycle(by: int) -> void:
 	for k in l.size():
 		i = posmod(i + by, l.size()); var id: String = l[i]; if hud.refusal(id) != "" or not hud.cards.has(id): continue
 		if id == g.tool: return
-		last = id; if Data.TOWERS.has(id): hud.show_tier(Data.tier(id))
+		last = id; if Data.TOWERS.has(id): hud.bring(id)
 		to_land(); hud.take(id); loosen(); return
 	if g.workers > 0: hud.wants = g.cost_of("farm")
 	hud.nudge(hud.refusal(l[0] if g.workers <= 0 else "farm")); g.sfx.play("click", -10, 0.6)
 var last := ""                   ## what LB and RB had in the hand last
 func tier(by: int) -> void:
-	var had: bool = Data.TOWERS.has(g.tool); hud.next_tier(by); if not had: return
-	var l := Hud.tower_ids(hud.tier).filter(func(id): return hud.refusal(id) == ""); if l: last = l[0]; to_land(); hud.take(l[0]); loosen()
+	var had: bool = Data.TOWERS.has(g.tool); hud.turn_page(by); if hud.page_ids(): last = hud.page_ids()[0]          # LB and RB go on from here
+	if not had: return
+	var l := hud.page_ids().filter(func(id): return hud.refusal(id) == ""); if l: last = l[0]; to_land(); hud.take(l[0]); loosen()
 	else: g.hold("")
 ## X with empty hands: the orders of the castle, one after the other. A gives them.
 func orders() -> void:
-	var l := [hud.rank_b, hud.hire_b, hud.trade_b, hud.tree_b].filter(func(q): return q.visible); if l.is_empty(): return
+	var l := [hud.rank_b, hud.hire_b, hud.trade_b, hud.tree_b, hud.list_b].filter(func(q): return is_instance_valid(q) and q.is_visible_in_tree()); if l.is_empty(): return
 	var i := l.find(over()); if land_pos == Vector2.INF: land_pos = pos
 	move_to((l[(i + 1) % l.size()] as Control).get_global_rect().get_center()); g.sfx.play("click", -14, 1.2)
 
@@ -308,11 +310,12 @@ func window(dt: float) -> void:
 	away = true; move_to(lit.get_global_rect().get_center())
 func step(s: Vector2) -> void:
 	s = Vector2(signf(s.x), 0.0) if absf(s.x) > absf(s.y) else Vector2(0.0, signf(s.y))          # a thumb never pushes quite straight
-	var here := lit.get_global_rect(); var best: Button = null; var least := INF
+	var here := lit.get_global_rect(); var best: Button = null; var least := INF; var shelf: bool = s.y == 0.0 and hud.window.has_meta("towers")          # on the sheet of all towers sideways stays in its row, however far his own are from the shared ones
 	for q: Button in stops():
 		if q == lit: continue
 		var there := q.get_global_rect(); var d := there.get_center() - here.get_center(); var along := d.dot(s); if along < 6.0: continue
 		var aside := absf(d.dot(s.orthogonal())); var ahead := aside < (here.size + there.size).dot(s.orthogonal().abs()) * 0.5          # it lies straight ahead, however wide the two are: then it comes first
+		if shelf and not ahead: continue
 		var far := along + aside * (0.01 if ahead else 2.2); if far < least: least = far; best = q
 	if best: lit = best; g.sfx.play("click", -18, 1.3)
 func in_window(b: String) -> void:
@@ -321,6 +324,7 @@ func in_window(b: String) -> void:
 			if by_mouse or not is_instance_valid(lit): window(0.0)
 			if is_instance_valid(lit) and lit in stops(): lit.pressed.emit()
 		"b", "menu": if g.state != g.OVER and (g.state != g.TITLE or hud.helping): hud.resume()
+		"y": if g.state == g.TITLE and is_instance_valid(hud.news_b) and hud.news_b.is_visible_in_tree(): hud.news_b.pressed.emit()
 		"view": if hud.helping: hud.resume() 
 		else: hud.help()
 

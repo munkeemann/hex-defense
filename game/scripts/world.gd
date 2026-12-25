@@ -1,7 +1,7 @@
 class_name World
 extends RefCounted
 ## The valley as rules only (no pictures): heights, what stands where, who can walk where, what a tower can reach.
-const WALLS := ["castle", "forest", "crystal", "rocks", "marshal", "ice", "tarn", "king", "oak", "pier", "ruin", "cutstone", "ore"]        ## nobody walks here
+const WALLS := ["castle", "forest", "crystal", "rocks", "marshal", "ice", "tarn", "king", "oak", "pier", "ruin", "cutstone", "ore", "site"]        ## nobody walks here
 var land: Land
 var h := {}                 ## cell -> level now, -2..20 (land.h is how it was made)
 var feat := {}              ## cell -> one of WALLS, "portal" or "bridge"
@@ -28,6 +28,9 @@ var lawn := {}
 # What only a run knows (run.gd fills it after every change of the land). In the first valley all of it stays empty.
 var kept := {}              ## cell -> why nobody builds or digs there: before their gates, and on the milestones their roads run through
 var loose := false          ## loose rock and old stones feed a mine beside them
+var brook := {}             ## fords and brooks in high valleys, where the water stands at the height of the ground (Grow.Piece.extra)
+## Does one wade here? In a brook as long as nobody has raised its bed: dug deeper it is water still.
+func wades(v: Vector2i) -> bool: return h[v] < 0 or brook.has(v) and h[v] <= land.h[v]
 
 # ------------------------------------------------------------------ changing it: only through these, so the ways below stay true
 func set_level(v: Vector2i, l: int) -> void: _dig(v, l); _stale()
@@ -45,7 +48,8 @@ func clear(cells: Array[Vector2i]) -> void:
 	_stale()
 ## Does a big building stand here? Its paving lies on this hexagon.
 func paved(v: Vector2i) -> bool: return occ.has(v) and (occ[v] != v or range(6).any(func(d): return occ.get(Hex.next(v, d)) == v))
-func _stale() -> void: _ways = {}; _guesses = {}; _roads = {}
+func _stale() -> void: _ways = {}; _guesses = {}; _roads = {}; age += 1
+var age := 0          ## goes up whenever the land or a building has changed: what somebody has worked out from them holds as long as it stays
 ## A day starts again: heights as they were, nothing built. Land that came later stays.
 func put_back(heights: Dictionary) -> void: h.merge(heights, true); occ.clear(); _index()
 ## Asks something as if these cells were built on, or (dig) as if the first one lay that much higher.
@@ -223,19 +227,26 @@ func _struck(on: Array[Vector2i], fan: Array, base: int, lob: bool, only: Dictio
 ## What lies in the fan of a tower before the land has its say: [[step from its first hexagon, [[gun, as a step too, entry of Hex.near, odd column], ... the nearest first]], ...]. Worked out once for each shape, turn and distance.
 static var _fans := {}
 static func _fan(on: Array[Vector2i], from: Array[Vector2i], far: int, front: Vector2, arc: int, too_near: int) -> Array:
-	var o := on[0]; var key := [o.x & 1, far, arc, too_near, roundi(front.x * 99.0), roundi(front.y * 99.0), from.size()]; for t in from: key.append(t - o)
+	var o := on[0]
+	if arc >= 360:          # who sees all round sees the same however he is turned, as long as his ground is the same (archers, the volcano): one list for all six turns
+		front = Vector2.ZERO; if on.size() > 1: on = on.duplicate(); on.sort(); from = from.duplicate(); from.sort()
+	var key := [o.x & 1, far, arc, too_near, roundi(front.x * 99.0), roundi(front.y * 99.0), from.size()]; for t in from: key.append(t - o)
 	for t in on: key.append(t - o)
 	if _fans.has(key): return _fans[key]
 	var eye := Hex.middle(from); var half := deg_to_rad(arc * 0.5) + 0.012; var ahead := 0; var cells := {}
 	for d in 6: if Hex.DIRS[d].dot(front) > Hex.DIRS[ahead].dot(front): ahead = d
+	var never := {}; for t in on: never[t] = true          # its own ground, and what lies too near to any gun: looked up here, not asked of every gun again (a volcano has seven, each with three hundred hexagons round it)
+	if too_near > 1: for t in from: for q: Array in Hex.near(t.x & 1, too_near - 1): never[t + q[1]] = true
 	for t in (from if arc else from.slice(0, 1)):
 		var row := {}; var u := t; if arc == 0: for i in far: u = Hex.next(u, ahead); row[u] = true
-		for q: Array in Hex.near(t.x & 1, far):
+		var odd := t.x & 1; var step := t - o
+		for q: Array in Hex.near(odd, far):
 			var v: Vector2i = t + q[1]
-			if q[0] == 0 or v in on or (not row.has(v) if arc == 0 else arc < 360 and absf(front.angle_to(Hex.centre(v) - eye)) > half) or too_near > 1 and from.any(func(g): return Hex.dist(g, v) < too_near): continue
-			if not cells.has(v): cells[v] = []
-			cells[v].append([t - o, q, t.x & 1])
-	var out := []; for v: Vector2i in cells: cells[v].sort_custom(func(a, b): return a[1][0] < b[1][0]); out.append([v - o, cells[v]])
+			if q[0] == 0 or never.has(v) or (not row.has(v) if arc == 0 else arc < 360 and absf(front.angle_to(Hex.centre(v) - eye)) > half): continue
+			var known: Variant = cells.get(v); if known == null: cells[v] = [[step, q, odd]]; continue
+			var l: Array = known; var i := l.size(); while i > 0 and l[i - 1][1][0] > q[0]: i -= 1
+			l.insert(i, [step, q, odd])          # the nearest gun first
+	var out := []; for v: Vector2i in cells: out.append([v - o, cells[v]])
 	var more := _fans.duplicate(); more[key] = out; _fans = more; return out          # threads read this too: the old one is never changed under their eyes
 ## The same list for hexagons somebody has painted.
 static func _strokes(on: Array[Vector2i], from: Array[Vector2i], cells: Array[Vector2i]) -> Array:
@@ -247,7 +258,8 @@ static func _strokes(on: Array[Vector2i], from: Array[Vector2i], cells: Array[Ve
 	var more := _fans.duplicate(); more[key] = out; _fans = more; return out
 ## Nothing between stands higher than the line from the tower's head to the enemy's chest. The tower's own ground (on) never hides anything from it, however high it stands.
 func _sees(t: Vector2i, v: Vector2i, odd: int, q: Array, level: int, on: Array[Vector2i]) -> bool:
-	if q.size() < 3: q.append(_line(odd, q[1], q[0]))
+	if q.size() < 3: q.append(null)          # painted reaches bring entries of their own (_strokes)
+	if q[2] == null: q[2] = _line(odd, q[1], q[0])
 	var y0: float = h[t] + 1.35; var dy: float = maxi(level, -1) + 0.75 - y0; var low := 2 if dy < 0.0 else 1; var n: int = q[0] * 4          # (0.05 of it is patience)
 	for m: Array in q[2][0]:
 		var u: Vector2i = t + m[0]
@@ -261,13 +273,14 @@ func _sees(t: Vector2i, v: Vector2i, odd: int, q: Array, level: int, on: Array[V
 ## Is a shot at this height in the ground of u? A bridge is open below.
 const HAIR := 1e-6          ## a line that just touches the ground is free: without this the last digit of the computer would decide
 func _in_stone(u: Vector2i, y: float) -> bool: return h[u] > y + HAIR and (not land.under.has(u) or land.under[u] > y or y > h[u] - 0.9)
+## The lines of sight to all hexagons so far away, for whoever has a moment (Warm): the first bastion in the hand asks for three hundred of them at once.
+static func rehearse(d: int) -> void: for odd in 2: for q: Array in Hex.near(odd, d): if q[0] == d and q[2] == null: q[2] = _line(odd, q[1], d)
 ## What a straight line passes over, worked out once for each step: [[step to the cell, where the line enters, where it leaves], ...] and the points that lie just between two cells.
 static func _line(odd: int, step: Vector2i, d: int) -> Array:
 	var t := Vector2i(odd, 0); var a := Hex.centre(t); var b := Hex.centre(t + step); var over := {}; var edge := []; var n := d * 4
 	for i in range(1, n):
-		var f := float(i) / n; var p := a.lerp(b, f); var u := Hex.at(p.x, p.y); var r := p.distance_to(Hex.centre(u)); var close := false
-		for k in 6: if p.distance_to(Hex.centre(Hex.next(u, k))) - r < 0.001: close = true
-		if close: edge.append(f)
+		var f := float(i) / n; var p := a.lerp(b, f); var u := Hex.at(p.x, p.y); var to := p - Hex.centre(u); var r := to.length(); var side := maxf(maxf(absf(to.dot(Hex.DIRS[0])), absf(to.dot(Hex.DIRS[1]))), absf(to.dot(Hex.DIRS[2])))          # how far it lies towards the nearest of the six neighbours
+		if sqrt(r * r - 2.0 * Hex.S3 * side + 3.0) - r < 0.001: edge.append(f)          # just as near to that one's middle
 		elif u != t and u != t + step:
 			if over.has(u): over[u][2] = f
 			else: over[u] = [u - t, f, f]
@@ -289,7 +302,7 @@ func below(on: Array[Vector2i], far: int, front: Vector2, arc: int, drop: int) -
 		for q: Array in Hex.near(t.x & 1, far):
 			var v: Vector2i = t + q[1]
 			if q[0] == 0 or not h.has(v) or v in on or arc < 360 and absf(front.angle_to(Hex.centre(v) - eye)) > half: continue
-			if h[v] >= 0 and h[t] - h[v] >= drop: out[v] = 0          # never into water, a ford neither
+			if not wades(v) and h[t] - h[v] >= drop: out[v] = 0          # never into water, a ford neither
 	return out
 var plain := false          ## level ground without end, only for the little pictures (Glyph.flat)
 
@@ -311,7 +324,7 @@ func why_here(id: String, v: Vector2i) -> String:
 	if id == "mana_well":
 		if f != "crystal": return Data.WORKS.mana_well.need
 	elif f != "": return {"forest": "Forest: lumber camp beside it", "rocks": "Boulders in the way", "crystal": "Crystal spring: mana well only"}.get(f, "Taken")
-	if h[v] < 0: return WET
+	if wades(v): return WET
 	if id == "farm" and h[v] != 0: return Data.WORKS.farm.need
 	if id == "lumber_camp" and near(v, func(u): return feat.get(u, "") == "forest") == 0: return Data.WORKS.lumber_camp.need
 	if id == "mine" and faces(v) == 0: return Data.WORKS.mine.need
@@ -336,8 +349,8 @@ func misfits(id: String, on: Array[Vector2i]) -> Dictionary:
 		for v in off: if not bad.has(v): bad[v] = "level"
 		if off and first in ["", WET, STEEP]:
 			var gap: int = h[off[0]] - want
-			if not off.any(func(v): return h[v] < 0): first = "Needs %s level hexagons" % HOW_MANY.get(on.size(), str(on.size()))
-			if off.size() == 1: first += ". Raise the red one" if gap == -1 else ". Lower the red one" if gap == 1 else ". Red one: %d too %s" % [absi(gap), "high" if gap > 0 else "low"]
+			if not off.any(wades): first = "Needs %s level hexagons" % HOW_MANY.get(on.size(), str(on.size()))
+			if off.size() == 1 and not (gap > 0 and wades(off[0])): first += ". Raise the red one" if gap == -1 else ". Lower the red one" if gap == 1 else ". Red one: %d too %s" % [absi(gap), "high" if gap > 0 else "low"]
 	if bad: bad["why"] = first
 	return bad
 

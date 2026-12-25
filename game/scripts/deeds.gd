@@ -19,6 +19,7 @@ const WYRM := {"road": 12, "comes": 1.7, "pace": 4.5, "dmg": 3.0, "ground": 0.2,
 # ------------------------------------------------------------------ towers
 ## Neighbours and the banner: the same all night, so they are counted when something is built, taken down or learnt (Tower.aid).
 static func stand(g: Node3D) -> void:
+	Sites.look(g)
 	var beside := Skills.number(g, "beside", 1.0); var many := 1.0 + Skills.number(g, "many", 0.0) * floori(g.towers.size() / 4.0)
 	for t: Tower in g.towers.values(): t.aid = many * (beside if beside != 1.0 and in_rank(g, t) else 1.0)
 static func in_rank(g: Node3D, t: Tower) -> bool:
@@ -55,7 +56,7 @@ func step(g: Node3D, dt: float) -> void:
 	if Skills.number(g, "angel", 0.0) > 0.0: watch_over(g, dt)
 	if Skills.number(g, "wyrm", 0.0) > 0.0: hunt(g, dt)
 	burn_in -= dt; if burn_in > 0.0: return
-	burn_in = BEAT; smoulder(g)
+	burn_in += BEAT; smoulder(g)          # what a step ran over counts for the next
 ## The first of a night find a shield of light before the gate. True: this one did no harm.
 func shields(g: Node3D, f: Foe) -> bool:
 	if spared >= int(Skills.number(g, "sanctuary", 0.0)): return false
@@ -75,7 +76,7 @@ func angel_picks(g: Node3D) -> Array:
 func watch_over(g: Node3D, dt: float) -> void:
 	angel_in -= dt; if angel_in > 0.0: return
 	var l := angel_picks(g); if l.is_empty(): return
-	angel_in = ANGEL.every; if is_instance_valid(angel): angel.smite(l)
+	angel_in = maxf(angel_in, -dt) + ANGEL.every; if is_instance_valid(angel): angel.smite(l)
 	for f: Foe in l: g.strike(f, angel_dmg(g), null, true)
 
 # ------------------------------------------------------------------ the Old Wyrm

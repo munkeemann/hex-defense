@@ -1,7 +1,7 @@
 class_name Choices
 ## The two cards of a tower's next step in its panel, the seals of what was picked, and the signs of what it has an answer to (Hud.inspect, Hud.say).
-const LOOKS := ["sick", "burn", "blaze", "freeze", "mark", "knock", "mend", "gold", "twin", "finish", "bless", "first", "sunder", "through", "chain", "many", "hotter", "stagger", "arc", "near", "sweep", "splash", "slow", "slow_for", "range", "reach", "horn", "march", "mends", "hp", "again", "wait", "dmg"]          ## of several things a pick does the first of these gives its sign
-const SAME := {"sunder": "armor", "slow_for": "slow", "reach": "range", "horn": "stagger", "march": "wait", "mends": "mend", "hp": "sweep", "again": "wait"}
+const LOOKS := ["sick", "burn", "blaze", "freeze", "mark", "knock", "mend", "gold", "twin", "finish", "bless", "first", "sunder", "through", "chain", "many", "hotter", "stagger", "arc", "near", "sweep", "splash", "slow", "colder", "slow_for", "range", "reach", "horn", "march", "mends", "hp", "again", "wait", "dmg"]          ## of several things a pick does the first of these gives its sign
+const SAME := {"sunder": "armor", "slow_for": "slow", "colder": "slow", "reach": "range", "horn": "stagger", "march": "wait", "mends": "mend", "hp": "sweep", "again": "wait"}
 const KNOWS := [["air", "Flyers", "Strikes flyers"], ["armor", "Armor", "Breaks armor"], ["sight", "Stealth", "Sees stealthed"]]
 const WIDE := 154.0           ## one card
 const GREEN := Color("8dff9a")
@@ -64,8 +64,8 @@ static func tied(s: String) -> String: return s.replace("castle +", "castle\u00a
 static func lay(h: Hud, l: Label, words: String, y: float, f: Font, size: int) -> float:
 	var w := WIDE - 14.0; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.add_theme_constant_override("line_spacing", -2); l.position = Vector2(7, y); var n := f.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_CENTER, w, Hud.px(size)); var one := f.get_height(Hud.px(size)); var rows := maxi(1, roundi(n.y / one)); l.size = Vector2(w, rows * one); return y + rows * (one - 2.0)
 ## The numbers in a tower's window, by its kind: [name, word], and how each is written.
-static func numbers(d: Dictionary) -> Array: return [["many", "Soldiers"], ["hp", "Health"], ["dmg", "Damage"], ["again", "Next squad"]] if d.kind == "summon" else [["many", "Archers"], ["dmg", "Each arrow"], ["wait", "Every"], ["range", "Reach"]] if d.has("crew") else [["dmg", "Damage"], ["wait", "Every"], ["range", "Reach"]]
-static func shown(t: Tower, o: Dictionary, k: String) -> String: return "%.0f s" % o[k] if k == "again" else ("%.2f s" if t.d.cd < 0.5 else "%.1f s") % o[k] if k == "wait" else "%d" % o[k]
+static func numbers(d: Dictionary) -> Array: return [["many", "Soldiers"], ["hp", "Health"], ["dmg", "Damage"], ["again", "Next squad"]] if d.kind == "summon" else [["many", "Archers"], ["dmg", "Each arrow"], ["wait", "Every"], ["range", "Reach"]] if d.has("crew") else [["dmg", "Damage"], ["slow", "Slows"] if d.kind == "frost" else ["wait", "Every"], ["range", "Reach"]]
+static func shown(t: Tower, o: Dictionary, k: String) -> String: return "%d%%" % roundi(100 * (1.0 - t.slow(o.get("law", t.law)))) if k == "slow" else "%.0f s" % o[k] if k == "again" else ("%.2f s" if t.d.cd < 0.5 else "%.1f s") % o[k] if k == "wait" else "%d" % o[k]
 ## What the numbers of the panel become: in gold what the level itself brings, in green what the card under the pointer does beyond that, its new reach on the land too.
 static func peek(h: Hud, t: Tower, pick: String) -> void:
 	if not is_instance_valid(t) or h.nexts.is_empty(): return
@@ -88,7 +88,7 @@ static func wise(g: Node3D, t: Tower) -> String:
 			var hp: float = l[k] * Data.FOES[k].hp; all += hp; for x: String in Data.FOES[k].get("traits", []): need[x] = need.get(x, 0.0) + hp
 	for x: String in need: need[x] /= maxf(all, 1.0)
 	return "b" if Ups.row(t.id, t.picks.size(), "b") and good(g, t, "b", need) > good(g, t, "a", need) else "a"
-const GAIN := {"range": 0.25, "reach": 0.5, "splash": 0.6, "arc": 0.006, "near": -0.05, "sweep": 0.7, "slow_for": 0.06, "stagger": 0.4, "hotter": 0.12, "gold": 0.08}
+const GAIN := {"range": 0.25, "reach": 0.5, "splash": 0.6, "arc": 0.006, "near": -0.05, "sweep": 0.7, "slow_for": 0.06, "colder": 4.5, "stagger": 0.4, "hotter": 0.12, "gold": 0.08}
 static func good(g: Node3D, t: Tower, pick: String, need: Dictionary) -> float:
 	var d: Dictionary = row(t, pick).does; var o: float = d.get("dmg", 1.0) / d.get("wait", 1.0) - 1.0
 	for x: String in d.get("can", []):

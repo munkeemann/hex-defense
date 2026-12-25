@@ -8,7 +8,7 @@ func run() -> void:
 	g = get_parent(); for i in 4: await get_tree().process_frame
 	if arg("shot", "") != "": await pictures(); return
 	await until(func(): return g.state == g.BUILD and g.hud.cards.size() >= 18 and g.hud.deck.get_meta("build", false)); await wait(1.0); var what := arg("part", "")
-	if what in ["", "bar"]: await the_bar(); await the_castle()
+	if what in ["", "bar"]: await the_bar(); await the_pages(); await the_list(); await the_castle()
 	if what in ["", "aim"]: await the_aim(); await steady()
 	if what in ["", "night"]: await by_night()
 	print("BAR failures: ", bad); get_tree().quit(mini(bad, 1))
@@ -21,34 +21,71 @@ func rest() -> void: var e := InputEventMouseMotion.new(); e.position = Vector2(
 func to_card(b: Control) -> void: var p: Vector2 = get_viewport().get_final_transform() * b.get_global_rect().get_center(); var e := InputEventMouseMotion.new(); e.position = p; e.global_position = p; Input.parse_input_event(e); await get_tree().process_frame; await get_tree().process_frame
 func shift_tab() -> void: var e := InputEventKey.new(); e.keycode = KEY_TAB; e.shift_pressed = true; e.pressed = true; Input.parse_input_event(e); await get_tree().process_frame; await get_tree().process_frame
 func the_bar() -> void:
-	var h: Hud = g.hud; await rest(); ok(shown() == Hud.tower_ids(1) + Data.WORK_IDS + ["raise", "lower"], "the bar shows the Militia, the works and the land: %s" % [shown()])
+	var h: Hud = g.hud; await rest(); ok(shown() == h.page_ids() + Data.WORK_IDS + ["raise", "lower"] and h.tier == 1 and h.page == 0, "the bar shows the Militia, the works and the land: %s" % [shown()])
 	ok(shown().map(func(id): return h.cards[id].b.visible).min() and not h.cards.colossus.b.visible, "and nothing else")
 	var free: float = h.horn.get_global_rect().position.x - h.portrait.get_global_rect().end.x; ok(h.deck.get_global_rect().size.x <= free, "it is %.0f wide, there are %.0f between the marshal and the horn" % [h.deck.get_global_rect().size.x, free]); var place := h.deck.get_global_rect(); var beside_ := []
 	for t in range(1, 5):
-		h.show_tier(t); await get_tree().process_frame; ok(h.deck.get_global_rect() == place, "tier %d: the bar does not move" % t); beside_.append(h.cards.farm.b.global_position.x)
-		for id in shown():
-			var c: Dictionary = h.cards[id]; var room: float = c.b.size.x; var words: float = c.label.get_theme_font("font").get_string_size(c.label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, c.label.get_theme_font_size("font_size")).x; if words > room - 2: ok(false, "%s: its name is %.0f wide, the cell %.0f" % [id, words, room])
-			if c.row.get_combined_minimum_size().x > room - 2: ok(false, "%s: its prices are %.0f wide, the cell %.0f" % [id, c.row.get_combined_minimum_size().x, room])
-			if not inside(c.b): ok(false, "%s is out of the picture" % id)
+		for p in h.pages(t).size(): h.show_tier(t, p); await get_tree().process_frame; ok(h.deck.get_global_rect() == place and towers_shown() == h.pages(t)[p].ids, "tier %d, %s: %d towers, the bar does not move" % [t, h.pages(t)[p].name, h.page_ids().size()]); beside_.append(h.cards.farm.b.global_position.x); await cells()
 	ok(beside_.min() == beside_.max(), "nor do the works beside it"); h.show_tier(1)
-	await tap(KEY_TAB); ok(h.tier == 2 and towers_shown() == Hud.tower_ids(2), "Tab: the Guard, though it is still closed"); ok(h.cards.knight.lock.visible and not h.cards.knight.ok, "its cards wear a lock")
+	await tap(KEY_TAB); ok(h.tier == 2 and towers_shown() == h.pages(2)[0].ids, "Tab: the Guard, though it is still closed"); ok(h.cards.knight.lock.visible and not h.cards.knight.ok, "its cards wear a lock")
 	await rest(); await wait(0.3); ok(h.hint.text.contains("Raise the castle: Guard") and h.hint.text.contains("Key: K"), "it says what opens it: %s" % h.hint.text)
-	await tap(KEY_2); ok(g.tool == "", "2 takes nothing in hand"); ok(h.hint.text.contains("Raise the castle"), "but says why: %s" % h.hint.text); await tap(KEY_TAB); ok(h.tier == 1, "Tab again: the Militia"); await shift_tab(); ok(h.tier == 2, "Shift and Tab: back"); await mouse(h.tabs[3].b.get_global_rect().get_center()); ok(h.tier == 4 and towers_shown() == Hud.tower_ids(4), "a click on IV shows the Legends"); await rest(); await wait(0.3); ok(h.hint.text.contains("Crown first"), "and what comes before them: %s" % h.hint.text)
+	await tap(KEY_2); ok(g.tool == "", "2 takes nothing in hand"); ok(h.hint.text.contains("Raise the castle"), "but says why: %s" % h.hint.text); await tap(KEY_TAB); ok(h.tier == 1, "Tab again: the Militia"); await shift_tab(); ok(h.tier == 2, "Shift and Tab: back"); await mouse(h.tabs[3].b.get_global_rect().get_center()); ok(h.tier == 4 and towers_shown() == h.pages(4)[0].ids, "a click on IV shows the Legends"); await rest(); await wait(0.3); ok(h.hint.text.contains("Crown first"), "and what comes before them: %s" % h.hint.text)
 	await mouse(h.tabs[0].b.get_global_rect().get_center()); ok(h.tier == 1, "a click on I the Militia"); await rich(1)
 	var keys := {KEY_1: "archer", KEY_2: "pikes", KEY_3: "mangonel", KEY_4: "farm", KEY_5: Data.WORK_IDS[1], KEY_6: Data.WORK_IDS[2], KEY_7: Data.WORK_IDS[3], KEY_F: "raise", KEY_V: "lower"}
 	for k in keys: await tap(k); if g.tool != keys[k]: ok(false, "%s takes %s" % [OS.get_keycode_string(k), g.tool]); 
-	ok(g.tool == "lower", "1 to 3, 4 to 7, F and V take what their plates say"); await tap(KEY_ESCAPE); ok(g.tool == "", "Escape puts it away"); await tap(KEY_8); var fourth: String = (Hud.tower_ids(1) + [""])[3]; ok(g.tool == fourth, "8 is %s" % (fourth if fourth else "nothing")); g.hold("")
-	await rich(4); await tap(KEY_TAB); await tap(KEY_9); var fifth: String = (Hud.tower_ids(2) + ["", ""])[4]; ok(g.tool == fifth, "9 of the Guard is %s" % (fifth if fifth else "nothing")); g.hold(""); await tap(KEY_TAB); await tap(KEY_TAB); ok(h.tier == 4, "with a high castle Tab reaches the Legends"); await tap(KEY_3); ok(g.tool == "colossus", "there 3 is the colossus: %s" % g.tool); await tap(KEY_TAB); ok(h.tier == 1 and g.tool == "colossus", "one may look at another tier with it in the hand"); await tap(KEY_ESCAPE)
+	ok(g.tool == "lower", "1 to 3, 4 to 7, F and V take what their plates say"); await tap(KEY_ESCAPE); ok(g.tool == "", "Escape puts it away"); await tap(KEY_8); var fourth: String = (h.page_ids() + ["", "", "", ""])[3]; ok(g.tool == fourth, "8 is %s" % (fourth if fourth else "nothing")); g.hold("")
+	await rich(4); await tap(KEY_TAB); await tap(KEY_9); var fifth: String = (h.pages(2)[0].ids + ["", "", "", "", ""])[4]; ok(g.tool == fifth, "9 of the Guard is %s" % (fifth if fifth else "nothing")); g.hold(""); await tap(KEY_TAB); await tap(KEY_TAB); ok(h.tier == 4, "with a high castle Tab reaches the Legends"); await tap(KEY_3); ok(g.tool == "colossus", "there 3 is the colossus: %s" % g.tool); await tap(KEY_TAB); ok(h.tier == 1 and g.tool == "colossus", "one may look at another tier with it in the hand"); await tap(KEY_ESCAPE)
 	# the pictures of the ground
 	var t0 := Time.get_ticks_usec(); Glyph._plans.clear(); Glyph._flat = null; Glyph.drawn("trebuchet", 2, Tower.reach_of("trebuchet")); var t1 := Time.get_ticks_usec() - t0; ok(t1 < 40000, "the first picture of a reach takes %.1f ms" % (t1 / 1000.0)); t0 = Time.get_ticks_usec(); g.hold("trebuchet"); g.hover = g.w.land.gate; g.refresh_marks(g.HURRY); print("     a large tower in the hand, moved by one hexagon: %.1f ms" % ((Time.get_ticks_usec() - t0) / 1000.0)); g.hold("")
 	t0 = Time.get_ticks_usec(); h.deal(); t1 = Time.get_ticks_usec() - t0; print("     the whole bar laid out at once: %.1f ms" % (t1 / 1000.0)); h.changed(); await get_tree().process_frame
 	for id: String in Commanders.towers():
-		h.show_tier(Data.tier(id)); var gl: Glyph = h.cards[id].glyph; for r in 6:
+		h.bring(id); var gl: Glyph = h.cards[id].glyph; for r in 6:
 			g.side = r; h.turn_glyphs(); var on := Hex.stand(Data.shape(id), Vector2i.ZERO, r); var m := Hex.middle(on)
 			if gl.plan.on.size() != Data.size(id) or not on.all(func(u): return gl.plan.on.any(func(p): return p.distance_to(Hex.centre(u) - m) < 0.001)): ok(false, "%s turned by %d: the picture shows another ground" % [id, r])
 		await to_card(h.cards[id].b); ok(h.tip.visible and h.tip_for == id and inside(h.tip), "%s: its help is there and whole (%d high)" % [id, h.tip.size.y]); var pics: Array = h.tip_box.find_children("*", "Control", true, false).filter(func(x): return x is Glyph)
-		var far := Tower.cells_for(Glyph.flat(), id, Hex.stand(Data.shape(id), Vector2i.ZERO, g.side), g.side, Tower.reach_of(id)); ok(pics.size() == 1 and pics[0].plan.sees.size() == far.size(), "with the %d hexagons it reaches from level ground (%s)" % [far.size(), pics.map(func(x): return x.plan.sees.size())])
+		var far := Tower.cells_for(Glyph.flat(), id, Hex.stand(Data.shape(id), Vector2i.ZERO, g.side), g.side, Tower.reach_of(id)); var sees_ := Tower.reach_of(id) > 0; ok(pics.size() == int(sees_) and (not sees_ or pics[0].plan.sees.size() == far.size()), "with the %d hexagons it reaches from level ground (%s)" % [far.size(), pics.map(func(x): return x.plan.sees.size())])
 	g.side = 0; await rest(); g.turn_view(PI / 3); h.turn_glyphs(); ok(h.cards.pikes.glyph.turn == 1, "the view turns, the pictures turn with it"); g.turn_view(-PI / 3); h.turn_glyphs(); h.show_tier(1)
+## Of every card on the bar: its name and its price fit into it, its sign lies on it (never on more land than the card had anyway), it is in the picture.
+func cells() -> void:
+	var h: Hud = g.hud
+	var end := -INF
+	for id in shown():
+		var c: Dictionary = h.cards[id]; if c.key.get_global_rect().position.x < end - 9.0: ok(false, "%s: its key lies on the ground of the one before it" % id)
+		end = c.glyph.get_global_rect().end.x if c.glyph else -INF; var room: float = c.b.size.x; var words: float = c.label.get_theme_font("font").get_string_size(c.label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, c.label.get_theme_font_size("font_size")).x; if words > room - 2: ok(false, "%s: its name is %.0f wide, the cell %.0f" % [id, words, room])
+		if c.row.get_combined_minimum_size().x > room - 2: ok(false, "%s: its prices are %.0f wide, the cell %.0f" % [id, c.row.get_combined_minimum_size().x, room])
+		if not inside(c.b): ok(false, "%s is out of the picture" % id)
+		if c.mark and not c.b.get_global_rect().grow(0.5).encloses(c.mark.get_global_rect()): ok(false, "%s: its sign lies beside its card" % id)
+## More towers in a tier than keys: pages, his own first, then everybody's. (Without invented towers there is one page each: tools/many.sh barcheck.sh)
+func the_pages() -> void:
+	var h: Hud = g.hud; await rich(4); g.hold(""); h.show_tier(1); var all := []; var old := 13.0 + Hud.TAB + Hud.ROOM + 17.0
+	for l: Array in [Data.WORK_IDS, ["raise", "lower"]]: old += 30.0 + l.reduce(func(a, id): return a + h.cell_width(id), 0.0)
+	ok(h.deck.custom_minimum_size.x <= old - 3.0 and h.deck.custom_minimum_size.y == 200.0, "the bar takes no more room than one with a single page: %.0f of %.0f, 200 high" % [h.deck.custom_minimum_size.x, old - 4.0])
+	for t in range(1, 5):
+		var own := Data.TOWER_IDS.filter(func(id): return Data.tier(id) == t and id in Commanders.ALL[Commanders.now].towers and not Data.TOWERS[id].get("shared", false)); var l: Array = h.pages(t); var seen := []; for q in l: seen.append_array(q.ids)
+		ok(l[0].ids.slice(0, 5) == own.slice(0, 5) and range(mini(5, own.size())).all(func(i): return h.cards[own[i]].kl.text == "12389"[i]), "tier %d: his first %d are on the first page, on the keys they always had" % [t, mini(5, own.size())])
+		ok(seen == Hud.tower_ids(t) and l.all(func(q): return q.ids.size() <= Hud.TOWER_KEYS.length() and (q.ids.is_empty() or q.ids.all(func(id): return Hud.Shelf.shared(id) == q.shared))), "every tower on one page, his own and the shared ones apart: %s" % [l.map(func(q): return "%s %d" % [q.name, q.ids.size()])]); all.append_array(seen)
+	ok(all.size() == Commanders.towers().size(), "%d towers in all" % all.size())
+	for id: String in all: h.bring(id); ok(h.cards[id].on and h.tier == Data.tier(id) and id in h.page_ids(), "%s stands on page %d of tier %d" % [id, h.page + 1, h.tier]) if not (h.cards[id].on and id in h.page_ids()) else null
+	h.show_tier(1); var n: int = h.pages(1).size(); await tap(KEY_Z)
+	if n < 2: ok(h.page == 0 and h.tier == 1, "one page: Z changes nothing"); return
+	ok(h.page == 1 and h.tier == 1 and towers_shown() == h.pages(1)[1].ids, "Z turns the page: %s" % [towers_shown()]); var one: String = h.page_ids()[0]; await tap(KEY_1); ok(g.tool == one, "there 1 is %s" % one); await tap(KEY_ESCAPE); await tap(KEY_4); ok(g.tool == "farm", "and 4 the farm, as ever"); await tap(KEY_ESCAPE)
+	for i in n - 1: await tap(KEY_Z)
+	ok(h.page == 0, "after the last page the first again"); await tap(KEY_Z); await tap(KEY_TAB); ok(h.tier == 2 and h.page == 0, "Tab always begins with his own")
+	h.show_tier(1); var last: int = n - 1; await mouse(h.leaves[last].b.get_global_rect().get_center()); ok(h.page == last and h.page_ids().all(Hud.Shelf.shared), "a click on its plate opens the shared ones"); await rest(); await to_card(h.leaves[last].b); ok(h.tip.visible and inside(h.tip), "and the pointer says which they are"); await rest()
+	h.help(); var said_: Array = h.window.find_children("*", "Label", true, false).map(func(q): return q.text).filter(func(q): return q.contains(" to ") and q.length() < 9); ok(said_ == ["0 to 9" if Hud.TOWER_KEYS.contains("0") and range(1, 5).any(func(t): return h.pages(t).any(func(q): return q.ids.size() > 5)) else "1 to 9"], "the help names the number keys there are: %s" % [said_]); h.resume()
+	for q: Dictionary in h.leaves: if q.b.visible and not h.deck.get_global_rect().encloses(q.b.get_global_rect()): ok(false, "a plate hangs over the edge of the bar")
+	g.rank = 1; h.changed(); h.show_tier(2, h.pages(2).size() - 1); ok(h.page_ids().all(func(id): return h.cards[id].lock.visible and not h.cards[id].ok), "a closed tier: its shared towers wear locks too"); await rich(4); h.show_tier(1)
+## All towers on one sheet: L.
+func the_list() -> void:
+	var h: Hud = g.hud; await rich(4); g.hold(""); await tap(KEY_L); ok(h.modal() and h.window.has_meta("towers"), "L opens the sheet of all towers"); await wait(0.4); var l: Dictionary = h.window.get_meta("cards"); var all := Commanders.towers(); ok(l.size() == all.size() and all.all(func(id): return l.has(id)), "%d of them" % l.size())
+	var frame := h.window.get_global_rect(); ok(inside(h.window) and l.values().all(func(b): return frame.encloses(b.get_global_rect())), "all in the picture: %s" % frame); var apart := true; var v: Array = l.values(); for i in v.size(): for k in i: if v[i].get_global_rect().grow(-1).intersects(v[k].get_global_rect().grow(-1)): apart = false
+	ok(apart, "none on top of another"); var signs: Dictionary = h.window.get_meta("signs"); ok(signs.values().all(func(q): return frame.encloses(q[0].get_global_rect())), "%d signs above them" % signs.size())
+	var grown_ := []; for id: String in l: l[id].mouse_entered.emit(); await get_tree().process_frame; await get_tree().process_frame; if not h.window.get_global_rect().is_equal_approx(frame): grown_.append(id)
+	ok(grown_.is_empty(), "whatever tower the pointer is on, the sheet keeps its size: %s" % [grown_])
+	for k: String in signs: await mouse(signs[k][0].get_global_rect().get_center()); var lit := all.filter(func(id): return l[id].modulate.a > 0.9); ok(lit.size() > 0 and lit == all.filter(func(id): return Hud.Shelf.is_for(id, k)) and h.window.get_meta("name").text == Data.TOWERS[l.keys().filter(func(id): return id in lit)[0]].name, "%s: %s" % [Hud.Shelf.name_of(k), ", ".join(lit.map(Data.short))])
+	var id: String = all[-1]; await mouse(l[id].get_global_rect().get_center()); ok(not h.modal() and g.tool == id and h.cards[id].on, "a click takes %s in the hand, the bar shows its page" % id); g.hold(""); await tap(KEY_L); await tap(KEY_L); ok(not h.modal(), "L again closes it"); await tap(KEY_L); await tap(KEY_ESCAPE); ok(not h.modal() and g.tool == "", "so does Escape")
+	h.TowerList.open(h, "air"); l = h.window.get_meta("cards"); ok(all.all(func(k): return (l[k].modulate.a > 0.9) == Traits.answers(k, "air")), "from a flying enemy's face it opens with those in the light that reach him"); h.close()
+	g.rank = 1; h.changed(); await tap(KEY_L); await wait(0.3); l = h.window.get_meta("cards"); await mouse(h.window.get_meta("signs").armor[0].get_global_rect().get_center()); ok(all.all(func(k): return not l[k].has_meta("grey") or l[k].get_meta("grey").get_shader_parameter("faint") == (1.0 if Hud.Shelf.is_for(k, "armor") else 0.30)), "the grey ones fade like the others"); id = Hud.tower_ids(4)[0]; await mouse(l[id].get_global_rect().get_center()); ok(g.tool == "" and h.tier == 4 and h.hint.text.contains("first"), "one of a closed tier: the bar shows it and what opens it: %s" % h.hint.text.replace("\n", " / ")); await rich(4); h.show_tier(1)
 func the_castle() -> void:
 	var h: Hud = g.hud; g.rank = 1; g.res = {"gold": 10, "wood": 10, "stone": 10, "mana": 0}; g.workers = 3; h.changed(); await rest(); ok(h.rank_b.visible and h.rank_b.disabled and inside(h.rank_b), "poor: the button for the castle is there, but dark"); ok(not h.rank_b.get_global_rect().intersects(h.hire_b.get_global_rect()), "it does not cover the one for hiring")
 	await tap(KEY_K); ok(g.rank == 1 and h.hint.text.begins_with("You need"), "K says what is missing: %s" % h.hint.text)
@@ -114,7 +151,7 @@ func steady() -> void:
 		ok(back <= 2, "%s: over %.0f hexagons of ground it moved %d times, %d of them back again" % [id, walked / Hex.S3, jumps, back]); ok(jumps <= walked / Hex.S3 * 1.9 + 3, "  no more than the way asks for"); ok(far < 1.9, "  never further than %.2f from the mouse" % far); ok(shivers <= jumps * 2 + 4, "  a trembling hand moved it %d times of 480" % shivers); print("     the longest step %.2f, it fitted %d of 240 times" % [most, fits])
 	g.hold("")
 func by_night() -> void:
-	await rich(4); g.workers = 0; await tap(KEY_SPACE); await until(func(): return g.state == g.NIGHT); await wait(0.8); ok(shown().is_empty() and not g.hud.deck.visible, "by night the bar has slid away: %s" % [shown()]); await tap(KEY_1); await tap(KEY_4); ok(g.tool == "", "its keys do nothing"); ok(not g.hud.rank_b.visible, "the castle cannot be raised now"); var was: float = g.speed; await tap(KEY_TAB); ok(g.speed != was, "Tab: faster, %.0fx" % g.speed); await tap(KEY_TAB); await tap(KEY_TAB); await tap(KEY_K); ok(g.rank == 4 and g.state == g.NIGHT, "K does nothing"); g.queue.clear(); for f: Foe in g.foes.duplicate(): f.queue_free()
+	await rich(4); g.workers = 0; await tap(KEY_SPACE); await until(func(): return g.state == g.NIGHT); await wait(0.8); ok(shown().is_empty() and not g.hud.deck.visible, "by night the bar has slid away: %s" % [shown()]); await tap(KEY_1); await tap(KEY_4); await tap(KEY_Z); await tap(KEY_L); ok(g.tool == "" and not g.hud.modal(), "its keys do nothing"); ok(not g.hud.rank_b.visible, "the castle cannot be raised now"); var was: float = g.speed; await tap(KEY_TAB); ok(g.speed != was, "Tab: faster, %.0fx" % g.speed); await tap(KEY_TAB); await tap(KEY_TAB); await tap(KEY_K); ok(g.rank == 4 and g.state == g.NIGHT, "K does nothing"); g.queue.clear(); for f: Foe in g.foes.duplicate(): f.queue_free()
 	g.foes.clear(); await until(func(): return g.state == g.BUILD, 20.0); await wait(1.0); ok(g.hud.deck.visible and g.hud.deck.offset_transform_position.y == 0.0 and g.hud.cards.has("archer") and g.hud.cards.archer.b.visible, "in the morning it is back")
 
 # ------------------------------------------------------------------ pictures
@@ -126,16 +163,18 @@ func pictures() -> void:
 	g.mouse = Vector2(-9000, 500); await until(func(): return g.state == g.BUILD and g.hud.cards.size() >= 18); g.hud.big.visible = false; g.hud.big_sub.visible = false; var h: Hud = g.hud; var tag := arg("tag", "")
 	for s: String in arg("shot", "").split(","):
 		s = s.trim_prefix("run4_"); g.set_process(true); if g.tool != "": g.hold("")
-		g.pick(g.NOWHERE); h.unsay(); for c in h.cards.values(): c.over = false
+		h.close(); g.pick(g.NOWHERE); h.unsay(); for c in h.cards.values(): c.over = false
 		g.rank = 1; g.side = 0; g.turned = true; g.res = {"gold": 240, "wood": 85, "stone": 60, "mana": 30}; g.workers = 3; g.want = g.home_view(); g.want_zoom = Daylight.PLAY; h.show_tier(1); h.changed(); g.aim_camera(1.0); var id := s.get_slice("-", 1); await get_tree().process_frame
 		if s.begins_with("tier"): h.show_tier(int(s.right(1)))
 		if s.begins_with("open"): g.rank = int(s.right(1)); g.res = {"gold": 640, "wood": 285, "stone": 260, "mana": 90}; h.show_tier(g.rank)
+		if s.begins_with("page"): g.rank = int(s[4]); g.res = {"gold": 640, "wood": 285, "stone": 260, "mana": 90}; h.show_tier(g.rank, int(s[5]) - 1)          # page12: tier 1, its second page
+		if s.begins_with("list"): g.rank = int(s[4]); g.res = {"gold": 640, "wood": 285, "stone": 260, "mana": 90}; h.show_tier(1); h.changed(); h.TowerList.open(h); if s.contains("-"): var l: Dictionary = h.window.get_meta("cards"); (l[id].mouse_entered if l.has(id) else h.window.get_meta("signs")[id][0].pressed).emit()          # list2-air, list4-archer: the pointer is on him
 		if s.begins_with("castle"): h.say("castle", h.hp_medal)
 		if s.begins_with("rank"): h.say("rank", h.rank_b)
-		if s.begins_with("tip"): g.rank = 4 if not s.begins_with("tipshut") else 1; h.show_tier(Data.tier(id)); h.changed(); h.cards[id].over = true; h.say(id)
+		if s.begins_with("tip"): g.rank = 4 if not s.begins_with("tipshut") else 1; h.bring(id); h.changed(); h.cards[id].over = true; h.say(id)
 		if s.begins_with("hold") or s.begins_with("pick"):          # hold-cannon, holdlow-cannon, holdnew-pikes (he has never turned one), pick-cannon
 			await rich(4); var at := place_for(id, not s.begins_with("holdlow")); g.res = {"gold": 640, "wood": 285, "stone": 260, "mana": 90}; if at.is_empty(): print("no place for ", id); continue
-			h.show_tier(Data.tier(id)); print(s, " at ", at); if s.begins_with("holdnew"): g.turned = false
+			h.bring(id); print(s, " at ", at); if s.begins_with("holdnew"): g.turned = false
 			var m := Hex.middle(Hex.stand(Data.shape(id), at[0], at[1])); g.want = Vector3(m.x, 0.6, m.y + 1.5); g.want_zoom = Daylight.PLAY * (0.72 if s.begins_with("hold") else 0.8); g.aim_camera(1.0)
 			if s.begins_with("pick"): g.quiet = true; print(g.put_tower(id, at[0], true, at[1])); g.quiet = false; g.pick(at[0])
 			else: g.hold(id); g.side = at[1]; g.set_process(false); g.hover = at[0]; g.refresh_marks(); g.glide(1.0)

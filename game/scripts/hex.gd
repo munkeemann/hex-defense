@@ -47,14 +47,14 @@ static func middle(cells: Array[Vector2i]) -> Vector2:
 	var m := Vector2.ZERO
 	for v in cells: m += centre(v)
 	return m / cells.size()
-## Every hexagon within r steps, nearest first: [how far away, step to it] for an even or odd column.
+## Every hexagon within r steps, nearest first: [how far away, step to it, the line there once World has worked it out] for an even or odd column. That place is there from the start: a list that grows while a thread reads it could bring the game down.
 static func near(odd: int, r: int) -> Array:
 	var k := r * 2 + odd
 	if not _near.has(k):
-		var l := []; var o := Vector2i(odd, 0)
+		var l := []; var o := Vector2i(odd, 0); var known := {}; for q: Array in _near.get(k - 2, []): known[q[1]] = q          # the same hexagon is the same entry in every list, with what World has written into it
 		for x in range(-r, r + 1): for y in range(-r - 1, r + 2):
 			var u := o + Vector2i(x, y); var d := dist(o, u)
-			if d <= r: l.append([d, u - o])
+			if d <= r: l.append(known.get(u - o, [d, u - o, null]))
 		l.sort_custom(func(a, b): return a[0] < b[0])
 		var more := _near.duplicate(); more[k] = l; _near = more; return l          # threads read this too: the old list is never changed under their eyes
 	return _near[k]

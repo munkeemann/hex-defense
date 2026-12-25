@@ -142,7 +142,8 @@ func run() -> void:
 			g.hud.visible = false; g.marks.visible = false; g.set_process(false); g.want = Vector3(lk.x, 0, lk.y); g.want_yaw = 0.0; g.want_zoom = Daylight.PLAY; g.aim_camera(1.0); g.aim_camera(1.0); await frames(20); await snap(s)
 			if s.contains("near"): for t in g.towers.values(): g.want = Vector3(t.position.x, 0, t.position.z - 1.0); g.want_zoom = 11.0; g.aim_camera(1.0); g.aim_camera(1.0); await frames(4); await snap(s + "_" + t.id)
 			continue
-		if s == "title": await frames(10); await snap(s); continue
+		if s in ["title", "title3"]: await frames(10); (g.hud.root.find_children("*", "Button", true, false).filter(func(b): return s == "title3" and b.text.begins_with("Three Roads")) as Array).map(func(b): var e := InputEventMouseMotion.new(); e.position = get_viewport().get_final_transform() * b.get_global_rect().get_center(); e.global_position = e.position; get_viewport().push_input(e)); await frames(8); await snap(s); continue          # title3: with the third level in hand
+		if s.begins_with("titlenews"): Updater.me = Updater.new(); Updater.me.state = {"1": "getting", "2": "failed", "3": "ready"}.get(s.right(1), "new"); Updater.me.percent = 42; Updater.me.why = "room"; g.hud.tell_news(); await frames(30); await snap(s); Updater.me.free(); continue          # titlenews, titlenews1 .. 3: a newer version is there
 		var w: String = {"pause": "pause", "help": "help", "victory": "victory", "defeat": "defeat", "cry": "cry", "crynight": "cry", "cryshout": "cry"}.get(s, "")          # the windows, over the second day (or the last night)
 		if g.state == g.TITLE: g.hud.begin(); g.hud.big.visible = false; g.hud.big_sub.visible = false
 		g.yaw = g.want_yaw; g.look = g.want; g.zoom = g.want_zoom

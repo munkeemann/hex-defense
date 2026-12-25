@@ -14,7 +14,7 @@ const ALL := {
 			"light": {"name": "Light", "skills": [
 				{"id": "vigil", "name": "Vigil", "text": "Castle spots stealth within 6 hexagons", "cost": {"gold": 80, "mana": 25}, "does": {"vigil": 6}},
 				{"id": "wall", "name": "Blessed Arrows", "text": "Castle archers: 3x damage", "cost": {"gold": 130, "mana": 45}, "does": {"bow": 3.0}},
-				{"id": "dawnstar", "name": "Dawnstar", "text": "Flyers and stealthed: +50% damage", "cost": {"gold": 240, "mana": 80}, "does": {"vs": {"air": 1.5, "stealth": 1.5}}},
+				{"id": "dawnstar", "name": "Dawnstar", "text": "+50% damage to flyers, stealthed", "cost": {"gold": 240, "mana": 80}, "does": {"vs": {"air": 1.5, "stealth": 1.5}}},
 				{"id": "angel", "name": "Angel of Dawn", "text": "An angel fights at night", "cost": {"gold": 450, "mana": 150}, "does": {"angel": 1}}]},
 			"realm": {"name": "Realm", "skills": [
 				{"id": "menders", "name": "Menders", "text": "Castle: +4 health a dawn", "cost": {"gold": 80, "stone": 30}, "does": {"mend": 4}},
@@ -32,7 +32,7 @@ const ALL := {
 			"forge": {"name": "Forge", "skills": [
 				{"id": "anvil", "name": "Good Steel", "text": "All towers: +10% damage", "cost": {"gold": 110, "stone": 30}, "does": {"dmg": 1.1}},
 				{"id": "forgeworks", "name": "Forgeworks", "text": "Upgrades: 25% less gold", "cost": {"gold": 130, "stone": 60}, "does": {"up_gold": 0.75}},
-				{"id": "breakers", "name": "Armor Breakers", "text": "Armored: +50% damage", "cost": {"gold": 250, "stone": 100}, "does": {"vs": {"armor": 1.5}}},
+				{"id": "breakers", "name": "Armor Breakers", "text": "+50% damage to armored", "cost": {"gold": 250, "stone": 100}, "does": {"vs": {"armor": 1.5}}},
 				{"id": "overheat", "name": "Overheat", "text": "All towers: 20% faster", "cost": {"gold": 500, "stone": 180, "mana": 40}, "does": {"wait": 0.8}}]},
 			"greed": {"name": "Greed", "skills": [
 				{"id": "loot", "name": "Plunder", "text": "+1 gold for each enemy slain", "cost": {"gold": 90, "stone": 20}, "does": {"bounty": 1}},
@@ -42,7 +42,8 @@ const ALL := {
 const ORDER := ["marshal", "thane"]
 static var now := "marshal"          ## who leads in this scene (Game._ready)
 static var picked := "marshal"       ## whom the title has chosen for the next one
-static func towers() -> Array: return Data.TOWER_IDS.filter(func(id): return id in ALL[now].towers)
+static var lent: Array = []          ## towers a neutral site opens for him as long as he holds it (Sites.look)
+static func towers() -> Array: return Data.TOWER_IDS.filter(func(id): return id in ALL[now].towers or id in lent)
 static func has(id: String) -> bool: return ALL.has(id)
 static func skills(id: String) -> Array:
 	var o := []; for b: String in ALL[id].tree: o.append_array(ALL[id].tree[b].skills)

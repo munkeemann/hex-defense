@@ -85,6 +85,7 @@ static func fly(g: Node3D, x: Variant, dt: float) -> void:
 		if r >= x.wide or x.kind == "rocket" and absf(o.y) > 1.2 or not Traits.meets(x.tower, f): continue          # a rocket bursts in the air: whoever walks far below a flyer feels nothing
 		if fx: fx.struck(x, f, Vector2(o.x, o.z))
 		g.strike(f, x.dmg * (1.0 if x.kind == "rocket" or r < x.wide * 0.52 else 0.65), x.tower)
+	if x.kind == "lava" and is_instance_valid(x.tower): Blows.fire_on(x.tower, Hex.at(x.to.x, x.to.z), x.dmg)          # Lava Fields: the ground burns where it falls, whoever is there
 static func run_on(g: Node3D, x: Variant, fx: FxForge) -> void:
 	x.gone = x.t * PACE[x.kind]; var at := Vector2(x.from.x, x.from.z); var way := Vector2.ZERO; var line: bool = x.kind == "flame"
 	if line: if is_instance_valid(x.foe) and not x.foe.dead: x.to = x.foe.chest()

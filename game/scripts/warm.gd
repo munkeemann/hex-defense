@@ -12,6 +12,7 @@ func setup(game: Node) -> void:
 	for f in DirAccess.get_files_at("res://assets/audio"):
 		var n := f.trim_suffix(".import").trim_suffix(".remap")
 		if n.ends_with(".wav") and f != n or n.ends_with(".wav") and not FileAccess.file_exists("res://assets/audio/" + n + ".import"): jobs.append(func(): Sfx.sound(n.get_basename()))
+	for d in range(2, 11): jobs.append(World.rehearse.bind(d))
 	jobs.append(func(): effects())
 	jobs.append(func(): words())
 	jobs.append(func(): Woes.of(g))

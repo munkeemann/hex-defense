@@ -181,9 +181,9 @@ class Ground extends Board:
 			if not fars.has(ch): continue
 			var i: int = (chunks[ch] as Array).find(v) if ch.z == 0 else -1; var a := column(v); var mm: MultiMesh = fars[ch].multimesh
 			if i >= 0 and i < mm.instance_count: mm.set_instance_transform(i, Transform3D(Basis(Vector3(a[0], 0, 0), Vector3(0, a[5], 0), Vector3(0, 0, a[10])), Vector3(a[3], a[7], a[11]))); mm.set_instance_color(i, Color(a[12], a[13], a[14])); mm.set_instance_custom_data(i, Color(a[16], a[17], a[18], a[19]))
-	## A dug lake or brook bed is water still, at its new height; all water beside a hole keeps its height behind a bank.
+	## A dug lake or brook bed is water still, at its new height, and dry land once it is raised above the height it was made with; all water beside a hole keeps its height behind a bank.
 	func shift(v: Vector2i, done: Callable) -> void:
-		if wet.has(v): wet[v] = w.h[v]; sunk[v] = w.h[v] - 1; if w.h[v] < 0: wet.erase(v); sunk.erase(v)
+		if wet.has(v) or w.brook.has(v): wet[v] = w.h[v]; sunk[v] = w.h[v] - 1; if w.h[v] < 0 or w.h[v] > w.land.h[v]: wet.erase(v); sunk.erase(v)
 		super(v, done); if wet.has(v): water()
 		recolumn(around([v]))
 	func ride(v: Vector2i, x: float) -> void: super(v, x); recolumn([v])
@@ -363,7 +363,7 @@ func _work(j: Dictionary) -> void:
 	else: w._index()
 	if j.roads.is_valid(): d.road = j.roads.call(w)
 	for v in l.tarn: d.wet[v] = l.tarn_level[v]
-	for v in j.brook: if d.bh.has(v) and d.bh[v] >= 0: d.wet[v] = d.bh[v]
+	for v in j.brook: if d.bh.has(v) and d.bh[v] >= 0 and d.bh[v] <= l.h[v]: d.wet[v] = d.bh[v]
 	j.world = w; note_.call("world"); d.outline(); d.trace(); _brinks(d); var dirty := {}
 	if j.all: for ch in d.chunks: dirty[ch] = true
 	else:

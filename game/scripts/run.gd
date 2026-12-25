@@ -3,6 +3,7 @@ extends RefCounted
 ## A run: the valley that grows. What land there is (Grow), who comes on which night, what the cards have promised, and how all of it is kept. Every number stands in Data.RUN; game.gd asks here wherever a run differs from the first valley.
 const SAVE := "user://valley.run"
 const VERSION := 1
+static var level := ""           ## which of the levels that grow is played: "" the growing valley, Roads3.LEVEL the three roads. Each has a kept run of its own
 static var coming := {}          ## what the next scene shall play: {"seed": 7} a new run, {"load": true} the kept one, {} the first valley. The title sets it and the scene starts anew
 var g: Node3D
 var grow: Grow
@@ -26,7 +27,7 @@ var decided := -1                ## the day the last one was picked on: a later 
 ## how: {"seed": n} (with "home", "mirror" if wanted) or what keep() has written. Gives back the world; false land (another version of the rules) gives null.
 func open(game: Node3D, how: Dictionary) -> World:
 	g = game; commander = how.get("commander", "marshal") if Commanders.has(how.get("commander", "marshal")) else "marshal"; Grow.gifts = PackedStringArray(Data.GIFTS.keys()); var s: Dictionary = how.get("grow", how); seed_ = int(s.get("seed", 1)); endless = how.get("endless", false); second = how.get("second", false); past = how.get("past", []).duplicate(); worth = how.get("worth", []).duplicate(); decrees = how.get("decrees", []).filter(func(k): return Data.DECREES.has(k)); decided = how.get("decided", -1)
-	grow = Grow.new(seed_, s.get("home", ""), int(s.get("mirror", 0))); pieces = [grow.first]; var w := World.new(grow.first.land); w.loose = true
+	grow = Grow.begin(s); grow.sites = s.get("sites", not how.has("grow")); pieces = [grow.first]; var w := World.new(grow.first.land); w.loose = true
 	for c: Array in s.get("log", []):
 		var p := grow.add(c[0], int(c[1]), int(c[2]), int(c[3])); if p == null: return null
 		pieces.append(p); Grow.join(w, p)
@@ -43,7 +44,9 @@ func take(l: Grow.Later) -> Grow.Piece:
 	return l.piece
 ## To be called whenever the world has got new land: roads by their milestones, ground that stays free, and what the new land does for towers. No number of a gate outlives this.
 func settle(w: World) -> void:
-	stops = stops_of(w); courses = courses_of(w); chain.clear(); _plans.clear(); haste.clear(); w.kept.clear(); w.loose = "boulders" in Grow.gifts
+	for p in pieces: Sites.mark(w, p)
+	w.brook.clear(); for p in pieces: for v: Vector2i in p.extra.get("brook", []): w.brook[v] = true
+	stops = stops_of(w); courses = courses_of(w); chain.clear(); _plans.clear(); haste.clear(); _kings_of = 0; w.kept.clear(); w.loose = "boulders" in Grow.gifts
 	for v in w.land.spawn:
 		var own := []
 		for m in grow.mouths(): if Grow.cell_of(grow.gates[m].cell) == v: var i := m; while i >= 0: own.append(i); i = grow.gates[i].was
@@ -120,6 +123,15 @@ static func walk(w: World, course: Array, climb := 1, floats := false, round_ :=
 		if last.is_empty(): return w.path(course[0][0], course[-1][1], climb, floats)
 		for p: Array[Vector2i] in legs: o.append_array(p.slice(1))
 		o.append_array(last.slice(1))
+	return straight(w, o)
+## Nobody walks into a dead end and out again: where a road comes back to a hexagon, what lies between falls away. (An old gate that the player has walled in on all sides but one: the stretches meet there, and everybody went in, turned round and passed the towers twice.) Over a bridge and under it are two places.
+static func straight(w: World, road: Array[Vector2i]) -> Array[Vector2i]:
+	var at_ := {}; for v in road: at_[v] = true
+	if at_.size() == road.size(): return road          # nearly always
+	at_.clear(); var o: Array[Vector2i] = []
+	for v in road:
+		if at_.has(v) and not w.land.under.has(v): while o[-1] != v: at_.erase(o.pop_back())
+		else: at_[v] = true; o.append(v)
 	return o
 ## The other way where the road parts: the quickest one if the way the quick ones take were shut. [] if somebody has shut it, or if it has none.
 static func other_way(w: World, q: Dictionary) -> Array[Vector2i]:
@@ -150,7 +162,10 @@ static func _steps_from(x: World, from: Array, q: Dictionary, span: int) -> Dict
 			o[u] = o[v] + 1; open.append(u)
 	return o
 ## New land this morning? n = nights that were held.
-func grows(n: int) -> bool: return n > 0 and n % int(Data.RUN.grow_every) == 0
+func grows(n: int) -> bool: return n > 0 and n % int(Data.RUN.grow_every) == (Data.ROADS3.grow_on if three() else 0)
+## The level with three roads? Then the first piece comes a night earlier, and a night is as hard as with one gate, however many there are.
+func three() -> bool: return grow is Roads3
+func more(fronts: int, n: int) -> float: return at(Data.ROADS3.share, mini(n, 12)) if three() else 1.0 + Data.RUN.front * (fronts - 1)
 func added() -> int: return pieces.size() - 1
 
 # ------------------------------------------------------------------ who comes
@@ -162,7 +177,7 @@ func tough(n: int) -> float: return plan(n).tough
 ## gates: how it would be with so many gates (for a card that is looked at); 0 = as the land is.
 func plan(n: int, gates := 0) -> Dictionary:
 	var fronts: int = gates if gates else g.w.land.spawn.size(); var key_ := n * 100 + fronts; if _plans.has(key_): return _plans[key_]
-	var R: Dictionary = Data.RUN; var r := RandomNumberGenerator.new(); r.seed = hash([seed_, n, 77]); var money: float = at(R.budget, n) * hard_ * (1.0 + R.front * (fronts - 1)); var hard: float = at(R.tough, n)
+	var R: Dictionary = Data.RUN; var r := RandomNumberGenerator.new(); r.seed = hash([seed_, n, 77]); var money: float = at(R.budget, n) * hard_ * more(fronts, n); var hard: float = at(R.tough, n)
 	var name := ""; var m: Dictionary; var boss := int(R.nights) / 2 if n % int(R.nights) == int(R.nights) / 2 else int(R.nights) if n % int(R.nights) == 0 else 0
 	var twist := twist_of(n) if boss == 0 else ""; var T: Dictionary = Data.TWISTS.get(twist, {})
 	if Data.BOSSES.has(boss): name = "boss"; m = Data.BOSSES[boss]
@@ -178,7 +193,7 @@ func plan(n: int, gates := 0) -> Dictionary:
 	var out := {"mood": name, "say": m.say, "twist": twist, "twist_say": T.get("say", ""), "groups": [], "tough": hard, "window": lerpf(R.window[0], R.window[1], clampf((n - 1.0) / (R.nights - 1.0), 0, 1)) * r.randf_range(0.9, 1.1)}
 	var b: Array = m.get("boss", []); if b: money -= Data.FOES[b[0]].hp * hard * b[1] * b[2]
 	money *= T.get("cost", 1.0); var pack := 0; if twist == "pack": pack = clampi(roundi(money * T.share / (Data.FOES.wolf_rider.hp * hard)), 6, 16); money *= 1.0 - T.share
-	var sum := 0.0; var n_all := 0.0; var many := {}; var most := minf(m.get("crowd", R.most) * r.randf_range(0.88, 1.12) * (1.0 + R.front * (fronts - 1)), R.all) - pack
+	var sum := 0.0; var n_all := 0.0; var many := {}; var most := minf(m.get("crowd", R.most) * r.randf_range(0.88, 1.12) * more(fronts, n), R.all) - pack
 	var part := {}; var share := few_new(n, shares(n, m)); for k: String in share: part[k] = share[k] * maxf(1.0 - R.fade.get(k, 0.0) * maxi(0, n - 4), 0.3) * (R.shy if n > 1 and R.first[k] == n else 1.0); sum += part[k]
 	for k: String in part: many[k] = maxf(money, 0.0) * part[k] / sum / (Data.FOES[k].hp * hard * R.dear.get(k, 1.0)); n_all += many[k]
 	if n_all > most: out.tough = hard * n_all / most; for k in many: many[k] *= most / n_all          # not more of them, but tougher ones
@@ -277,12 +292,18 @@ func watched(air := false) -> Dictionary:
 	return o
 
 # ------------------------------------------------------------------ what the cards promised
-func with(rule: String) -> Array: return pieces.filter(func(p: Grow.Piece) -> bool: return p.card and Grow.CARDS.has(p.card) and Grow.CARDS[p.card].gift and Grow.CARDS[p.card].gift[0] == rule)
+func with(rule: String) -> Array: return pieces.filter(func(p: Grow.Piece) -> bool: var c := Grow.card_of(p.card); return c != null and c.gift.size() > 0 and c.gift[0] == rule)
 ## How fast one walks on a hexagon, 1 = as always: slower in water and between the stone kings.
 func pace_on(v: Vector2i, floats: bool) -> float:
-	var k := 1.0; if g.w.h[v] < 0 and not floats: k *= Data.GIFTS.wade.pace
-	for p: Grow.Piece in with("kings"): if p.land.kings.any(func(q): return Hex.dist(q[0], v) <= Data.GIFTS.kings.near): k *= Data.GIFTS.kings.pace; break
+	var k := 1.0; if not floats and g.w.wades(v): k *= Data.GIFTS.wade.pace
+	if between(v): k *= Data.GIFTS.kings.pace
 	return k
+## Does a stone king of the cards stand near? They come with new land only, so all hexagons round them are written down once for each piece: at the horn every step of every road asks.
+var _kings := {}
+var _kings_of := 0
+func between(v: Vector2i) -> bool:
+	if _kings_of != pieces.size(): _kings_of = pieces.size(); _kings = {}; for p: Grow.Piece in with("kings"): for q: Array in p.land.kings: for u: Vector2i in around(q[0], Data.GIFTS.kings.near): _kings[u] = true
+	return _kings.has(v)
 ## A tower that has just been placed, or stands near new land.
 func bless(t: Tower) -> void:
 	t.gifts = gifts_at(t.id, t.cell)
@@ -310,7 +331,7 @@ func rest() -> void: if later: later.wait(); later = null          # before the 
 ## Tests and tools start the game with words behind it and write to a file of their own: they never touch the player's run.
 static func file() -> String:
 	var who := ""; for a in OS.get_cmdline_user_args(): who = a.substr(7) if a.begins_with("--keep=") else who if who else "bot" if a == "--bot" else "shot" if a.begins_with("--shot") else ""
-	return SAVE if OS.get_cmdline_user_args().is_empty() else SAVE.replace("valley", "valley_" + (who if who else "test"))          # each kind of tool its own, for several may run at once
+	var at_ := SAVE if level == "" else SAVE.replace("valley", "valley_" + level); return at_ if OS.get_cmdline_user_args().is_empty() else at_.replace("valley", "valley_" + (who if who else "test"))          # each kind of tool its own, for several may run at once
 
 ## The run that was put aside, or {}. One from an older land cannot go on: its file is laid aside under another name, never written over, and the title says so once (older = its day).
 static var older := 0
@@ -322,6 +343,8 @@ static func kept() -> Dictionary:
 	if d.get("grow", {}).get("rules", Grow.RULES) != Grow.RULES:
 		older = int(d.get("now", {}).get("day", 0)) + 1; var a := ProjectSettings.globalize_path(file()); DirAccess.rename_absolute(a, a.replace(".run", "_rules%d.run" % d.grow.rules)); return {}
 	return d if d.get("version") == VERSION and d.get("grow", {}).get("rules") == Grow.RULES and d.has("morning") else {}
+## The kept run of one of the levels, whichever is played now.
+static func kept_of(l: String) -> Dictionary: var was := level; level = l; var d := kept(); level = was; return d
 ## What such a file holds, {} if it is not there or was cut short.
 static func _read(at_: String) -> Dictionary:
 	if not FileAccess.file_exists(at_): return {}
@@ -334,14 +357,29 @@ static func in_place(at_: String) -> void:
 		OS.delay_msec(4)
 ## now: the day as it stands (game.save()). Kept every morning (as soon as the last enemy has fallen), at the horn and when the game is left by day. land: new land is still to be chosen. night: the horn has sounded; whoever leaves then has one second try in a run, with a day before it, and after that the night begins again at once (game.go_on).
 ## won: the twelve nights are held and the player has not said yet whether it goes on.
-func keep(now: Dictionary, land := false, night := false, won := false) -> void:
-	if g.quiet: return
+## False if it could not be written (a full disk): the hud says so, and whoever wants to leave is asked (Hud.safe).
+func keep(now: Dictionary, land := false, night := false, won := false) -> bool:
+	if g.quiet: return true
+	wrote = now.hash()
 	if not won: Records.held(seed_, now.day, endless)
 	# written beside the old file, read back, and only then put in its place: there is a whole run on the disk at every moment
 	if FileAccess.file_exists(file() + ".tmp"): kept()          # the last one never got there: first that, or for a moment there would be none
 	var f := FileAccess.open(file() + ".tmp", FileAccess.WRITE); if f: f.store_var({"version": VERSION, "grow": grow.save(), "endless": endless, "past": past, "worth": worth, "morning": g.morning, "now": now, "land": land, "night": night, "second": second, "won": won, "decrees": decrees, "decided": decided, "commander": commander, "diary": Diary.book()}); f.close()
-	if _read(file() + ".tmp").is_empty(): DirAccess.remove_absolute(ProjectSettings.globalize_path(file() + ".tmp")); return          # the disk is full: the run that was kept before stays
-	in_place(file())
+	free_to_read(file() + ".tmp")
+	if not f or _read(file() + ".tmp").is_empty():          # the disk is full: the run that was kept before stays
+		if f: DirAccess.remove_absolute(ProjectSettings.globalize_path(file() + ".tmp"))          # (not opened: then what lies there is an older one, and whole)
+		tell_lost(true); return false
+	in_place(file()); older = 0; tell_lost(false); return true          # what the title said about an old one is over
+var lost := false                ## the last try to keep it failed: what was done since then is not on the disk
+func tell_lost(is_: bool) -> void:
+	if is_: wrote = 0          # it is tried again although nothing new was ordered
+	if is_ != lost: lost = is_; if g.hud: g.hud.kept_or_not()
+var wrote := 0                   ## the day it last wrote, as a number: is there anything new to keep? (Game.keep_new)
+## A virus scanner may hold on to what has just been written: a tenth of a second at most, then it is taken as it is.
+static func free_to_read(at_: String) -> void:
+	for i in 25:
+		if not FileAccess.file_exists(at_) or FileAccess.open(at_, FileAccess.READ): return
+		OS.delay_msec(4)
 ## While the title is open: a new valley, and the one that was put aside, are grown on a thread, so that both begin at once.
 static var seen := {}            ## what foresee() has made and foreseen() has found: {run, world}
 static var _ahead := []          ## [how, {run, world}, task]
@@ -351,6 +389,7 @@ static func foresee() -> void:
 		if how.is_empty(): continue
 		var o := {}; _ahead.append([how, o, WorkerThreadPool.add_task(func() -> void: o.run = Run.new(); o.world = o.run.open(null, how))])
 ## The number of the valley that is ready, for the button on the title.
+static func anew() -> Dictionary: return {"seed": next_seed()} if level == "" else {"seed": randi() % 1000000 + 1, "level": level}          ## the same level once more
 static func next_seed() -> int: return _ahead[0][0].seed if _ahead else randi() % 1000000 + 1
 static func foreseen(how: Dictionary) -> bool:
 	seen = {}
@@ -365,18 +404,24 @@ static func take_seen() -> World: var x: World = seen.world; seen = {}; return x
 static func forget() -> void: for x: String in [file(), file() + ".tmp"]: if FileAccess.file_exists(x): DirAccess.remove_absolute(ProjectSettings.globalize_path(x))
 
 # ------------------------------------------------------------------ the decrees (Data.DECREES)
-## The three that lie there on the morning after n nights, [] on any other. Dealt from the seed alone: a run that is taken up again finds the same three, and none comes twice.
-func dealt(n: int) -> Array:
+## Is this decree of any use to whoever leads: it speaks of no building at all, of a work, or of a tower he can build. A tower on nobody's own list belongs to everybody.
+static func suits(k: String, who: String) -> bool:
+	return not Data.DECREES[k].has("who") or Data.DECREES[k].who.any(func(id): return Data.WORKS.has(id) or id in Commanders.ALL[who].towers or Data.TOWERS.has(id) and not Commanders.ALL.values().any(func(c): return id in c.towers))
+## The three that lie there on the morning after n nights, [] on any other. Dealt from the seed and the commander alone: a run that is taken up again finds the same three, and none comes twice.
+## had = what he has decreed already: it is not laid before him again (another version of the game may have dealt otherwise), the next ones move up. Whoever has too few cards of his own sees some again that he has passed over: there are always three.
+func dealt(n: int, had := []) -> Array:
 	if not n + 1 in Data.DECREE_DAYS: return []
-	var r := RandomNumberGenerator.new(); r.seed = hash([seed_, 31]); var pool := shuffled(Data.DECREES.keys(), r); var o := []
+	var r := RandomNumberGenerator.new(); r.seed = hash([seed_, 31]); var all := shuffled(Data.DECREES.keys().filter(suits.bind(commander)), r); var pool := all.duplicate(); var o := []
 	for day: int in Data.DECREE_DAYS:
+		if day == n + 1: for k in had: pool.erase(k)
 		o = pool.filter(func(k): return day >= Data.DECREES[k].get("from", 0) and day <= Data.DECREES[k].get("until", 99)); var now := o.filter(func(k): return not Data.DECREES[k].has("from")); o = o.slice(0, 3)
 		if now and not o.any(func(k): return k in now): o[2] = now[0]          # one of them always speaks of something that may stand already
 		for k in o: pool.erase(k)
 		if day == n + 1: break
+	for late in [false, true]: for k in all: if o.size() < 3 and not k in o and not k in had and n + 1 >= Data.DECREES[k].get("from", 0) and (late or n + 1 <= Data.DECREES[k].get("until", 99)): o.append(k)
 	return o
 ## The day begins: is there something to decree?
-func deal() -> void: asked = [] if decided == g.day else dealt(g.day).filter(func(k): return not k in decrees)
+func deal() -> void: asked = [] if decided == g.day else dealt(g.day, decrees)
 ## The player has picked: from now on it holds.
 func enact(id: String) -> void:
 	if not id in asked: return

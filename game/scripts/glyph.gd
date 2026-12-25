@@ -43,9 +43,9 @@ static func drawn(k: String, t: int, r: int, more_ := {}) -> Dictionary:
 	if not o.round: b = b.expand(o.tip + f * 0.95)
 	o.box = b; _plans[key] = o; return o
 ## What it would hit if it were not blind to what is close.
-static func blind_of(w: World, k: String, on: Array[Vector2i], t: int, r: int, more := {}) -> Dictionary:          ## more: what its picks change (Tower.law)
+static func blind_of(w: World, k: String, on: Array[Vector2i], t: int, r: int, more := {}, sees := {}) -> Dictionary:          ## more: what its picks change (Tower.law); sees: its reach, if somebody has it already
 	var d: Dictionary = Data.TOWERS[k]; var out := {}; if d.has("sees") or d.get("near", 0) + more.get("near", 0) < 2: return out          # what was not painted is not blind, it is not meant
-	var seen := Tower.cells_for(w, k, on, t, r, more); var all := w.reach(on, int(d.near) + more.get("near", 0), d.kind in Tower.LOBS, Hex.guns(d.shape, on), Hex.front(d.shape, t), mini(360, d.arc + more.get("arc", 0)))
+	var seen := sees if sees else Tower.cells_for(w, k, on, t, r, more); var all := w.reach(on, int(d.near) + more.get("near", 0), d.kind in Tower.LOBS, Hex.guns(d.shape, on), Hex.front(d.shape, t), mini(360, d.arc + more.get("arc", 0)))
 	for v in all: if all[v] == 0 and not seen.has(v): out[v] = 0
 	return out
 static func hexagon(c: Vector2, r: float) -> PackedVector2Array: return PackedVector2Array(range(6).map(func(i): return c + Vector2.from_angle(i * PI / 3) * r))

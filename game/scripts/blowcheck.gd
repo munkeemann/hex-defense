@@ -35,6 +35,10 @@ func numbers() -> void:
 	stand("knight", ["a"]); f = foe(); var o: Foe = null; for i in reach(t): if road[i] != f.cell and not o: o = one("orc", i, 0.5, 100.0)
 	t.target = f; g.tower_fires(t); ok(o and near_(lost(o), lost(f)), "sweep: Broad Sweep, all the same")
 	stand("colossus", []); sees = t.cells.size(); learn(t, ["a"]); ok(t.cells.size() > sees, "reach: Long Stride, %d hexagons instead of %d" % [t.cells.size(), sees])
+	stand("frost", []); var cold := t.slow(); learn(t, ["a"]); var deep := t.slow(); Tower.laws = [Data.DECREES.winter]; learn(t, []); var decreed := t.slow(); learn(t, ["a"]); var both := t.slow(); var word := Choices.shown(t, {}, "slow"); Tower.laws = []
+	ok(near_(deep, 0.55) and near_(decreed, 0.55) and near_(both, 0.43) and word == "57%", "slow: the frost leaves %.2f of his pace, with Deep Cold %.2f, with Deep Winter %.2f, with both %.2f, and its window says %s" % [cold, deep, decreed, both, word])
+	var same_ := []; for id: String in Ups.STEPS: for i in 3: for p: String in Ups.PICKS: for k: String in Ups.row(id, i, p).get("does", {}).get("can", []): if k in Data.TOWERS[id].get("can", []): same_.append([id, Ups.row(id, i, p).name, k])
+	ok(same_.is_empty(), "no pick sells an answer its tower has from the first level: %s" % [same_]); stand("axes", ["a", "a"]); ok(near_(hit(foe("harpy")), 20) and near_(hit(foe()), 10), "vs: Chained Axes, flyers twice as hard")
 ## Arrows of one order until all have left and landed; nobody else shoots.
 func volley_() -> void: t.target = null; t.cool = 99.0; t.wind = -1.0; t.target = t.choose(g); g.tower_fires(t); idle(2.5)
 ## One to four archers on one tower: all round, each with an enemy of his own, and no more damage than the panel says.
@@ -101,7 +105,10 @@ func fire() -> void:
 	stand("axes", ["a", "b"]); f = foe(); f.woes.mark = [1.2, 1.2]; hit(f); idle(3.5); ok(near_(lost(f), 12 + 2 * 1.2 + 4 * 1.0), "a marked one burns worse as long as the mark holds, no longer: %.2f" % lost(f))
 	stand("trebuchet", ["a", "a", "a"]); f = foe(); f.frozen = 9.0; hit(f); ok(Blows.pools.has(f.cell), "blaze: where the boulder falls the ground burns"); idle(1.0); ok(near_(lost(f), 11.2), "whoever stands there: %.2f" % lost(f)); var o := foe("harpy"); o.cell = f.cell; idle(0.5); ok(near_(lost(o), 0.0), "not who flies over it"); idle(4.0); ok(Blows.pools.is_empty(), "for 4 s")
 	Blows.fire_on(t, f.cell, 10.0); ok(Blows.pools.has(f.cell), "also where it hits nobody"); Blows.clear(g); ok(Blows.pools.is_empty(), "nothing burns on into the next night")
+	stand("volcano", ["a", "a", "a"]); f = foe("orc", 1.0); f.frozen = 9.0; var where := f.cell; t.target = f; g.tower_fires(t); while g.shots: g.fly_shots(0.05)
+	ok(f.dead and Blows.pools.has(where), "Lava Fields too: the ground burns where the bomb falls, also when nobody there is left alive"); Blows.clear(g)
 ## Oil down a wall: only from two levels above, only on what lies before it, and the ground burns on.
+func window() -> Array: g.hud.inspect(); return g.hud.info_box.find_children("*", "Label", true, false).map(func(l): return l.text)
 func oil() -> void:
 	clear(); road = g.way(0); var w: World = g.w; var v := Vector2i(-99, 0); var side := 0
 	for r in road.slice(3, road.size() - 6):
@@ -114,6 +121,7 @@ func oil() -> void:
 	t.target = f; g.tower_fires(t); ok(lost(f) == 0.0, "the oil is still falling"); idle(0.6); ok(lost(f) >= 130.0 and lost(far) == 0.0 and lost(up_) == 0.0 and Blows.pools.keys() == [at], "it strikes whoever stands below, nobody else, no flyer: %.1f" % lost(f)); idle(4.5); ok(near_(lost(f), 130.0 * (1.0 + 0.243 * 4.0), 0.5) and Blows.pools.is_empty(), "then the ground burns for 4 s: %.2f" % lost(f)); ok(near_(lost(far), 0.0), "and nobody two hexagons on feels it")
 	for u in [Hex.next(v, side - 1), Hex.next(v, side + 1)]: if w.h.has(u): w.h[u] = w.h[at]
 	learn(t, ["a", "a", "a"]); ok(t.cells.size() == 3 and near_(t.blaze()[1], 8.0), "Great Cauldron: %d hexagons, Long Burn: %.0f s" % [t.cells.size(), t.blaze()[1]]); f = one("orc", i, 0.5, 5000.0); hit(f); ok(near_(f.rate(), 0.6), "Sticky Oil: %d%% of his pace" % roundi(f.rate() * 100))
+	clear(); t = raise("boiling_oil", [v, side]); learn(t, []); g.state = g.BUILD; loud(true); g.pick(v); var calm_ := window(); ok(t.cells.size() == 1 and g.use("lower", v), "its own ground is dug lower"); g.catch_up(); g.pick(v); ok(not "Nothing below it" in calm_ and g.hud.big_sub.text == t.d.name + ": nothing below it" and "Nothing below it" in window(), "then nothing lies below it any more: the player is told, and its window says so"); g.pick(g.NOWHERE); loud(false); w.set_level(v, w.h[v] + 1); g.state = s0
 	learn(t, ["b", "b", "b"]); ok(near_(t.wait(), 4.0 * 0.78 * 0.6) and t.knows.has("armor") and t.law.get("blue", false), "Tipping Winch, Mage Fire"); clear(); g.w.h[v] = was
 ## The squire: one straight line of three hexagons, one spear for one enemy, and what each of his six picks does.
 func spear() -> void:
@@ -220,6 +228,20 @@ func stops() -> void:
 	ok(most < 0.61 and held < 2.8 and held > 1.8, "stagger: struck without a pause for 10 s he stands still for %.1f s of them, he can always walk 2 s between" % held); ok(not ice, "shaken, not frozen")
 	stand("frost", ["a", "a", "a"]); f = foe(); f.path = road; var cold := []; for i in 8: t.target = f; f.frozen = 0.0; f.woes.erase("free"); g.tower_fires(t); cold.append(f.frozen > 0.0)
 	ok(cold == [false, false, false, true, false, false, false, true] and not f.reels, "freeze: every 4th pulse: %s" % [cold.map(func(x): return int(x))])
+	stand("knight", ["b", "b"]); f = one("orc", road.size() - 1, 0.9, 1e6); idle(0.2); var there := f.at_gate; Blows.shove(f, 1.0); var still_ := 0; for i in 12: idle(0.05); still_ += int(f.at_gate or f.now == "attack")
+	ok(there and still_ == 0, "knocked back from the gate he walks up to it again and does not strike on the way: %d of 12 moments" % still_); idle(4.0); ok(f.dead, "then he strikes it")
+	stand("knight", ["b", "b"]); f = one("orc", road.size() - 1, 0.9, 1e6); idle(0.2); var s1: int = g.state; g.state = g.OVER; Blows.shove(f, 1.0); idle(4.0); var past_ := f.s; g.state = s1
+	ok(past_ < 1.0 and f.at_gate, "a last boulder knocks him back when the castle has fallen already: he stays at the gate and does not walk on through the walls (%.1f)" % past_)
+	stand("pikes", []); f = one("wolf_rider", road.size() - 1, 0.9, 1e6); idle(0.2); var drew := f.now; f.unseat(0.9); idle(0.2); ok(drew == "attack" and f.now == "thrown", "thrown in the middle of his blow at the gate he tumbles, he does not freeze in it: %s, then %s" % [drew, f.now])
+	for q in [["hammer", ["b", "b", "a"], 0.8 * 0.8], ["colossus", ["b", "b", "a"], 1.0]]:          # (the hammer with its Bellows and the Thane's Overheat)
+		var part := []; for every: float in [snappedf(Data.TOWERS[q[0]].cd * 0.78 * q[2], 0.05), 0.2]:          # one of them alone, then many out of step
+			stand(q[0], q[1]); f = foe("orc", 1e6); f.speed = 0.0; held = 0.0; var stood := 0; var blows := 0; var was_ := false
+			for i in 240:
+				for x: Tower in g.towers.values(): x.cool = 99.0
+				if i % roundi(every * 20) == 0 and i < 230: g.rush(t, 0.01); blows += 1
+				g.step(0.05); held += float(f.frozen > 0.0) / 240; stood += int(f.frozen > 0.0 and not was_); was_ = f.frozen > 0.0
+			part.append([held, stood, blows])
+		ok(part[0][1] == part[0][2], "%s: one alone shakes him with every blow, %d of %d" % [q[0], part[0][1], part[0][2]]); ok(part[1][0] < 0.7 and part[1][0] > 0.5, "however many strike, he walks between: held for %d%% of the time" % roundi(100 * part[1][0]))
 	stand("spire", ["a", "a", "b"]); f = foe(); f.frozen = 1.6; g.step(0.05); f.frozen = 0.0; hit(f, 0.01); ok(f.frozen <= 0.0, "thawed he can walk too"); f.woes.erase("free"); hit(f, 0.01); ok(near_(f.frozen, 0.4), "two seconds later Static holds him")
 	stand("colossus", ["a", "b", "a"]); ok(near_(t.stagger(), 1.2), "Crushing Weight holds them 1.2 s"); f = foe(); f.woes.free = 2.0; t.target = f; g.tower_fires(t); for i in 30: for x: Tower in g.towers.values(): x.cool = 99.0; if i < 29 and f.frozen <= 0.0: g.step(0.05)
 	ok(f.frozen > 0.9, "a quake holds them every time, as ever")
@@ -252,7 +274,7 @@ func same() -> void:
 	for id: String in Ups.STEPS: for p: String in Ups.PICKS:
 		var sums := []
 		for show in [false, true]:
-			seed(7); loud(show); stand(id, [p, p, p]); g.hp = 90.0; crowd(t, 10, 6.0); seed(3); for i in 160: g.step(0.05)
+			seed(7); loud(show); stand(id, [p, p, p]); g.hp = 90.0; g.castle_cd = 0.0; crowd(t, 10, 6.0); seed(3); for i in 160: g.step(0.05)
 			sums.append(snappedf(t.dealt, 0.01)); if not show: loud(false)
 		loud(false); if sums[0] != sums[1]: wrong.append([id, p, sums])
 		if sums[0] <= 0.0: none.append([id, p])

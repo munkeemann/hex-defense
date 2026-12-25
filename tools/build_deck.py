@@ -3,7 +3,7 @@
     python tools/build_deck.py [--serve] [--out FOLDER] [--art FOLDER]
 
     <out>/HexDefense/      what goes on the Deck: the game, its pictures, start, install, update, buttons, README.txt
-    <out>/download/        the same as one archive, and latest.txt with its checksum
+    <out>/download/        the same as one archive, and latest.txt with its checksum and its version
     <out>/serve.py         offers it to the Deck on the home network (--serve starts it right away)
     <out>/matches/         what was played on the Deck (python tools/match.py --deck); a build never touches it
 
@@ -150,7 +150,7 @@ def main():
     archive = os.path.join(new, "HexDefense.tar.gz")
     sha = pack(game, archive)
     with open(os.path.join(new, "latest.txt"), "w", newline="\n") as f:
-        f.write("%s HexDefense.tar.gz\n" % sha)
+        f.write("%s HexDefense.tar.gz\n%s\n" % (sha, now))          # the second line tells the game which of two versions is the newer one (update.sh --news)
     try:
         os.replace(archive, os.path.join(down, "HexDefense.tar.gz"))
         os.replace(os.path.join(new, "latest.txt"), os.path.join(down, "latest.txt"))

@@ -148,16 +148,17 @@ func step(dt: float, g: Node) -> void:
 	if frozen <= 0.0: reels = false          # the next one who freezes him makes ice again
 	seat -= dt
 	var r := 0.0 if frozen > 0.0 else quick if slow <= 0.0 and on == i else rate(); var last := path.size() - 1
-	var gate := i == last and s >= stop
+	var gate: bool = i == last and s >= stop and (g.state == g.OVER or not woes.has("push"))          # (thrown back he strikes nobody; once it is over nobody carries him back any more, Blows.step)
 	var met := duel != null and held(); if met: gate = false; r = minf(r, 1.0)
 	if gate or met:
 		at_gate = gate; hit_t -= dt * r
-		if hit_t <= 0: hit_t = 1.3; swing = 0.4; now = ""; play("attack")
+		if hit_t <= 0 and frozen <= 0.0: hit_t = 1.3; swing = 0.4; now = ""; play("attack")
 		if swing > 0:
 			swing -= dt * r
 			if swing <= 0 and met: Drill.struck(g, self)
 			elif swing <= 0: g.foe_hits(self)
 	else:
+		at_gate = false
 		if now != "walk" and (swing <= -0.99 or hit_t < 0.5) and (now != "thrown" or frozen <= 0.0): play("walk")
 		hit_t -= dt
 		s += dt * speed * r / 1.732
@@ -242,7 +243,7 @@ func hurt(n: float, g: Node) -> void:
 		if shield == 0 and board_: g.fx.chips(chest(), Color("8a5a2c"), 9); model.remove_child(board_); board_.queue_free(); board_ = null; skin.clear()
 		return
 	hp -= n; flash_t = 0.07
-	if hp <= 0 and rises > 0: rises -= 1; hp = full * Data.TWISTS.rise.health; frozen = 0.7; g.fx.flash(chest(), Color(0.3, 1, 0.6), 1.8, 0.5); g.fx.ring(position, Color(0.35, 1, 0.65), 1.1, 0.6); return
+	if hp <= 0 and rises > 0: rises -= 1; hp = full * Data.TWISTS.rise.health; frozen = 0.7; reels = true; g.fx.flash(chest(), Color(0.3, 1, 0.6), 1.8, 0.5); g.fx.ring(position, Color(0.35, 1, 0.65), 1.1, 0.6); return
 	if hp <= 0:
 		dead = true; g.foe_dies(self)
 ## Out of the air: one sees where he comes down.
@@ -251,6 +252,7 @@ func hits_ground() -> void: if shade: shade.visible = false; var fx: Fx = get_pa
 func leave() -> void:
 	var t := create_tween(); t.tween_interval(0.10); t.tween_property(model, "scale", Vector3.ONE * 0.06, 0.28).set_ease(Tween.EASE_IN); t.tween_callback(queue_free)
 func fall() -> void:
+	if hidden: hidden = false; cloak(false)          # who dies unseen is seen to fall
 	flash_t = 0; tint_changed(); wear(null)
 	if ap: ap.speed_scale = 1.0; ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
 	now = ""; play("death")

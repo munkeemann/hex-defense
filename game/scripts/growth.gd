@@ -46,7 +46,7 @@ func open() -> void:
 func landed() -> void:
 	piece = run.take(next); next = null
 	if not piece: choice.done(); return
-	grown.add(piece, g.lanes); var h := wonders.heart(piece); var way: Vector3 = Vector3(h.x, 0, h.y) - choice.want.at; choice.want.at += Vector3(way.x, 0, way.z) * 0.5; choice.want.far += 8.0          # the eye follows the wave
+	grown.add(piece, g.lanes); var h := wonders.heart(piece) if piece.also.is_empty() else eye_on(piece); var way: Vector3 = Vector3(h.x, 0, h.y) - choice.want.at; choice.want.at += Vector3(way.x, 0, way.z) * 0.5; choice.want.far += 8.0          # the eye follows the wave
 func closed() -> void:
 	choice = null
 	if piece: g.land_lies(piece)
@@ -56,7 +56,9 @@ func taken(p: Grow.Piece) -> void:
 	g.learn_land(); gates(); await get_tree().process_frame; raise(p)
 func raise(p: Grow.Piece) -> void:
 	wonders.take(p); shine_on(p); if not grown.busy: return
-	for c: Node3D in wonders.get_child(-1).get_children(): grown.come(c, middle(c), 5.0)
+	for c: Node3D in wonders.get_child(-1).get_children():
+		if c.name == &"Site": grown.pop(c, middle(c))          # on a table it would come up through the walls
+		else: grown.come(c, middle(c), 5.0)
 static func middle(n: Node3D) -> Vector2:
 	var mm := (n as MultiMeshInstance3D).multimesh if n is MultiMeshInstance3D else null; if not mm or mm.instance_count == 0: return Vector2(n.position.x, n.position.z)
 	var sum := Vector3.ZERO; for i in mm.instance_count: sum += mm.get_instance_transform(i).origin / mm.instance_count
@@ -71,7 +73,9 @@ func gates() -> void:
 ## The same at once, without a show (tests and pictures).
 func lay(p: Grow.Piece) -> void: grown.add(p, g.lanes); grown.finish_now(); g.learn_land(); g.stand_gates(); raise(p)
 ## The camera of the game waits over the old gate, with the new land before it: there the view of the choice glides to.
-func home() -> void: var c := Hex.centre(piece.closed); g.fly_to(Vector3(c.x, 0, c.y - 6.0)); g.aim_camera(1.0)
+func home() -> void: var c := eye_on(piece); g.fly_to(Vector3(c.x, 0, c.y)); g.aim_camera(1.0)
+## Where the new land begins; where roads were joined: the place where they meet.
+static func eye_on(p: Grow.Piece) -> Vector2: return Hex.centre(p.land.spawn[0]) + Vector2(0, 8) if p.also and p.land.spawn else Hex.centre(p.closed) - Vector2(0, 6)
 ## The game ends or starts anew: nothing may be left on a thread.
 func _exit_tree() -> void:
 	if next: next.wait()
@@ -101,7 +105,7 @@ var _drip := 0.0
 func splash(dt: float) -> void:
 	_drip -= dt; if _drip > 0.0: return
 	_drip = 0.13; var l: Array = g.foes.filter(func(f): return not f.dead and not f.air and run.pace_on(f.cell, f.d.get("float", false)) < 1.0); if l.is_empty(): return
-	var f: Foe = l[randi() % l.size()]; var wet: bool = g.w.h[f.cell] < 0; g.fx.ring(f.position + Vector3(0, 0.04, 0), Color(0.72, 0.90, 1.0, 0.55) if wet else Color(0.62, 0.74, 1.0, 0.50), 0.55 + 0.3 * f.d.size, 0.7)
+	var f: Foe = l[randi() % l.size()]; var wet: bool = g.w.wades(f.cell); g.fx.ring(f.position + Vector3(0, 0.04, 0), Color(0.72, 0.90, 1.0, 0.55) if wet else Color(0.62, 0.74, 1.0, 0.50), 0.55 + 0.3 * f.d.size, 0.7)
 ## What the hand feels over a place that gives something: said after its name.
 func about(v: Vector2i) -> String:
 	var f: String = g.w.feat.get(v, "")
@@ -109,8 +113,9 @@ func about(v: Vector2i) -> String:
 	if f == "king" and run.with("kings"): return "Slows enemies"
 	if f == "ice" and run.with("frost"): return "Frost towers nearby: stronger"
 	if f == "oak": return "Towers nearby: faster"
+	if f == "site": return Sites.about(g, v)
 	if f == "tarn" and run.with("mana").any(func(p): return p.land.h.has(v)): return "+%d mana a dawn" % Data.GIFTS.mana.mana
-	if f == "" and g.w.h.get(v, 0) < 0: return "Slows enemies" if g.w.h[v] == -1 else ""
+	if f == "" and g.w.h.has(v) and g.w.wades(v): return "Slows enemies" if g.w.h[v] >= -1 else ""
 	return ""
 
 # ------------------------------------------------------------------ the curtain: a run begins behind a picture, not behind a black screen
@@ -119,6 +124,8 @@ static func foresee() -> void: Grown.prepare(); Run.foresee(); warm(); Painting.
 ## The shaders and models of the small blocks, once for the whole program: read in the night they made the horn stutter.
 static var _warm := -1
 static func warm() -> void: if _warm == -1: _warm = WorkerThreadPool.add_task(LandBlock.warm)
+## Are they still being read? Then the game has to go on drawing: whoever only waits for such a thread waits for ever (Game.leave).
+static func reading() -> bool: return _warm >= 0 and not WorkerThreadPool.is_task_completed(_warm)
 static func hush() -> void: if _warm >= 0: WorkerThreadPool.wait_for_task_completion(_warm); _warm = -2
 ## The three large paintings (assets/art: victory, defeat, arrival) are read in the background before their moment comes, and let go after it: nothing stutters, and nobody carries them through a whole game.
 class Painting:
