@@ -184,7 +184,9 @@ static func struck(g: Node3D, f: Foe) -> void:
 	if f.size >= 1.5: for o: Man in g.men.duplicate(): if o != m and o.foe == f: hurt(g, o, n * 0.5)
 	hurt(g, m, n)
 ## Their arms grow stronger from night to night, half as fast as their health.
-static func fierce(g: Node3D) -> float: var l: Array = Data.RUN.tough if g.run else Data.TOUGH; return 1.0 + (l[clampi(g.day, 0, l.size() - 1)] - 1.0) * 0.5
+static func fierce(g: Node3D) -> float:
+	if g.run and g.run.long: return 1.0 + (g.run.tough(g.day + 1) - 1.0) * 0.5
+	var l: Array = Data.RUN.tough if g.run else Data.TOUGH; return 1.0 + (l[clampi(g.day, 0, l.size() - 1)] - 1.0) * 0.5
 static func hurt(g: Node3D, m: Man, n: float) -> void:
 	m.hp -= n; if not g.quiet: g.fx.sparks(m.at + Vector3(0, 0.5, 0), Color(1.0, 0.85, 0.5), 4, 2.0, 0.14); g.sfx.play("clank", -18, 0.9)
 	if m.hp > 0.0: return

@@ -18,7 +18,7 @@ func dusk() -> void: beat = 0.0; told.clear(); begun = false; free = pick > 0 an
 func dawn() -> void: t.aim_cells(g.w); dress.call_deferred()          # by day its card says again what it can
 func lit() -> bool: return paid or free
 func sees() -> bool: return lit()
-func in_light() -> Array: return g.foes.filter(func(f: Foe) -> bool: return not f.dead and t.cells.has(f.cell))
+func in_light() -> Array: return g.near(t.cells).filter(func(f: Foe) -> bool: return not f.dead)
 func step(dt: float) -> void:
 	if not begun: begun = true; dress(); if lit() and seen(): t.play("fire"); g.fx.flash(t.eye(), Color("8fe6ff"), 2.6, 0.5); g.fx.wave(t, t.position, Color(0.56, 0.9, 1.0, 0.42), 9.0, 1.75 * (t.base_range() + 1.0), 2.4, 0.25, 0.7); g.sfx.play("rune", -12, 0.7)
 	if not lit(): t.knows.erase("sight"); return

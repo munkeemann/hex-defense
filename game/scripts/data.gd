@@ -5,6 +5,7 @@ const RES := ["gold", "wood", "stone", "mana"]
 const CASTLE_HP := 100.0
 const DAWN := {"gold": 90, "wood": 35, "stone": 25}          ## with what one night brings: enough to raise the castle to its second rank, or for another tower
 const WORKERS := [4, 5, 6]
+const AGAIN := 0.0          ## in the long run every further tower of the same kind, from the third tier on, costs so much of its first price more gold. 0.0: no such rule
 const HIRE := [80, 50]          ## gold for one more worker for a day, and how much dearer every further one is
 ## By the number of hexagons a tower stands on: footing = extra stone on bare rock, scale = how high its scaffold stands, ring = how far its dust and rings go, body = how far from its middle the mouse still finds the tower itself.
 const SIZES := {
@@ -66,7 +67,8 @@ const TOOLS := {
 	"raise": {"name": "Raise Land", "text": "+1 height: more reach\nNot roads or water", "cost": {}, "short": "Raise"},
 	"lower": {"name": "Lower Land", "text": "-1 height: level ground\nNot roads or water", "cost": {}, "short": "Lower"}}
 ## What a tower is worth at level 1 to 4 (level 4 only in a run, see RUN.levels); each step is also a choice of two (Ups): damage and seconds between two blows times this, range plus this. cost = gold for that step, as a share of the tower's own price.
-const LEVELS := [{}, {"dmg": 1.0, "range": 0, "cd": 1.0}, {"dmg": 1.35, "range": 0, "cd": 0.94, "cost": 0.6}, {"dmg": 1.9, "range": 1, "cd": 0.88, "cost": 0.9}, {"dmg": 2.8, "range": 1, "cd": 0.78, "cost": 1.4}]
+const LEVELS := [{}, {"dmg": 1.0, "range": 0, "cd": 1.0}, {"dmg": 1.35, "range": 0, "cd": 0.94, "cost": 0.6}, {"dmg": 1.9, "range": 1, "cd": 0.88, "cost": 0.9}, {"dmg": 2.8, "range": 1, "cd": 0.78, "cost": 1.4},
+	{"dmg": 3.6, "range": 1, "cd": 0.78, "cost": 2.4}, {"dmg": 4.6, "range": 1, "cd": 0.78, "cost": 3.4}, {"dmg": 5.9, "range": 1, "cd": 0.78, "cost": 4.6}, {"dmg": 7.5, "range": 1, "cd": 0.78, "cost": 6.2}]          ## 5 to 8: only in the long run, one more in each chapter (Long.RULES, levels_from). They bring no pick, only force
 ## hit = what he takes from the castle, blow = from a soldier who stands in his way (Drill).
 const FOES := {
 	"goblin": {"name": "Goblin", "hp": 30.0, "speed": 1.45, "gold": 3, "hit": 2.0, "blow": 10.0, "climb": 2, "tactic": "wanders", "size": 0.65, "color": Color("a8dc4a"), "text": "Climbs low cliffs.", "weak": "Mangonel, Cannon"},
@@ -86,7 +88,9 @@ const FOES := {
 	"newtling": {"name": "Newtling", "hp": 62.0, "speed": 1.7, "ashore": 0.75, "gold": 6, "hit": 3.0, "blow": 14.0, "climb": 97, "tactic": "wanders", "size": 0.8, "draft": 0.42, "color": Color("58d6ff"), "traits": ["water"], "text": "Swims fast, walks slowly."},
 	"orc_raft": {"name": "Orc Raft", "hp": 180.0, "speed": 0.95, "gold": 30, "hit": 14.0, "blow": 40.0, "climb": 97, "tactic": "wanders", "size": 1.9, "draft": 0.0, "crew": "orc", "color": Color("58d6ff"), "traits": ["water"], "text": "Seven orcs. Sink it before it lands."},
 	"river_troll": {"name": "River Troll", "hp": 480.0, "speed": 0.8, "gold": 32, "hit": 14.0, "blow": 55.0, "climb": 97, "tactic": "shortest", "size": 1.7, "draft": 0.3, "dives": true, "color": Color("58d6ff"), "traits": ["water", "big"], "text": "Dives. Stands up at fords."},
-	"skeleton": {"name": "Skeleton", "hp": 45.0, "speed": 1.0, "gold": 0, "hit": 1.0, "blow": 9.0, "climb": 1, "size": 0.85, "color": Color("7dffb0"), "traits": [], "text": "Raised by a necromancer."}}
+	"skeleton": {"name": "Skeleton", "hp": 45.0, "speed": 1.0, "gold": 0, "hit": 1.0, "blow": 9.0, "climb": 1, "size": 0.85, "color": Color("7dffb0"), "traits": [], "text": "Raised by a necromancer."},
+	"brood_sac": {"name": "Brood Sac", "hp": 150.0, "speed": 0.001, "gold": 0, "hit": 1.0, "blow": 1.0, "climb": 1, "size": 1.05, "color": Color("d9ccff"), "traits": [], "text": "Break it before it hatches."},
+	"spiderling": {"name": "Spiderling", "hp": 28.0, "speed": 1.5, "gold": 0, "hit": 1.0, "blow": 8.0, "climb": 1, "size": 0.55, "color": Color("d9ccff"), "traits": [], "text": "The Night Mother's brood."}}
 ## traits: "air" flies straight over the land and only towers that can "air" strike it. "armor": see ARMOR. "stealth": nobody aims at it unless a tower that can "sight" has it in reach. "big": trolls and all their size. fly = how high above the ground (with climb 99, Flight.FLY). "water" (with climb 97, Swim.SWIM): comes by the river, see swim.gd; ashore = the share of his pace he has on land, draft = how deep he lies in the water, crew = who gets off where it lands, dives = nobody sees him in the deep.
 const TRAITS := {"air": {"name": "Flying", "text": "Only some towers reach it", "color": Color("d9a0ff")}, "armor": {"name": "Armored", "text": "Takes 35% unless broken", "color": Color("c9d2de")}, "stealth": {"name": "Stealthed", "text": "Hidden until seen", "color": Color("9aa4c8")}, "water": {"name": "Swims", "text": "Walls, blows and traps miss it", "color": Color("58d6ff")}}
 ## tactic = which way it takes where a road parts (Run.sides): chosen at the horn from the towers as they stand, never changed in the night. Without a fork, and for flyers, it means nothing. The kings go the shortest way.
@@ -115,7 +119,7 @@ const RUN := {
 	"start": {"gold": 230, "wood": 60, "stone": 60, "mana": 30},
 	"dawn": {"gold": 80, "wood": 15, "stone": 15}, "dawn_more": {"gold": 8},          ## each dawn, and so much more for every night that was held
 	"workers": [4, 4, 5, 5, 5, 6, 6, 6, 7, 7, 7, 8],
-	"hit": {"goblin": 1, "wolf_rider": 2, "orc": 2, "troll": 7, "lich": 12, "harpy": 2, "wyvern": 8, "sneak": 2, "shade": 4, "ironclad": 3, "juggernaut": 10, "shaman": 2, "necromancer": 5, "champion": 12, "skeleton": 1, "newtling": 2, "orc_raft": 14, "river_troll": 7},          ## whoever reaches the gate strikes once, takes so much of the castle's 100, and is gone (the two kings: BOSSES)
+	"hit": {"goblin": 1, "wolf_rider": 2, "orc": 2, "troll": 7, "lich": 12, "harpy": 2, "wyvern": 8, "sneak": 2, "shade": 4, "ironclad": 3, "juggernaut": 10, "shaman": 2, "necromancer": 5, "champion": 12, "skeleton": 1, "brood_sac": 1, "spiderling": 1, "newtling": 2, "orc_raft": 14, "river_troll": 7},          ## whoever reaches the gate strikes once, takes so much of the castle's 100, and is gone (the two kings: BOSSES)
 	"mend": 4,                ## of the castle, each dawn
 	"idle": {"stone": 3},     ## what each worker who is still free at the horn has broken by dawn
 	"trader": {"gold": 100, "more": 20, "gives": {"wood": 30, "stone": 30, "mana": 25}},          ## what a deal costs, how much more every further one of the same day, and what one gets
@@ -129,7 +133,7 @@ const RUN := {
 	"tough": [1.0, 1.15, 1.35, 1.6, 1.9, 2.2, 2.6, 3.0, 3.5, 4.0, 4.6, 5.2],          ## how much more each of them has: so the crowd does not grow without end
 	"endless": 1.16,
 	"front": 0.3,             ## each further gate brings so much more
-	"first": {"goblin": 1, "orc": 1, "wolf_rider": 3, "harpy": 4, "troll": 5, "ironclad": 5, "sneak": 7, "shaman": 7, "wyvern": 8, "lich": 9, "shade": 9, "necromancer": 10, "juggernaut": 10, "champion": 8, "skeleton": 99, "newtling": 4, "orc_raft": 7, "river_troll": 9},          ## the first night of each kind
+	"first": {"goblin": 1, "orc": 1, "wolf_rider": 3, "harpy": 4, "troll": 5, "ironclad": 5, "sneak": 7, "shaman": 7, "wyvern": 8, "lich": 9, "shade": 9, "necromancer": 10, "juggernaut": 10, "champion": 8, "skeleton": 99, "brood_sac": 99, "spiderling": 99, "newtling": 4, "orc_raft": 7, "river_troll": 9},          ## the first night of each kind
 	"dear": {"harpy": 2.0, "wyvern": 1.8, "sneak": 1.7, "shade": 1.6, "ironclad": 1.7, "juggernaut": 1.7, "shaman": 2.6, "necromancer": 3.2, "champion": 1.6, "wolf_rider": 1.2, "newtling": 1.5, "orc_raft": 3.03, "river_troll": 1.6},          ## one of these asks for so many times his health of the budget: he is harder to fell than he looks
 	"news": 2,                ## and never more new kinds than this in one night
 	"shy": 0.6,               ## the first night of a new kind brings only so much of its share
@@ -198,6 +202,7 @@ static func many(kind: String) -> String: return {"lich": "Liches", "harpy": "Ha
 static func short(id: String) -> String: var d: Dictionary = TOWERS.get(id, WORKS.get(id, TOOLS.get(id, {}))); return d.get("short", d.get("name", id))
 ## What a king leaves behind, {} if he has nothing; and the same for his tip.
 static func hoard(king: String) -> Dictionary:
+	if Long.king(king) and Foe.long: return Long.king(king).hoard
 	for b: Dictionary in BOSSES.values(): if b.name == king: return b.get("hoard", {})
 	return {}
 static func hoard_says(king: String) -> String: var h := hoard(king); return "Hoard: " + ", ".join(h.keys().map(func(k): return "%d %s" % [h[k], k])) if h else ""

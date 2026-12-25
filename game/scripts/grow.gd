@@ -217,6 +217,7 @@ const NONE_CELL := Vector2i(-9999, -9999)
 var seed_ := 0; var home := ""; var mirror := 1
 var names: PackedStringArray = []; var log: Array = []          ## [card, mouth, turn, mirror] of every step
 var shown: PackedStringArray = []         ## the three cards of the last choice: what was left lying comes back seldom. Set by whoever lets the player choose (Run), not by offers(), which is also asked in the night on a copy
+var far := 0                             ## a mouth further than so many steps of road from the castle takes no more land, as long as there is another (the long run: Long.RULES.road); 0 = any
 var goods := false                        ## do wheat and crystals come with new land (Goods.lay), and are the three cards dealt by what each is worth
 var sites := false; var sited: Array = []          ## do neutral sites come with new land (Sites.seat), and which have come
 var gates: Array[Gate] = []; var castle := 0; var door := 0; var post := 0; var first: Piece; var last: Piece
@@ -1442,6 +1443,22 @@ func mouths() -> Array[int]:
 	var o: Array[int] = []
 	for i in gates.size(): if gates[i].open: o.append(i)
 	return o
+## Which front a gate belongs to, 0 for the road of the first day: where a road forks one of the two keeps the number, the other opens the next one. So a front keeps its number however far its gate moves.
+func front_of(mouth: int) -> int:
+	var of := {-1: 0}; var led := {}; var next := 1
+	for i in gates.size():
+		var w: int = gates[i].was; if led.has(w): of[i] = next; next += 1
+		else: of[i] = of.get(w, 0); led[w] = true
+	return of.get(mouth, 0)
+## In the long run every chapter opens a front of its own: from fronts[i] pieces on all three cards are forks (as far as three find room) until there are i + 2 gates, and before that there are never more. [] = only the seed says when a road forks.
+var fronts: Array = []
+func new_front(n: int, ends: int) -> bool: var k := fronts.filter(func(x): return n >= x).size(); return k > 0 and ends < k + 1
+func most_now(n: int) -> int: return MOUTHS if fronts.is_empty() else mini(MOUTHS, 1 + fronts.filter(func(x): return n >= x).size())          # one gate until the first king has fallen
+func near_mouths() -> Array[int]:
+	var l := mouths(); if far == 0 or l.size() < 2: return l
+	var o: Array[int] = []; var least := l[0]; for i in l: if steps(i) < steps(least): least = i
+	for i in l: if i == least or steps(i) <= far: o.append(i)
+	return o
 func fits(card: String, mouth: int, turn: int, m: int) -> bool:
 	var c: Card = CARDS[card]; return gates[mouth].open and allowed(card) and (c.needs < 0 or gates[mouth].b == c.needs) and turn in c.turns and _across(gates[mouth], c, m) and _fit(mouth, c, turn, m) != null
 ## A card lies so that its first bend is on the other side of the valley from where the road comes in: only so it winds as it should. Forks may lie either way round.
@@ -1450,7 +1467,7 @@ func _across(g: Gate, c: Card, m: int) -> bool: return not c.fork.is_empty() or 
 func places(card: String, quick := false) -> Array:
 	var c: Card = CARDS[card]; var o := []
 	if not allowed(card): return o
-	for i in mouths():
+	for i in near_mouths():
 		if c.needs >= 0 and gates[i].b != c.needs: continue
 		for t in c.turns:
 			for m: int in [1, -1]:
@@ -1466,7 +1483,7 @@ func offers() -> PackedStringArray:
 	if goods or passed: _cache.offers = _deal(); return _cache.offers
 	var rng := Dice.new([seed_, log.size(), 7]); var n := log.size(); var may := []; var w := {}; var o := []; var ends := mouths().size(); var forks := 0; var late := names.slice(-3); var room := false
 	for k: String in CARDS:
-		if not allowed(k): continue
+		if not allowed(k) or CARDS[k].fork and most_now(n) <= ends: continue
 		var q: int = CARDS[k].often
 		for _i in names.count(k): q = q * 45 / 100
 		if k in shown: q = q / 4          # it lay there last time and was left: something else first
@@ -1475,7 +1492,9 @@ func offers() -> PackedStringArray:
 	for k in late: if CARDS.has(k) and (CARDS[k].role == "room" or k == "Wide Basin"): room = true
 	for k in shown: if CARDS.has(k) and CARDS[k].role == "room": room = true          # refused: he knows what he does, it is not laid before him every time
 	var want := []          # what must be among the three
-	if ends < MOUTHS and ((n >= 1 and forks == 0) or (n > 5 * forks + 2 and ends < 3)): want.append("fork")
+	if new_front(n, ends): room = true; _draw(may.filter(func(k): return CARDS[k].fork), w, o, rng); _draw(may.filter(func(k): return CARDS[k].fork), w, o, rng); _draw(may.filter(func(k): return CARDS[k].fork), w, o, rng)
+	elif most_now(n) <= ends: pass
+	elif ends < MOUTHS and ((n >= 1 and forks == 0) or (n > 5 * forks + 2 and ends < 3)): want.append("fork")
 	if not room:
 		want.append("room"); for k in may: if CARDS[k].role == "room": w[k] = maxi(1, w[k] * 100 / (CARDS[k].often / 1000))          # there are only two of them: when one has to be there, they take turns
 	for r: String in want: _draw(may.filter(func(k): return CARDS[k].role == r), w, o, rng)

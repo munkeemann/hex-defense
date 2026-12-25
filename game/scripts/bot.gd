@@ -2,7 +2,7 @@ extends Node
 ## Plays by the rules alone, no pictures. Four ways:
 ## --bot --skill=none|random|fair|good [--seed=n --runs=n]       the first valley, three days
 ## --bot --replay=<match.jsonl>     a match that was played, night by night, under today's numbers;     --share=0.5 with the first two: so much of the gold into works
-## --bot --run --skill=fair|good [--seed=n --runs=n]             whole runs in growing valleys (tools/runtest.sh bots). --hard=1.5: all enemies so many times as healthy; --land=random takes any card at any place, --cards=fork a fork whenever one is offered, --cards=nofork never; --long prints every night, --days=4 stops there; skill only-<tower>: a good player who builds nothing else; --own: none of the shared towers, --without=quill_fan,war_drum: none of these
+## --bot --run --skill=fair|good [--seed=n --runs=n]             whole runs in growing valleys (tools/runtest.sh bots). --fifty: the long run. --hard=1.5: all enemies so many times as healthy; --land=random takes any card at any place, --cards=fork a fork whenever one is offered, --cards=nofork never; --long prints every night, --days=4 stops there; skill only-<tower>: a good player who builds nothing else; --own: none of the shared towers, --without=quill_fan,war_drum: none of these
 ## --bot --table --towers=archer,pikes --nights=3,8 [--seed=n --runs=n --level=1]       what a tower is worth for its money: so much gold for this tower alone, on its best places, in one night of a grown valley with a castle that cannot fall; --level=3 --picks=ab: with these picks (tools/table.sh prints all twelve side by side)
 ## --skill=only-knight [--purse=700] without --run: the same question in the first valley, three nights
 var g: Node3D
@@ -27,7 +27,7 @@ class Mute extends Hud:
 	func night_jobs() -> Array: return []
 	func _input(_e: InputEvent) -> void: pass
 func run() -> void:
-	g = get_parent(); await get_tree().process_frame; Foe.bare = true; Run.hard_ = float(arg("hard", "1")); g.hud.queue_free(); g.hud = Mute.new(); g.add_child(g.hud)
+	g = get_parent(); await get_tree().process_frame; Foe.bare = true; Foe.where_on = true; Run.hard_ = float(arg("hard", "1")); g.hud.queue_free(); g.hud = Mute.new(); g.add_child(g.hud)
 	if arg("replay", ""): replay()
 	elif has("table"): table()
 	elif has("fits"): fits()
@@ -222,23 +222,37 @@ static func cools(id: String) -> bool: return Data.TOWERS[id].kind == "frost"
 static func sum(c: Dictionary) -> float:
 	var n := 0.0; for k in c: n += c[k] * (4.0 if k == "silver" else 1.0)          # a silver is worth more than a coin of gold
 	return n
+## THE WEAKNESS of the mini boss of the next two nights, as the panel says it by day ("" else, --blind: never). Until a third of his castle answers it (a fair one: a quarter) he likes such a tower and such a step so much better.
+func weak_now() -> String:
+	if g.run == null or not g.run.long or has("blind"): return ""
+	for n in range(g.day + 1, mini(g.day + 3, 50) + 1): var k: String = g.run.king_key(n); if k != "": return Kings.ALL[k].get("weak", "")
+	return ""
+func ready_for(weak: String) -> float:
+	var all := 0.0; var fit := 0.0
+	for t: Tower in g.towers.values(): var n := in_it(t); all += n; if Kings.is_so(weak, t.id): fit += n
+	return fit / maxf(all, 1.0)
+func tonight_weak() -> String: var k: String = g.run.king_key(g.run.past.size()) if g.run.long else ""; return Kings.ALL[k].get("weak", "") if k else ""
+func sum_gold() -> float: return g.towers.values().reduce(func(a, t): return a + in_it(t), 0.0)
+## The gold that lies in a tower.
+func in_it(t: Tower) -> float: return Data.TOWERS[t.id].cost.get("gold", 0) * range(2, t.lvl + 1).reduce(func(a, i): return a + Data.LEVELS[i].cost, 1.0)
 ## The best use of the workers that are left: a place (Place) or a tower to make better (Tower), null if nothing can be paid. What it brings is weighed against its price, and every worker against the gold that lies about: who is rich builds big.
 func best(sk: String, ids: Array) -> Variant:
+	var weak := weak_now(); var likes := 1.0; if weak != "" and ready_for(weak) < (0.25 if sk == "fair" else 0.34): likes = 2.0 if sk == "fair" else 3.0
 	var fair := sk == "fair"; var hand: float = clampf(g.res.gold / maxf(g.workers, 1.0), 0.0, 900.0) * (0.35 if fair else 0.6); var top := 0.0; var out: Variant = null
 	for t: Tower in g.towers.values():
 		if t.lvl >= g.best_level() or not g.short_of(g.up_cost(t)) == "" or cools(t.id) or t.d.get("job", "") == "resources" or t.d.get("job", "") == "support" and t.lvl > 1: continue
 		var mine := on_for(t.knows.keys()); var n := 0.0; for u in t.cells: n += mine.get(u, 0.0)
 		if t.d.kind == "deed" and (t.d.dmg <= 0.0 or t.d.cd <= 0.0):          # a step makes a deed that strikes nobody about a third better
-			var s_: float = worth(t.id, n) * share(t.id) * 0.35 / (sum(g.up_cost(t)) + hand); if s_ > top: top = s_; out = t
+			var s_: float = worth(t.id, n) * share(t.id) * 0.35 * (likes if likes > 1.0 and Kings.is_so(weak, t.id) else 1.0) / (sum(g.up_cost(t)) + hand); if s_ > top: top = s_; out = t
 			continue
-		var now := t.dmg() / t.wait(); var then := t.dmg(t.lvl + 1) / t.wait(t.lvl + 1); var s: float = worth(t.id, n) * (then - now) / (t.d.dmg / t.d.cd) * (1.1 if t.lvl == 1 else 1.0) * (rng.randf_range(0.4, 0.9) if fair else 1.0) / (sum(g.up_cost(t)) + hand)
+		var now := t.dmg() / t.wait(); var then := t.dmg(t.lvl + 1) / t.wait(t.lvl + 1); var s: float = worth(t.id, n) * (then - now) / (t.d.dmg / t.d.cd) * (1.1 if t.lvl == 1 else 1.0) * (rng.randf_range(0.4, 0.9) if fair else 1.0) * (likes if likes > 1.0 and Kings.is_so(weak, t.id) else 1.0) / (sum(g.up_cost(t)) + hand)
 		if s > top: top = s; out = t
 	for id: String in [] if full() else ids:
 		if Data.tier(id) > g.rank_for(id) or not _best.has(id) or g.short_of(g.cost_of(id)) != "": continue
 		var price := sum(g.cost_of(id)) + hand; var tried := 0; var have: int = g.towers.values().filter(func(t): return t.id == id).size()
 		if have >= 2 and Data.TOWERS[id].get("job", "") in ["support", "resources"]: continue          # a third lantern or bowl brings him nothing
 		for p: Place in _best[id]:
-			var s: float = p.worth * p.luck / (price if p.dig == NONE else price + hand) * (1.0 if ids.size() == 1 else 1.0 - 0.04 * have)
+			var s: float = p.worth * p.luck / (price if p.dig == NONE else price + hand) * (1.0 if ids.size() == 1 else 1.0 - 0.04 * have) * (likes if likes > 1.0 and Kings.is_so(weak, id) else 1.0)
 			if s <= top: break
 			if p.dig != NONE and (g.workers < 2 or g.why_not("raise" if p.up > 0 else "lower", p.dig) != ""): continue
 			if p.dig == NONE and g.w.occ.has(p.cell) or steps(Data.shape(id))[p.cell.x & 1][p.turn].any(func(q): return g.w.occ.has(p.cell + q)): continue
@@ -254,6 +268,7 @@ func do(x: Variant) -> bool:
 var kind := "good"
 func pick_for(t: Tower) -> String:
 	var told := arg("picks", ""); if t.picks.size() < told.length(): return told[t.picks.size()]          # --picks=aab: these and no others, to weigh one against the other (tools/table.py worth)
+	if has("noshare"): for k: String in Ups.PICKS: if takes_share(Choices.row(t, k).get("does", {})): return Ups.PICKS.filter(func(x): return x != k)[0]
 	return Choices.wise(g, t) if kind != "fair" else Ups.PICKS[absi(hash([rng.seed, t.id, t.cell, t.picks.size()])) % 2]
 ## --like=owner: how the match of 24 December was played (tools/match.py), with the eyes of whichever bot it is: few towers made better and better, farms first and no mine before day 9, the trader for all that is missing, and no skill before day 9 (--study=soon: as soon as one can be paid).
 var like := arg("like", "") == "owner"
@@ -269,7 +284,8 @@ var wants := {}
 ## Works first, the castle's rank when it is time, then for every worker left whatever is worth most for its price: a new tower on its best place and turn, a better one, or ground dug level for a much better place.
 func build(sk: String) -> void:
 	kind = "fair" if sk == "fair" else "good"; for t: Tower in g.towers.values(): while t.owes(): g.pick_owed(t, pick_for(t))
-	ally_pick(sk); decree_pick(sk); wager_pick(sk); var wise := sk != "fair"; var ids := [sk.trim_prefix("only-")] if sk.begins_with("only-") else Commanders.towers().filter(func(id): return not id in arg("without", "").split(",") and not (id in Commanders.SHARED and has("own"))); look(sk, ids.filter(func(id): return Data.tier(id) <= g.rank + 1)); var day: int = g.day
+	ally_pick(sk); decree_pick(sk); wager_pick(sk); var wise := sk != "fair"; var ids := [sk.trim_prefix("only-")] if sk.begins_with("only-") else Commanders.towers().filter(func(id): return not id in arg("without", "").split(",") and not (has("noshare") and takes_share(Data.TOWERS[id])) and not (id in Commanders.SHARED and has("own"))); if g.run and g.run.long and g.day > 12 and not sk.begins_with("only-"): ids = few(ids, 10 if sk == "fair" else 16)
+	look(sk, ids.filter(func(id): return Data.tier(id) <= g.rank + 1)); var day: int = g.day
 	if wise and day == 0: var x: Variant = best(sk, ids); if x: do(x)          # who holds the first night first
 	works(sk); rise(sk, ids); house(sk); g.rethought()
 	study(sk, true); skyward(sk, ids)
@@ -279,10 +295,15 @@ func build(sk: String) -> void:
 			if g.can_hire() and g.res.gold >= Data.HIRE[0] + Data.HIRE[1] * g.hired + 150 and (wise or rng.randf() < 0.5): g.hire(); continue
 			break
 		if not wise and rng.randf() < 0.12: g.workers -= 1; continue          # one more pair of hands he did not think of
-		var x: Variant = best(sk, ids); if x == null or not do(x): break
+		var x: Variant = best(sk, ids)
+		if x == null and g.run and g.run.long and g.res.gold > g.deal_price() + (380 if wise else 600) and swap(["wood", "stone", "mana"].reduce(func(a, b): return b if g.res[b] < g.res[a] else a)): continue          # nothing can be paid, yet gold lies about: in the long run anybody goes to the trader then
+		if x == null or not do(x): break
 		if g.rethought(): look(sk, ids.filter(func(id): return Data.tier(id) <= g.rank))          # some of tonight take another road now, because of what he has built: he sees it as the player does
 	study(sk, false); for t: Tower in Deed.all(g): t.deed.pick = t.deed.wise()
 	Deed.lend(g)
+## Late in the long run there are fifty towers to choose from and five thousand hexagons: he thinks of some of them each day, never of all (and a run takes minutes, not an hour).
+func few(ids: Array, n: int) -> Array:
+	var r := RandomNumberGenerator.new(); r.seed = hash([g.run.seed_, g.day, 3]); var l: Array = Run.shuffled(ids.filter(func(id): return Data.tier(id) <= g.rank_for(id)), r); return l.slice(0, n)
 ## The dotted lines in the sky show him by day where they will fly tonight. A line on which no tower that strikes flyers reaches at least four hexagons gets one, where it reaches most of it for its gold. Three of four times a fair player sees that too. --sky=no: he only counts health, as before 25 December 2026 (afternoon).
 const BARE := 4
 func bare() -> Array:
@@ -302,7 +323,7 @@ func skyward(sk: String, ids: Array) -> void:
 func rise(sk: String, ids: Array) -> void:
 	var c: Dictionary = g.rank_cost(); var wise := sk != "fair"; if c.is_empty() or g.workers < 2 or not g.run and g.day == 0 and not wise: return
 	if ids.size() == 1 and Data.tier(ids[0]) <= g.rank: return
-	var due: int = ([0, 0, 1, 3, 6] if wise else [0, 0, 2, 4, 7])[g.rank + 1] if g.run else g.rank - 1; if g.day < due: return
+	var due: int = ([0, 0, 1, 3, 6] if wise else [0, 0, 2, 4, 7])[g.rank + 1] if g.run else g.rank - 1; due = maxi(due, g.rank_day()); if g.day < due: return
 	for i in 4: for k in ["wood", "stone", "mana"]: if g.res[k] < c.get(k, 0) and g.res.gold > c.gold + g.deal_price() + 60 and g.can_trade(): swap(k)          # gold for what is missing
 	if g.short_of(c) == "" and (g.res.gold - c.gold > 90 or g.day > due + 1) and (wise or rng.randf() < 0.7): g.raise_rank()
 ## A deal with the trader, counted for the report.
@@ -368,7 +389,7 @@ func ally_pick(sk: String) -> void:
 func house(sk: String) -> void:
 	for a: Dictionary in Commanders.allies:
 		var t := Alliance.house(g, a.who); if not t or t.lvl >= g.rank or g.workers < 2: continue
-		var c := Alliance.price(t.lvl + 1); for i in 3: for k in ["wood", "stone", "mana"]: if g.res[k] < c.get(k, 0) and g.res.gold > c.gold + g.deal_price() + 60 and g.can_trade(): g.trade(k)
+		var c := Alliance.price(t.lvl + 1, g.rules().get("ranks", Data.RANKS)); for i in 3: for k in ["wood", "stone", "mana"]: if g.res[k] < c.get(k, 0) and g.res.gold > c.gold + g.deal_price() + 60 and g.can_trade(): g.trade(k)
 		if g.res.gold - c.gold > 60 and (sk != "fair" or rng.randf() < 0.6): Alliance.raise(g, t) if Alliance.why_not_raise(g, t) == "" else false
 ## The decree of the morning: a good player takes the one that touches most of the towers he has standing, the Tithe (the Toll Keeper her Grave Tax) if none does; a fair one takes any, the same for the same seed.
 func decree_pick(sk: String) -> void:
@@ -399,12 +420,14 @@ func works(sk: String) -> void:
 	if arg("share", ""): work_share(float(arg("share", "0"))); return
 	var wise := sk != "fair"; var day: int = g.day; var have := {}; for x in g.works.values(): have[x.id] = have.get(x.id, 0) + 1
 	var want := {"farm": mini(1 + day, 4) if wise else mini(1 + day / 2, 4), "mana_well": mini(1 + day / 4, 2) if day > 0 else 0, "lumber_camp": mini(1 + day / 3, 2), "mine": mini((2 + day) / 3, 3)}; var made := 0
+	if g.run and g.run.long: want = {"farm": mini(1 + (day if wise else day / 2), g.rules().farms[mini(Long.chapter(day + 1), 4)]), "mana_well": mini(1 + day / 5, 6) if day > 0 else 0, "lumber_camp": mini(1 + day / 4, 5), "mine": mini((2 + day) / 3, 3 + day / 7)}
+	if g.run and g.run.long: for q in [["wood", "lumber_camp"], ["mana", "mana_well"], ["stone", "mine"]]: if g.res[q[0]] > 700: want.erase(q[1])          # nobody digs for more of what lies about
 	if not g.run: want = {"farm": 1 + day} if day < 2 else {}
 	if like: for k in want: want[k] = LIKE[k][mini(day, 11)]
 	var lack := ""          # gold lies about and one thing is missing for everything: anybody sees that and builds against it
 	if g.run and g.res.gold > 420 and day > 1 and not like:
 		var least := 110.0
-		for q in [["wood", "lumber_camp"], ["mana", "mana_well"], ["stone", "mine"]]: if g.res[q[0]] < least and have.get(q[1], 0) < 5: least = g.res[q[0]]; lack = q[1]
+		for q in [["wood", "lumber_camp"], ["mana", "mana_well"], ["stone", "mine"]]: if g.res[q[0]] < least and have.get(q[1], 0) < (9 if g.run.long else 5): least = g.res[q[0]]; lack = q[1]
 		if lack: want[lack] = have.get(lack, 0) + 1
 	var row := ["farm", "mine", "lumber_camp", "mana_well"]; if lack: row.erase(lack); row.push_front(lack)
 	if day < (g.nights() - 1): for id in row:
@@ -453,7 +476,7 @@ static func days(g_: Node3D, sk: String, rng_: RandomNumberGenerator) -> void:
 ## While the enemies come: what they leave behind goes into better towers, once a second. A good player keeps back what the next rank of the castle takes when that is due in the morning; a fair one looks only now and then.
 func by_night(sk: String) -> void:
 	if sk == "fair" and rng.randf() > 0.05: return
-	var next: Dictionary = g.rank_cost(); var due: bool = sk != "fair" and g.run != null and not next.is_empty() and g.day + 1 >= [0, 0, 1, 3, 6][g.rank + 1]; var x: Variant = best(sk, [])
+	var next: Dictionary = g.rank_cost(); var due: bool = sk != "fair" and g.run != null and not next.is_empty() and g.day + 1 >= maxi([0, 0, 1, 3, 6][g.rank + 1], g.rank_day()); var x: Variant = best(sk, [])
 	if x is Tower and (not due or g.res.gold - g.up_cost(x).gold >= next.gold): g.upgrade(x, pick_for(x))
 ## One night to its end. Gives back how many seconds it took.
 const STEP := 1.0 / 15
@@ -467,12 +490,22 @@ func tally() -> void:
 ## later: upgrades of a match that was really played, each at its second of the night (replay).
 func fight(sk: String, later := []) -> float:
 	g.start_night(); if g.run: tally()
-	var t := 0.0; var k := 0
+	var t := 0.0; var k := 0; var great := {}; fell = []
 	while g.state == g.NIGHT and t < 500:
 		g.step(STEP); t += STEP; k += 1
+		for f: Foe in g.foes: if f.tag == "boss" or "big" in f.d.get("traits", []):          # from his first wound on: how long do the great ones hold out?
+			if f.hp < f.full and not great.has(f): great[f] = [t, f.kind, f.tag == "boss", 0.0]
+			if great.has(f): great[f][3] = t
+		for f: Variant in great.keys(): if not is_instance_valid(f) or f.dead or not f in g.foes: fell.append([great[f][1], great[f][2], great[f][3] - great[f][0]]); great.erase(f)
 		if k % 15 == 0 and not sk in ["none", "random", ""]: by_night(sk)
 		while later and g.night_t >= later[0].night: better(later.pop_front())
 	return t
+var fell := []          ## of this night: [kind, is he the king, seconds from the first wound to his end (or the castle)]
+func great_ones() -> String:
+	var l: Array = fell.filter(func(x): return not x[1]).map(func(x): return x[2]); l.sort(); var kings: Array = fell.filter(func(x): return x[1]).map(func(x): return "king %.0f s" % x[2]); if g.run.long and g.run.boss_past: kings.append("(left with %s)" % " ".join(g.run.boss_past.map(func(k): return "%d%%" % (100 * k))))
+	return " ".join(kings + (["%d great %.0f s" % [l.size(), l[l.size() / 2]]] if l else []))
+## Does it take a share of health, by itself or by one of its picks? --noshare: never such a one.
+static func takes_share(d: Dictionary) -> bool: return d.has("bite") or d.has("gnaw")
 func held() -> String:
 	var o := {}; for x: Tower in g.towers.values(): var k: String = x.id + ("" if x.lvl == 1 else str(x.lvl)); o[k] = o.get(k, 0) + 1
 	return " ".join(o.keys().map(func(k): return "%s×%d" % [k, o[k]]))
@@ -530,6 +563,9 @@ func replay() -> void:
 				log_.append("night %d%s: castle %d->%d in %ds, slain %d/%d [%s] unspent %s%s" % [n + 1, "" if n < days_ else " (day by the bot)" if arg("then", "") else " (nothing new built)", before, g.hp if g.state == g.OVER else g.held_with, t, g.slain, g.total, held(), "/".join(left.values()), " COULD NOT: %s" % ", ".join(no) if no else ""])
 				if g.state != g.BUILD: break
 			print("REPLAY %s try %d: %s" % [path.get_file().trim_suffix(".jsonl"), k + 1, "WON" if g.hp > 0 and g.state == g.OVER else "LOST"]); for l in log_: print("   ", l)
+## How much of tonight's damage fell on the best eight hexagons of road together, in percent: does one place do everything?
+func zone() -> int:
+	var l: Array = Foe.where.values(); l.sort(); var all: float = l.reduce(func(a, b): return a + b, 0.0); return int(100.0 * l.slice(-8).reduce(func(a, b): return a + b, 0.0) / maxf(all, 1.0))
 func dealt() -> float: return g.towers.values().reduce(func(a, t): return a + t.dealt, 0.0)
 ## So much money for one tower alone, the best places first (each a little further from the last). Gives back what was paid.
 func spend(id: String, purse: float, level := 1) -> float:
@@ -580,7 +616,7 @@ func table() -> void:
 			for id: String in ids:
 				var paid := 0.0; var got := 0.0; var note := ""
 				for with in ([0, 1] if aids(id) else [1]):
-					clear(); g.w.put_back(bare); g.day = night - 1; g.rank = 4; g.state = g.BUILD; g.hp = 99999.0; g.run.settle(g.w); g.run.past.resize(g.day); g.run.past.fill("")
+					clear(); g.w.put_back(bare); g.day = night - 1; g.rank = 4; g.state = g.BUILD; g.hp = 99999.0; g.run.settle(g.w); g.run.past.resize(g.day); g.run.past.fill(""); g.run.skipped()
 					var all_: float = g.run.plan(night).groups.reduce(func(a, q): return a + q[2] * Data.FOES[q[1]].hp, 0.0) * g.run.plan(night).tough; g.run.plan(night).tough *= purse * 150.0 / all_          # as many as always, but so healthy that nobody runs out of enemies
 					var other := 0.0; if aids(id): for k in ["ballista", "mangonel", "archer"]: other += spend(k, purse * 0.35)
 					var n0: int = g.towers.size(); if with: paid = spend(id, minf(purse, 1000.0) if aids(id) else purse, level); Deed.lend(g)
@@ -588,7 +624,7 @@ func table() -> void:
 					seed(sd * 100 + night); var t := fight(""); var all := dealt(); got += all if with else -all; note = "%d on %d hexagons, %.1f of road each, night of %d s" % [n, n * Data.size(id), n_road / maxf(n, 1), t]
 				print("WORTH %s night %d seed %d: %d paid, %d damage of %d, %d for every 100 | %s" % [id, night, sd, paid, got, purse * 150.0, got * 100 / maxf(paid, 1), note])
 func open_run(sd: int) -> void:
-	g.run = Run.new(); g.w = g.run.open(g, {"seed": sd, "level": Roads3.LEVEL if has("three") else "", "home": arg("home", ""), "sites": arg("sites", "") != "no", "goods": arg("goods", "") != "no"}); Commanders.allies = g.run.allies; g.board.w = g.w; g.board.bh = g.w.h.duplicate(); g.fresh(); g.state = g.BUILD; _land = 0; g.run.uphold(); Sites.look(g)          # --sites=no: a valley without the old sites
+	g.run = Run.new(); g.w = g.run.open(g, {"seed": sd, "level": Roads3.LEVEL if has("three") else Long.LEVEL if has("fifty") else "", "home": arg("home", ""), "sites": arg("sites", "") != "no", "goods": arg("goods", "") != "no"}); Commanders.allies = g.run.allies; g.board.w = g.w; g.board.bh = g.w.h.duplicate(); g.fresh(); g.state = g.BUILD; _land = 0; g.run.uphold(); Sites.look(g)          # --sites=no: a valley without the old sites
 	g.run.commander = g.commander          # else it deals the Marshal's decrees to everybody: in the game the title says who leads
 
 # ------------------------------------------------------------------ runs
@@ -601,10 +637,11 @@ func valleys() -> void:
 			while true:
 				var t0 := Time.get_ticks_usec(); if g.state == g.LAND: land_again(sk); var c := land_for(sk); land.append(c[0]); g.take_land(c[0], c[1], c[2], c[3])
 				var t1 := Time.get_ticks_usec(); var had: Dictionary = g.res.duplicate(); var was: int = g.rank; build(sk); while was < g.rank: was += 1; ranks.append(g.day + 1)
-				var kept: Dictionary = g.res.duplicate(); left.append(kept.gold); lazy.append(g.workers); var before: float = g.hp; var tw: String = g.run.plan(g.day + 1).twist; var came: Dictionary = g.count(); var t2 := Time.get_ticks_usec(); var t := fight(sk); var t3 := Time.get_ticks_usec(); cost[0] += t1 - t0; cost[1] += t2 - t1; cost[2] += t3 - t2
+				var kept: Dictionary = g.res.duplicate(); left.append(kept.gold); lazy.append(g.workers); var before: float = g.hp; var tw: String = g.run.plan(g.day + 1).twist; var came: Dictionary = g.count(); var t2 := Time.get_ticks_usec(); Foe.where = {}; var t := fight(sk); var zone_ := zone(); var t3 := Time.get_ticks_usec(); cost[0] += t1 - t0; cost[1] += t2 - t1; cost[2] += t3 - t2
 				for at_: String in g.leaks: var k_ := at_.get_slice("/", 1); if _off.has(k_): _off[k_][1] += g.leaks[at_]
 				slow = maxf(slow, t); var kinds := {}; for x in g.works.values(): kinds[x.id.left(4)] = kinds.get(x.id.left(4), 0) + 1
-				log_.append("%2d %-13s %3d foes, tough %.2f, %3d s, castle %3d -> %3d, slain %d, gates %d, rank %d, had %s, left %s, [%s] %s" % [g.run.past.size(), g.run.past[-1] + ("+" + tw if tw else ""), g.total, g.run.tough(g.run.past.size()), t, before, g.hp if g.state == g.OVER else g.held_with, g.slain, g.w.land.spawn.size(), g.rank, "/".join(had.values()), "/".join(kept.values()), held(), str(kinds) + " idle %d" % lazy[-1]])
+				log_.append("%2d %-13s %3d foes, tough %.2f, %3d s, castle %3d -> %3d, slain %d, gates %d, rank %d, had %s, left %s, [%s] %s" % [g.run.past.size(), g.run.past[-1] + ("+" + tw if tw else ""), g.total, g.run.tough(g.run.past.size()), t, before, g.hp if g.state == g.OVER else g.held_with, g.slain, g.w.land.spawn.size(), g.rank, "/".join(had.values()), "/".join(kept.values()), held(), str(kinds) + " idle %d gold %d fit %d%%" % [lazy[-1], sum_gold(), 100 * ready_for(tonight_weak())] + " zone %d%% %s through %s" % [zone_, great_ones(), JSON.stringify(came_through())]])
+				if has("fifty"): print("     ", log_[-1], " ms %d/%d" % [(t2 - t1) / 1000, (t3 - t2) / 1000])          # so long a run tells as it goes
 				log_.append("THRU " + JSON.stringify({"n": g.run.past.size(), "came": came, "thru": came_through(), "caught": g.caught}))          # who got as far as the castle (tools/thru.py)
 				var b_ := Wager.boon(g.run) if g.state != g.OVER else {}; if b_: chosen.won = chosen.get("won", 0) + int(b_.won); log_.append("   wager on %s: %s" % [b_.foe, Wager.news(g)])
 				if g.hp <= 0: log_.append("   still standing: %s" % ", ".join(g.foes.map(func(f): return "%s%s %d%%" % [f.kind, " (boss)" if f.bulk > 1.0 else "", 100 * f.hp / f.full])))
@@ -613,7 +650,7 @@ func valleys() -> void:
 			var wet_ := {}; for x: Tower in g.towers.values(): var c: Array = wet_.get_or_add(x.id, [0, 0, 0]); c[0] += int(x.wet); c[1] += int(x.dealt); c[2] += Data.TOWERS[x.id].cost.get("gold", 0)
 			print("CHOICE %s seed %d %s" % [sk, sd, JSON.stringify(chosen)]); print("WET ", sd, " ", JSON.stringify(wet_)); print("SWAM ", sd, " [ashore, slain in the water] ", JSON.stringify(Swim.told)); Swim.told = {}; print("OFF ", sd, " ", JSON.stringify(_off)); _off = {}
 			print("RUN %s seed %d: %s %d nights, castle %d, longest night %d s, ranks on day %s, gold left %d a day, %d towers %d works, damage %s, skills %s, sites %d of %d, deals %s, idle %s, %s (%d ms: land %d, building %d, nights %d)" % [sk, sd, "WON" if good else "FELL after", n, g.hp, slow, "/".join(ranks), left.reduce(func(a, b): return a + b, 0) / left.size(), g.towers.size(), g.works.size(), by_tower(), " ".join(g.skills) if g.skills else "none", Sites.held.size(), Sites.all(g).size(), "/".join(["wood", "stone", "mana"].map(func(k): return str(swaps.get(k, 0)))), "/".join(lazy), ", ".join(land + g.run.decrees), Time.get_ticks_msec() - since, cost[0] / 1000, cost[1] / 1000, cost[2] / 1000])
-			if has("long"): for l in log_: print("     ", l)
+			if has("long") and not has("fifty"): for l in log_: print("     ", l)
 		ends.sort(); print("SUM %s: %d runs, %d won, nights held %s" % [sk, ends.size(), won, " ".join(ends.map(func(x): return str(x)))])
 ## What the springs and the wheat of a land are worth to him today: much if he has none left to build on, little if some lie idle. With a sore castle the strong lands count for more.
 func in_need(d: Dictionary) -> float:

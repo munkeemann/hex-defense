@@ -14,7 +14,9 @@ ARG = [a for a in sys.argv if a.startswith("--")]; ONLY = next((a[7:].split(",")
 MODELS = next((a[9:] for a in ARG if a.startswith("--models=")), None)
 want = lambda n: not ONLY or any(fnmatch.fnmatch(n, o) for o in ONLY)
 PAD = 24; TOWERS = ["archer", "pikes", "mangonel", "frost", "knight", "little_trebuchet", "ballista", "trebuchet", "spire", "cannon", "bastion", "cathedral", "colossus"]; WORKS = ["farm", "lumber_camp", "mine", "mana_well"]; FOES = ["goblin", "orc", "wolf_rider", "troll", "lich"]
-HORDE = ["harpy", "wyvern", "sneak", "shade", "ironclad", "juggernaut", "shaman", "necromancer", "skeleton", "champion", "newtling", "orc_raft", "river_troll"]          # units2.py, units3.py, units4.py: faces for the panel, no land of their own
+HORDE = ["harpy", "wyvern", "sneak", "shade", "ironclad", "juggernaut", "shaman", "necromancer", "skeleton", "champion", "newtling", "orc_raft", "river_troll", "troll_king", "iron_king", "wyvern_queen", "barrow_king", "rat_king"]          # units2.py, units3.py, units4.py and the four kings: faces for the panel, no land of their own
+HORDE += ["shadow_king", "twin_ogres", "siege_turtle", "drowned_king"]          # mini bosses: painted, no render behind them
+HORDE += ["hollow_king", "ash_wyrm", "night_mother", "spiderling", "brood_sac"]          # the big bads of night 50 (art/beasts.py) and what the last of them brings
 TOWERS += ["axes", "kettle", "hammer", "rockets"]          # the dwarves
 TOWERS += ["magma", "volcano", "dragon"]; TOWERS += ["boiling_oil", "drill_ring", "spear_thrower", "little_trebuchet"]          # and the Humans' tower for a cliff edge, the squire on his platform
 TOWERS += ["grave_lantern", "burial_cart", "coffin_nailer"]          # sw2.py
@@ -491,19 +493,23 @@ def model():
     for n_ in ["castle_%s_%d" % (w, r) for w in CASTLES for r in (1, 2, 3, 4)]: P_["chip_"+n_] = (lambda n: lambda: chip(n))(n_)
     # heads: turn, middle of the picture as a share of the height, picture height as a share of the height, sideways
     HEAD = dict(orc_raft=(28, .46, .92, 0), goblin=(26, .735, .76, 0), orc=(24, .775, .46, 0), wolf_rider=(18, .635, .47, -.135), troll=(20, .685, .45, -.045), lich=(16, .835, .42, 0), worker=(22, .72, .52, 0))
-    FACE = dict(harpy=(24, .075, .095, .76), wyvern=(52, .14, .035, 1.02), sneak=(24, .05, .065, .72), shade=(20, .08, .110, .98), ironclad=(24, .06, .145, .82), juggernaut=(16, .117, .22, 1.58), shaman=(20, .06, .150, .92), necromancer=(18, .100, .155, 1.16), skeleton=(24, .04, .165, .74), champion=(20, .08, .230, 1.16), newtling=(26, .08, .12, .94), river_troll=(20, .13, .14, 1.32))          # the horde: turn, how far before and above its neck joint the face is, picture height, in units
-    AWAY = dict(harpy=("HandR", "HandL", "WingR", "WingL"), wyvern=("HandR", "HandL", "WingR", "WingL", "Tail", "Tip"), sneak=("ArmR", "ArmL"), shade=("ArmR", "ArmL"), ironclad=("ArmL",), necromancer=("ArmL", "Book"), newtling=("ArmR", "ArmL"), river_troll=("ArmL",))
+    FACE = dict(harpy=(24, .075, .095, .76), wyvern=(52, .14, .035, 1.02), sneak=(24, .05, .065, .72), shade=(20, .08, .110, .98), ironclad=(24, .06, .145, .82), juggernaut=(16, .117, .22, 1.58), shaman=(20, .06, .150, .92), necromancer=(18, .100, .155, 1.16), skeleton=(24, .04, .165, .74), champion=(20, .08, .230, 1.16), newtling=(26, .08, .12, .94), river_troll=(20, .13, .14, 1.32), troll_king=(22, .20, .12, 2.1), iron_king=(22, .05, .32, 1.55), wyvern_queen=(38, .14, .14, 1.55), barrow_king=(20, .08, .26, 1.45))          # the horde: turn, how far before and above its neck joint the face is, picture height, in units
+    AWAY = dict(harpy=("HandR", "HandL", "WingR", "WingL"), wyvern=("HandR", "HandL", "WingR", "WingL", "Tail", "Tip"), sneak=("ArmR", "ArmL"), shade=("ArmR", "ArmL"), ironclad=("ArmL",), necromancer=("ArmL", "Book"), newtling=("ArmR", "ArmL"), river_troll=("ArmL",), troll_king=("ArmR", "ForeL", "ForeR", "Tree"), iron_king=("ArmR", "ForeL", "ForeR", "Sword"), wyvern_queen=("HandR", "HandL", "WingR", "WingL", "HindR", "HindL", "Tail", "Tip", "Cage", "Shut", "Orcs"), barrow_king=("ArmR", "ArmL", "ForeL", "ForeR", "Sword", "Lantern", "Ship", "Pall", "MournFR", "MournFL", "MournRR", "MournRL", "FeetR", "FeetL"))
+    FACE.update(hollow_king=(20, .16, .52, 2.30), ash_wyrm=(48, .50, .06, 2.30), night_mother=(18, .16, .46, 2.30)); HEAD.update(brood_sac=(20, .50, 1.15, 0), spiderling=(32, .48, 1.45, 0))
+    AWAY.update(hollow_king=("Sword", "ArmL", "ForeL", "ForeR", "Crown1", "Crown2", "Crown3", "Crown4"), ash_wyrm=("HandR", "HandL", "WingR", "WingL", "Tail", "Tail2", "Tail3"), night_mother=("ForeR", "ForeL"))
     def head(n):
         t, mid, tall, side = HEAD[n] if n in HEAD else (FACE[n][0], 0, 0, 0); made = bring("units", n, t); arms = [o for o in made if o.get("part") in ("ForeR", "RiderArm") or (n == "worker" and o.get("part") == "ForeL") or o.get("part") in AWAY.get(n, ())]
         for o in arms: made.remove(o); bpy.data.objects.remove(o)          # no weapons: a face is read faster
         for o in made:
             if o.get("part") == "Rider": o.matrix_world = Matrix.Translation((0, 0, -9)) @ o.matrix_world          # the wolf is the sign: two faces in one small frame are none
             if o.get("part") == "WolfHead": c = Vector(o.matrix_world.translation); o.matrix_world = Matrix.Translation(c) @ Matrix.Diagonal((1.25, 1.25, 1.25, 1)) @ Matrix.Translation(-c) @ o.matrix_world
+        for o in made:          # the Hollow King wears the last crown in his picture
+            if o.get("part") == "Crown5": o.matrix_world = Matrix.Translation(Matrix.Rotation(rad(t), 4, "Z") @ Vector((0, .10, 3.72))) @ Matrix.Diagonal((1.12, 1.12, 1.12, 1)) @ Matrix.Translation(-o.matrix_world.translation) @ o.matrix_world
         a, b = size(made); h = b.z; k = h*tall*1.6; at = (side*h, 0, h*mid)
         if n in FACE: k = FACE[n][3]; at = next(o for o in made if o.get("part") == "Head").matrix_world @ Vector((0, FACE[n][1], FACE[n][2])); at = (at.x, 0, at.z)
         studio(k, k, 320/k, at, 6, 4.2, 1.15); shoot("head_"+n)
         if n in ("troll", "wolf_rider") or n in FACE:          # shoulders and back would be sawn off by the frame: outside it only the head itself shows
-            for o in made: o.hide_render = o.get("part") not in ("Head", "WolfHead", "Jaw")
+            for o in made: o.hide_render = o.get("part") not in ("Head", "WolfHead", "Jaw", "Crown5")
             shoot("crest_"+n)
     for n_ in FOES+HORDE: P_["foe_"+n_] = (lambda n: lambda: head(n))(n_)
     P_["mini_worker"] = lambda: head("worker")

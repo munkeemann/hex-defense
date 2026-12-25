@@ -231,8 +231,8 @@ func setup(game: Node3D) -> void:
 	var words := row(banner, 14); words.alignment = BoxContainer.ALIGNMENT_CENTER; words.position = Vector2(0, 1); words.custom_minimum_size = Vector2(430, 38); banner_title = text(words, "", 28, PALE, serif); banner_sub = text(words, "", 18, DIM); for l in [banner_title, banner_sub]: l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	wave_bar = bar(banner, "wave", 332); wave_bar.position = Vector2(49, 40); wave_bar.custom_minimum_size.y = 11; wave_bar.size.y = 11; wave_bar.add_theme_stylebox_override("background", StyleBoxEmpty.new()); wave_bar.add_theme_stylebox_override("fill", Nine.make("fill_wave"))      # it runs in the groove of the banner's own lower rail, from stone to stone
 	wave_ends = space(banner, 0, 0); for x in [42.5, 387.5]: framed.append(sprite(wave_ends, "stone_night", Vector2(x - 25.2, 47 - 23.4), 0.9))
-	var many: int = g.nights(); var far_ := 40.0 if many < 4 else minf(40.0, 318.0 / (many - 1)); var big_ := 0.85 if many < 4 else 0.62
-	for i in many: pips.append(sprite(banner, "pip_later", Vector2(215 + (i - (many - 1) / 2.0) * far_ - 18.0 * big_ * (1.32 if boss_on(i) else 1.0), 47 - 17.06 * big_ * (1.32 if boss_on(i) else 1.0)), big_ * (1.32 if boss_on(i) else 1.0)))
+	for i in (Long.LONG if g.run and g.run.long else g.nights()): pips.append(sprite(banner, "pip_later", Vector2.ZERO))
+	place_pips()
 	# --- top right: who is coming
 	tonight = panel(root, Nine.make("plaque", [30, 0, 22, 0])); tonight.custom_minimum_size.y = 52; tonight_row = row(tonight, 11); framed.append(tonight)
 	var sb := StyleBoxFlat.new(); sb.bg_color = Color(NAVY, 0.80); sb.set_corner_radius_all(9); sb.corner_detail = 1; sb.border_color = Color(GOLD, 0.35); sb.set_border_width_all(1); sb.content_margin_left = 14; sb.content_margin_right = 14; sb.content_margin_top = 5; sb.content_margin_bottom = 7; says = panel(root, sb); says.mouse_filter = Control.MOUSE_FILTER_IGNORE; says_box = col(says, 1); says.visible = false; framed.append(says); scouts.setup(g, self); root.add_child(scouts)
@@ -374,7 +374,7 @@ func number_keys() -> String: var most: int = range(1, 5).map(func(t): return pa
 func trader(good := "") -> void:
 	if modal() or not g.can_trade(): return
 	offer = {}; nudge_t = 0.0          # or the refusal would stand there again when he is gone
-	unsay(); g.hold(""); var c := open(470, false, "panel", 10); window.add_theme_stylebox_override("panel", Nine.make("panel", [44, 24, 44, 36])); c.custom_minimum_size.x = 372; centred(text(c, "The Trader", 40, PALE, serif)); golden(space(c, 0, 10), 1.3); centred(para(c, "+%d gold per deal today" % Data.RUN.trader.more, 18, DIM)); var gives: Dictionary = Data.RUN.trader.gives; var l := []
+	unsay(); g.hold(""); var c := open(470, false, "panel", 10); window.add_theme_stylebox_override("panel", Nine.make("panel", [44, 24, 44, 36])); c.custom_minimum_size.x = 372; centred(text(c, "The Trader", 40, PALE, serif)); golden(space(c, 0, 10), 1.3); centred(para(c, "+%d gold per deal today" % g.rules().trader.more, 18, DIM)); var gives: Dictionary = g.rules().trader.gives; var l := []
 	for k: String in gives:
 		var r := row(c, 12); var a := row(r, 6); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; coin(a, k, 28); text(a, "%d %s" % [gives[k], k], 22, KIND[k]); var have := text(a, "", 18, DIM, light_); var b := button(r, "", 20, "slim"); b.custom_minimum_size.x = 150; l.append([k, have, b])
 	var show_ := func(): for x in l: x[1].text = "  you have %d" % g.res[x[0]]; x[2].text = "%d gold" % g.deal_price(); x[2].disabled = g.res.gold < g.deal_price()
@@ -408,6 +408,7 @@ func over(won: bool) -> void:
 	if g.run:
 		var fresh_ := func(): g.anew(Run.anew())
 		var same := func(): g.anew({"seed": g.run.seed_} if Run.level == "" else {"seed": g.run.seed_, "level": Run.level})
+		if not won and g.may_again(): ways.append(["Try day %d again" % (g.day + 1), g.day_again])
 		if won: ways.append(["On, without end", func(): close(); g.go_beyond()])
 		ways.append_array([["New valley", fresh_], ["Again", same], ["Title", func(): g.anew()]])
 	else: ways = ([] if won else [["Try day %d again" % (g.day + 1), try_again]]) + [["Again", func(): Front.anew_ = true; title_.call()], ["Title", title_], ["Quit", func(): g.leave()]]
@@ -431,7 +432,9 @@ func shout(t: String, c: Color) -> void: announce("", t); big_sub.add_theme_colo
 func turn_banner(night: bool) -> void:
 	## the banner is drawn up out of sight and comes down again in the other colour
 	var want := "hang_night" if night else "hang_day"; var swap := func(): banner_pic.texture = Nine.pic(want); wave_bar.visible = night; wave_ends.visible = night; banner_sub.add_theme_color_override("font_color", Color("ffcfae") if night else DIM); round_words()
-	for i in pips.size(): pips[i].visible = not night; pips[i].texture = Nine.pic("pip_done" if i < g.day else ("pip_now" if i == g.day else "pip_later"))
+	var at: int = g.day % Long.LONG if g.run and g.run.long else g.day          # fifty would not fit: the ten of this chapter
+	for i in pips.size(): pips[i].visible = not night; pips[i].texture = Nine.pic("pip_done" if i < at else ("pip_now" if i == at else "pip_later"))
+	if g.run and g.run.long: place_pips()
 	var now := "%s %d" % [want, g.day]
 	if still or now == banner_is: banner.offset_transform_position = Vector2.ZERO; swap.call(); return
 	banner_is = now; banner.offset_transform_enabled = true; var t := tw(); t.tween_property(banner, "offset_transform_position", Vector2(0, -140), 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN); t.tween_callback(swap); t.tween_interval(0.35); t.tween_property(banner, "offset_transform_position", Vector2.ZERO, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -443,7 +446,8 @@ func day_jobs(news: bool) -> Array:
 	return [func() -> void: if g.tool != "": g.hold("")
 	, turn_banner.bind(false)] + deal_jobs() + [func() -> void: horn.visible = true; speed_b.visible = false; foes_panel(); big_sub.add_theme_color_override("font_color", PALE)
 	, func() -> void:
-		if news: announce("Day %d" % (g.day + 1), tonight_says(true), PALE); big_sub.add_theme_color_override("font_color", Color("ffc0a4")); slide(horn, Vector2(0, 140), 0.2)
+		var chapter: Array = Long.opening(g.run, g.day) if g.run and g.run.long else []; if news and chapter: announce(chapter[0], chapter[1], Color("ffe2a0"))
+		if news: if chapter.is_empty(): announce("Day %d" % (g.day + 1), tonight_says(true), PALE); big_sub.add_theme_color_override("font_color", Color("ffc0a4")); slide(horn, Vector2(0, 140), 0.2)
 		changed()] + (unseen + [changed] if unseen else [])
 ## What the horn changes on the screen. The game does these a frame each, or the horn would cost one long frame.
 func night_jobs() -> Array: return [turn_banner.bind(true), clear_deck, night_buttons, night_is_called, foes_panel]
@@ -482,7 +486,7 @@ func foes_panel(gates := 0) -> void:
 	var many: bool = n.size() > 5; tonight_name.visible = not many and not small; tonight_row.add_theme_constant_override("separation", 6 if many else 11)          # six faces: the word makes room, or they would reach the banner
 	if says.visible: tell(gates)
 	for k in n:
-		var wide_: float = {"goblin": 70.0, "wolf_rider": 58.0}.get(k, 56.0); var r := row(tonight_row, 5); r.custom_minimum_size.y = 52; var h := space(r, wide_, 52); var f := sprite(h, "foe_" + who(k), Vector2(wide_ / 2 - 42.5, -25), 0.76); framed.append(f); var l := text(r, "%d" % n[k], 20); var t := sprite(h, "tick", Vector2(wide_ / 2 - 13, 14), 0.85); t.visible = false; if k == "boss": crown(h, Vector2(wide_ / 2, 1))
+		var wide_: float = {"goblin": 70.0, "wolf_rider": 58.0}.get(k, 56.0); var r := row(tonight_row, 5); r.custom_minimum_size.y = 52; var h := space(r, wide_, 52); var f := sprite(h, face_of(k), Vector2(wide_ / 2 - 42.5, -25), 0.76); framed.append(f); var l := text(r, "%d" % n[k], 20); var t := sprite(h, "tick", Vector2(wide_ / 2 - 13, 14), 0.85); t.visible = false; if k == "boss" and f.texture == Nine.pic("foe_" + who(k)): crown(h, Vector2(wide_ / 2, 1))
 		if k == "purse": sprite(h, "mini_gold", Vector2(wide_ / 2 + 6, 24), 0.62)
 		if not night and g.is_new(k): new_tag(h, wide_ / 2)
 		for t_: String in Data.traits(who(k)): if Data.TRAITS.has(t_): var s_ := TraitSign.of(t_); h.add_child(s_); s_.position = Vector2(wide_ / 2 + 4, 21)          # what it takes to strike him
@@ -502,6 +506,7 @@ func paths_of(k: String) -> Array:
 	for q in g.groups(): if (q[7] if q.size() > 7 else q[1]) == k: for b: Variant in g.sides(q[1], q[4], q[7] if q.size() > 7 else ""): var p: Array = g.way(q[4], d.climb, d.get("float", false), b); if not p in out: out.append(p)
 	return out
 ## What kind of enemy a face shows: a boss and the troll with the purse have a face of their own.
+func face_of(k: String) -> String: return Kings.face(g.run.king_key(g.day + 1)) if k == "boss" and g.run and g.run.long else "foe_" + who(k)
 func who(k: String) -> String: return lone(k)[1] if not Data.FOES.has(k) else k
 func lone(k: String) -> Array:
 	for q in g.groups(): if q.size() > 7 and q[7] == k: return q
@@ -541,13 +546,27 @@ func tell(gates := 0) -> void:
 	for c in says_box.get_children(): says_box.remove_child(c); c.queue_free()
 	if not g.run: tell_lack(); return
 	var p: Dictionary = g.run.plan(g.day + 1, gates)
-	var last: String = g.last_says(); var red: bool = not g.leaks.is_empty(); var words := [[p.say, PALE], [p.twist_say, GOLD]].filter(func(q): return q[0] != ""); lacked = lacking(); if lacked: words = words.slice(1 if words.size() + int(last != "") > 2 else 0) + [[lacks_say(lacked), BAD]]          # what is missing takes the place of the name of the night if there is no room; never more than three lines: the night, its twist, the one before
+	var last: String = g.last_says(); var red: bool = not g.leaks.is_empty(); var words := [["" if g.run.long and p.mood == "boss" else p.say, PALE], [p.twist_say, GOLD]].filter(func(q): return q[0] != ""); lacked = lacking(); if lacked: words = words.slice(1 if words.size() + int(last != "") > 2 else 0) + [[lacks_say(lacked), BAD]]          # what is missing takes the place of the name of the night if there is no room; never more than three lines: the night, its twist, the one before
 	if g.run.lost: words = [[NOT_KEPT, BAD]] + words.slice(maxi(0, words.size() + int(last != "") - 2))
 	for q in words: var l := para(says_box, q[0], 18, q[1]); l.custom_minimum_size.x = minf(wide_of(q[0], 18, light_) + 6, 600); l.size_flags_horizontal = Control.SIZE_SHRINK_END; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	if red or g.run.added() > 0 and words.size() + int(last != "") < 3:          # G: to where they came through, or, in a grown valley, to a gate that lies far off
 		var q := row(says_box, 12 if small else 6); q.size_flags_horizontal = Control.SIZE_SHRINK_END; var k := sprite(q, "key", Vector2.ZERO, 0.74); k.custom_minimum_size = k.size; k.size_flags_vertical = Control.SIZE_SHRINK_CENTER; var kl := centred(text(k, "G", 15)); kl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); kl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; kl.offset_top = 2; sign_on(k, kl, "G"); text(q, last if red else "Enemy gate", 18 if red else 17, BAD if red else GOLD if g.run.added() == 1 else DIM, light_)
 	if last != "" and not red: text(says_box, last, 18, DIM, light_).size_flags_horizontal = Control.SIZE_SHRINK_END
+	boss_row()
 	says.reset_size(); fix(says, Control.PRESET_TOP_RIGHT, Vector2(-16, 97)); fix.call_deferred(says, Control.PRESET_TOP_RIGHT, Vector2(-16, 97))
+## The long run: from two days before, the boss who comes: his face, his name, what he can and what helps, and the arrow of his road.
+var boss_arrow: Control = null
+func boss_row() -> void:
+	boss_arrow = null; var n: int = g.run.boss_soon() if g.run.long else 0; if n == 0: return
+	var key: String = g.run.king_key(n); var left: int = n - g.day - 1; var r := row(says_box, 8); r.size_flags_horizontal = Control.SIZE_SHRINK_END; var c := col(r, -2); c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for q in [[Kings.ALL[key].name + ["", " tomorrow", " in 2 nights"][left], GOLD, 18], [Kings.can(key), PALE, 17], [Kings.helps(key), DIM, 17]]: text(c, q[0], q[2], q[1], light_).size_flags_horizontal = Control.SIZE_SHRINK_END
+	var h := space(r, 58, 62); framed.append(sprite(h, Kings.face(key), Vector2(-9, -12), 0.68)); boss_arrow = space(h, 0, 0); boss_arrow.position = Vector2(16, 44); boss_arrow.set_meta("gate", -1 if range(g.day + 1, n).any(func(k): return g.run.grows(k)) else g.run.boss_gate(n)); boss_road()
+## Said only as long as no new land comes before him: that may change the gates.
+func boss_road() -> void:
+	if not is_instance_valid(boss_arrow): return
+	for c in boss_arrow.get_children(): boss_arrow.remove_child(c); c.queue_free()
+	var gate: int = boss_arrow.get_meta("gate"); if gate < 0 or gate >= g.w.land.spawn.size(): return
+	for r in g.marks.routes: if r[0][0] == g.way(gate)[0]: var i := pic(boss_arrow, "chevron", 27); i.modulate = Color(Marks.hue(r[1]), 1.0); return
 ## The first valley has no moods: there only what is missing.
 func tell_lack() -> void:
 	lacked = lacking(); says.visible = lacked.size() > 0; if lacked: text(says_box, lacks_say(lacked), 18, BAD, light_)
@@ -560,7 +579,7 @@ func seat_tonight() -> void:
 func foresee(gates := 0) -> void: if g.run and g.state == g.LAND: foes_panel(gates)
 func show_roads() -> void:
 	## a small arrow under each face, in the colour of the arrows it will follow on the land
-	look_at(looking)          # something was ordered: whoever is looked at stays in the light
+	look_at(looking); boss_road()          # something was ordered: whoever is looked at stays in the light
 	for k in faces:
 		var hues := []; if g.state == g.BUILD and Data.FOES[who(k)].climb == Flight.FLY: hues.append(Flight.HUE)          # the colour of the dots
 		elif g.state == g.BUILD and Data.FOES[who(k)].climb == Swim.SWIM: hues.append(Swim.HUE)
@@ -820,7 +839,7 @@ func changed() -> void:
 	g.think_again()
 	for id in cards:
 		var c: Dictionary = cards[id]; var shut: bool = c.tier > g.rank_for(id) if Data.TOWERS.has(id) else false; c.ok = g.state != g.BUILD or (not shut and g.workers > 0 and g.short_of(g.cost_of(id)) == "")
-		if g.run and Data.RUN.dearer.has(id): var now: Dictionary = g.cost_of(id); for x in c.chips: x[1] = now.get(x[0], x[1]); x[2].text = str(x[1])          # in a run every further farm or cannon costs more
+		if g.dearer(id): var now: Dictionary = g.cost_of(id); for x in c.chips: x[1] = now.get(x[0], x[1]); x[2].text = str(x[1])          # in a run every further farm or cannon costs more
 		for x in c.chips: afford(x[2], shut or (g.workers > 0 if x[0] == "worker" else g.res.get(x[0], 0) >= x[1]))
 		if c.lock: c.lock.visible = shut; c.row.modulate.a = 0.62 if shut else 1.0          # a closed tier only shows what it will cost one day
 		if c.none: c.none.visible = g.workers <= 0 and g.state == g.BUILD and not shut; c.row.visible = not c.none.visible
@@ -848,7 +867,7 @@ func horn_tag() -> void:
 	horn_idle.visible = g.state == g.BUILD and g.workers > 0 and (Commanders.towers().any(func(id): return Data.tier(id) <= g.rank_for(id) and g.short_of(g.cost_of(id)) == "") or g.towers.values().any(func(t): return t.lvl < g.best_level() and g.short_of(g.up_cost(t)) == ""))
 	horn_free.text = str(g.workers); horn_idle.reset_size(); horn_idle.position = Vector2(-10, -46 if is_pad else -17)
 ## What those bring who have nothing to do when the horn sounds.
-func idle_says() -> String: return "" if not g.run else "\nIdle at the horn: +%d stone each" % Data.RUN.idle.stone if g.workers <= 0 or g.state != g.BUILD else "\n%d idle: +%d stone at dawn" % [g.workers, Data.RUN.idle.stone * g.workers]
+func idle_says() -> String: return "" if not g.run else "\nIdle at the horn: +%d stone each" % g.rules().idle.stone if g.workers <= 0 or g.state != g.BUILD else "\n%d idle: +%d stone at dawn" % [g.workers, g.rules().idle.stone * g.workers]
 func horn_pops() -> void: if tagged(): pop(horn_idle, 1.15)
 func tagged() -> bool: return horn_idle != null and horn_idle.visible and horn.visible
 func paint_rank() -> void:
@@ -975,7 +994,11 @@ static func cap(t: String) -> String: return t.left(1).to_upper() + t.substr(1)
 
 # ---------------------------------------------------------------- how far it is
 func day_of() -> String: return str(g.day + 1) if g.run and g.run.endless else "%d of %d" % [g.day + 1, g.nights()]
-func boss_on(i: int) -> bool: return g.run != null and Data.BOSSES.has(i + 1)
+func boss_on(i: int) -> bool: return g.run != null and not g.run.king_of(i + 1 + (g.day / Long.LONG * Long.LONG if g.run.long else 0)).is_empty()
+## One stone for each night, of the long run for each of this chapter; that of a boss is larger.
+func place_pips() -> void:
+	var many := pips.size(); var far_ := 40.0 if many < 4 else minf(40.0, 318.0 / (many - 1))
+	for i in many: var k := (0.85 if many < 4 else 0.62) * (1.32 if boss_on(i) else 1.0); pips[i].position = Vector2(215 + (i - (many - 1) / 2.0) * far_ - 18.0 * k, 47 - 17.06 * k); pips[i].size = pips[i].texture.get_size() / 2 * k
 ## short: only what matters most, for the cloth in the middle of the screen.
 func tonight_says(short := false) -> String:
 	if g.run: var p: Dictionary = g.run.plan(g.day + 1); return (p.twist_say if p.twist_say else p.say) if short else p.say + ("\n" + p.twist_say if p.twist_say else "")
@@ -983,8 +1006,9 @@ func tonight_says(short := false) -> String:
 func still_to_come(night: bool) -> String:
 	if not g.run: return (["2 more nights", "1 more night", "Last night"] if night else ["3 nights left", "2 nights left", "Last night"])[g.day]
 	if g.run.endless: return "Endless"
+	if g.run.long: return Long.still(g.run, g.day, night)
 	var left: int = g.nights() - g.day - int(night); var next: int = range(1, 4).filter(func(k): return g.run.grows(g.day + k))[0]
-	return "Last night" if left == int(not night) else "%d %s\n%s" % [left, ("more night" if left == 1 else "more nights") if night else "nights left", "New land after night %d" % (g.day + next) if g.day + next < g.nights() else "No more new land\n%s: night %d" % [Data.BOSSES[g.nights()].name, g.nights()]]
+	return "Last night" if left == int(not night) else "%d %s\n%s" % [left, ("more night" if left == 1 else "more nights") if night else "nights left", "New land after night %d" % (g.day + next) if g.day + next < g.nights() else "No more new land\n%s: night %d" % [g.run.king_of(g.nights()).name, g.nights()]]
 
 # ---------------------------------------------------------------- the three things the interface asks of the land
 func land(v: Vector2i, by := 0) -> String: return g.w.name_of(v, by)
@@ -1013,8 +1037,8 @@ func say(id: String, near: Control = null) -> void:
 	if Data.TOWERS.has(id): var d: Dictionary = Data.TOWERS[id]; more = "Front on their road" if d.kind == "summon" else ("Hits only these hexagons" if d.kind != "pour" else "Hits these if %d lower" % Tower.DROP) if d.has("sees") else "Needs its front %d lower" % Tower.DROP if d.kind == "pour" else ("Melee: road within %s" % ("1 level" if d.range < 2 else "2 levels")) if d.kind in Tower.CLOSE else ("Blind within %d\n" % (d.near - 1) if d.get("near", 0) > 1 else "") + "High ground: up to +3"; more = d.get("note", more if d.range > 0 else ""); takes = Data.size(id); shut = refusal(id) if Data.tier(id) > g.rank_for(id) else ""; var law := Tower.law_of(id); var bites := Choices.shares(d, law); stats += bites.map(func(q): return [q[1], Choices.share_says(d, law, q[0])]); more += "\nKings lose half as much" if bites else ""
 	elif Data.WORKS.has(id): var d: Dictionary = Data.WORKS[id]; name_ = d.name; body = work_says(id) + "\n" + (d.need if g.w.wheat or id != "farm" else "Valley floor only"); cost = g.cost_of(id)
 	elif Data.TOOLS.has(id): name_ = Data.TOOLS[id].name; body = Data.TOOLS[id].text
-	elif Data.FOES.has(id): var d: Dictionary = Data.FOES[id]; name_ = d.name; body = (d.text if "pikes" in Commanders.towers() else d.text.replace(" Pikes throw him.", "")) + g.parts_say(id); stats = [["Castle", "%d" % (Data.RUN.hit[id] if g.run else d.hit)], ["Health", "%d" % roundi(d.hp * g.tough())], ["Speed", "%.1f" % d.speed]]; more = weak_to(d) if d.has("weak") else {"shields": "Tonight: shields, block 3 hits", "rise": "Tonight: rise once, 1/3 health"}.get(g.run.plan(g.day + 1).twist, "") if g.run and id == "orc" else answered_by(id); more = more if more or not "big" in Data.traits(id) else eaten_by()
-	elif id in ["boss", "purse"]: var q := lone(id); var d: Dictionary = Data.FOES[q[1]]; name_ = q[6]; body = "Boss\nFrost: half effect" if id == "boss" else "Comes last\nSlain: %d gold" % Data.TWISTS.purse.gold; stats = [["Castle", "%d" % g.run.hit(q[1], id)], ["Health", "%d" % roundi(d.hp * g.tough() * q[5])], ["Speed", "%.1f" % d.speed]]
+	elif Data.FOES.has(id): var d: Dictionary = Data.FOES[id]; name_ = d.name; body = (d.text if "pikes" in Commanders.towers() else d.text.replace(" Pikes throw him.", "")) + g.parts_say(id); stats = [["Castle", "%d" % (g.rules().hit[id] if g.run else d.hit)], ["Health", "%d" % roundi(d.hp * g.tough())], ["Speed", "%.1f" % d.speed]]; more = weak_to(d) if d.has("weak") else {"shields": "Tonight: shields, block 3 hits", "rise": "Tonight: rise once, 1/3 health"}.get(g.run.plan(g.day + 1).twist, "") if g.run and id == "orc" else answered_by(id); more = more if more or not "big" in Data.traits(id) else eaten_by()
+	elif id in ["boss", "purse"]: var q := lone(id); var d: Dictionary = Data.FOES[q[1]]; name_ = q[6]; body = "Boss\nFrost: half effect" + Kings.says(g) if id == "boss" else "Comes last\nSlain: %d gold" % Data.TWISTS.purse.gold; stats = [["Castle", "%d" % g.run.hit(q[1], id)], ["Health", "%d" % roundi(d.hp * g.tough() * q[5])], ["Speed", "%.1f" % d.speed]]
 	elif id.begins_with("pick:"): name_ = id.get_slice(":", 1); body = id.split(":", true, 2)[2]
 	elif id.begins_with("ally_"): name_ = Commanders.ALL[id.trim_prefix("ally_")].name; var q: Tower = Alliance.house(g, id.trim_prefix("ally_")); body = "Your ally\nHouse: level %d of %d" % [q.lvl, Alliance.TOP] if q else "Your ally\nNo house yet: click to place it"
 	elif id.begins_with("page"): var q: Dictionary = pages(tier)[mini(int(id.right(1)), pages(tier).size() - 1)]; name_ = "Shared Towers" if q.shared else "Own Towers"; body = "\n".join(q.ids.map(func(k): return Data.TOWERS[k].name)); shut = opens(tier) if tier > g.rank else ""
@@ -1023,10 +1047,10 @@ func say(id: String, near: Control = null) -> void:
 	elif id.begins_with("tier"): var t := int(id.right(1)); name_ = Data.TIERS[t]; body = "\n".join(tower_ids(t).map(func(k): return Data.TOWERS[k].name)); shut = opens(t) if t > g.rank else ""; cost = g.rank_cost() if t == g.rank + 1 else {}
 	elif id == "rank": name_ = "Raise the Castle"; body = "Unlocks %s:\n%s" % [Data.TIERS[g.rank + 1], "\n".join(tower_ids(g.rank + 1).map(func(k): return Data.TOWERS[k].name))]; more = "Permanent. 1 worker."; cost = g.rank_cost()
 	else: name_ = {"gold": "Gold", "wood": "Wood", "stone": "Stone", "mana": "Mana", "silver": "Grave Silver", "worker": "Workers", "hire": "Hire a Hand", "trader": "The Trader", "castle": "Your Castle", "banner": ("Night %s" if g.state in [g.DUSK, g.NIGHT] else "Day %s") % day_of(), "horn": "Sound the Horn", "speed": "Speed", "marshal": Commanders.ALL[g.commander].name}[id]; body = {"gold": "+%d a dawn\nMore: farms, mines, enemies" % g.dawn_gift().gold, "wood": "+%d a dawn\nMore: lumber camps" % g.dawn_gift().wood, "stone": "+%d a dawn\nMore: mines" % g.dawn_gift().stone, "mana": "From mana wells", "silver": "From the fallen and the dead\nBuys black towers and skills", "hire": "+1 worker, today only\n" + ("Price rises each time" if g.run else "Once a day, price rises"), "worker": "1 job a day each\nMore: farms",
-		"trader": "Sells wood, stone, mana\nNo worker needed\n+%d gold per deal today" % Data.RUN.trader.more, "castle": "Repairs %d a dawn\nFalls at 0%s%s" % [(Data.RUN.mend if g.run else 10) + int(Skills.number(g, "mend", 0.0)), "\nArchers: stronger each night" if g.run else "", "\nTonight your towers take %d" % Deed.tolls(g) if g.state == g.BUILD and Deed.tolls(g) > 0 else ""], "banner": (still_to_come(true) if g.state in [g.DUSK, g.NIGHT] else "No time limit\n" + still_to_come(false)) + ("\n" + tonight_says() if g.run else ""), "horn": "Starts the night\n" + by("Key: Space", "Hold Y"), "speed": "1×, 2×, 3×\n" + by("Key: Tab", "Buttons: LB, RB"), "marshal": "You\n" + by("Key: B, skills", "X: skills")}[id]
+		"trader": "Sells wood, stone, mana\nNo worker needed\n+%d gold per deal today" % g.rules().trader.more, "castle": "Repairs %d a dawn\nFalls at 0%s%s" % [(g.rules().mend if g.run else 10) + int(Skills.number(g, "mend", 0.0)), "\nArchers: stronger each night" if g.run else "", "\nTonight your towers take %d" % Deed.tolls(g) if g.state == g.BUILD and Deed.tolls(g) > 0 else ""], "banner": (still_to_come(true) if g.state in [g.DUSK, g.NIGHT] else "No time limit\n" + still_to_come(false)) + ("\n" + tonight_says() if g.run else ""), "horn": "Starts the night\n" + by("Key: Space", "Hold Y"), "speed": "1×, 2×, 3×\n" + by("Key: Tab", "Buttons: LB, RB"), "marshal": "You\n" + by("Key: B, skills", "X: skills")}[id]
 	if id == "boss": more = Data.hoard_says(name_)
 	if id == "castle" and g.state == g.BUILD and g.rank_cost(): more = "Raise the castle: %s\n%s" % [Data.TIERS[g.rank + 1], key_k()]; cost = g.rank_cost()
-	if g.run and Data.RUN.dearer.has(id): more = (more + " " if more else "") + "Next one: +%d gold" % Data.RUN.dearer[id]
+	if g.dearer(id): more = (more + " " if more else "") + "Next one: +%d gold" % g.dearer(id)
 	if id.begins_with("tier"): body = holds(int(id.right(1)))
 	elif id == "rank": body = "Unlocks %s:\n%s" % [Data.TIERS[g.rank + 1], holds(g.rank + 1)]
 	if id in ["worker", "horn"]: body += idle_says()
@@ -1230,7 +1254,7 @@ func tick(dt: float) -> void:
 	for k in nums:
 		var has_: int = g.res.get(k, 0); shown[k] = move_toward(shown[k], has_, dt * maxf(60, absf(shown[k] - has_) * 6)); if still: shown[k] = float(has_)
 		var whole := roundi(shown[k]); if whole == told.get(k, -1): continue
-		told[k] = whole; nums[k].text = str(whole)
+		told[k] = whole; nums[k].text = str(whole) if whole < 10000 else "%.1fk" % (whole / 1000.0)          # late in fifty nights: five figures would run into the next coin
 		if small and (whole >= 1000) != nums[k].get_meta("long", false): nums[k].set_meta("long", whole >= 1000); nums[k].add_theme_font_size_override("font_size", 20 if whole >= 1000 else 24)          # four figures would touch the next coin
 	follow(hp_bar, g.hp, 1.0 if still else minf(1, dt * 10)); if ceili(g.hp) != told.get("hp", -1): told.hp = ceili(g.hp); hp_num.text = str(told.hp)
 	var low: bool = g.hp <= 35.0
@@ -1311,6 +1335,7 @@ func gild() -> void:
 	for id: String in cards:
 		var c: Dictionary = cards[id]; var dear := Tower.laws.any(func(d): return Tower.touches(d, id)); if c.get("dear", false) != dear: c.dear = dear; c.was.erase("look"); c.pose = -1          # move_cards colours it
 ## One above the other beside the marshal; on the Deck, where he makes room, above the signs of LB and RB. By day: that is when one builds by them; by night the place belongs to the signs of the enemies.
+const ROW := 7                   ## medals one above the other; a long run has up to fourteen of them, so there is a second row beside the first
 func seat_decrees() -> void:
 	if not seals: seals = Control.new(); root.add_child(seals); root.move_child(seals, deck.get_index() + 1); seals.mouse_filter = Control.MOUSE_FILTER_IGNORE; fix(seals, Control.PRESET_BOTTOM_LEFT, Vector2.ZERO)
 	var l: Array = Commanders.allies.map(func(a): return "ally_" + a.who) + (g.run.decrees if g.run else [])
@@ -1323,6 +1348,6 @@ func seat_decrees() -> void:
 			if Data.DECREES[id].icon.begins_with("chip_"): var a := AtlasTexture.new(); a.atlas = e.texture; a.region = Rect2(Vector2.ZERO, e.texture.get_size() * Vector2(1, 0.84)); e.texture = a; e.size.y *= 0.84; e.position.y = 53 - e.size.y          # its tower and the grass; the earth below would fill the medal
 			else: e.position = Vector2(32, 36.5) - e.size * Vector2(0.5, 0.53)
 	seals.visible = deck.get_meta("build", false)
-	var up := 99; if tally and tally.visible and tally.out < 1.0: up = maxi(1, floori((root.size.y - (200 if small else 156) - tally.position.y - tally.back.size.y - 6) / 66.0) + 1)          # so many fit under the board of damage, the others stand beside them
-	if tally and small and tally.back.size.x < 200 or not small and tally and tally.back.size.x < 174: up = 99          # folded: it hides nothing
+	var up := ROW; if tally and tally.visible and tally.out < 1.0: up = mini(up, maxi(1, floori((root.size.y - (200 if small else 156) - tally.position.y - tally.back.size.y - 6) / 66.0) + 1))          # so many fit under the board of damage, the others stand beside them
+	if tally and small and tally.back.size.x < 200 or not small and tally and tally.back.size.x < 174: up = ROW          # folded: it hides nothing
 	for i in seals.get_child_count(): seals.get_child(i).position = Vector2(20 + 66 * (i / up), -200 - 66 * (i % up)) if small else Vector2(188 + 66 * (i / up), -156 - 66 * (i % up))

@@ -7,7 +7,7 @@ const SHOOK := 0.4            ## a quake after so little, or after half of what 
 const KNOCK := 4.0            ## and so long before he is thrown back again
 const TWIN := 0.16            ## the second blow of two follows so soon
 const PICKED := ["burn", "sunder", "mark", "knock", "finish", "first", "blaze", "freeze", "slow", "stagger"]          ## a tower with none of them has nothing to do after its blow
-const LASTS := ["free", "again", "shook", "shown", "low", "shut", "bound", "wet", "crab", "burr", "watched", "blink"]          ## what is only counted down (Deed.reveal, pull_down, seal, hold; Tide.soak, change; the Burr Thistle, the Peacock)
+const LASTS := {"free": 1, "again": 1, "shook": 1, "shown": 1, "low": 1, "shut": 1, "bound": 1, "wet": 1, "crab": 1, "burr": 1, "watched": 1, "blink": 1}          ## what is only counted down (Deed.reveal, pull_down, seal, hold; Tide.soak, change; the Burr Thistle, the Peacock)
 ## A SHARE OF HEALTH (bite, gnaw): the answer to whoever has very much of it. One rule for every tower:
 ## - It is a share of his FULL health, so so many blows fell anybody, on any night: 3% is 34 blows. (A share of what is left would grow smaller with every blow and never fell him.)
 ## - Armor, marks, levels and everything else that makes a blow harder do nothing to it. Only a shield stops it, with its blow.
@@ -128,7 +128,8 @@ static func step(g: Node3D, dt: float) -> void:
 		if f.frozen > 0.0 and w.get("free", 0.0) < FREE: w.free = FREE          # whatever holds him, a star or a fall from the saddle too
 		if w.is_empty(): continue
 		if w.has("mark"): w.mark[1] -= dt; if w.mark[1] <= 0.0: w.erase("mark")
-		for k: String in LASTS: if w.has(k): w[k] -= dt; if w[k] <= 0.0: w.erase(k); if k == "low": f.pulled = false
+		var ended := []; for k: String in w: if LASTS.has(k): w[k] -= dt; if w[k] <= 0.0: ended.append(k)          # what he has, not what he could have: with 120 of them each question counts
+		for k: String in ended: w.erase(k); if k == "low": f.pulled = false
 		if w.has("bitten"): w.bitten -= BITE_PACE * dt; if w.bitten <= 0.0: w.erase("bitten")
 		if w.has("push"): fly_back(g, f, dt)
 		if w.has("tar") and f.slow <= 0.0: w.erase("tar")

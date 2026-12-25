@@ -25,10 +25,15 @@ static func sized(r: Run, n: int, id: String) -> Dictionary:
 	var row: Dictionary = Data.WAGERS[id]; var foe: String = row.foe; var p := r.plan(n); var c: Dictionary = r.g.count(n - 1)
 	if not c.has(foe) and (c.size() >= 6 or not foe in r.g.stats.get("met", [])): return {}
 	for t: String in Data.traits(foe): if Hud.ANSWER.has(t) and not r.g.towers.values().any(func(x): return x.knows.has(Hud.ANSWER[t])): return {}
+	if Data.FOES[foe].climb == Flight.FLY and not reached(r.g): return {}          # an archer who never sees their line is no answer
 	var dear: Dictionary = rules(r).dear; var sum := 0.0; for q: Array in p.groups: sum += Data.FOES[q[1]].hp * q[2] * dear.get(q[1], 1.0) * (q[5] if q.size() > 5 else 1.0)
 	var one: float = Data.FOES[foe].hp * dear.get(foe, 1.0); var many := clampi(roundi(sum * row.share / one), 1, Data.WAGER.most); var part := many * one / sum
 	if part < Data.WAGER.part[0] or part > Data.WAGER.part[1]: return {}
 	return {"night": n, "id": id, "foe": foe, "many": many, "let": int((c.get(foe, 0) + many) * Data.WAGER.let), "gate": 0, "on": false}
+## Every line in the sky by which they come has towers against the air at four of its hexagons at least.
+const SEEN := 4
+static func reached(g: Node3D) -> bool:
+	var own: Array = g.towers.values().filter(func(t): return t.knows.has("air")); return range(g.w.land.spawn.size()).all(func(i): return g.way(i, Flight.FLY).filter(func(v): return own.any(func(t): return t.cells.has(v))).size() >= SEEN)
 static func now(r: Run) -> Dictionary:          # the first valley has no run
 	if not r: return {}
 	var w: Dictionary = r.luck.get("wager", {}); return w if w.get("night", -1) == r.g.day + 1 and Data.WAGERS.has(w.get("id", "")) and Data.FOES.has(w.foe) else {}

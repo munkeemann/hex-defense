@@ -87,6 +87,7 @@ func ride(g: Node3D, dt: float) -> void:
 	if fmod(beat + dt, BEAT) > dt: return
 	var best := 0.0; var on := {}; for f: Foe in g.foes: if not f.dead and not f.hidden: on[f.cell] = on.get(f.cell, 0.0) + f.hp; if flat(f.at, spot) <= RIDE.reach: Deed.slow(f, RIDE.slow, BEAT * 2.0); Deed.mark(f, RIDE.more, BEAT * 2.0)
 	for v: Vector2i in on:
+		if not g.w.h.has(v): continue          # flyers come from beyond the land: no ground there to glide to
 		var sum := 0.0; for u: Vector2i in on: if Hex.dist(u, v) <= 2: sum += on[u]
 		if sum > best + 0.01: best = sum; goal = g.w.pos(v)
 static func flat(a: Vector3, b: Vector3) -> float: return Vector2(a.x - b.x, a.z - b.z).length()

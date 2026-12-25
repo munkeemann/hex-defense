@@ -141,12 +141,15 @@ static func hush() -> void: if _warm >= 0: WorkerThreadPool.wait_for_task_comple
 class Painting:
 	static var asked := {}
 	## The one with the leader of today in it, if there is such a one (defeat_thane.jpg), else the Marshal's.
-	static func path(n: String) -> String: var his := "res://assets/art/%s_%s.jpg" % [n, Commanders.now]; return his if ResourceLoader.exists(his) else "res://assets/art/%s.jpg" % n
+	static var foe := ""          ## the great foe who has just been slain (scripts/boss/great.gd): the victory over him is a painting of its own (victory_ash_wyrm.jpg)
+	static func path(n: String) -> String:
+		var over := "res://assets/art/victory_%s.jpg" % foe; if n == "victory" and foe and ResourceLoader.exists(over): return over
+		var his := "res://assets/art/%s_%s.jpg" % [n, Commanders.now]; return his if ResourceLoader.exists(his) else "res://assets/art/%s.jpg" % n
 	static func fetch(n: String) -> void: if not asked.has(path(n)) and DisplayServer.get_name() != "headless" and ResourceLoader.load_threaded_request(path(n)) == OK: asked[path(n)] = true
 	static func take(n: String) -> Texture2D: return ResourceLoader.load_threaded_get(path(n)) if asked.erase(path(n)) else load(path(n))
 	## The painting over the whole of its parent, whatever the shape of the screen: on a narrower one the sides fall away, on a wider one nearly all of the loss is at the bottom, never crowns, moon or the tip of the spear.
 	static func hang(par: Control, n: String) -> TextureRect:
-		var t := Sheet.new(); t.texture = take(n); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; t.set_anchors_preset(Control.PRESET_FULL_RECT); par.add_child(t); par.resized.connect(t.fit); t.fit(); return t
+		var t := Sheet.new(); t.texture = take(n); foe = "" if n == "victory" else foe; t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; t.set_anchors_preset(Control.PRESET_FULL_RECT); par.add_child(t); par.resized.connect(t.fit); t.fit(); return t
 	class Sheet extends TextureRect:
 		func fit() -> void: var s := get_parent_control().size; var over := maxf(0.0, s.x * 9.0 / 16.0 - s.y); offset_top = -over * 0.12; offset_bottom = over * 0.88
 class Curtain extends CanvasLayer:

@@ -38,7 +38,7 @@ func budget() -> void:
 			g.run._plans.clear(); var p: Dictionary = g.run.plan(n); var f := {}; var all := 0.0
 			for q: Array in p.groups: f[q[7] if q.size() > 7 else q[1]] = true; all += 0.0 if q.size() > 7 else q[2] * Data.FOES[q[1]].hp * p.tough * (R.dear.get(q[1], 1.0) if p.twist != "pack" or q[1] != "wolf_rider" else 1.0)
 			var wet: bool = f.keys().any(func(k): return Data.FOES.has(k) and Data.FOES[k].climb == Swim.SWIM); var big: bool = f.has("champion"); faces = maxi(faces, f.size())
-			l["both" if wet and big else "champion" if big else "water" if wet else "none"].append(all / (Run.purse(n) * g.run.more(g.w.land.spawn.size(), n) * Data.TWISTS.get(p.twist, {}).get("cost", 1.0)))
+			l["both" if wet and big else "champion" if big else "water" if wet else "none"].append(all / (g.run.purse(n) * g.run.more(g.w.land.spawn.size(), n) * Data.TWISTS.get(p.twist, {}).get("cost", 1.0)))
 	var mean := {}; for k: String in l: l[k].sort(); mean[k] = l[k].reduce(func(a, b): return a + b, 0.0) / maxi(l[k].size(), 1); print("     %s: %d nights, %.2f of the budget (%.2f to %.2f)" % [k, l[k].size(), mean[k], l[k][0] if l[k] else 0.0, l[k][-1] if l[k] else 0.0])
 	ok(l.both.size() >= 5 and l.values().all(func(a): return a.all(func(x): return x < 1.15)) and absf(mean.both - mean.champion) < 0.08, "the champion and those of the water in one night: it holds no more than any other"); ok(faces <= 6, "never more than six faces: %d" % faces)
 func rules() -> void:

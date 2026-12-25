@@ -90,8 +90,39 @@ func run() -> void:
 			"night": g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.state = g.NIGHT; for q in 20 * 45: g.step(0.05)
 			"better": g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.state = g.NIGHT; for q in 20 * 25: g.step(0.05)
 			"fight": g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.state = g.NIGHT; for q in 20 * int(arg("after", "40")): g.step(0.05)
+			"great": await load("res://scripts/greatshow.gd").play(self, g, s); continue          # the great foe of a long run, --boss=ash_wyrm --acts=... (greatshow.gd)
 			"angel", "wyrm", "shield", "owl", "woods": sky(k)
 			"foes": g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; load("res://scripts/foeshow.gd").stage(g, Array(arg("who", "").split(",", false)), arg("at", "0.55")); g.want_zoom = float(arg("zoom", "20"))          # the new enemies, --who=harpy,wyvern --zoom=30
+			"pack":          # a whole night with the crowd boss from the horn on (--boss=rat_king), in true frames: he comes out, half are left, beaten; what a frame costs while they are there
+				g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.state = g.NIGHT; g.want_zoom = float(arg("zoom", "24")); var due := ["out", "half", "beaten", "after"]; var spent := []; var since := 0.0; var gold: int = g.res.gold
+				while due and g.state == g.NIGHT and g.night_t < 400.0:
+					var mine: Array = g.foes.filter(func(f): return f.court.get("key", "") == "rat_king"); if mine.is_empty() and due[0] == "out": g.step(0.05); continue
+					var u := Time.get_ticks_usec(); var alive: int = g.foes.size(); g.step(1.0 / 60); spent.append([Time.get_ticks_usec() - u, alive - g.foes.size(), snappedf(g.night_t, 0.1)]); if mine: g.fly_to(mine[mine.size() / 2].position)
+					await get_tree().process_frame; var ran: int = g.run.boss_fell; since += 1.0 / 60; g.hud.big.visible = false; g.hud.big_sub.visible = false
+					if due[0] == "out" and g.run.boss_sent >= 90 or due[0] == "half" and ran >= 40 or due[0] == "beaten" and g.run.boss_paid or due[0] == "after" and since > 0.5: print("PACK %s at %.1f s: sent %d, fallen %d, through %d, castle %.1f, gold %d -> %d" % [due[0], g.night_t, g.run.boss_sent, ran, g.run.boss_past.size(), g.hp, gold, g.res.gold]); since = 0.0; g.hud.big.visible = due[0] != "out"; await snap(s + "_" + due.pop_front())
+				spent.sort(); print("PACK a step: middle %.2f ms, one in a hundred over %.2f ms; ended at %.1f s, still due %s; the worst [us, fallen, when]: %s" % [spent[spent.size() / 2][0] / 1000.0, spent[spent.size() * 99 / 100][0] / 1000.0, g.night_t, due, spent.slice(-8)]); continue
+			"court":          # the kings, several pictures of one morning: --reel=troll_king,troll,champion/day|iron_king/hard:frost (foeshow.gd, court)
+				g.start_night(); g.light_tw.kill(); g.light.tilt = 0.0; var F_: GDScript = load("res://scripts/foeshow.gd"); var nr := 0
+				for spec: String in arg("reel", "troll_king").split("|"):
+					g.set_night(0.0 if "/day" in spec else 1.0); F_.court(g, spec); g.hud.big.visible = false; g.hud.big_sub.visible = false; await sleep(0.8)
+					if "/row:" in spec:          # /row:fall:0.1,0.3,0.6 or /row:walk:0.0,0.3: pictures so many seconds later, he falls or walks on
+						var row := spec.get_slice("/row:", 1).get_slice("/", 0); var gone := 0.0; Engine.time_scale = 1.0; if row.begins_with("fall"): for f_: Foe in g.foes.slice(0, 1) if not "/rats" in spec else g.foes.filter(func(x): return x.court.nr % 10 < int(row.get_slice(":", 2))): f_.hurt(1e12, g)
+						for at_ in row.get_slice(":", 1).split(","):
+							while gone < float(at_): await get_tree().process_frame; gone += get_process_delta_time()
+							Engine.time_scale = 0.0; await snap("%s_%d_%s" % [s, nr, at_]); Engine.time_scale = 1.0
+						nr += 1; continue
+					if "/cost" in spec:          # what a crowd costs: the script of a step, moving the picture of all of them, and the graphics card with and without them
+						var w_: Node3D = g.get_meta("rats").swarm; var vp := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, true); var u := Time.get_ticks_usec(); for q in 200: w_._process(0.0)
+						var a := (Time.get_ticks_usec() - u) / 200.0; u = Time.get_ticks_usec(); for q in 60: for f_: Foe in g.foes: f_.step(1.0 / 240, g)
+						var b := (Time.get_ticks_usec() - u) / 60.0; u = Time.get_ticks_usec(); for q in 60: Kings.step(g, 1.0 / 240)
+						var c := (Time.get_ticks_usec() - u) / 60.0; var gpu := []; Engine.time_scale = 0.0
+						for on_ in [true, false, true, false]:
+							w_.visible = on_; var sum := 0.0; for q in 90: await get_tree().process_frame; if q >= 30: sum += RenderingServer.viewport_get_measured_render_time_gpu(vp) / 60.0
+							gpu.append([snappedf(sum, 0.001), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+						w_.visible = true; Engine.time_scale = 1.0; print("COST %d rats: picture %.0f us, their steps %.0f us, Kings.step %.0f us; card [ms, draws, triangles] with/without %s" % [g.foes.size(), a, b, c, gpu])
+					if "/help" in spec: g.hud.foes_panel(); await sleep(0.4); g.hud.say("boss", g.hud.faces.boss.l.get_parent() if g.hud.faces.has("boss") else null); await sleep(0.3)
+					await snap("%s_%d" % [s, nr]); nr += 1
+				continue
 			"newts", "raft", "deep", "ford", "ashore", "sinks", "plunge", "newtfall", "stands":          # those who come by water: --zoom=16
 				g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; load("res://scripts/foeshow.gd").at_sea(g, [{"newts": "newtling", "newtfall": "newtling", "deep": "river_troll", "ford": "river_troll", "stands": "river_troll"}.get(k, "orc_raft")], {"ashore": "land", "sinks": "sink", "newtfall": "plunge"}.get(k, k), float(arg("at", "0.85" if k == "ashore" else "0.5"))); g.want_zoom = float(arg("zoom", "20"))
 				if k in ["sinks", "plunge", "newtfall", "stands"]:          # --after=0.4,0.9,1.4: so many seconds after the blow, a picture each
@@ -228,7 +259,7 @@ func day(n: int, choosing: bool) -> void:
 	if g.state != g.LAND: g.state = g.BUILD
 	g.foes.map(func(f): f.queue_free()); g.foes.clear(); g.queue.clear(); g.pick(g.NOWHERE)
 	if g.state == g.LAND: take()
-	for k in Data.RES: g.res[k] += 150 * n
+	for k in Data.RES: g.res[k] += 150 * mini(n, 12)
 	while g.day < n - 1:
 		if arg("played", "") != "": g.run.past.resize(g.day); g.run.past.append(g.run.plan(g.day + 1).mood)          # --played=1: the nights remember each other, as in a real run
 		g.quiet = true; bot.build("good"); g.day += 1; g.run.deal(); g.collect(); g.quiet = false

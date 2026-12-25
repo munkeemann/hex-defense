@@ -10,16 +10,16 @@ func step(dt: float) -> void:
 	if not t.law.has("march"): t.law.march = RUN
 	if seen(): dress()
 	beat -= dt; if beat > 0.0: return
-	beat = 0.25
+	beat = 0.25; var howl := num("howl"); var ears := int(num("bark")); var scent := int(num("scent")); var after := num("after")          # asked once, not for every enemy
 	for m: Drill.Man in pack():
 		var way := -1
 		for f: Foe in g.foes:
 			if f.dead or f.air or f.wet: continue
 			var far := Hex.dist(f.cell, m.cell)
-			if num("howl") > 0.0 and far <= 1: Deed.slow(f, 1.0 - num("howl"), 0.6)
+			if howl > 0.0 and far <= 1: Deed.slow(f, 1.0 - howl, 0.6)
 			if not f.sneaks: continue
-			if far <= int(num("bark")): Deed.reveal(f, num("after")); bark(m, f)
-			var k := m.path.find(f.cell); if k >= 0 and k < int(m.x) and k >= int(m.x) - int(num("scent")): way = maxi(way, k)          # the nearest of those ahead
+			if far <= ears: Deed.reveal(f, after); bark(m, f)
+			var k := m.path.find(f.cell); if k >= 0 and k < int(m.x) and k >= int(m.x) - scent: way = maxi(way, k)          # the nearest of those ahead
 		if way >= 0: follow(m, way)
 ## Up the road after the scent: not to their gate, not through deep water, and never further than the scent beyond where a soldier would stop.
 func follow(m: Drill.Man, k: int) -> void:

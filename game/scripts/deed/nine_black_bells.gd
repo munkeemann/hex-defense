@@ -11,7 +11,7 @@ func dusk() -> void:
 	beat = 0.0; beats = 0; rung = 0; falls.clear()
 func price() -> int: return maxi(1, floori(num("fare") + 0.01))
 ## Only who is up there and can be held again: nobody pays to ring for the same ones twice.
-func up() -> Array: return g.foes.filter(func(f: Foe) -> bool: return f.air and not f.dead and not f.at_gate and t.cells.has(f.cell) and not f.pulled)
+func up() -> Array: return g.near(t.cells).filter(func(f: Foe) -> bool: return f.air and not f.dead and not f.at_gate and not f.pulled)
 func leaves(f: Foe) -> bool: var k: int = f.i + 2; return k >= f.path.size() - 1 or not t.cells.has(f.path[k])
 func ready() -> bool:
 	t.target = null; if not spares(price()): return false

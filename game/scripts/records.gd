@@ -48,5 +48,6 @@ static func ended(seed_: int, nights: int, won: bool, on := false) -> void:
 ## For the title: "Best 9 nights", "Won 2   Best 14 nights", and nothing as long as no night was held.
 static func words() -> String:
 	var o := read(); return "" if o.best <= 0 else ("Won %d   " % o.won if o.won > 0 else "") + "Best " + nights(o.best)
+static func best_of(l: String) -> int: var was := Run.level; Run.level = l; var n := best(); Run.level = was; return n
 static func best() -> int: return read().best
 static func nights(n: int) -> String: return "1 night" if n == 1 else "%d nights" % n

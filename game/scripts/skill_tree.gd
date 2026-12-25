@@ -3,20 +3,22 @@ class_name SkillTree
 const TINT := {"order": Color("8db8ff"), "light": Color("ffe08a"), "realm": Color("e8e2d4"), "fire": Color("ff8a4a"), "forge": Color("b9c4d6"), "greed": Color("ffc845"), "silver": Color("d3dbe8"), "debts": Color("b48cff"), "feathers": Color("7fd6e8"), "tide": Color("6fe0dc"), "fleet": Color("8fb6ff"), "pearl": Color("f3d9e6"), "roots": Color("9fd486"), "claws": Color("e0b27c"), "growth": Color("f2d36b")}
 const DIM := Color("aeb8d2")
 static func can_open(h: Hud) -> bool: return h.g.state == h.g.BUILD
-## Tab: his own three branches, or those his allies lend.
+## Tab: his own three branches, then what each ally lends, one after the other. page: 0 = his own, 1 = the first ally.
 static func turn(h: Hud) -> void:
 	if Commanders.allies.is_empty(): return
-	var lent: bool = not h.window.get_meta("lent", false); h.close(); open(h, lent); h.g.sfx.play("click", -12, 1.1)
-static func open(h: Hud, lent := false) -> void:
+	turn_to(h, (int(h.window.get_meta("page", 0)) + 1) % (Commanders.allies.size() + 1))
+static func turn_to(h: Hud, page: int) -> void:
+	h.close(); open(h, page > 0, maxi(page, 1)); h.g.sfx.play("click", -12, 1.1)
+static func open(h: Hud, lent := false, page := 1) -> void:
 	if h.modal() or not can_open(h): return
 	h.set_meta("skills_seen", h.g.day); dress(h)
-	h.nudge_t = 0.0; h.unsay(); h.g.hold(""); var g: Node3D = h.g; var tree: Dictionary = Commanders.ALL[g.commander].tree; if lent: tree = {}; for a: Dictionary in Commanders.allies: tree[a.branch] = Commanders.ALL[a.who].tree[a.branch]
-	var c := h.open(900, false, "panel", 6); h.window.add_theme_stylebox_override("panel", Nine.make("panel", [34, 16, 34, 30])); h.window.set_meta("skills", true); h.window.set_meta("lent", lent); c.custom_minimum_size.x = WIDE * 3 + 40
+	h.nudge_t = 0.0; h.unsay(); h.g.hold(""); var g: Node3D = h.g; var tree: Dictionary = Commanders.ALL[g.commander].tree; if lent: tree = {}; page = mini(page, Commanders.allies.size()); var a: Dictionary = Commanders.allies[page - 1]; tree[a.branch] = Commanders.ALL[a.who].tree[a.branch]
+	var c := h.open(900, false, "panel", 6); h.window.add_theme_stylebox_override("panel", Nine.make("panel", [34, 16, 34, 30])); h.window.set_meta("skills", true); h.window.set_meta("lent", lent); h.window.set_meta("page", page if lent else 0); c.custom_minimum_size.x = WIDE * 3 + 40
 	var top := h.space(c, 0, 48); var t := h.centred(h.text(top, "Skills", 38, h.PALE, h.serif)); t.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var x := h.button(top, "", 18, "slim"); h.key_on(x, "Esc"); x.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); x.offset_left = -76; x.offset_right = 0; x.offset_top = 0; x.offset_bottom = 46; x.pressed.connect(h.resume)
 	for s in ["normal", "hover", "pressed", "disabled"]: x.get_theme_stylebox(s).content_margin_right = 4
-	h.golden(h.space(c, 0, 8), 1.3); var all := h.row(c, 20); var nodes: Array[Card] = []; if Commanders.allies: whose(h, top, lent)
-	if lent: all.alignment = BoxContainer.ALIGNMENT_CENTER; Alliance.beside(h, all)
+	h.golden(h.space(c, 0, 8), 1.3); var all := h.row(c, 20); var nodes: Array[Card] = []; if Commanders.allies: whose(h, top, page if lent else 0)
+	if lent: all.alignment = BoxContainer.ALIGNMENT_CENTER; Alliance.beside(h, all, page - 1)
 	for id: String in tree:
 		var b: Dictionary = tree[id]; var col := h.col(all, 8); col.custom_minimum_size.x = WIDE
 		var head := h.space(col, WIDE, 62); var im := h.sprite(head, "branch_" + id, Vector2(-7, -5)); im.size = Vector2(74, 74); var n := h.text(head, b.name, 28, TINT[id], h.serif); n.position = Vector2(72, 13)
@@ -27,14 +29,14 @@ static func open(h: Hud, lent := false) -> void:
 	for q in nodes: q.b.pressed.connect(buy.bind(h, q)); q.paint()
 	h.first_b = first(nodes)
 ## Two faces in the corner: whose skills lie here, and whose one sees with Tab.
-static func whose(h: Hud, top: Control, lent: bool) -> void:
-	var l := [h.g.commander, Commanders.allies[0].who]
-	for i in 2:
-		var on := (i == 1) == lent; var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.name = "Whose%d" % i; top.add_child(b); b.position = Vector2(4 + i * 58, -2); b.size = Vector2(52, 50)
+static func whose(h: Hud, top: Control, page: int) -> void:
+	var l: Array = [h.g.commander] + Commanders.allies.map(func(a): return a.who)
+	for i in l.size():
+		var on := i == page; var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.name = "Whose%d" % i; top.add_child(b); b.position = Vector2(4 + i * 58, -2); b.size = Vector2(52, 50)
 		for s: String in ["normal", "hover", "pressed", "disabled"]: var e := StyleBoxFlat.new(); e.set_corner_radius_all(9); e.set_border_width_all(3 if on else 1); e.bg_color = Color("2b489f") if on or s == "hover" else Color("18264f"); e.border_color = Color("ffd257") if on else Color("8d7440"); b.add_theme_stylebox_override(s, e)
-		var f := Alliance.face(h, b, l[i], 46.0); f.position = Vector2(3, 1); f.modulate = Color.WHITE if on else Color(0.72, 0.75, 0.84); if not on: b.pressed.connect(turn.bind(h))
+		var f := Alliance.face(h, b, l[i], 46.0); f.position = Vector2(3, 1); f.modulate = Color.WHITE if on else Color(0.72, 0.75, 0.84); if not on: b.pressed.connect(turn_to.bind(h, i))
 	if Gamepad.signs(): return          # the pad walks to the faces
-	var k := h.sprite(top, "key", Vector2(122, 4)); var t := h.centred(h.text(k, "Tab", 14)); t.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var k := h.sprite(top, "key", Vector2(6 + 58 * l.size(), 4)); var t := h.centred(h.text(k, "Tab", 14)); t.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 const WIDE := 326.0
 const HIGH := 110.0
 const GAP := 10.0

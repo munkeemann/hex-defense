@@ -43,20 +43,22 @@ func measure_step(n: int) -> void:
 	g.set_process(true)
 ## Inside the step: the same calls once more, one kind after the other.
 func split(dt: float) -> void:
-	var a := 0; var b := 0; var c := 0; var d := 0; var N := 300; var kinds := {}
+	var a := 0; var b := 0; var c := 0; var d := 0; var N := 300; var kinds := {}; var flown := {}
 	for i in N:
 		g.entered.clear(); var t := Time.get_ticks_usec(); for f: Foe in g.foes.duplicate(): f.step(dt, g)
 		var u := Time.get_ticks_usec(); a += u - t; t = u
 		for x: Tower in g.towers.values(): var v := Time.get_ticks_usec(); x.step(dt, g); kinds[x.id] = kinds.get(x.id, 0) + Time.get_ticks_usec() - v
-		u = Time.get_ticks_usec(); b += u - t; t = u; g.guard(dt); u = Time.get_ticks_usec(); c += u - t; t = u; g.fly_shots(dt); u = Time.get_ticks_usec(); d += u - t
+		u = Time.get_ticks_usec(); b += u - t; t = u; g.guard(dt); u = Time.get_ticks_usec(); c += u - t; t = u; var left: Array = g.shots.duplicate(); var still: Array = []
+		for x in left: var kind: String = x.kind; var v := Time.get_ticks_usec(); g.shots.clear(); g.shots.append(x); g.fly_shots(dt); var us := Time.get_ticks_usec() - v; still.append_array(g.shots); var e: Array = flown.get_or_add(kind, [0, 0, 0, 0]); e[0] += 1; e[1] += us; if g.shots.is_empty(): e[2] += 1; e[3] += us
+		g.shots.clear(); g.shots.append_array(still); u = Time.get_ticks_usec(); d += u - t
 	print("   of the step: walking %d, towers %d, castle %d, shots %d   by tower: %s" % [a / N, b / N, c / N, d / N, kinds.keys().map(func(k): return "%s %d" % [k, kinds[k] / N])])
+	print("   of the step, shots by kind: %s" % [flown.keys().map(func(k): var e: Array = flown[k]; return "%s %.1f in the air, %d us a frame, %d land at %d us" % [k, float(e[0]) / N, e[1] / N, e[2], e[3] / maxi(e[2], 1)])])
 	var rest := {"traits": func(): Traits.step(g, dt), "blows": func(): Blows.step(g, dt), "skills": func(): g.deeds.step(g, dt), "deeds": func(): Deed.night(g, dt), "soldiers": func(): Drill.step(g, dt)}; var says := []
 	for k in rest:
 		var t := Time.get_ticks_usec(); for i in 100: rest[k].call()
 		says.append("%s %d" % [k, (Time.get_ticks_usec() - t) / 100])
-	var deeds_ := {}; for x: Tower in Deed.all(g):
-		var t := Time.get_ticks_usec(); for i in 50: x.deed.step(dt)
-		deeds_[x.id] = deeds_.get(x.id, 0) + (Time.get_ticks_usec() - t) / 50
+	var deeds_ := {}; for i in 300: for x: Tower in Deed.all(g): var t := Time.get_ticks_usec(); x.deed.step(dt); deeds_[x.id] = deeds_.get(x.id, 0) + Time.get_ticks_usec() - t          # one step of all, then the next, as in a night: some of them look only four times a second
+	for k in deeds_: deeds_[k] /= 300
 	print("   of the step, for all: %s, the deeds: %s" % [", ".join(says), deeds_]); print("   how many of each: ", g.towers.values().map(func(x): return x.id).reduce(func(o, id): o[id] = o.get(id, 0) + 1; return o, {}))
 	for x: Tower in g.towers.values():          # one blow of each kind, five times: what the frame of a blow costs
 		if kinds.get(x.id, -1) == -2: continue

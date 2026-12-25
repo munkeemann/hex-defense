@@ -25,7 +25,7 @@ static func under(g: Node3D, t: Tower) -> Vector3:
 	return o / t.cells.size() if t.cells else t.position
 ## Rockets: whoever flies first, then those nearest to the castle, each rocket another one.
 static func flock(g: Node3D, t: Tower) -> Array:
-	var l: Array = g.foes.filter(func(q): return not q.dead and t.cells.has(q.cell) and Traits.may(t, q)); l.sort_custom(func(a, b): return a.air if a.air != b.air else a.progress() < b.progress()); return l.slice(0, t.many())
+	var l: Array = g.near(t.cells).filter(func(q): return not q.dead and Traits.may(t, q)); l.sort_custom(func(a, b): return a.air if a.air != b.air else a.progress() < b.progress()); return l.slice(0, t.many())
 ## Bombs: where they stand thickest, then where most of those stand whom the ones before do not reach. If somebody is at the doorstep, the first is for him.
 static func heaps(g: Node3D, t: Tower, f: Foe) -> Array:
 	var on := {}; var first := {}; var out := []
@@ -71,8 +71,8 @@ static func fly(g: Node3D, x: Variant, dt: float) -> void:
 	g.shots.erase(x); if fx: fx.lands(x, lives)
 	else: x.node.queue_free()
 	if x.kind == "pour":          # everyone who stands there, and the ground burns on
-		for f: Foe in g.foes.duplicate():
-			if not x.cells.has(f.cell) or f.air or not Traits.meets(x.tower, f): continue
+		for f: Foe in g.near(x.cells):
+			if f.air or not Traits.meets(x.tower, f): continue
 			if fx: fx.struck(x, f, Vector2(f.at.x - x.from.x, f.at.z - x.from.z))
 			g.strike(f, x.dmg, x.tower)
 		for v: Vector2i in x.cells: Blows.fire_on(x.tower, v, x.dmg)
@@ -90,8 +90,8 @@ static func run_on(g: Node3D, x: Variant, fx: FxForge) -> void:
 	x.gone = x.t * PACE[x.kind]; var at := Vector2(x.from.x, x.from.z); var way := Vector2.ZERO; var line: bool = x.kind == "flame"
 	if line: if is_instance_valid(x.foe) and not x.foe.dead: x.to = x.foe.chest()
 	if line: way = (Vector2(x.to.x, x.to.z) - at).normalized()
-	for f: Foe in g.foes.duplicate():
-		if not x.cells.has(f.cell) or x.hit.has(f.get_instance_id()): continue
+	for f: Foe in g.near(x.cells):
+		if x.hit.has(f.get_instance_id()): continue
 		var away := Vector2(f.at.x, f.at.z) - at; if away.length() > x.gone: continue
 		if line and (away.dot(way) < 0.0 or absf(away.cross(way)) > BESIDE): continue
 		x.hit[f.get_instance_id()] = true; if fx and Traits.meets(x.tower, f): fx.struck(x, f, away)

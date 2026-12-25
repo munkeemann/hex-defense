@@ -1,7 +1,7 @@
 extends SceneTree
 func _init() -> void:
 	var bad := 0
-	for at: String in ["res://scripts/", "res://scripts/deed/"]:
+	for at: String in ["res://scripts/", "res://scripts/deed/", "res://scripts/boss/"]:
 		for f in DirAccess.get_files_at(at):
 			if f.ends_with(".gd"):
 				var s: GDScript = load(at + f)

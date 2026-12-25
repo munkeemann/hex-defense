@@ -10,7 +10,7 @@ func owes(f: Foe) -> bool: return book.any(func(x): return is_instance_valid(x[0
 func new_name(f: Foe) -> bool: return not f.dead and not f.hidden and not f.has_meta("debt")          # nobody stands in two books
 func ready() -> bool:
 	t.target = null; if book.reduce(func(a, x): return a + int(x[2]), 0) >= t.many(): return false          # an heir takes nobody's place
-	t.target = Deed.strongest(g.foes.filter(func(f: Foe) -> bool: return t.cells.has(f.cell) and new_name(f))); return t.target != null          # also who flies: a name is all he needs
+	t.target = Deed.strongest(g.near(t.cells).filter(func(f: Foe) -> bool: return new_name(f))); return t.target != null          # also who flies: a name is all he needs
 func fires(f: Foe) -> void:
 	if f and new_name(f): write(f, true)
 	else: t.cool = minf(t.cool, 0.5)

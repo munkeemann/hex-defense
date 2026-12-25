@@ -9,10 +9,10 @@ func step(dt: float) -> void:
 		x[1] -= dt; if x[1] <= 0.0 or not is_instance_valid(x[0]) or x[0].dead: held.erase(x); continue
 		if num("slows") > 0.0: Deed.slow(x[0], 1.0 - num("slows"), 0.3)
 ## Who is up in the air within its reach: the strongest first.
-func high_up() -> Array: var l: Array = g.foes.filter(func(f: Foe) -> bool: return f.air and not f.dead and t.cells.has(f.cell) and not f.woes.has("low")); l.sort_custom(func(a, b): return a.hp > b.hp or a.hp == b.hp and a.progress() < b.progress()); return l
+func high_up() -> Array: var l: Array = g.near(t.cells).filter(func(f: Foe) -> bool: return f.air and not f.dead and not f.woes.has("low")); l.sort_custom(func(a, b): return a.hp > b.hp or a.hp == b.hp and a.progress() < b.progress()); return l
 func ready() -> bool:
 	t.target = null; if held.size() >= t.many(): return false
-	for f: Foe in g.foes: if f.air and not f.dead and t.cells.has(f.cell) and not f.woes.has("low"): t.target = high_up()[0]; return true          # asked in every frame of the night: most of the time nobody flies
+	for f: Foe in g.near(t.cells): if f.air and not f.dead and not f.woes.has("low"): t.target = high_up()[0]; return true          # asked in every frame of the night: most of the time nobody flies
 	return false
 func fires(_f: Foe) -> void:
 	for f: Foe in high_up().slice(0, t.many() - held.size()):

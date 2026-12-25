@@ -26,7 +26,7 @@ func now_(f: Foe) -> bool:
 	return cover.get(f.cell, 0) >= 0.7 * best
 ## Whom they may ride, the large ones first, among equals whoever is nearest to the castle.
 func prey() -> Array:
-	var l: Array = g.foes.filter(func(f: Foe) -> bool: return f.air and not f.dead and not f.at_gate and t.cells.has(f.cell) and not f.pulled and (pick > 0 or large(f)) and spares(price(f)) and not rides.any(func(x): return x[0] == f) and now_(f))
+	var l: Array = g.near(t.cells).filter(func(f: Foe) -> bool: return f.air and not f.dead and not f.at_gate and not f.pulled and (pick > 0 or large(f)) and spares(price(f)) and not rides.any(func(x): return x[0] == f) and now_(f))
 	l.sort_custom(func(a, b): return a.full > b.full or a.full == b.full and a.progress() < b.progress()); return l
 func ready() -> bool: var l := prey(); t.target = l[0] if l else null; return t.target != null
 func fires(_f: Foe) -> void:

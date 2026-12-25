@@ -59,9 +59,9 @@ static func homeless(g: Node3D) -> String:
 ## Is a house still to be placed today? (Not if there is no room for it.)
 static func waits(g: Node3D) -> bool: return not Commanders.allies.is_empty() and g.get_meta("no_room", -1) != g.day and homeless(g) != "" and not g.hud.asks
 ## What it costs to raise a house to this level.
-static func price(to: int) -> Dictionary:
+static func price(to: int, ranks: Array = Data.RANKS) -> Dictionary:
 	var o := {}; if to < 2 or to > TOP: return o
-	for k: String in Data.RANKS[to]: o[k] = int(round(Data.RANKS[to][k] * SHARE / 5.0)) * 5
+	for k: String in ranks[to]: o[k] = int(round(ranks[to][k] * SHARE / 5.0)) * 5
 	return o
 ## "" if his house may stand here, else the reason; Game.red gets the hexagons in the way. Money and workers do not matter, and the ground it stands on now counts as free.
 static func why_not(g: Node3D, id: String, v: Vector2i, turned: int) -> String:
@@ -95,7 +95,7 @@ static func place(g: Node3D, id: String, v: Vector2i, turned := 0) -> bool:
 	g.board.road = g.roads(); g.later([g.hud.changed, g.regrow, g.show_routes, g.stand_idlers]); return true
 static func why_not_raise(g: Node3D, t: Tower) -> String: return "Highest level already" if t.lvl >= TOP else "Only by day" if g.state != g.BUILD else "No workers left today" if g.workers <= 0 else g.short_of(price(t.lvl + 1))
 static func raise(g: Node3D, t: Tower) -> bool:
-	var s := why_not_raise(g, t); var c := price(t.lvl + 1); if s.begins_with("You need"): g.hud.wants = c
+	var s := why_not_raise(g, t); var c := price(t.lvl + 1, g.rules().get("ranks", Data.RANKS)); if s.begins_with("You need"): g.hud.wants = c
 	if s != "": g.sfx.play("click", -10, 0.6); g.hud.nudge(s); return false
 	g.pay(c); g.workers -= 1; t.hands += int(t.day == g.day); t.lvl += 1; for k: String in c: t.spent[k] = t.spent.get(k, 0) + c[k]
 	Diary.say("house", {"who": t.d.seat, "at": Diary.at(t.cell), "level": t.lvl, "price": c}); g.stand_idlers(); g.refresh_marks(); g.hud.changed(); if g.quiet: return true
@@ -163,7 +163,7 @@ static func panel(h: Hud, t: Tower) -> void:
 	var nm := h.para(w, t.d.name, 26, Commanders.ALL[a.who].color.lerp(Hud.PALE, 0.45)); nm.add_theme_font_override("font", h.serif); nm.add_theme_constant_override("line_spacing", -6); h.para(w, "Level %d of %d" % [t.lvl, TOP], 18, Hud.DIM)
 	if t.lvl < TOP:
 		var b := h.field(c); h.text(b, "Level %d opens" % (t.lvl + 1), 18, Hud.GOLD); for s: String in opens(a, t.lvl + 1).split("\n", false): h.para(b, s, 20)
-		var cost := price(t.lvl + 1); var q := h.row(c, 14); q.alignment = BoxContainer.ALIGNMENT_CENTER; q.custom_minimum_size.y = 30; for k: String in cost: h.afford(h.price(q, k, cost[k], 20, 26), g.res.get(k, 0) >= cost[k])
+		var cost := price(t.lvl + 1, h.g.rules().get("ranks", Data.RANKS)); var q := h.row(c, 14); q.alignment = BoxContainer.ALIGNMENT_CENTER; q.custom_minimum_size.y = 30; for k: String in cost: h.afford(h.price(q, k, cost[k], 20, 26), g.res.get(k, 0) >= cost[k])
 		h.afford(h.price(q, "worker", 1, 20, 28), g.workers > 0)
 		if g.state == g.BUILD: var up := h.button(c, "Raise the house", 22, "blue"); up.name = "Raise"; h.key_on(up, "U"); up.disabled = why_not_raise(g, t) != ""; up.gui_input.connect(func(e): h.asleep(e, up, raise.bind(g, t))); up.pressed.connect(func(): h.once(raise.bind(g, t)))
 	else: var q := h.row(c, 9); q.alignment = BoxContainer.ALIGNMENT_CENTER; h.pic(q, "tick", 34); h.text(q, "Highest level", 24, Hud.GOLD, h.serif)
@@ -232,8 +232,8 @@ static func medal(h: Hud, m: Control, who: String) -> void:
 	var f := Face.of(who, 46.0); m.add_child(f); f.position = Vector2(9, 7); var b := Button.new(); b.flat = true; b.focus_mode = Control.FOCUS_NONE; b.name = "Ally"; m.add_child(b); b.size = Vector2(64, 60); for s: String in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(s, StyleBoxEmpty.new())
 	h.helps(b, "ally_" + who); b.pressed.connect(func(): h.unsay(); h.g.sfx.play("click", -9); visit(h.g, who))
 ## Beside the lent branches in the window of the skills: who lends them, and what his house has to do with it.
-static func beside(h: Hud, all: Node) -> void:
-	for a: Dictionary in Commanders.allies:
+static func beside(h: Hud, all: Node, i := 0) -> void:
+	for a: Dictionary in [Commanders.allies[i]]:
 		var c := h.col(all, 6); c.custom_minimum_size.x = 300; c.alignment = BoxContainer.ALIGNMENT_CENTER; var s := h.space(c, 300, 230); var f := face(h, s, a.who, 230.0); f.position = Vector2(35, 0)
 		h.centred(h.text(c, short(a.who), 30, Commanders.ALL[a.who].color.lerp(Hud.PALE, 0.35), h.serif)); var n := level(h.g, a.who); h.centred(h.text(c, "House: level %d of %d" % [n, TOP] if n else "No house yet", 20)); h.centred(h.para(c, "Each level opens the next skill.", 18, Hud.DIM))
 static func model(id: String) -> Node3D: var n := Models.make("towers", id) if Castle.is_there(id) else Castle.small(Data.TOWERS[id].seat); Castle.dress(n, 1); return n

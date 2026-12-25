@@ -26,8 +26,8 @@ func fires(_f: Foe) -> void:
 func step(dt: float) -> void:
 	rest -= dt; var fee := num("small") > 0.0; if snapped and rest <= 0.0: mend()
 	till_in -= dt; if till_in <= 0.0 and till[0] + till[1] > 0: ring_up()
-	for f: Foe in g.foes:
-		if f.dead or f.air or f.wet or not t.cells.has(f.cell) or asked.has(f.get_instance_id()): continue
+	for f: Foe in g.near(t.cells):
+		if f.dead or f.air or f.wet or asked.has(f.get_instance_id()): continue
 		if f.size < LEAST:
 			if fee and f.kind != "skeleton": asked[f.get_instance_id()] = true; small += 1
 		elif beam and beam.cells.has(f.cell) and f.s >= 0.35:

@@ -2,7 +2,7 @@
 # may this build go to the owner? Every check there is, one line for each, no window: tools/all.sh          (the whole words of every check: out/all/<name>.txt)
 #   tools/all.sh rules padcheck     only these          BUDGET=0: without the cost of a night at the end, which only warns
 # Two run beside each other, as quietly as tools/quiet.py makes them. With OWNER_AWAY=1 (nobody sits at this computer) five. A check that fails is asked once more, alone: on a busy computer some come too late. If it holds then, its line says so.
-cd "$(dirname "$0")/.."; D=out/all; mkdir -p $D; rm -f $D/*; T0=$(date +%s); export SECS=400; AT_ONCE=2; [ "$OWNER_AWAY" = 1 ] && AT_ONCE=5
+cd "$(dirname "$0")/.."; D=out/all; mkdir -p $D; rm -f $D/*; T0=$(date +%s); export SECS=400; AT_ONCE=${AT_ONCE:-2}; [ "$OWNER_AWAY" = 1 ] && AT_ONCE=5
 # name | how often it must say that nothing failed | seconds (0: it takes its own turn with quiet.py, inside another it would wait for itself) | command
 LIST=("check|1|90|bash tools/check.sh"
 	"rules|1|600|bash tools/rules.sh"
@@ -33,7 +33,9 @@ LIST=("check|1|90|bash tools/check.sh"
 [ -e tools/ford.sh ] && LIST+=("ford|1|200|bash tools/ford.sh")
 [ -e tools/tactics.sh ] && LIST+=("tactics|2|300|bash tools/tactics.sh")
 [ -e tools/choice.sh ] && LIST+=("choice|1|400|bash tools/choice.sh")
+[ -e tools/great.sh ] && LIST+=("great|1|300|bash tools/great.sh")
 [ -e tools/hand.sh ] && LIST+=("hand|1|200|bash tools/hand.sh")
+[ -e tools/long.sh ] && LIST+=("long|1|300|bash tools/long.sh plans" "longrules|1|420|bash tools/long.sh rules" "longsave|1|460|bash tools/long.sh save" "longbar|1|300|bash tools/long.sh bar")
 ask() { local n m s c q=(); IFS='|' read -r n m s c <<< "$1"; [ $s != 0 ] && q=(python tools/quiet.py $s); "${q[@]}" $c > $D/$n.txt 2>&1 < /dev/null; echo $? > $D/$n.code; }          # with nothing to read: wsl.exe would eat what this script still has to do
 fault() {          # the first line that says what is wrong, nothing if all is well
 	local n m s c l f; IFS='|' read -r n m s c <<< "$1"; f=$D/$n.txt; [ -e $D/$n.code ] || { echo "it was never asked"; return; }

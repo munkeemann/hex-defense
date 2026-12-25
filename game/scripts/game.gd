@@ -112,7 +112,7 @@ func _ready() -> void:
 	uphold()
 	look = home_view(); if run and run.three() and run.added() == 0: look.z += 6.0; w.land.stand.w = 46.0 * maxf(1.0, 1.78 / get_viewport().get_visible_rect().size.aspect()); zoom = w.land.stand.w; want_zoom = zoom          # three gates, only there: from further off, on the narrower screen of the Deck further still, and further south none of them lies behind the bar or the horn
 	want = look; board = null; if run and not quiet: growth = Growth.new(); add_child(growth); growth.begin(self)          # a run draws its land with a board and a scenery of its own
-	Foe.in_run = run != null; if not board: board = Board.new()
+	Foe.in_run = run != null; Foe.long = run != null and run.long; if not board: board = Board.new()
 	add_child(board); board.setup(w); marks = Marks.new(); add_child(marks); marks.setup(board); flight = Flight.new(); add_child(flight); flight.setup(self); swim = Swim.new(); add_child(swim); swim.setup(self)
 	fx = Fx.new(); fx.quiet = quiet; add_child(fx); sfx = Sfx.new(); sfx.quiet = quiet or "--padcheck" in args or "--updatecheck" in args or "--smoke" in args or "--runsmoke" in args or "--watersave" in args or "--runcheck" in args or "--allycheck" in args or "--choicetest" in args or "--roads3check" in args or "--barcheck" in args or args.any(func(a): return a.begins_with("--shot")); add_child(sfx)
 	stage(); Deck.open(self); if growth: growth.staged()
@@ -122,8 +122,9 @@ func _ready() -> void:
 	pace()          # whatever the scene before this one has left behind
 	if run and not quiet: go_on.call_deferred()
 	if not quiet and not "--cold" in args: var warm := Warm.new(); add_child(warm); warm.setup(self)
-	if quiet: add_child(load("res://watertest.gd" if "--watertest" in args else "res://trailtest.gd" if "--trailtest" in args else "res://fixedtest.gd" if "--fixedtest" in args else "res://splittest.gd" if "--splittest" in args else "res://scripts/tacticcheck.gd" if "--tacticcheck" in args else "res://scripts/bot.gd").new())
+	if quiet: add_child(load("res://longtest.gd" if "--longtest" in args else "res://watertest.gd" if "--watertest" in args else "res://trailtest.gd" if "--trailtest" in args else "res://fixedtest.gd" if "--fixedtest" in args else "res://splittest.gd" if "--splittest" in args else "res://scripts/tacticcheck.gd" if "--tacticcheck" in args else "res://scripts/bot.gd").new())
 	elif "--watersave" in args: add_child(load("res://watersavetest.gd").new())
+	elif "--longsave" in args: add_child(load("res://longsavetest.gd").new())
 	elif "--runsmoke" in args: add_child(load("res://scripts/runsmoke.gd").new())
 	elif "--roads3check" in args: add_child(load("res://scripts/roads3check.gd").new())
 	elif "--runcheck" in args: add_child(load("res://scripts/runcheck.gd").new())
@@ -157,9 +158,9 @@ func stage() -> void:
 	stand_up()
 	stage_new()
 	lamp(w.pos(w.land.castle) + Vector3(2.9 * hand, 1.7, 2.3), Color(1, 0.62, 0.28), 0.6, 4.0, null, 0.4); lamp(w.pos(w.land.castle) + Vector3(-0.6 * hand, 3.4, 1.8), Color(1, 0.7, 0.36), 0.35, 4.0, null, 0.35); lamp(w.pos(w.land.gate) + Vector3(0, 1.4, 0), Color(1, 0.62, 0.28), 1.0, 4.5)
-	var bm := MultiMesh.new(); bm.transform_format = MultiMesh.TRANSFORM_3D; bm.use_custom_data = true; bm.use_colors = true; bm.mesh = QuadMesh.new(); bm.instance_count = 160; bm.visible_instance_count = 0
+	var bm := MultiMesh.new(); bm.transform_format = MultiMesh.TRANSFORM_3D; bm.use_custom_data = true; bm.use_colors = true; bm.mesh = QuadMesh.new(); bm.instance_count = 210; bm.visible_instance_count = 0
 	bars.multimesh = bm; var m := ShaderMaterial.new(); m.shader = load("res://shaders/bar.gdshader"); m.render_priority = 5; bars.material_override = m; bars.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; bars.custom_aabb = AABB(Vector3(-900, -10, -900), Vector3(1800, 60, 1800)); add_child(bars)
-	var fm := MultiMesh.new(); fm.transform_format = MultiMesh.TRANSFORM_3D; fm.use_custom_data = true; var flat := PlaneMesh.new(); flat.size = Vector2.ONE; fm.mesh = flat; fm.instance_count = 170; fm.visible_instance_count = 0
+	var fm := MultiMesh.new(); fm.transform_format = MultiMesh.TRANSFORM_3D; fm.use_custom_data = true; var flat := PlaneMesh.new(); flat.size = Vector2.ONE; fm.mesh = flat; fm.instance_count = 220; fm.visible_instance_count = 0
 	feet.multimesh = fm; var glow := ShaderMaterial.new(); glow.shader = load("res://shaders/feet.gdshader"); glow.render_priority = 1; feet.material_override = glow; feet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; feet.custom_aabb = bars.custom_aabb; add_child(feet)
 	set_night(0.0)
 ## His castle, and he himself on the hill beside it.
@@ -239,7 +240,7 @@ var crest_of := []
 func set_night(n: float) -> void: night = n; light.set_night(n)
 
 func fresh() -> void:
-	skills = []; res = (Data.RUN.start if run else Data.START).duplicate(); res.merge({"silver": 0}); var more_: Dictionary = Commanders.ALL[commander].get("start", {}); for k: String in more_: res[k] += more_[k]
+	skills = []; res = (rules().start if run else Data.START).duplicate(); res.merge({"silver": 0}); var more_: Dictionary = Commanders.ALL[commander].get("start", {}); for k: String in more_: res[k] += more_[k]
 	hp = Data.CASTLE_HP; day = 0; rank = 1; if castle: Castle.dress(castle, 1)
 	workers = hands(0); hired = 0; hired_on = -1; if run and run.three(): for k: String in Data.ROADS3.more: res[k] += Data.ROADS3.more[k]
 	morning = save()
@@ -249,22 +250,22 @@ func worker_total() -> int: return hands(day) + works.values().filter(func(x): r
 var hired := 0
 var hired_on := -1
 var hired_today := 0
-func can_hire() -> bool: return state == BUILD and day > 0 and (hired_on != day or run != null and Data.RUN.hires)
+func can_hire() -> bool: return state == BUILD and day > 0 and (hired_on != day or run != null and rules().hires)
 ## The trader at the castle (a run): gold for wood, stone or mana, without a worker. Every further deal of a day is dearer.
 var deals := 0
 var deals_on := -1
 func can_trade() -> bool: return state == BUILD and run != null
-func deal_price() -> int: return Data.RUN.trader.gold + Data.RUN.trader.more * (deals if deals_on == day else 0)
+func deal_price() -> int: return rules().trader.gold + rules().trader.more * (deals if deals_on == day else 0)
 ## What the trader asks for all that is missing of these costs, and only for that: {"gold": together, "for": the goods, one for each deal}. {} if nothing of his is missing, or if the gold does not reach for his deals and the order both.
 func deals_for(c: Dictionary) -> Dictionary:
-	var l := []; var sum := 0; if not can_trade() or c.keys().any(func(k): return k != "gold" and not Data.RUN.trader.gives.has(k) and res.get(k, 0) < c[k]): return {}          # silver he does not sell: then his deals would help nobody
-	for k: String in Data.RUN.trader.gives: for i in ceili(maxf(0.0, c.get(k, 0) - res[k]) / Data.RUN.trader.gives[k]): sum += deal_price() + Data.RUN.trader.more * l.size(); l.append(k)
+	var l := []; var sum := 0; if not can_trade() or c.keys().any(func(k): return k != "gold" and not rules().trader.gives.has(k) and res.get(k, 0) < c[k]): return {}          # silver he does not sell: then his deals would help nobody
+	for k: String in rules().trader.gives: for i in ceili(maxf(0.0, c.get(k, 0) - res[k]) / rules().trader.gives[k]): sum += deal_price() + rules().trader.more * l.size(); l.append(k)
 	return {"gold": sum, "for": l} if l and res.gold >= sum + c.get("gold", 0) else {}
 func trade(k: String, asked := false) -> bool:          ## asked: it was offered at a refusal (hud.nudge)
 	if not can_trade(): return false
 	var c := {"gold": deal_price()}; var s := short_of(c)
 	if s != "": sfx.play("click", -10, 0.6); return false
-	pay(c); deals = 1 + (deals if deals_on == day else 0); deals_on = day; res[k] += Data.RUN.trader.gives[k]; Diary.say("trade", {"for": k, "gold": c.gold}.merged({"asked": true} if asked else {})); sfx.play("gold", -8); hud.changed(); return true
+	pay(c); deals = 1 + (deals if deals_on == day else 0); deals_on = day; res[k] += rules().trader.gives[k]; Diary.say("trade", {"for": k, "gold": c.gold}.merged({"asked": true} if asked else {})); sfx.play("gold", -8); hud.changed(); return true
 func hire() -> void:
 	if not can_hire(): return
 	var c := {"gold": Data.HIRE[0] + Data.HIRE[1] * hired}; var s := short_of(c)
@@ -286,6 +287,7 @@ func tell_back(n: int) -> void:
 	hud.announce("Day %d" % (day + 1), "1 tower outdated. Refunded." if n == 1 else "%d towers outdated. Refunded." % n)
 var returned := 0             ## how many of them there were when the land was last put back
 func restore(m: Dictionary) -> void:
+	if run and run.long and state in [NIGHT, OVER]: Kings.clear(self)
 	soon.clear(); if state != TITLE: Diary.say("again")          # the same day once more
 	skills = m.get("skills", []).filter(func(k): return not Commanders.skill(commander, k).is_empty()); uphold(); Blows.clear(self); Drill.clear(self); queue.clear(); deeds.clear(self)
 	forget_night(); tally = m.get("tally", []).duplicate(true); glance = NOWHERE
@@ -327,6 +329,7 @@ func open_land(args: Array) -> World:
 	if how.is_empty() and "--run" in args: how = {"seed": 1}; for a: String in args: if a.begins_with("--seed="): how.seed = int(a.get_slice("=", 1))
 	if how: for a: String in args: if a.begins_with("--home="): how.home = a.get_slice("=", 1)          # for tests: a home by its name, also one of the old ones
 	if how and "--three" in args: how.level = Roads3.LEVEL
+	if how and "--fifty" in args: how.level = Long.LEVEL
 	Run.level = how.get("level", "")
 	if how.has("load"): how = Run.kept(); kept_run = how; went_on = not how.is_empty()
 	if how.is_empty(): return World.new()
@@ -375,7 +378,7 @@ func anew(how := {}) -> void:
 	if leaving: return
 	put_aside(); Hud.Front.page = ""; Run.coming = how; leaving = true; pace()
 	if quiet: get_tree().reload_current_scene(); return
-	var c := Growth.Curtain.new(); get_tree().root.add_child(c); c.fall("" if how.is_empty() else "Back to your valley" if how.has("load") else "Three roads" if how.has("level") else "A growing valley", "" if how.is_empty() else "Day %d" % (Run.kept_of(how.get("level", "")).get("now", {}).get("day", 0) + 1) if how.has("load") else "Twelve nights", again)
+	var c := Growth.Curtain.new(); get_tree().root.add_child(c); c.fall("" if how.is_empty() else "Back to your valley" if how.has("load") else "Three roads" if how.get("level", "") == Roads3.LEVEL else "Fifty nights" if how.has("level") else "A growing valley", "" if how.is_empty() else "Day %d" % (Run.kept_of(how.get("level", "")).get("now", {}).get("day", 0) + 1) if how.has("load") else "Five kings, four allies" if how.get("level", "") == Long.LEVEL else "Twelve nights", again)
 ## The scene once more, as soon as nothing is read from the disk any more (leave).
 func again() -> void:
 	while Growth.reading(): await get_tree().process_frame
@@ -414,16 +417,18 @@ func rethought() -> bool:
 	run._sure = false; if now == thought: return false
 	thought = now; return true
 func sides(kind: String, gate: int, tag := "") -> Array: return run.sides(kind, gate, tag) if run else [0]
-func hands(n: int) -> int: var l: Array = Data.ROADS3.workers if run and run.three() else Data.RUN.workers if run else Data.WORKERS; return l[mini(n, l.size() - 1)]
-func best_level() -> int: return Data.RUN.levels if run else 3
+func hands(n: int) -> int: var l: Array = Data.ROADS3.workers if run and run.three() else rules().workers if run else Data.WORKERS; return l[mini(n, l.size() - 1)]
+func best_level() -> int: return 3 if not run else rules().levels + (Long.chapter(day + 1) if run.long and day < 50 else 4 if run.long else 0)
 func dawn_gift() -> Dictionary:
 	if not run: var d: Dictionary = Data.DAWN.duplicate(); d.gold += toll(); return d
-	var o: Dictionary = Data.RUN.dawn.duplicate(); for k in Data.RUN.dawn_more: o[k] = o.get(k, 0) + Data.RUN.dawn_more[k] * day
+	var o: Dictionary = rules().dawn.duplicate(); for k in rules().dawn_more: o[k] = o.get(k, 0) + rules().dawn_more[k] * day
 	var more: Dictionary = run.gains(); for k in more: o[k] = o.get(k, 0) + more[k]
 	o.gold += toll()
 	return o
 ## What the roads bring at dawn, for every enemy gate there is.
 func toll() -> int: return int(Skills.number(self, "toll", 0.0)) * (w.land.spawn.size() if run else range(w.land.spawn.size()).filter(awake).size())
+## The numbers of a run: the long one has some of its own (Long).
+func rules() -> Dictionary: return run.R if run else Data.RUN
 func home_view() -> Vector3: return Vector3(w.land.look.x, 0, w.land.look.y)
 ## How far one may draw back: in a run until about half of the land fits.
 func farthest() -> float: return clampf(46.0 + 0.34 * maxf(w.land.box.size.y - 50.0, w.land.box.size.x * 1.2 - 70.0), 60.0, 150.0) if run else w.land.stand.w + maxf(w.land.far - Valley.FAR, 0.0)
@@ -523,7 +528,7 @@ func gains() -> Array:
 	if run: for p: Grow.Piece in run.with("mana"): o.append(["mana", Data.GIFTS.mana.mana, board.over(p.land.falls[0].foot if p.land.falls else p.closed) + Vector3(0, 1.2, 0)])          # from its falls
 	if Sites.held: o.append_array(Sites.gains(self))
 	if run: for p: Grow.Piece in run.with("market"): o.append(["gold", Data.GIFTS.market.gold[p.also.size() - 1], Market.pays(self, p)])          # where roads were joined
-	if run and hewers: for k: String in Data.RUN.idle: o.append([k, Data.RUN.idle[k] * hewers, w.pos(w.land.gate) + Vector3(0, 1.6, 0)])
+	if run and hewers: for k: String in rules().idle: o.append([k, rules().idle[k] * hewers, w.pos(w.land.gate) + Vector3(0, 1.6, 0)])
 	for q: Array in Wager.goods(self): o.append([q[0], q[1], castle.position + Vector3(0, 3.4 + lift, 0)]); lift += 0.8          # a wager that was won
 	for v: Vector2i in works:
 		var at := board.spot(v) + Vector3(0, 1.5, 0); var more := brings(works[v].id, v)
@@ -605,7 +610,7 @@ func start_night() -> void:
 	later(hud.night_jobs() + [func(): sfx.music(1.0), salute])
 	light.turn(false); light_tw = create_tween(); var t := light_tw; t.tween_method(set_night, 0.0, 1.0, 2.6); t.tween_callback(night_falls)
 func dawn() -> void:
-	state = DAWN; pace(); Diary.night(true)
+	state = DAWN; pace(); Diary.night(true); if run and run.long: Kings.clear(self)
 	count_night(); Deed.dawns(self); tally = Tally.count(self)
 	Drill.go_home(self)
 	for t: Tower in towers.values(): t.target = null; t.wind = -1
@@ -641,7 +646,7 @@ func count_night() -> void:
 	var met: Array = stats.get("met", []).duplicate(); for k: String in count(): if not k in met: met.append(k)
 	stats.met = met          # kept with the run
 ## Has this kind not come yet in this run? (No night was counted yet, on the first day or in a picture that begins later: when it may come for the first time.)
-func is_new(k: String) -> bool: return day == range(Data.WAVES.size()).filter(func(i): return Data.WAVES[i].any(func(q): return q[1] == k))[0] if run == null and Data.traits(k).any(func(x): return Data.TRAITS.has(x)) and Data.WAVES[mini(day, Data.WAVES.size() - 1)].any(func(q): return q[1] == k) else run != null and Data.FOES.has(k) and (not k in stats.met if stats.has("met") else Data.RUN.first[k] == day + 1)
+func is_new(k: String) -> bool: return day == range(Data.WAVES.size()).filter(func(i): return Data.WAVES[i].any(func(q): return q[1] == k))[0] if run == null and Data.traits(k).any(func(x): return Data.TRAITS.has(x)) and Data.WAVES[mini(day, Data.WAVES.size() - 1)].any(func(q): return q[1] == k) else run != null and Data.FOES.has(k) and (not k in stats.met if stats.has("met") else rules().first[k] == day + 1)
 ## The same under the heading "Tonight", where it has to say that it is over: "Last night -36: 18 Wolf Riders".
 func last_says() -> String: var s := night_says(); return s.replace("Castle -", "Last night -") if s.begins_with("Castle") else "" if s == "" else "Last night: nobody through"
 ## "Castle -36: 18 Wolf Riders", those that cost the most first, at most three kinds. "" if there was no night yet.
@@ -651,12 +656,19 @@ func night_says() -> String:
 	var n := {}; for k: String in leaks: var i := k.get_slice("/", 1); n[i] = n.get(i, 0) + leaks[k]
 	var l := n.keys(); l.sort_custom(func(a, b): return n[a] * leakers[a][1] > n[b] * leakers[b][1])
 	return "Castle -%d: %s" % [ceili(night_lost), ", ".join(l.slice(0, 3).map(func(k): return leakers[k][0] if not Data.FOES.has(k) else "%d %s" % [n[k], leakers[k][0] if n[k] == 1 else Data.many(k)]))]
-func next_day() -> void: day += 1; held_with = hp; hp = minf(Data.CASTLE_HP, hp + (Data.RUN.mend if run else 10.0) + Skills.number(self, "mend", 0.0)); if Grove.here(self): uphold()          # his towers are a dawn older
+func next_day() -> void:
+	day += 1; if run and run.long: run.boss_done(day)
+	if run and run.long and day % Long.LONG == 0: run.second = false          # a new chapter, a new second try
+	held_with = hp; hp = minf(Data.CASTLE_HP, hp + (rules().mend if run else 10.0) + (rules().get("king_mend", 0) if run and (run.boss.nights.has(day) and run.boss.left.is_empty() if run.long else not run.king_of(day).is_empty()) else 0) + Skills.number(self, "mend", 0.0)); if Grove.here(self): uphold()          # his towers are a dawn older
+## In the long run a day can be tried again once in each chapter, after a lost night or out of the middle of one: an evening's work is not to end with one surprise. The same second try as for somebody who leaves in the night (go_on).
+func may_again() -> bool: return run != null and run.long and not run.second and not quiet
+func day_again() -> void: run.second = true; Records.fell = false; hud.try_again(); run.keep(save())
 func finish(won: bool) -> void:
-	if run and not quiet: Records.ended(run.seed_, day + int(won), won, run.endless)
+	var again: bool = not won and may_again()          # he may try this day once more: then nothing is over yet, and the run stays on the disk as it was at the horn
+	if run and not quiet and not again: Records.ended(run.seed_, day + int(won), won, run.endless)
 	state = OVER; Drill.go_home(self); Deed.night_over(self); pace(); marks.routes = []; hold(""); if not won: Diary.night(false)
 	Diary.over(won)
-	if run and not quiet: Run.forget(); if won: morning = save(); morning.owed = Deed.to_bring(self); run.keep(morning, false, false, true)          # a won valley can go on, also tomorrow
+	if run and not quiet and not again: Run.forget(); if won: morning = save(); morning.owed = Deed.to_bring(self); run.keep(morning, false, false, true)          # a won valley can go on, also tomorrow
 	if quiet: return
 	if won: light.turn(true); create_tween().tween_method(set_night, 1.0, 0.0, 3.0)
 	sfx.play("victory" if won else "defeat", -4); hud.over(won)
@@ -679,7 +691,8 @@ func step(dt: float) -> void:
 	entered.clear()
 	for f: Foe in foes.duplicate(): f.step(dt, self)
 	if state == NIGHT:
-		Traits.step(self, dt); Blows.step(self, dt)
+		Traits.step(self, dt); if run and run.long: Kings.step(self, dt)
+		Blows.step(self, dt)
 		deeds.step(self, dt); Deed.night(self, dt)
 		for t: Tower in towers.values(): t.step(dt, self)
 		Drill.step(self, dt)
@@ -688,40 +701,51 @@ func step(dt: float) -> void:
 	if state == NIGHT and speed > 1.0 and not quiet: watch_gate()
 	if state == NIGHT and queue.is_empty() and foes.is_empty() and away.is_empty(): dawn()
 func spawn(q: Array) -> void:
-	var f := Foe.new(); add_child(f); var d: Dictionary = Data.FOES[q[1]]; f.setup(q[1], way(q[2], d.climb, d.get("float", false), q[6] if q.size() > 6 else 0), tough()); f.from = q[2]
+	var f := Foe.new(); add_child(f); var d: Dictionary = Data.FOES[q[1]]; Foe.none = run != null and run.long and q[5] == "boss" and Kings.crowd(run.king_key(day + 1)); f.setup(q[1], way(q[2], d.climb, d.get("float", false), q[6] if q.size() > 6 else 0), tough()); f.from = q[2]; Foe.none = false
 	if run: run.arm(f, q)
 	if d.climb == Swim.SWIM: Swim.enters(self, f)
 	f.place(self); foes.append(f)
 	if not quiet:
 		fx.flash(f.position + Vector3(0, 0.8, 0), Color(1, 0.3, 0.1), 2.2, 0.3)
-		if q[1] in ["troll", "lich"] or q[1] in ["wyvern", "juggernaut", "necromancer", "champion"] and not foes.any(func(x): return x != f and x.kind == q[1]): sfx.play("boss", -6); hud.shout("%s!" % (q[4] if run and q[4] != "" else Data.FOES[q[1]].name), Data.FOES[q[1]].color); fx.shake = 0.12
-		var m := f.model; m.scale = Vector3.ONE * 0.2; create_tween().tween_property(m, "scale", Vector3.ONE * f.bulk, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		if run and run.long and q[5] == "boss" and (run.boss_came == 1 or not Kings.crowd(f.court.key)) or q[1] in ["troll", "lich"] and not run_of_many(q[1]) or q[1] in ["wyvern", "juggernaut", "necromancer", "champion"] and not foes.any(func(x): return x != f and x.kind == q[1]): sfx.play("boss", -6); hud.shout("%s!" % (q[4] if run and q[4] != "" else Data.FOES[q[1]].name), Data.FOES[q[1]].color); fx.shake = 0.12
+		var m := f.model; m.scale = Vector3.ONE * 0.2; create_tween().tween_property(m, "scale", Vector3.ONE * f.bulk * f.grown, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+## In the long run trolls and liches come by the dozen: only the first of each kind is called out.
+func run_of_many(k: String) -> bool: return run != null and run.long and foes.filter(func(x): return x.kind == k).size() > 1
 func foe_hits(f: Foe) -> void:
 	if state != NIGHT: return
-	if deeds.shields(self, f): slips(f, false); return
+	var stays: bool = run != null and run.long and f.tag == "boss" and day == Long.NIGHTS - 1          # the great foe does not leave: he strikes until he falls or the castle does
+	if deeds.shields(self, f):
+		if stays: f.hit_t = 3.0
+		else: slips(f, false)
+		return
 	count_leak(f)
 	var was := hp; hp = maxf(0, hp - f.d.hit); Diary.through(f); Deed.bleeds(self, was - hp, f)
 	if not quiet: sfx.play("leak", -9); fx.shake = maxf(fx.shake, minf(0.03 + f.d.hit * 0.012, 0.35)); fx.chips(f.position + Vector3(0, 0.7, -0.3), Color("efeae0"), 5); hud.hurt(); if pad: pad.shake(0.35, 0.75, 0.22)
 	if life: life.struck()
 	if hp <= 0: finish(false)
+	elif stays: f.hit_t = 3.0
 	else: slips(f)
 var through := 0             ## how many have struck the castle tonight and are gone
 ## Whoever reaches the gate strikes once and is gone, without leaving gold: so a leak costs what it is worth and not the whole castle.
 func slips(f: Foe, harm := true) -> void:
-	f.dead = true; foes.erase(f); through += 1
+	f.dead = true; foes.erase(f); through += 1; if f.tag == "boss" and run and run.long: run.boss_past.append(clampf(f.hp / f.full, Kings.LEAST, 1.0))
 	if quiet: f.queue_free(); return
-	if harm: fx.label(f.position + Vector3(0, f.d.size + 0.9, 0), "-%d" % f.d.hit, Color("ff7a62"), 44 if f.d.hit < 10 else 64)
+	if harm and f.d.hit >= 1.0: fx.label(f.position + Vector3(0, f.d.size + 0.9, 0), "-%d" % f.d.hit, Color("ff7a62"), 44 if f.d.hit < 10 else 64)
 	fx.dust(f.position, 12, 0.3 * f.d.size + 0.15, Color("4a3f55")); f.leave()
 var fallen := []             ## who fell where, for the necromancers (Traits.fell)
 var landed := 0              ## how many orcs came ashore from rafts tonight
 var risen := 0               ## how many have stood up again as skeletons tonight
+const LITTER := 5              ## so many of a crowd count as one kill
 func foe_dies(f: Foe) -> void:
-	var loot := int(Skills.number(self, "bounty", 0.0)); if loot and f.d.gold: f.d = f.d.duplicate(); f.d.gold += loot
-	Deeds.leap(self, f); Deed.fallen(self, f, by); Toll.fell(self, f); Tide.fell(self, f)
+	var rat := f.trick != "" and Kings.crowd(f.court.key); var loot := int(Skills.number(self, "bounty", 0.0)); if loot and f.d.gold and not rat: f.d = f.d.duplicate(); f.d.gold += loot
+	if not rat or run.boss_fell % LITTER == 0: Deeds.leap(self, f); Deed.fallen(self, f, by); Toll.fell(self, f); Tide.fell(self, f)          # ninety tiny ones are not ninety kills for whoever lives on kills
 	Traits.fell(self, f)
 	if quiet and f.sneaks: var c_: String = by.id if by else "castle"; caught[c_] = caught.get(c_, 0) + 1
 	foes.erase(f); slain += 1; stats.slain += 1; res.gold += f.d.gold; stats.gold += f.d.gold
-	if f.tag == "boss" and state == NIGHT: win_hoard(f)          # not when an arrow that was still in the air fells him after the castle
+	if f.trick: Kings.fell(self, f)
+	if f.tag == "boss" and state == NIGHT and (not rat or run.boss_fell >= ceili(run.boss_sent * Kings.FELLED) and not run.boss_paid):
+		if rat: run.boss_paid = true
+		win_hoard(f)          # not when an arrow that was still in the air fells him after the castle
 	if quiet: f.queue_free(); return
 	f.fall(); if f.d.gold > 0: fx.coin(f.position + Vector3(0, f.d.size * 0.5 + 0.2, 0) + cam.global_basis.x * 1.1, f.d.gold, f.d.size > 1.5, zoom > 28)
 	fx.dust(f.position, 6, 0.3 * f.d.size + 0.1, Color("6d6478")); sfx.play("die", -13, 1.25 - f.d.size * 0.3); hud.bump("gold")
@@ -745,7 +769,7 @@ func guard(dt: float) -> void:
 	for f: Foe in foes:
 		if yard.has(f.cell) and not f.hidden and f.progress() < least: least = f.progress(); best = f
 	if best: castle_cd = maxf(castle_cd, -dt) + 0.8; loose("arrow", castle.position + Vector3(0.9, 2.0, 0.6), best, bow(), null)
-func bow() -> float: return 7.0 * (1.0 + Data.RUN.bow * day if run else 1.0) * Skills.number(self, "bow", 1.0)
+func bow() -> float: return 7.0 * (1.0 + rules().bow * day if run else 1.0) * Skills.number(self, "bow", 1.0)
 
 # ------------------------------------------------------------------ shots
 ## Seconds a shot flies: so many before all, and so many for every unit of the way (a hexagon is 1.73). arc = how high it goes, as a share of that way.
@@ -847,8 +871,8 @@ func face_way(n: Node3D, p: Vector3, to: Vector3) -> void:
 ## A blow that runs outwards goes on for this moment and strikes whom it has come to.
 func run_on(x: Shot, dt: float) -> void:
 	x.gone += PACE[x.kind] * dt; var at := Vector2(x.from.x, x.from.z); var cells := x.cells
-	for f: Foe in foes.duplicate():
-		if not cells.has(f.cell) and f != x.foe or x.hit.has(f.get_instance_id()) or not Traits.meets(x.tower, f): continue
+	for f: Foe in near(cells, x.foe if is_instance_valid(x.foe) else null):
+		if x.hit.has(f.get_instance_id()) or not Traits.meets(x.tower, f): continue
 		var away := Vector2(f.at.x, f.at.z) - at; if away.length() > x.gone: continue
 		if x.kind == "spear" and f != x.foe: var way := (Vector2(x.to.x, x.to.z) - at).normalized(); if away.dot(way) < 0.0 or absf(away.cross(way)) > LINE: continue
 		x.hit[f.get_instance_id()] = true
@@ -865,6 +889,21 @@ func run_on(x: Shot, dt: float) -> void:
 	shots.erase(x)
 	if not x.line: x.node.queue_free(); return
 	fly_bolt(x, along_line(x.line, INF)[1] - 0.25); fx.stick(x.node); var end: Vector3 = x.line[-1]; fx.dust(end, 7, 0.26); fx.chips(end, Color("6b5240"), 5); sfx.play("stick", -15)
+## Everybody who stands on one of these hexagons, in the order of foes (dead ones who still lie in it too: whoever asks leaves them out), and also = he, wherever he is. Eighty towers ask this all the time: so who stands where is written down once, until somebody has moved.
+var _on := {}                 ## hexagon -> their places in foes
+var _then := -1
+var _many := -1
+func near(cells: Dictionary, also: Foe = null) -> Array:
+	if _then != Foe.moved or _many != foes.size():
+		_then = Foe.moved; _many = foes.size(); _on.clear()
+		for i in _many: (_on.get_or_add(foes[i].cell, []) as Array).append(i)
+	var l := []
+	var few: Dictionary = cells if cells.size() < _on.size() else _on; var other: Dictionary = _on if cells.size() < _on.size() else cells
+	for v: Vector2i in few: if other.has(v): l.append_array(_on[v])
+	if also != null and not cells.has(also.cell): var k := foes.find(also); if k >= 0: l.append(k)
+	if l.size() > 1: l.sort()
+	for i in l.size(): l[i] = foes[l[i]]
+	return l
 func fly_shots(dt: float) -> void:
 	if shots: for x: Shot in shots.duplicate():
 		if ForgeShots.GAP.has(x.kind): ForgeShots.fly(self, x, dt); continue
@@ -941,12 +980,12 @@ func tower_fires(t: Tower) -> void:
 		"beam": t.heat = t.heat + t.wait() if t.held == f else 0.0; t.held = f; fx.ray(t); strike(f, n * minf(1.0 + t.heat, t.hotter()), t)
 		"melee":
 			var at := f.cell; var p := board.over(at)
-			var throws: Dictionary = t.d.get("throws", {}); var thrown := foes.filter(func(q): return throws.has(q.kind) and t.cells.has(q.cell) and q.sits()) if throws else []
+			var throws: Dictionary = t.d.get("throws", {}); var thrown := near(t.cells).filter(func(q): return throws.has(q.kind) and q.sits()) if throws else []
 			if t.d.get("thrust", false): fx.thrust(t); sfx.play("poke", -9 if thrown else -12)          # many small stabs, not a giant's blow
 			elif t.d.get("brush", false): sfx.play("whirl", -20, 1.5)          # a hedge: twigs, no giant's blow
 			else: fx.wave(t, p, Color(0.55, 0.78, 1, 0.5), 11.0, 4.6, 0.9, 0.1, 0.28); fx.ring(p, Color(0.65, 0.85, 1), 0.75 * t.wide(), 0.3); fx.chips(p + Vector3(0, 0.1, 0), Color("a98f6c"), 14); fx.dust(p, 9, 0.32 * t.wide()); fx.shake = maxf(fx.shake, 0.07); sfx.play("maul", -9)
-			for q in foes.duplicate():
-				if not t.cells.has(q.cell) or not Traits.meets(t, q): continue
+			for q in near(t.cells):
+				if not Traits.meets(t, q): continue
 				var away := Vector2(q.position.x - t.position.x, q.position.z - t.position.z); if t.d.get("brush", false): fx.chips(q.position + Vector3(0, 0.3, 0), Color("6f9a45"), 2); fx.jolt(q, away, 0.0, 0.16, 0.2)
 				elif t.d.get("thrust", false): fx.sparks(q.chest(), Color(0.95, 0.96, 1.0), 4, 2.2, 0.15); fx.jolt(q, away, 0.03, 0.3, 0.22)
 				else: fx.jolt(q, away, 0.30 if q.cell == at else 0.12, 0.6, 0.36)
@@ -964,8 +1003,8 @@ func tower_fires(t: Tower) -> void:
 			for i in hit.size(): strike(hit[i], n * pow(0.75, i), t)
 		"frost":
 			fx.wave(t, t.position, Color(0.42, 0.76, 1, 0.34), 9.5, 2.6 + t.base_range() * 1.6, 1.3, 0.10, 0.4); sfx.play("pulse", -15)
-			for q: Foe in foes.duplicate():
-				if not t.cells.has(q.cell) or not Traits.meets(t, q): continue
+			for q: Foe in near(t.cells):
+				if not Traits.meets(t, q): continue
 				if q.slow <= 0.0: fx.sparks(q.chest(), Color(0.6, 0.9, 1), 4, 1.8, 0.17)          # whom the frost takes hold of; after that his crust shows it
 				q.take_cold(t.slow(), t.slow_for()); strike(q, n, t)
 		"axe", "spit", "rocket", "vent", "lava", "flame", "pour": Forge.fires(self, t, f, n)
@@ -975,16 +1014,25 @@ func tower_fires(t: Tower) -> void:
 func cost_of(id: String, v := Vector2i(-999, -999)) -> Dictionary:
 	var c: Dictionary = (Data.TOWERS.get(id, Data.WORKS.get(id, Data.TOOLS.get(id, {})))).cost.duplicate()
 	if footing(id, v): c.stone = c.get("stone", 0) + footing(id, v)
-	if run and Data.RUN.dearer.has(id): c.gold += Data.RUN.dearer[id] * (works.values().filter(func(x): return x.id == id).size() + towers.values().filter(func(t): return t.id == id).size())
+	if dearer(id): c.gold += dearer(id) * (works.values().filter(func(x): return x.id == id).size() + towers.values().filter(func(t): return t.id == id).size())
 	if run and Data.TOWERS.has(id) and c.has("gold") and not Data.TOWERS[id].has("seat"): c.gold = Wager.off(c.gold, self, "towers")
 	return c
+## Gold more for every one that already stands. In the long run that goes for the strong towers too: one kind alone is not to do the work of all.
+static var again_: float = more_again()          ## --again=0: a bot plays without it
+static func more_again() -> float:
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--again="): return float(a.substr(8))
+	return Data.AGAIN
+func dearer(id: String) -> int:
+	if not run: return 0
+	if Data.TOWERS.has(id) and not Alliance.is_seat(id) and Data.tier(id) >= 3 and run.long: return int(ceil(Data.TOWERS[id].cost.get("gold", 0) * again_ / 5.0)) * 5
+	return rules().dearer.get(id, 0)
 ## Extra stone for footings on bare rock.
 func footing(id: String, v: Vector2i) -> int: return 0 if Alliance.is_seat(id) else Data.SIZES[Data.size(id)].footing if Data.TOWERS.has(id) and w.h.has(v) and w.footing(v) else 0
 func up_cost(t: Tower) -> Dictionary:
-	if t.d.has("seat"): return Alliance.price(t.lvl + 1)
-	var to := mini(t.lvl + 1, 4); var goods: float = Data.RUN.goods[to] if run else 0.0; var out := {}
+	if t.d.has("seat"): return Alliance.price(t.lvl + 1, rules().get("ranks", Data.RANKS))
+	var to := mini(t.lvl + 1, rules().goods.size() - 1 if run else 4); var goods: float = rules().goods[to] if run else 0.0; var out := {}
 	for k in t.d.cost: var n := int(round(t.d.cost[k] * (Data.LEVELS[to].cost if k == "gold" else goods) / 5.0)) * 5; if n: out[k] = n
-	if run and Data.RUN.mortar[to]: out.stone = out.get("stone", 0) + Data.RUN.mortar[to] * t.foot.size()
+	if run and rules().mortar[to]: out.stone = out.get("stone", 0) + rules().mortar[to] * t.foot.size()
 	out.gold = int(out.get("gold", 0) * Skills.number(self, "up_gold", 1.0) / 5.0) * 5
 	if run and out.has("stone"): out.stone = int(out.stone * run.up_stone() / 5.0) * 5; if out.stone == 0: out.erase("stone")
 	return out
@@ -1027,15 +1075,19 @@ func why_not(id: String, v: Vector2i, turned := 0) -> String:
 			for u in on: red[u] = true
 			return DRILL_WHY
 	if Data.tier(id) > rank_for(id): return Alliance.shut_says(id, Data.tier(id)) if Alliance.lender(id) != "" else "Raise the castle: %s" % Data.TIERS[Data.tier(id)]
+	if id == "farm" and farms_full(): return "Farms are full until day %d" % (Long.LONG * (Long.chapter(day + 1) + 1) + 1) if day < Long.LONG * 4 else "No more farms"
 	return "No workers left today" if workers <= 0 else short_of(cost_of(id, v))
+func farms_full() -> bool: return run != null and run.long and works.values().filter(func(x): return x.id == "farm").size() >= rules().farms[mini(Long.chapter(day + 1), 4)]
 ## Up to which tier this one may be built: the rank of the castle, or for what an ally lends the level of his house (the better of the two if a neutral site opens it as well).
 func rank_for(id: String) -> int: return maxi(rank if Alliance.lender(id) == "" or id in Commanders.lent else 0, Alliance.level_for(self, id))
 ## What the next rank of the castle costs, {} if there is none.
 func rank_cost() -> Dictionary:
 	if rank >= Data.RANKS.size() - 1: return {}
-	var c: Dictionary = Data.RANKS[rank + 1].duplicate(); if not run: for k in c: c[k] = int(round(c[k] * Data.RANKS_FIRST / 5.0)) * 5
+	var c: Dictionary = (rules().get("ranks", Data.RANKS)[rank + 1] if run else Data.RANKS[rank + 1]).duplicate(); if not run: for k in c: c[k] = int(round(c[k] * Data.RANKS_FIRST / 5.0)) * 5
 	return c
-func why_not_rank() -> String: return "Highest rank already" if rank >= Data.RANKS.size() - 1 else "Only by day" if state != BUILD else "No workers left today" if workers <= 0 else short_of(rank_cost())
+## The first day (0 is the first) the next rank of the castle can be had: in the long run the Legends come late.
+func rank_day(to := rank + 1) -> int: return rules().get("rank_from", {}).get(to, 0) if run else 0
+func why_not_rank() -> String: return "Highest rank already" if rank >= Data.RANKS.size() - 1 else "From day %d on" % (rank_day() + 1) if day < rank_day() else "Only by day" if state != BUILD else "No workers left today" if workers <= 0 else short_of(rank_cost())
 ## The castle rises by one rank: from now on the towers of that tier can be built. True if it was done.
 func raise_rank() -> bool:
 	var s := why_not_rank()
@@ -1160,7 +1212,7 @@ func reckon_anew(t: Tower) -> void:
 func upgrade(t: Tower, pick_ := "a") -> void:
 	if t.d.has("seat"): Alliance.raise(self, t); return
 	if t.owes(): pick_owed(t, pick_); return
-	var c := up_cost(t); var night_ := state == NIGHT; var s := "Wait a moment" if not may_better() else "Fully upgraded" if t.lvl >= best_level() else "No workers left today" if workers <= 0 and not night_ else short_of(c)
+	var c := up_cost(t); var night_ := state == NIGHT; var s := "Wait a moment" if not may_better() else ("Level %d from day %d on" % [t.lvl + 1, rules().levels_from[t.lvl - 3] + 1] if run and run.long and t.lvl < 8 else "Fully upgraded") if t.lvl >= best_level() else "No workers left today" if workers <= 0 and not night_ else short_of(c)
 	if s.begins_with("You need"): hud.wants = c
 	if s != "": sfx.play("click", -10, 0.6); hud.nudge(s); return
 	pay(c); if night_: stats.nightly = true
@@ -1678,7 +1730,8 @@ func draw_bars() -> void:
 	if bar_nums.is_empty(): ready_bars()
 	var b := bar_nums; var g := foot_nums; var o := 0; var p := 0; var eye := cam.transform.affine_inverse(); var up := tan(deg_to_rad(cam.fov) * 0.5); var out := up * maxf(get_viewport().get_visible_rect().size.aspect(), 1.0)
 	for f: Foe in foes:
-		if n >= 160 or p >= g.size(): f.seen = true; continue          # more than there are bars for: he still moves
+		if n >= 210 or p >= g.size(): f.seen = true; continue          # more than there are bars for: he still moves
+		if f.trick and Kings.crowd(f.court.key): f.seen = true; continue          # one bar for all of them: his script draws it
 		var at := f.at; var q := eye * at; f.seen = absf(q.x) < EDGE - q.z * out and absf(q.y) < EDGE - q.z * up; if not f.seen or f.hidden: continue
 		var size := f.size; var big := size >= 1.5; var wide := (0.62 + 0.30 * size) * (large_ if big else small_)          # small ones march close together: broader rings would run into one band
 		if f.air: wide = 0.0          # his shadow is there already: no ring on the ground under him
@@ -1693,7 +1746,7 @@ func draw_bars() -> void:
 		if bar_looks[n] != look: bar_looks[n] = look; var c: Color = TINTS[look]; b[o + 12] = c.r; b[o + 13] = c.g; b[o + 14] = c.b
 		n += 1; o += BAR
 	for m: Drill.Man in men:          # ours: always a bar, for one wants to know how long they will hold
-		if n >= 160 or m.late > 0.0: continue
+		if n >= 210 or m.late > 0.0: continue
 		b[o] = 0.55; b[o + 5] = 0.11; b[o + 3] = m.at.x; b[o + 7] = m.at.y + 1.16; b[o + 11] = m.at.z; b[o + 16] = clampf(m.hp / m.full, 0.0, 1.0); b[o + 17] = 0.0; b[o + 18] = 0.0; b[o + 19] = 0.0
 		if bar_looks[n] != 3: bar_looks[n] = 3; b[o + 12] = TINTS[3].r; b[o + 13] = TINTS[3].g; b[o + 14] = TINTS[3].b
 		n += 1; o += BAR

@@ -29,10 +29,16 @@ static func laws(g: Node3D) -> Array:
 	return o
 const FARTHEST := ["vigil"]          ## he and his ally may both have one of these: the better one counts
 ## The number of everything else, e.g. number(g, "mend", 0); without the skill: other.
+static var _said := {}        ## what the skills of now have said already: asked at every blow, and in every step by whoever does something of his own
+static var _of := []          ## [the skills, who leads, who leads the scene, the allies]
 static func number(g: Node3D, what: String, other: float) -> float:
+	if _of.is_empty() or _of[0] != g.skills or _of[1] != g.commander or _of[2] != Commanders.now or _of[3] != Commanders.allies: _of = [g.skills.duplicate(), g.commander, Commanders.now, Commanders.allies.duplicate(true)]; _said.clear()
+	var n: float = _said.get(what, INF); if n == INF: n = look_up(g, what); _said[what] = n
+	return other if is_nan(n) else n
+static func look_up(g: Node3D, what: String) -> float:
 	var o := NAN
 	for id: String in g.skills:
 		var d: Dictionary = Commanders.skill(g.commander, id).get("does", {}); if not d.has(what): continue
 		if not what in FARTHEST: return d[what]
 		o = d[what] if is_nan(o) else maxf(o, d[what])
-	return other if is_nan(o) else o
+	return o

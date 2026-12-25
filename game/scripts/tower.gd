@@ -9,6 +9,7 @@ var heat := 0.0               ## a beam: how long it has been on the same enemy
 var held: Foe
 var lvl := 1
 var cool := 0.0
+var murk := 1.0               ## the mist of the Lich King lies on it: so much of its pace is left (Kings)
 var wind := -1.0              ## time left until the blow or shot leaves
 var target: Foe
 var cells := {}
@@ -290,7 +291,7 @@ func mouth(i: int) -> Vector3:
 func parts(n: String) -> Array: return range(8).map(func(i): return model.find_child(n + ("" if i == 0 else str(i + 1)), true, false)).filter(func(p): return p != null)
 ## Several at once: every crossbow keeps the enemy it has; a free one takes whom the others have left, the one nearest to it.
 func share(g: Node) -> void:
-	var l: Array = g.foes.filter(func(q): return not q.dead and cells.has(q.cell) and Traits.may(self, q)); l.sort_custom(func(a, b): return a.progress() < b.progress()); l = l.slice(0, many())
+	var l: Array = g.near(cells).filter(func(q): return not q.dead and Traits.may(self, q)); l.sort_custom(func(a, b): return a.progress() < b.progress()); l = l.slice(0, many())
 	var next := []; next.resize(many()); var free := []
 	for i in many():
 		if i < aims.size() and is_instance_valid(aims[i]) and aims[i] in l: next[i] = aims[i]; l.erase(aims[i])
@@ -323,17 +324,20 @@ func choose(g: Node) -> Foe: return deed.aims() if deed else nearest(g)
 func nearest(g: Node) -> Foe:
 	if d.kind in ["beam", "flame"] and is_instance_valid(held) and not held.dead and cells.has(held.cell) and Traits.may(self, held): return held
 	var best: Foe = null; var least := INF
-	for f: Foe in g.foes:
-		if not cells.has(f.cell) or f.dead or not Traits.may(self, f): continue
+	var here: Array = g.near(cells)
+	for f: Foe in here:
+		if f.dead or not Traits.may(self, f): continue
 		var left := f.path.size() - f.i - f.s; if left < least: least = left; best = f
 	if best and d.kind == "ball" and least > DOORSTEP: return thickest(g, splash())
-	if best and d.kind == "beam": for f: Foe in g.foes: if f.hp > best.hp and cells.has(f.cell) and not f.dead and Traits.may(self, f): best = f
+	if best and d.kind == "beam": for f: Foe in here: if f.hp > best.hp and not f.dead and Traits.may(self, f): best = f
 	return best
 const DOORSTEP := 4.5         ## four steps of road before the gate: from there on a stone is for whoever is first
 ## The enemy in reach with the most others round him: on his hexagon and on those whose middle lies within the splash. Among equals the one closest to the castle.
 func thickest(g: Node, splash: float) -> Foe:
 	var on := {}; var first := {}          # hexagon -> how many stand there, and the one of them who is closest to the castle
-	for f: Foe in g.foes:
+	var here: Array = g.near(cells); if here.is_empty(): return null
+	var wide := {}; for f: Foe in here: if not wide.has(f.cell): for s: Vector2i in within(f.cell.x & 1, splash): wide[f.cell + s] = true
+	for f: Foe in g.near(wide):
 		if f.dead or not Traits.may(self, f): continue
 		var v := f.cell; on[v] = on.get(v, 0) + 1
 		if cells.has(v) and (not first.has(v) or f.progress() < first[v].progress()): first[v] = f
@@ -371,6 +375,7 @@ func work(dt: float, g: Node) -> void:
 	if target: var a := target.at - position; turn = Hex.yaw(Vector2(a.x, a.z))
 	swivel(1.0)
 func step(dt: float, g: Node) -> void:
+	if murk < 1.0 and d.kind != "summon": dt *= murk
 	if d.kind == "summon": Drill.drum(g, self, dt); return
 	if d.kind == "deed": work(dt, g); return
 	cool -= dt; if late: for x: Array in late.duplicate(): x[0] -= dt; if x[0] <= 0.0: late.erase(x); loose(g, x[1], x[2])

@@ -76,7 +76,7 @@ func has(p: String) -> bool: var i := int(p.right(1)) - 1; return i < t.picks.si
 ## A blow of its own: armor, marks, commander, all as for any tower. n: else its damage.
 func strike(f: Foe, n := -1.0) -> void: g.strike(f, t.dmg() if n < 0.0 else n, t)
 ## Everybody in reach whom a blow of this tower can touch; seen = only whom it may aim at.
-func all_in_reach(seen := false) -> Array: return g.foes.filter(func(f: Foe) -> bool: return not f.dead and t.cells.has(f.cell) and (Traits.may(t, f) if seen else Traits.meets(t, f)))
+func all_in_reach(seen := false) -> Array: return g.near(t.cells).filter(func(f: Foe) -> bool: return not f.dead and (Traits.may(t, f) if seen else Traits.meets(t, f)))
 ## The one of these with the most health left; the first among equals.
 static func strongest(l: Array) -> Foe:
 	var o: Foe = null; for f: Foe in l: if o == null or f.hp > o.hp: o = f
@@ -133,7 +133,7 @@ static func seal(f: Foe, secs: float) -> void: f.woes.shut = maxf(f.woes.get("sh
 ## He is gone from the road and comes back at the same place so many seconds later (back). Kings do not go. The night waits for him.
 func take_away(f: Foe, secs: float) -> bool:
 	if f.dead or f.tag == "boss" or f.woes.has("went"): return false
-	f.woes.went = true; g.foes.erase(f); for m: Drill.Man in g.men: if m.foe == f: m.leave()          # all who fought him, not only the one who held him
+	f.woes.went = true; g.foes.erase(f); Foe.moved += 1; for m: Drill.Man in g.men: if m.foe == f: m.leave()          # all who fought him, not only the one who held him
 	for x: Tower in g.towers.values(): if x.target == f: x.target = null
 	for x: Tower in g.towers.values(): if x.held == f: x.held = null; x.heat = 0.0          # a ray does not follow him aboard
 	f.visible = false; g.away.append([f, secs, t.get_instance_id()]); return true
@@ -171,7 +171,7 @@ static func nightfall(game: Node3D) -> void:
 static func night(game: Node3D, dt: float) -> void:
 	for x: Array in game.away.duplicate():
 		x[1] -= dt; if x[1] > 0.0: continue
-		game.away.erase(x); var f: Foe = x[0]; f.visible = true; game.foes.append(f); f.told = Vector2i(-999, -999); var by: Variant = instance_from_id(x[2]); if by is Tower: by.deed.back(f)
+		game.away.erase(x); var f: Foe = x[0]; f.visible = true; game.foes.append(f); Foe.moved += 1; f.told = Vector2i(-999, -999); var by: Variant = instance_from_id(x[2]); if by is Tower: by.deed.back(f)
 	for x: Wall in game.walls.duplicate(): x.secs -= dt; if x.secs <= 0.0: down(game, x)
 	for x: Tower in game.towers.values(): if x.deed: x.deed.step(dt)
 static func down(game: Node3D, x: Wall) -> void: game.walls.erase(x); if is_instance_valid(x.by.t): x.by.broken(x)

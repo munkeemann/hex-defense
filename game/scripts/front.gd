@@ -5,7 +5,7 @@ const Stand := preload("res://scripts/stand.gd")
 const TAN := Color("f6dfb8"); const DEEP := Color("2a1420"); const SOFT := Color("e6d8c8")
 const PLAYS := {"marshal": "Many towers, side by side", "thane": "Few towers, heavy blows", "tollkeeper": "Silver for every grave", "admiral": "Throws them back down the road", "druid": "Stronger with every dawn"}
 const HUES := {"marshal": ["f2f4fa", "3f74e0"], "thane": ["d8412c"], "tollkeeper": ["55497a"], "admiral": ["1f9aa8"], "druid": ["4f9a3c"]}
-const LEVELS := [["first", "The First Valley", "3 nights, to learn"], ["grow", "A Growing Valley", "12 nights, ever more land"], ["roads3", "Three Roads", "12 nights, lead them into one"]]
+const LEVELS := [["first", "The First Valley", "3 nights, to learn"], ["grow", "A Growing Valley", "12 nights, ever more land"], ["roads3", "Three Roads", "12 nights, lead them into one"], ["long", "Fifty Nights", "Five bosses, four allies"]]
 static var anew_ := false            ## "Again" after the First Valley: the scene comes anew and its first day begins at once
 static var page := ""                ## of the title: "" the list, "people", "levels". It outlives the screen, for a new leader makes a new one (Game.lead)
 var h: Hud
@@ -80,9 +80,9 @@ func title() -> void:
 ## The runs that wait, the one last played first: [level, what is kept].
 static func runs() -> Array:
 	var o := []; var was := Run.level
-	for l: String in ["", Roads3.LEVEL]: Run.level = l; var k := Run.kept(); if k: o.append([l, k, FileAccess.get_modified_time(Run.file())])
+	for l: String in ["", Roads3.LEVEL, Long.LEVEL]: Run.level = l; var k := Run.kept(); if k: o.append([l, k, FileAccess.get_modified_time(Run.file())])
 	Run.level = was; o.sort_custom(func(a, b): return a[2] > b[2]); return o
-static func level_name(l: String) -> String: return "Three Roads" if l == Roads3.LEVEL else "A Growing Valley"
+static func level_name(l: String) -> String: return "Three Roads" if l == Roads3.LEVEL else "Fifty Nights" if l == Long.LEVEL else "A Growing Valley"
 static func day_says(k: Dictionary) -> String: return "won, without end" if k.get("won", false) else "day %d" % (k.now.day + 1)
 func go_on(l: String) -> void: g.anew({"load": true} if l == "" else {"load": true, "level": l})
 func home() -> void:
@@ -123,22 +123,22 @@ func speak(id: String) -> void:
 	var who: Dictionary = Commanders.ALL[id]; var r := h.row(about, 14); r.alignment = BoxContainer.ALIGNMENT_CENTER; words(r, who.name, 50, TAN)
 	for c: String in HUES.get(id, []): hue(r, Color(c))
 	h.centred(words(about, who.say, 25, Color(who.color).lerp(Color.WHITE, 0.35), h.light_)); h.centred(words(about, PLAYS.get(id, ""), 23, SOFT, h.light_))
-## Three pieces of land in the mist. Each keeps a run of its own; whoever begins anew there is asked once.
+## Four pieces of land in the mist. Each keeps a run of its own; whoever begins anew there is asked once.
 func levels() -> void:
-	sheet("levels"); dusk("low", h.root.size.y * 0.5, 0.55); heading("Which valley?", "%s leads" % Commanders.ALL[g.commander].short); var kept := {"": Run.kept_of(""), Roads3.LEVEL: Run.kept_of(Roads3.LEVEL)}; var wide := minf(460.0, (h.root.size.x - 110.0) / 3.0)
+	sheet("levels"); dusk("low", h.root.size.y * 0.5, 0.55); heading("Which valley?", "%s leads" % Commanders.ALL[g.commander].short); var kept := {"": Run.kept_of(""), Roads3.LEVEL: Run.kept_of(Roads3.LEVEL), Long.LEVEL: Run.kept_of(Long.LEVEL)}; var wide := minf(400.0, (h.root.size.x - 90.0) / 4.0)
 	var r := h.row(box, 14); r.set_anchors_and_offsets_preset(Control.PRESET_CENTER); r.grow_horizontal = Control.GROW_DIRECTION_BOTH; r.grow_vertical = Control.GROW_DIRECTION_BOTH; r.offset_top = 48; r.offset_bottom = 48
 	for q: Array in LEVELS:
 		var c := h.col(r, 2); c.custom_minimum_size.x = wide; c.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; var b := Button.new(); b.text = q[1]; b.name = "Level_" + q[0]; b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(wide, wide * 0.70 + 84); b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		b.add_theme_font_override("font", h.serif); b.add_theme_font_size_override("font_size", 36); b.add_theme_constant_override("outline_size", 10); b.add_theme_color_override("font_outline_color", Color(DEEP, 0.66)); for s in ["normal", "hover", "pressed", "disabled"]: var e := StyleBoxEmpty.new(); e.content_margin_top = wide * 0.70 - 6; e.content_margin_bottom = 34; b.add_theme_stylebox_override(s, e)
+		b.add_theme_font_override("font", h.serif); b.add_theme_font_size_override("font_size", 36 if wide > 380.0 else 31); b.add_theme_constant_override("outline_size", 10); b.add_theme_color_override("font_outline_color", Color(DEEP, 0.66)); for s in ["normal", "hover", "pressed", "disabled"]: var e := StyleBoxEmpty.new(); e.content_margin_top = wide * 0.70 - 6; e.content_margin_bottom = 34; b.add_theme_stylebox_override(s, e)
 		var im := TextureRect.new(); im.name = "Land"; im.texture = Nine.pic("level_" + q[0]); im.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; im.mouse_filter = Control.MOUSE_FILTER_IGNORE; im.size = Vector2(wide, wide * 0.70); im.pivot_offset = im.size / 2; b.add_child(im); tint(b, TAN); b.set_meta("land", r.get_child_count())
-		var l := h.centred(words(b, q[2], 22, SOFT, h.light_)); l.name = "Small"; l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); l.offset_top = -36
-		b.mouse_entered.connect(func(): hover(b)); b.pressed.connect(func(): g.sfx.play("click", -9)); c.add_child(b); var lvl: String = Roads3.LEVEL if q[0] == "roads3" else ""; var k: Dictionary = kept[lvl] if q[0] != "first" else {}
+		var l := h.centred(words(b, q[2] if q[0] != Long.LEVEL or Records.best_of(Long.LEVEL) <= 0 else "Best: " + Records.nights(Records.best_of(Long.LEVEL)), 22 if wide > 340.0 else 19, SOFT, h.light_)); l.name = "Small"; l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); l.offset_top = -36
+		b.mouse_entered.connect(func(): hover(b)); b.pressed.connect(func(): g.sfx.play("click", -9)); c.add_child(b); var lvl: String = Roads3.LEVEL if q[0] == "roads3" else Long.LEVEL if q[0] == Long.LEVEL else ""; var k: Dictionary = kept[lvl] if q[0] != "first" else {}
 		if q[0] == "first": b.pressed.connect(h.begin)
 		else: b.pressed.connect(anew.bind(b, lvl, k))
 		if k:          # his colours fly over a land that is being held
 			for x: String in ["flag_pole", "flag_cloth"]: var fl := h.sprite(im, x, im.size * (Vector2(0.27, 0.42) if q[0] == "grow" else Vector2(0.40, 0.40)) - Vector2(16, 102) * 0.65, 1.3); fl.modulate = Color(HUES.get(k.get("commander", "marshal"), ["3f74e0"])[-1]).lightened(0.18) if x == "flag_cloth" else Color.WHITE
 		if k: var o := entry(c, "Continue, " + day_says(k), go_on.bind(lvl), 28); o.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		if q[0] == ("grow" if Records.best() > 0 or kept[""] or kept[Roads3.LEVEL] else "first"): h.main_b = b
+		if q[0] == ("grow" if Records.best() > 0 or kept[""] or kept[Roads3.LEVEL] or kept[Long.LEVEL] else "first"): h.main_b = b
 	lit = h.main_b; way_back()
 func anew(b: Button, lvl: String, k: Dictionary) -> void:
 	var l: Label = b.get_node("Small")
@@ -150,7 +150,8 @@ func pause() -> void:
 	sheet("pause"); paused = true; dusk("left", 860, 0.93, Hud.NAVY); h.halt(); var c := list(Vector2(124, 6), 8); words(c, "Paused", 64, TAN); words(c, "%s %s, %s" % ["Night" if g.state in [g.DUSK, g.NIGHT] else "Day", h.day_of(), level_name(Run.level) if g.run else "The First Valley"], 22, SOFT, h.light_); h.space(c, 0, 6); h.line_of_gold(c, 330); h.space(c, 0, 8)
 	h.main_b = entry(c, "Keep choosing" if g.state == g.LAND else "Keep playing", h.resume, 42); lit = h.main_b; entry(c, "Settings", settings, 42)
 	if g.run:          # by day a run can wait; whoever leaves in a night fights it again (Run.keep)
-		var night: bool = g.state in [g.DUSK, g.NIGHT]; var off := entry(c, "Leave (night restarts)" if night else "Save and leave", func(): pass, 42); off.pressed.connect(func(): if h.safe(off): g.anew())
+		var night: bool = g.state in [g.DUSK, g.NIGHT]; if g.run.long and (g.may_again() or not night) and g.state != g.LAND: entry(c, "Try this day again" if not night else "Try this day again (once a chapter)", g.day_again if night else h.try_again, 42)
+		var off := entry(c, "Leave (night restarts)" if night else "Save and leave", func(): pass, 42); off.pressed.connect(func(): if h.safe(off): g.anew())
 		var end := entry(c, "Quit (night restarts)" if night else "Save and quit", func(): pass, 42); end.pressed.connect(func(): if h.safe(end): g.leave()); var up := entry(c, "Give up this valley", func(): pass, 42); up.pressed.connect(func(): h.give_up(up)); return
 	entry(c, "Try this day again", h.try_again, 42).disabled = g.state == g.DAWN
 	entry(c, "Start over", func(): h.close(); get_tree().reload_current_scene(), 42); entry(c, "Quit", func(): g.leave(), 42)

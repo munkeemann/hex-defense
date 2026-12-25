@@ -60,7 +60,7 @@ const MOST := {"newtling": [5, 24], "orc_raft": [1, 5], "river_troll": [1, 6]}  
 const FORDS := 3             ## a river troll needs so many shallow places on his way, or nobody could strike him before he lands
 ## Whom the seed sends by water that night, "" for nobody (never beside a king).
 static func due(run: Run, n: int) -> String:
-	if n % (int(Data.RUN.nights) / 2) == 0: return ""
+	if run.king_of(n): return ""
 	var kind := ""; for i in NIGHTS.size(): if n == NIGHTS[i][0] + absi(hash([run.seed_, 97, i])) % 2: kind = NIGHTS[i][1]
 	if n >= OFTEN and absi(hash([run.seed_, 98, n])) % 2 == 0: kind = NIGHTS[absi(hash([run.seed_, 99, n])) % NIGHTS.size()][1]
 	return kind
@@ -76,6 +76,12 @@ static func tonight(run: Run, n: int, gates: Array) -> Array:
 		if kind == "river_troll" and range(q.shore).filter(func(k): return deep(run.g.w, q.path[k]) == 1).size() < FORDS: continue
 		return [kind, i]
 	return []
+## One of these gates from which a king can come by water all the way (Kings, swims), -1 if there is none.
+static func river(run: Run, gates: Array) -> int:
+	for i: int in gates:
+		if i >= run.g.w.land.spawn.size(): continue
+		var q := find(run.g.w, run.way(i), LEFT); if not q.is_empty() and range(q.shore).filter(func(k): return deep(run.g.w, q.path[k]) == 1).size() >= FORDS: return i
+	return -1
 ## A night for them has room for five more kinds at most (six faces): of more the ones with the smallest share stay away.
 static func room(share: Dictionary, most: int) -> Dictionary:
 	var o := share.duplicate(); var l := o.keys(); l.sort_custom(func(a, b): return o[a] < o[b] if o[a] != o[b] else a < b)

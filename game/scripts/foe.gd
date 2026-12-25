@@ -43,7 +43,9 @@ var duel: Drill.Man           ## a soldier has stopped him: he stands and strike
 func held() -> bool:
 	if is_instance_valid(duel) and duel.foe == self and duel.hp > 0.0: return true
 	duel = null; swing = -1.0; return false
-var cell: Vector2i
+static var moved := 0         ## goes up whenever anybody comes to another hexagon, or back on to the road (Game.near)
+var cell: Vector2i:
+	set(v): cell = v; moved += 1
 var told := Vector2i(-999, -999)          ## the hexagon the towers know of (Game.entered)
 var at := Vector3.ZERO        ## the same as position, which costs a call each time: for all who look at the whole crowd
 var road: World.Road          ## its path, laid ready
@@ -73,11 +75,13 @@ static var white: StandardMaterial3D
 static var cold: StandardMaterial3D
 static var rime: ShaderMaterial       ## a run has many lamps by night: there frost is a crust that takes no light, and one sees who wears it (rime.gdshader)
 static var in_run := false
+static var long := false      ## the run of fifty nights
 
+static var none := false       ## one of a crowd (Kings.crowd): no model of its own
 func setup(k: String, p: Array[Vector2i], hp_scale := 1.0) -> void:
 	kind = k; d = Data.FOES[k]; hp = d.hp * hp_scale; full = hp; path = p; cell = p[0]; lane = randf_range(-0.27, 0.27) if d.size < 1.5 else 0.0; stop = randf_range(0.18, 0.55); size = d.size; speed = d.speed; gait = GAIT.get(kind, speed); bear(d.get("traits", [])); casts = d.has("heals") or d.has("raises"); if casts: chant = randf() * 1.0
 	if air: high = d.get("fly", 1.7); if d.size < 1.5: lane *= 3.0          # up there is room
-	if bare: model = Node3D.new(); add_child(model); return
+	if bare or none: model = Node3D.new(); add_child(model); return
 	model = Models.make("units", k); add_child(model); dress(model); ap = Models.anim(model); play("walk")
 	if ap: ap.seek(randf() * 0.6, true)
 	if ap and Deck.look("limbs") > 1: ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL; by_hand = true; owed = 0.0; beat = Engine.get_process_frames() + randi() % 2
@@ -94,7 +98,7 @@ static func dress(n: Node3D) -> void:
 ## behind: land stands between this one and the eye (Game.watch)
 var behind := false
 func hide_behind(on_: bool) -> void:
-	if on_ != behind: behind = on_; if not hidden: wear(ghost if on_ else tint(_tint))
+	if on_ != behind and not steady: behind = on_; if not hidden: wear(ghost if on_ else tint(_tint))
 static var unseen: ShaderMaterial
 var step_at := 0.0            ## footprints of one whom nobody sees
 ## Nobody sees him: air that trembles, no shadow. Then somebody does.
@@ -154,10 +158,23 @@ static var grass := 1.0       ## the Druid's tall grass: the share of his pace w
 static var bare := false      ## only the rules, no models: for many runs of the bots
 ## A run: k > 1 makes it the boss of the night, with so much more health and a name; loot = how many times its gold.
 func crown(k: float, name_: String, loot: int) -> void:
-	if k <= 1.0 and loot == 1: return
-	d = d.duplicate(); d.gold *= loot; if k <= 1.0: return
+	var great := k > 1.0 or name_ != ""; if not great and loot == 1: return          # (a boss of an early night may have less health than others of his kind)
+	d = d.duplicate(); d.gold *= loot; if not great: return
 	d.name = name_; d.gold *= 3; bulk = 1.3; d.size *= bulk; size = d.size; hp *= k; full = hp; model.scale = Vector3.ONE * bulk
 
+static var where_on := false   ## a bot wants to know on which hexagons the damage falls
+static var where := {}
+var trick := ""               ## the king of a long run: what he can (Kings),
+var court := {}               ## and what he remembers of this night
+var lent := false             ## hidden only because the Shadow King walks beside him
+var grown := 1.0              ## a night of giants: so much larger than his kind
+## A boss (Kings.arm): a model of his own in its true size, or his kind ("") made as tall as he is.
+func become(own: String, tall: float) -> void:
+	d = d.duplicate(); grown = 1.0 / bulk if own else tall / Data.FOES[kind].size / bulk; d.size = tall; size = tall; if bare: return
+	if own: model.queue_free(); remove_child(model); skin.clear(); model = Models.make("units", own); add_child(model); dress(model); ap = Models.anim(model); by_hand = false; now = ""; play("walk"); if hidden: cloak(true)
+	if own and ap and Deck.look("limbs") > 1: ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL; by_hand = true; owed = 0.0; beat = Engine.get_process_frames()
+	model.scale = Vector3.ONE * bulk * grown
+func grow_by(k: float) -> void: if k != 1.0: grown = k; d = d.duplicate(); d.size *= k; size = d.size; if model: model.scale = Vector3.ONE * bulk * grown
 var drop := 0                 ## over a waterfall, so many levels (Swim.look):
 var plunge := 0.0            ## how high he is in the air
 var out := 0.0               ## how far out over the edge he shoots, clear of the falling sheet
@@ -247,8 +264,9 @@ func wear(m: Material) -> void:
 	if skin.is_empty(): skin.assign(model.find_children("*", "MeshInstance3D", true, false))
 	for n in skin: n.material_overlay = m
 var _tint := 0
+var steady := false          ## a great foe is so large and so often struck that he would be a white blot all night (Great.begin)
 func tint_changed() -> bool:
-	var t := 1 if flash_t > 0 else (2 if slow > 0 and not woes.has("tar") or frozen > 0 and not reels else 0)
+	var t := 1 if flash_t > 0 and not steady else (2 if slow > 0 and not woes.has("tar") or frozen > 0 and not reels else 0)
 	if t == _tint: return false
 	_tint = t; return true
 func chest() -> Vector3: return position + Vector3(0, size * 0.55, 0)
@@ -264,6 +282,8 @@ func carry(n: int) -> void:
 	var knob := MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = 0.09; s.height = 0.18; knob.mesh = s; knob.position.y = -0.05; knob.material_override = iron; board_.add_child(knob); var k: float = d.size / 0.95; board_.scale = Vector3.ONE * k; board_.rotation.x = PI / 2; board_.position = Vector3(0, d.size * 0.52, -0.42 * k); model.add_child(board_); skin.clear()
 func hurt(n: float, g: Node) -> void:
 	if dead: return
+	if trick: n = Kings.felt(self, g.by, n, g)
+	if where_on: where[cell] = where.get(cell, 0.0) + minf(n, maxf(hp, 0.0))
 	if shield > 0:
 		shield -= 1; g.fx.sparks(chest(), Color(1, 0.85, 0.5), 5, 2.6, 0.16)
 		if shield == 0 and board_: g.fx.chips(chest(), Color("8a5a2c"), 9); model.remove_child(board_); board_.queue_free(); board_ = null; skin.clear()
