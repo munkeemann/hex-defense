@@ -1,0 +1,12 @@
+{
+	"row": {"tier": 3, "name": "Twin Turrets", "short": "Turrets", "job": "damage", "can": ["air"], "text": "Two archers shoot what nearby towers hit.", "cost": {"gold": 310, "wood": 50, "stone": 60}, "kind": "deed", "arc": 120, "range": 5, "dmg": 48.0, "cd": 0.7, "many": 2, "own": {"ear": 2, "alone": 2.0, "low": 0.0}, "show": [["dmg", "Each arrow"], ["wait", "Every"], ["range", "Reach"]], "worth": 120.0, "alarm": 2.0, "wind": 0.15, "note": "Listens to towers within 2 hexagons\nAlone they shoot every 2 s", "lamp": ["ffd9a0", 0.6, 2.8, 1.6]},
+	"cells": [[0, 0], [1, 0], [2, 0], [2, 1], [2, 2]], "front": 8,
+	"ups": [
+		{"a": {"name": "Fat Quivers", "text": "20% faster", "does": {"wait": 0.8}, "look": "fat white quivers full of arrows hung on both parapets"},
+		 "b": {"name": "Signal Flags", "text": "Listens 1 hexagon farther", "does": {"own": {"ear": 1}}, "look": "a pole on the bend with three small white and gold flags", "sign": "range"}},
+		{"a": {"name": "Yew Bows", "text": "+30% damage", "does": {"dmg": 1.3}, "look": "two spare man-high yew bows with gold tips against the turrets"},
+		 "b": {"name": "Needle Heads", "text": "Breaks armor", "does": {"can": ["armor"]}, "look": "sheaves of steel-tipped arrows in iron hoops on the walk"}},
+		{"a": {"name": "Third Archer", "text": "+1 arrow in every volley", "does": {"many": 1}, "look": "a third archer under a tiny gold roof on the bend"},
+		 "b": {"name": "Weighted Nets", "text": "Flyers sink low for 2 s", "does": {"own": {"low": 2.0}}, "look": "rolled nets with round stones hanging from both turrets", "sign": "air"}}
+	]
+}

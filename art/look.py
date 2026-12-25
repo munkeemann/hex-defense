@@ -19,6 +19,7 @@ SHAPE.update(foragers_hut="dot", barrel_ramp="barrel_ramp", long_parapet="long_p
 SHAPE.update(giant_slingshot="giant_slingshot", war_drum="dot", hound_kennels="hound_kennels")          # art/sw10.py
 SHAPE.update({n: n for n in ("salvage_yard", "great_storehouse", "stone_terrace")})          # art/sw11.py
 SHAPE.update({n: n for n in ("chain_carousel", "mast_nets", "falling_wall")})          # art/sw12.py
+SHAPE.update({n: n for n in ("conch_horn", "harpoon_skiff", "eel_run", "whirlpool_ring", "gulper_serpent", "kraken_cradle", "sky_whale", "twin_turrets")}); SHAPE.update(rain_drum="dot")          # sw14.py to sw16.py
 SHAPE.update({n: n for n in ("council_ring", "great_turntable", "great_portcullis")})          # art/sw13.py
 S3 = 3**.5
 def cells(shape, at, turn):

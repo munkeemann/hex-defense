@@ -130,13 +130,14 @@ def Rx(a): return Matrix.Rotation(a, 3, "X")
 def eul(m, prev=None): e = m.to_euler("XYZ", prev) if prev else m.to_euler("XYZ"); return e
 class Rig:
     """parts: name -> (object, parent name | None, pivot). ThighR/ShinR/FootR (and L) get foot IK, ArmR/ForeR (and L) hand IK. Lengths in model units; S scales to game units."""
+    most = 12          # parts of one creature; the Tide Admiral stands on his ray and has more (art/admiral.py)
     def __init__(s, S, parts, ball=.08, heel=.05, knee=-1, legs="RL"):
         s.S = S; s.vz = {}; s.over = 0; s.root = empty("Root"); s.o = {}; s.par = {}; s.piv = {}; s.ball = ball; s.heel = heel; s.kn = knee if isinstance(knee, dict) else {k: knee for k in legs}; s.legs = legs
         for n, (o, p, at) in parts.items():
             o.name = n; o.data.name = n; place(o, scale=S); pivot(o, Vector(at)*S); s.o[n] = o; s.par[n] = p; s.piv[n] = Vector(at)
             parent(o, s.o[p] if p else s.root)
         s.rest = {n: s.piv[n]-(s.piv[s.par[n]] if s.par[n] else Vector()) for n in s.o}
-        assert len(s.o) <= 12, len(s.o)
+        assert len(s.o) <= s.most, len(s.o)
         for q in [q for q in bpy.context.scene.objects if q.type == "MESH" and q not in s.o.values()]: bpy.data.objects.remove(q)   # mirrored originals
     def m(s, P, n):
         M = s.m(P, s.par[n]) if s.par[n] else Matrix(); q = P.get(n, {})

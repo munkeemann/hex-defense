@@ -14,5 +14,27 @@ Asked for by the owner: "Each commander has a unique skill tree that can be buil
 | Marshal | 24 of 24 | 11 of 24 |
 | Red Thane | 23 of 24 | 8 of 24 |
 
+## The Tide Admiral, 25 Dec (average player, no ally)
+| commander | seeds 1 to 24 | seeds 25 to 36, on which nothing was tuned |
+|---|---|---|
+| Tide Admiral | 11 of 24 | 6 of 12 |
+| Marshal (Twin Turrets in the place of frost and lightning) | 13 of 24 | 4 of 12 |
+| Red Thane | 8 of 24 | 7 of 12 |
+| Toll Keeper | 11 of 24 | 9 of 12 |
+
+Twelve runs say little: three wins more or less are chance. With his first numbers he won 5 of 12, before the last step 9 of 24; he became even by the mana of the first throw (2, a big one 6), a start with less stone, cheaper Conch Horn (65 gold) and Harpoon Skiff (80 gold), and more damage on seven towers. The longest night of a run lasts as long as with the others (136 s against 136 to 140).
+As an ally he first lent only what throws and holds, and the Toll Keeper won 1 of 12 with him. With his lightning in the place of the Rain Drum: 5 of 12. Whoever leads never gets lent what he has himself (`Alliance.lends`).
+The Kraken Cradle squeezes whom it holds once a second (3436 for every 100 paid, the mean of its tier is 3800); the bots seldom buy the Harpoon Skiff.
+
 First the kettle and the vent did two thirds of the Thane's damage, and nights of flyers broke him: only his rockets and dragon reached them. So: axes strike flyers too (a dot for every start), kettle 9 to 7.5, vent 34 to 29, rockets 27 to 34, dragon 62 to 74. Again: `python tools/table.py runs --seeds=1-24 --commander=thane --at-once=4`.
 The first valley got two ironclads and three sneaks in night 3 and no flyers: with more, `tools/start.sh check` was no longer fair.
+
+## All four after the join, 25 Dec (tactics, champion, water, Admiral; fair player, no ally)
+| commander | seeds 1 to 24 | seeds 25 to 36, on which nothing was tuned | Three Roads, 1 to 12 |
+|---|---|---|---|
+| Marshal | 12 of 24 | 7 of 12 | 4 of 12 |
+| Red Thane | 11 of 24 | 4 of 12 | 2 of 12 |
+| Toll Keeper | 13 of 24 | 4 of 12 | 6 of 12 |
+| Tide Admiral | 12 of 24 | 6 of 12 | 3 of 12 |
+
+Before the prices were set right: Toll Keeper 7, Admiral 18 of 24. His own towers became dearer, her strikers cheaper; enemies, Marshal and Thane stayed. A cheaper Hiring Hall made her worse (3 of 24): the bot then buys more of them and it strikes little for its gold.

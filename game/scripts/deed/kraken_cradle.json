@@ -1,0 +1,12 @@
+{
+	"row": {"tier": 4, "name": "Kraken Cradle", "short": "Kraken", "job": "control", "can": ["water"], "text": "Holds and squeezes three. All hit them harder.", "cost": {"gold": 640, "mana": 140}, "kind": "deed", "arc": 360, "range": 3, "dmg": 240.0, "cd": 7.0, "many": 3, "own": {"holds": 3.5, "heavy": 2.4, "more": 1.25, "slam": 0.0}, "show": [["holds", "Holds", "s"], ["dmg", "Squeeze"], ["wait", "Every"], ["range", "Reach"]], "worth": 300.0, "alarm": 1.5, "wind": 0.6, "note": "The strongest first\nOne squeeze each second\nEach hold on the same enemy is shorter", "lamp": ["4fd0d8", 0.8, 3.8, 0.9]},
+	"cells": [[0, 0], [1, 0], [1, 1], [-1, 1], [-2, 1], [0, -1], [1, -2]], "front": 0,
+	"ups": [
+		{"a": {"name": "Tight Hug", "text": "Holds 1 s longer", "does": {"own": {"holds": 1.0, "heavy": 0.7}}, "look": "gold rings round the three arms", "sign": "freeze"},
+		 "b": {"name": "Long Arms", "text": "+1 reach", "does": {"range": 1}, "look": "the three arm tips curl once more, with a coral bracelet on each"}},
+		{"a": {"name": "Cloud Catcher", "text": "Grabs flyers too", "does": {"can": ["air"]}, "look": "a kite caught on one arm tip"},
+		 "b": {"name": "Deep Eyes", "text": "Sees stealthed", "does": {"can": ["sight"]}, "look": "a big brass monocle with a glowing glass"}},
+		{"a": {"name": "Fourth Arm", "text": "Holds 4 at once", "does": {"many": 1}, "look": "a fourth, shorter arm that stands up behind the head"},
+		 "b": {"name": "Belly Flop", "text": "Drops him on the others", "does": {"own": {"slam": 1.4}}, "look": "an anchor on a chain round one arm", "sign": "splash"}}
+	]
+}

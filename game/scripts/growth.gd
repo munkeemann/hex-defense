@@ -107,7 +107,7 @@ func shine_on(p: Grow.Piece) -> void:
 var _drip := 0.0
 func splash(dt: float) -> void:
 	_drip -= dt; if _drip > 0.0: return
-	_drip = 0.13; var l: Array = g.foes.filter(func(f): return not f.dead and not f.air and run.pace_on(f.cell, f.d.get("float", false)) < 1.0); if l.is_empty(): return
+	_drip = 0.13; var l: Array = g.foes.filter(func(f): return not f.dead and not f.air and not f.wet and run.pace_on(f.cell, f.d.get("float", false)) < 1.0); if l.is_empty(): return
 	var f: Foe = l[randi() % l.size()]; var wet: bool = g.w.wades(f.cell); g.fx.ring(f.position + Vector3(0, 0.04, 0), Color(0.72, 0.90, 1.0, 0.55) if wet else Color(0.62, 0.74, 1.0, 0.50), 0.55 + 0.3 * f.d.size, 0.7)
 ## What the hand feels over a place that gives something: said after its name.
 func about(v: Vector2i) -> String:

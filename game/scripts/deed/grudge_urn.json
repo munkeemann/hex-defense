@@ -2,7 +2,7 @@
 	"row": {
 		"tier": 2, "name": "Grudge Urn", "short": "Urn", "job": "damage",
 		"text": "Remembers what the castle loses. Full, it bursts.",
-		"cost": {"gold": 150, "stone": 20, "silver": 5}, "silver": true,
+		"cost": {"gold": 130, "stone": 20, "silver": 4}, "silver": true,
 		"kind": "deed", "arc": 360, "range": 3, "dmg": 300.0, "cd": 1.0, "wind": 0.4,
 		"own": {"full": 8, "keeps": 0.0, "slows": 0.0},
 		"show": [["dmg", "Burst"], ["full", "Full at", "health"], ["range", "Reach"]],

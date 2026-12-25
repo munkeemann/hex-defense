@@ -5,7 +5,7 @@ const WORTH := 0.4            ## it does not cast off for small fry while somebo
 var beat := 0.0
 var rides := []               ## seconds until each of its passengers is back: the boat is seen to return a little earlier
 func dusk() -> void: beat = 0.0; rides.clear()
-func rider(f: Foe) -> bool: return not f.dead and not f.air and f.tag != "boss" and not f.woes.has("went") and not f.at_gate
+func rider(f: Foe) -> bool: return not f.dead and not f.air and not f.wet and f.tag != "boss" and not f.woes.has("went") and not f.at_gate
 func queue() -> Array: var l := all_in_reach().filter(rider); l.sort_custom(func(a, b): return a.hp > b.hp or a.hp == b.hp and a.progress() < b.progress()); return l
 func ready() -> bool:
 	t.target = null; var l := queue(); if l.is_empty(): return false

@@ -114,10 +114,10 @@ func play() -> void:
 	var gate: int = range(g.w.land.spawn.size()).filter(func(i): return g.run.parts(i) and g.way(i) != g.way(i, 1, false, 1))[0]; var one: Array = g.way(gate); var two: Array = g.way(gate, 1, false, 1); print("     gate %d: %d steps, the long way round %d; %d hexagons of its own" % [gate + 1, one.size() - 1, two.size() - 1, two.filter(func(v): return not v in one).size()])
 	ok(whole(one) and whole(two) and one[0] == two[0] and one[-1] == g.w.land.gate and two[-1] == g.w.land.gate, "both lead from the gate to the castle"); ok(g.roads().size() == g.w.land.spawn.size() + 1 + range(g.w.land.spawn.size()).filter(func(i): return g.way(i) != g.way(i, 1, false, 1)).size(), "both are paved"); ok(g.lanes(g.w) == g.roads(), "and so are they where the land is drawn on a thread")
 	# who takes which
-	ok(g.sides("goblin", gate) == [0] and g.sides("lich", gate) == [0] and g.sides("troll", gate, "boss") == [0] and g.sides("wolf_rider", gate) == [1] and g.sides("orc", gate) == [0, 1] and g.sides("troll", gate) == [0, 1], "goblins, liches and kings take the quickest, wolf riders ride round, orcs and trolls share themselves out")
+	ok(g.sides("goblin", gate) == [0, 1] and g.sides("lich", gate).size() == 1 and g.sides("troll", gate, "boss").size() == 1 and g.sides("wolf_rider", gate).size() == 1 and g.sides("ironclad", gate).size() == 1 and g.sides("orc", gate) == [0, 1] and g.sides("troll", gate) == [0, 1], "goblins, orcs and trolls wander, liches, wolf riders, ironclads and kings have one road")
 	g.day = 7; g.run.past.assign(["horde", "column", "waves", "hunt", "trickle", "boss", "column"]); var odd := {}; var t := Time.get_ticks_usec(); var q: Array = g.run.muster(8); print("     night 8 mustered in %.1f ms: %d enemies" % [(Time.get_ticks_usec() - t) / 1000.0, q.size()])
 	for x in q: if x[2] == gate: var k: String = x[1] + (" round" if x[6] else ""); odd[k] = odd.get(k, 0) + 1
-	ok(not odd.has("goblin round") and not odd.has("wolf_rider") and absi(odd.get("orc", 0) - odd.get("orc round", 0)) <= 1, "so many of each by gate %d: %s" % [gate + 1, odd])
+	ok(not (odd.has("wolf_rider") and odd.has("wolf_rider round")) and odd.get("orc", 0) > 0 and odd.get("orc round", 0) > 0, "so many of each by gate %d: %s" % [gate + 1, odd])
 	await_castle(q)
 	# nobody can shut one of them
 	g.day = 1; g.res = FREE.duplicate(); g.workers = 9999; var cut: Array = []; for c in g.run.courses[gate]: for s in c[2]: cut.append(s)
@@ -172,7 +172,7 @@ func look() -> void:
 	ok(drawn.values().max() == 1 and own.all(func(v): return range(p.hues).any(func(h): return drawn.has([h, v]))), "each colour once on every hexagon, on both ways"); ok(slow_arrows().size() > one.size() * 0.5, "%d arrows" % slow_arrows().size())
 	var was_: Array = [g.want, g.want_zoom]; arrows_true("at home"); g.want_zoom = g.farthest(); g.want = g.w.pos(one[one.size() / 2]); g.aim_camera(1.0); g.aim_camera(1.0); arrows_true("from far away"); g.want = g.w.pos(own[own.size() / 2]); g.want_zoom = 16.0; g.aim_camera(1.0); g.aim_camera(1.0); arrows_true("close to where the road parts"); g.want = was_[0]; g.want_zoom = was_[1]
 	var paths: Array = g.hud.paths_of("orc"); ok(paths.size() == 2 and hues_of("orc") >= 1, "the panel knows both ways of the orcs"); g.marks.only = paths; await wait(0.1); ok(g.marks.plans.size() >= 1 and g.marks.arrows.multimesh.visible_instance_count > 0, "and shows them alone"); g.marks.only = []
-	await g.hud.say("orc", g.hud.tonight); ok(g.hud.tip_box.find_children("*", "Label", true, false).any(func(l): return l.text.contains("Road forks")), "and says so in words"); g.hud.unsay()
+	await g.hud.say("orc", g.hud.tonight); ok(g.hud.tip_box.find_children("*", "Label", true, false).any(func(l): return l.text.contains(Data.TACTICS.wanders.say)), "and says so in words"); g.hud.unsay()
 	# the hand over their road: no frame may take long, and the arrows show the other way
 	g.res = FREE.duplicate(); g.workers = 40; g.hud.changed(); var q: Dictionary = {}; for c in g.run.courses[0]: for s in c[2]: if Run.other_way(g.w, s): q = s
 	var side := 0 if g.w.path(q.from, q.to).any(func(v): return q.cut[0].has(v)) else 1; var over: Array = one + own + q.cut[side].keys(); g.set_process(false); g.marks.set_process(false)
@@ -198,7 +198,7 @@ func look() -> void:
 		for f: Foe in g.foes: if f.from == 0 and not f.cell in two: on_one[f.kind] = true
 		b = maxi(b, g.bands().size()) if i % 20 == 0 else b
 		if g.state != g.NIGHT: break
-	print("     on the long way: %s, on the other: %s, up to %d groups" % [on_two.keys(), on_one.keys(), b]); ok(on_two.has("wolf_rider") == come.has("gate 1 wolf_rider round") and not on_two.has("goblin") and on_two.has("orc") and on_one.has("orc") and not on_one.has("wolf_rider"), "%s, goblins do not, orcs walk both ways" % ("wolf riders ride round" if on_two.has("wolf_rider") else "no wolf riders came tonight")); g.set_process(true)
+	print("     on the long way: %s, on the other: %s, up to %d groups" % [on_two.keys(), on_one.keys(), b]); ok(on_two.has("wolf_rider") == come.has("gate 1 wolf_rider round") and on_two.has("orc") and on_one.has("orc"), "orcs walk both ways, wolf riders where they were expected"); g.set_process(true)
 	if g.state == g.NIGHT: g.queue.clear(); for f in g.foes: f.queue_free()
 	g.foes.clear(); await wait(1.0); Run.forget()
 	if Diary.me: var t := Time.get_ticks_usec(); Diary.no("a trial"); var a_ := Time.get_ticks_usec(); Diary.me._night(true) if Diary.me.before else Diary.me._day(); var b_ := Time.get_ticks_usec(); ok(a_ - t < 300 and b_ - a_ < 1500, "a line of the log costs %d us, one about a whole night or day %d us" % [a_ - t, b_ - a_]); await wait(0.3)

@@ -31,6 +31,6 @@ func step(dt: float) -> void:
 	if num("wet") <= 0.0: return
 	beat -= dt; if beat > 0.0: return
 	beat = 0.5; var foot_ := beside()
-	for f: Foe in g.foes: if not f.dead and not f.air and f.cell in foot_: Deed.slow(f, 1.0 - num("wet"), 1.0)
+	for f: Foe in g.foes: if not f.dead and not f.air and not f.wet and f.cell in foot_: Deed.slow(f, 1.0 - num("wet"), 1.0)
 func brings() -> Dictionary: return {"gold": int(num("gold"))} if num("gold") > 0.0 else {}
 func says() -> Array: return [["Towers on it", "%d of %d" % [aboard().size(), t.foot.size()]]]

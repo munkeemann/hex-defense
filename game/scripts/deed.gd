@@ -41,6 +41,8 @@ func worth(_f: Foe, n: float) -> float: return n
 func struck(_f: Foe, _n: float) -> void: pass
 ## Somebody has fallen within its reach (t.cells). by = the tower that felled him, null = the castle, a skill.
 func fell(_f: Foe, _by: Tower) -> void: pass
+## A tower it listens to ("ear" in its own numbers: hexagons round its ground) has struck somebody who is still alive.
+func called(_by: Tower, _f: Foe) -> void: pass
 ## The castle has lost n health: to an enemy (f), or paid to a tower (f = null).
 func bled(_n: float, _f: Foe) -> void: pass
 ## A wall of its own (stand_wall) is broken or its time is up.
@@ -186,15 +188,17 @@ static func night_over(game: Node3D) -> void:
 	game.away.clear()
 ## The wall he has run into, if there is one.
 static func stops(game: Node, f: Foe) -> Wall:
-	if f.air or f.s < 0.35: return null
+	if f.air or f.wet or f.s < 0.35: return null
 	for x: Wall in game.walls: if x.cells.has(f.cell) and (not x.big or f.size >= x.least): return x
 	return null
 static func batter(game: Node3D, f: Foe, x: Wall) -> void:
 	x.hp -= f.d.get("blow", 10.0) * Drill.fierce(game) * (1.5 if f.tag == "boss" else 1.0); if not game.quiet: game.fx.chips(f.chest(), Color("b9ab92"), 4); game.sfx.play("clank", -16, 0.8)
 	if x.hp <= 0.0 and x in game.walls: down(game, x)
 ## Who lends what to whom: counted when something is built, picked, taken down, and at dusk. First the touching ones, then those in reach, for a tower on a terrace sees further itself. Of two givers of one name the better one counts.
+static var ears := {}          ## tower -> the deeds that listen to it
 static func lend(game: Node3D) -> void:
-	if not game.w: return
+	ears = {}; if not game.w: return
+	for x: Tower in all(game): if x.deed.num("ear") > 0.0: for y: Tower in Blows.helped(game, x, int(x.deed.num("ear"))): if y.id != x.id: ears.get_or_add(y, []).append(x.deed)
 	var had := {}; for x: Tower in game.towers.values(): if x.lent: had[x] = true; x.lent = []; x.aim_cells(game.w)
 	var l := all(game); if l.is_empty(): return
 	var order := range(l.size()); order.sort_custom(func(a, b): return l[a].lvl > l[b].lvl or l[a].lvl == l[b].lvl and a < b); l = order.map(func(i): return l[i])

@@ -1,6 +1,6 @@
 class_name SkillTree
 ## The window with the commander's skills (key B, X on a pad, a click on his portrait): three branches side by side, each with its sign, four skills below it on a thread that fills with gold. A click buys at once. It is one of the hud's windows, so it opens, closes and is walked through with a pad like all others.
-const TINT := {"order": Color("8db8ff"), "light": Color("ffe08a"), "realm": Color("e8e2d4"), "fire": Color("ff8a4a"), "forge": Color("b9c4d6"), "greed": Color("ffc845"), "silver": Color("d3dbe8"), "debts": Color("b48cff"), "feathers": Color("7fd6e8")}
+const TINT := {"order": Color("8db8ff"), "light": Color("ffe08a"), "realm": Color("e8e2d4"), "fire": Color("ff8a4a"), "forge": Color("b9c4d6"), "greed": Color("ffc845"), "silver": Color("d3dbe8"), "debts": Color("b48cff"), "feathers": Color("7fd6e8"), "tide": Color("6fe0dc"), "fleet": Color("8fb6ff"), "pearl": Color("f3d9e6")}
 const DIM := Color("aeb8d2")
 static func can_open(h: Hud) -> bool: return h.g.state == h.g.BUILD
 ## Tab: his own three branches, or those his allies lend.

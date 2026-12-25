@@ -22,13 +22,13 @@ func lends() -> Dictionary: return {"reach": {"wait": 1.0 - num("drums"), "text"
 func coming() -> Array:
 	var on := arch(); var o := []
 	for f: Foe in g.foes:
-		if f.dead or f.air: continue
+		if f.dead or f.air or f.wet: continue
 		for k in range(f.i, mini(f.i + NEAR + 1, f.path.size())): if f.path[k] in on: o.append([f, k - f.i]); break
 	return o
 func step(dt: float) -> void:
 	if x: holds(dt); return
 	rest -= dt; if rest > 0.0 or fell_ >= int(num("falls")): return
-	var on := arch(); var under_ := false; for f: Foe in g.foes: if f.s >= 0.2 and f.s <= 0.6 and not f.air and not f.dead and f.path[f.i] in on: under_ = true; break
+	var on := arch(); var under_ := false; for f: Foe in g.foes: if f.s >= 0.2 and f.s <= 0.6 and not f.air and not f.wet and not f.dead and f.path[f.i] in on: under_ = true; break
 	if not under_: return          # nobody just comes under it: asked first, for who is on his way costs more to find out
 	var l := coming()
 	var great: bool = l.any(func(q): return q[1] <= 1 and q[0].hp >= GIANT * g.tough()); var part: float = l.reduce(func(a, q): return a + q[0].hp, 0.0) / maxf(still(), 1.0)

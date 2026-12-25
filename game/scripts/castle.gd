@@ -5,6 +5,7 @@ const APART := 0.09           ## and so long after the one before it: all of the
 static func is_there(n: String) -> bool: return ResourceLoader.exists("res://assets/towers/%s.glb" % n)
 static func make(who: String) -> Node3D:
 	if who == "tollkeeper": return Toll.castle()
+	if who == "admiral": return Tide.castle()
 	if is_there("castle_" + who): return Models.make("towers", "castle_" + who)
 	var o := Models.make("towers", "castle"); if who == "thane": Thane.redden(o)
 	return o

@@ -51,7 +51,7 @@ def smooth(r, before):
 
 def report(path):
     e = read(path); first = e[0]; ends = [x for x in e if x["what"] == "over"]; nights = [x for x in e if x["what"] == "night"]; horns = [x for x in e if x["what"] == "horn"]
-    print("%s   %s%s%s, begun %s %s, version %s" % (path.name, "the Thane, " if first.get("commander") == "thane" else "", first["level"], " (seed %s, %s)" % (first["seed"], first["home"]) if first.get("seed") else "", first.get("date", ""), first["clock"], first.get("version") or "?"))
+    print("%s   %s%s%s, begun %s %s, version %s" % (path.name, {"thane": "the Thane, ", "tollkeeper": "the Toll Keeper, ", "admiral": "the Tide Admiral, "}.get(first.get("commander"), ""), first["level"], " (seed %s, %s)" % (first["seed"], first["home"]) if first.get("seed") else "", first.get("date", ""), first["clock"], first.get("version") or "?"))
     held = sum(x["held"] for x in nights); print("%s: %s held of %s. Days took %s, nights %s.%s" % (("WON" if ends[-1]["won"] else "THE CASTLE FELL") if ends else "Not finished (day %d)" % e[-1]["day"], many(held, "night"), first.get("nights", "?"), spell(sum(x["seconds"] for x in horns)), spell(sum(x["real_seconds"] for x in nights)), " Left and taken up again %d times." % sum(x["what"] == "back" for x in e) if any(x["what"] == "back" for x in e) else ""))
     day = None; built = {}; dealt = collections.Counter(); paid = collections.Counter(); no = collections.Counter(); again = 0; low = {}
     made = []; where = None; ran = []; steps = collections.Counter()          # how many picks each tower has made

@@ -37,7 +37,9 @@ func loans() -> void:
 	for c: String in Alliance.LOAN:
 		var l: Array = Alliance.LOAN[c].towers; var ready_ := Alliance.loan(c); ok(l.size() == 6 and l.all(func(id): return Data.TOWERS.has(id) and id in Commanders.ALL[c].towers and not id in Commanders.SHARED and Data.tier(id) < 5), "%s lends six of his own, %d of them finished: %s" % [c, ready_.size(), ready_])
 		ok(Alliance.LOAN[c].lend.all(func(b): return Commanders.ALL[c].tree.has(b)) and Data.TOWERS.has("seat_" + c) and Data.size("seat_" + c) in [2, 3, 4], "     two branches, and a house on %d hexagons" % Data.size("seat_" + c))
-		for d: String in Alliance.LOAN: if d != c: ok(not Alliance.LOAN[d].towers.any(func(id): return id in Commanders.ALL[c].towers), "     nothing %s lends does %s have himself" % [d, c])
+		var was := Commanders.now; Commanders.now = c          # what he really gets when he leads: a lent tower he has himself is changed for another (Alliance.SPARE)
+		for d: String in Alliance.LOAN: if d != c: var gets := Alliance.lends(d); ok(not gets.any(func(id): return id in Commanders.ALL[c].towers) and gets.all(func(id): return id in Commanders.ALL[d].towers and gets.count(id) == 1) and gets.size() == 6, "     nothing %s lends does %s have himself: %s" % [d, c, gets])
+		Commanders.now = was
 	for c: String in Commanders.ORDER: for d: String in Alliance.LOAN: if d != c:
 		for b: String in Alliance.LOAN[d].lend:
 			var mine := {}; for s: Dictionary in Commanders.skills(c): for k: String in s.does: if not k in Skills.FOR_TOWERS + Skills.FARTHEST + ["tier", "who", "arc"]: mine[k] = s.id

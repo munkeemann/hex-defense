@@ -2,12 +2,12 @@ extends Node3D
 ## What the title adds to the land: a rock in the foreground, the commanders on it, and the eye that wanders between the pages (front.gd). It goes when the day begins.
 ## The rock is laid out of the same pillars as the high land (High), but beside the board: nothing of it counts in the game.
 const FOOT := Vector2i(12, 39)          ## the left end of the rock, a hexagon south of the map
-## [columns, rows from FOOT, height]: for the commanders, from left to right; two of them wait for the green and the blue one
+## [columns, rows from FOOT, height]: for the commanders, from left to right; the first of them waits for the green one
 const ROCK := [[0, 1, 5.5], [1, 0, 6.0], [2, 1, 6.1], [3, 0, 6.0], [4, 1, 5.6]]
 const UP := 1.5                   ## all of it stands so much higher: the horizon lies in the middle of the picture and the name in the sky
-const PLACE := {"marshal": 1, "thane": 2, "tollkeeper": 3}
+const PLACE := {"marshal": 1, "thane": 2, "tollkeeper": 3, "admiral": 4}
 ## Where the eye stands, where it looks, how wide: one for each page.
-static var EYES := {"title": [Vector3(15.5, 12.0, 81.0), Vector3(16.6, 9.25, 60.0), 38.0], "people": [Vector3(18.7, 10.1, 78.2), Vector3(22.5, 7.5, 60.0), 36.0], "levels": [Vector3(17.0, 21.0, 84.0), Vector3(18.6, 23.0, 40.0), 40.0]}
+static var EYES := {"title": [Vector3(17.3, 12.0, 82.0), Vector3(18.6, 9.25, 60.0), 38.0], "people": [Vector3(18.7, 10.1, 78.2), Vector3(22.5, 7.5, 60.0), 36.0], "levels": [Vector3(17.0, 21.0, 84.0), Vector3(18.6, 23.0, 40.0), 40.0]}
 var g: Node3D
 var men := {}                     ## commander -> his figure
 var eye := []                     ## as it stands now
@@ -52,7 +52,7 @@ static func crag() -> Array:
 func stand(id: String) -> void:
 	if men.has(id): return
 	var f: Node3D = Commanders.figure(id); add_child(f); f.position = spot(PLACE.get(id, 0)); f.scale = Vector3.ONE * 1.32; var e: Vector3 = EYES.people[0]; f.rotation.y = Hex.yaw(Vector2(e.x - f.position.x, e.z - f.position.z)); g.pose(f, "idle"); men[id] = f
-	var p := Models.anim(f); if p and p.has_animation("idle"): p.seek(men.size() * 0.7, true)          # not all three breathe as one
+	var p := Models.anim(f); if p and p.has_animation("idle"): p.seek(men.size() * 0.7, true)          # not all of them breathe as one
 ## Morning mist over the rocks at the left: calm ground for the list, soft where it meets the stone. Sheets one behind the other, which drift.
 func mist() -> void:
 	var gt := GradientTexture2D.new(); gt.width = 128; gt.height = 128; gt.fill = GradientTexture2D.FILL_RADIAL; gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(1.0, 0.5); var gr := Gradient.new(); gr.offsets = [0.0, 0.35, 0.7, 1.0]; gr.colors = [Color(1, 1, 1, 1), Color(1, 1, 1, 0.82), Color(1, 1, 1, 0.28), Color(1, 1, 1, 0)]; gt.gradient = gr
@@ -95,7 +95,7 @@ func _process(dt: float) -> void:
 	var k := 1.0 if still else 1.0 - exp(-real * 7.0); var who: Node3D = men.get(chosen) if to == "people" else null
 	for id: String in men: var home := spot(PLACE.get(id, 0)); var e: Vector3 = EYES.people[0] - home; e.y = 0.0; men[id].position = men[id].position.lerp(home + (e.normalized() * 0.75 if men[id] == who else Vector3.ZERO), k)
 	dim(who)
-	lamp.light_energy = lerpf(lamp.light_energy, 0.9 if who else 2.6, k); beam.light_energy = lerpf(beam.light_energy, (5.0 if chosen == "tollkeeper" else 2.8) if who else 0.0, k)          # the Toll Keeper is all dark cloth
+	lamp.light_energy = lerpf(lamp.light_energy, 0.9 if who else 2.6, k); beam.light_energy = lerpf(beam.light_energy, {"tollkeeper": 5.0, "admiral": 1.3}.get(chosen, 2.8) if who else 0.0, k)          # the Toll Keeper is all dark cloth, the Admiral pale skin
 	if who: beam.position = beam.position.lerp(who.position + Vector3(-0.5, 2.5, 2.0), k)
 	if not still: for i in mists.size(): mists[i].position.x = mists[i].get_meta("at").x + sin(clock * 0.11 + i * 1.9) * 0.7
 	if g.state != g.TITLE:

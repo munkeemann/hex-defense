@@ -472,7 +472,8 @@ func foes_panel(gates := 0) -> void:
 	## by day who is coming and by which arrows, by night how many of each are left
 	for c in tonight_row.get_children(): tonight_row.remove_child(c); c.queue_free()
 	var night: bool = g.state in [g.DUSK, g.NIGHT]; tonight_name = text(tonight_row, "Left" if night else "Tonight", 24, PALE, serif); var n: Dictionary = g.count(g.day, gates); if night and g.risen > 0: n.skeleton = 0
-	faces.clear(); left_at = -1; says.visible = not night and (g.run != null or lacking().size() > 0)
+	if night and g.landed > 0 and not n.has("orc"): n.orc = 0
+	faces.clear(); looking = ""; left_at = -1; says.visible = not night and (g.run != null or lacking().size() > 0)
 	var many: bool = n.size() > 5; tonight_name.visible = not many and not small; tonight_row.add_theme_constant_override("separation", 6 if many else 11)          # six faces: the word makes room, or they would reach the banner
 	if says.visible: tell(gates)
 	for k in n:
@@ -480,13 +481,20 @@ func foes_panel(gates := 0) -> void:
 		if k == "purse": sprite(h, "mini_gold", Vector2(wide_ / 2 + 6, 24), 0.62)
 		if not night and g.is_new(k): new_tag(h, wide_ / 2)
 		for t_: String in Data.traits(who(k)): if Data.TRAITS.has(t_): var s_ := TraitSign.of(t_); h.add_child(s_); s_.position = Vector2(wide_ / 2 + 4, 21)          # what it takes to strike him
+		var how: String = "" if night else g.tactic_of(k); if how: var s_ := TacticSign.of(how); h.add_child(s_); s_.position = Vector2(wide_ / 2 - 31, 21)          # which road it takes where it has the choice
 		var m := ShaderMaterial.new(); m.shader = card_shader; f.material = m; var a := row(h, -3); a.alignment = BoxContainer.ALIGNMENT_CENTER; a.position = Vector2(wide_ / 2 - 37, 48); a.size = Vector2(74, 22); faces[k] = {"m": m, "l": l, "t": t, "arrows": a, "n": n[k], "hues": []}; helps(r, k); answers_on_click(r, k)
-		if not night: r.mouse_entered.connect(func(): g.marks.only = paths_of(k)); r.mouse_exited.connect(func(): g.marks.only = [])
+		if not night: r.mouse_entered.connect(look_at.bind(k)); r.mouse_exited.connect(look_at.bind(""))
 	show_roads(); fix(tonight, Control.PRESET_TOP_RIGHT, Vector2(-14, 18)); seat_tonight.call_deferred(); dark = -1.0
+## While one points at an enemy only its own roads show. Where they part, all in the colour of its tactic; for one who wanders all he may take, thinner.
+var looking := ""
+func look_at(k: String) -> void:
+	looking = k; if k == "": g.marks.only = []; g.marks.tint = null; return
+	var how: String = g.tactic_of(k); g.marks.only = paths_of(k); if Data.FOES[who(k)].climb == Swim.SWIM: for q in g.groups(): if q[1] == k: g.marks.only.append_array(paths_of(k).map(func(p): return p.slice(Swim.shore(g, q[4]))))          # and where they walk once they are ashore
+	g.marks.tint = Data.TACTICS[how].color if how else null; g.marks.slim = 0.68 if how == "wanders" else 1.0
 func paths_of(k: String) -> Array:
 	## the ways this enemy will take tonight, one for each gate it comes from
 	var out := []; var d: Dictionary = Data.FOES[who(k)]
-	for q in g.groups(): if (q[7] if q.size() > 7 else q[1]) == k: for b: int in g.sides(q[1], q[4], q[7] if q.size() > 7 else ""): var p: Array = g.way(q[4], d.climb, d.get("float", false), b); if not p in out: out.append(p)
+	for q in g.groups(): if (q[7] if q.size() > 7 else q[1]) == k: for b: Variant in g.sides(q[1], q[4], q[7] if q.size() > 7 else ""): var p: Array = g.way(q[4], d.climb, d.get("float", false), b); if not p in out: out.append(p)
 	return out
 ## What kind of enemy a face shows: a boss and the troll with the purse have a face of their own.
 func who(k: String) -> String: return lone(k)[1] if not Data.FOES.has(k) else k
@@ -501,13 +509,13 @@ func crown(par: Control, at: Vector2) -> void:
 	var c := space(par, 0, 0); c.position = at; c.draw.connect(func():
 		var p := PackedVector2Array([Vector2(-15, 6), Vector2(-18, -9), Vector2(-8, -2), Vector2(0, -13), Vector2(8, -2), Vector2(18, -9), Vector2(15, 6)]); var rim := p.duplicate(); rim.append(p[0]); c.draw_colored_polygon(p, Color("ffcf55")); c.draw_polyline(rim, Color("5a3208"), 2.0, true); c.draw_line(Vector2(-13, 3), Vector2(13, 3), Color("a8641a"), 2.0); for x in [-18, 0, 18]: c.draw_circle(Vector2(x, -13 if x == 0 else -9), 3.0, Color("fff0b8")))
 ## Which traits come tonight and no tower that stands has the answer to.
-const ANSWER := {"air": "air", "armor": "armor", "stealth": "sight"}
+const ANSWER := {"air": "air", "armor": "armor", "stealth": "sight", "water": "water"}
 ## By day a click on an enemy who flies, hides or wears armor opens the sheet of all towers, those in the light that are the answer to him.
 func answers_on_click(c: Control, k: String) -> void:
 	var l: Array = Data.traits(who(k)).filter(func(q): return ANSWER.has(q)); if l.is_empty() or g.state != g.BUILD: return          # by night the sheet stays shut, so no hand over them
 	c.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; c.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and TowerList.can_open(self): g.sfx.play("click", -9); TowerList.open(self, ANSWER[l[0]]))
 func lacking() -> Array:
-	var o := []; for q in g.groups(): for k: String in Data.traits(q[1]): if ANSWER.has(k) and not k in o and not g.towers.values().any(func(t): return t.knows.has(ANSWER[k])): o.append(k)
+	var o := []; for q in g.groups(): for k: String in Data.traits(q[1]): if ANSWER.has(k) and k != "water" and not k in o and not g.towers.values().any(func(t): return t.knows.has(ANSWER[k])): o.append(k)
 	return o
 func lacks_say(l: Array) -> String: return {"air": "No tower strikes flyers", "armor": "No tower breaks armor", "stealth": "No tower sees stealthed"}[l[0]] if l.size() == 1 else "No answer yet: " + ", ".join(l.map(func(k): return Data.TRAITS[k].name)) if l else ""
 ## "Hit by: Archer, Frost": who of this commander's towers answers it, first those the castle can build now. "" for whoever has no trait.
@@ -515,7 +523,7 @@ func answered_by(kind: String) -> String:
 	for k: String in Data.traits(kind):
 		if not ANSWER.has(k): continue
 		var l: Array = Commanders.towers().filter(func(id): return Traits.answers(id, ANSWER[k])); var now: Array = l.filter(func(id): return Data.tier(id) <= g.rank); if now: l = now
-		return {"air": "Hit by: ", "armor": "Broken by: ", "stealth": "Seen by: "}[k] + ", ".join(l.slice(0, 4).map(Data.short))
+		return {"air": "Hit by: ", "armor": "Broken by: ", "stealth": "Seen by: ", "water": "Best: "}[k] + ", ".join(l.slice(0, 4).map(Data.short))
 	return ""
 ## "Weak to: Pikes, Frost": of these the ones this commander has.
 func weak_to(d: Dictionary) -> String:
@@ -545,9 +553,10 @@ func seat_tonight() -> void:
 func foresee(gates := 0) -> void: if g.run and g.state == g.LAND: foes_panel(gates)
 func show_roads() -> void:
 	## a small arrow under each face, in the colour of the arrows it will follow on the land
-	g.marks.only = []
+	look_at(looking)          # something was ordered: whoever is looked at stays in the light
 	for k in faces:
 		var hues := []; if g.state == g.BUILD and Data.FOES[who(k)].climb == Flight.FLY: hues.append(Flight.HUE)          # the colour of the dots
+		elif g.state == g.BUILD and Data.FOES[who(k)].climb == Swim.SWIM: hues.append(Swim.HUE)
 		elif g.state == g.BUILD: for p in paths_of(k): for r in g.marks.routes: if r[0] == p and not Marks.hue(r[1]) in hues: hues.append(Marks.hue(r[1]))
 		var a: HBoxContainer = faces[k].arrows; if faces[k].hues == hues: continue
 		faces[k].hues = hues; for c in a.get_children(): a.remove_child(c); c.queue_free()
@@ -555,6 +564,7 @@ func show_roads() -> void:
 func count_left() -> void:
 	if left_at == g.slain + g.through or not g.state in [g.DUSK, g.NIGHT]: return
 	if g.risen > 0 and not faces.has("skeleton"): foes_panel(); faces.skeleton.n = -1
+	if g.landed > 0 and not faces.has("orc"): foes_panel(); faces.orc.n = -1
 	left_at = g.slain + g.through; var n := {}
 	for q in g.queue: var k: String = q[5] if q.size() > 5 and q[5] != "" else q[1]; n[k] = n.get(k, 0) + 1
 	for f in g.foes: var k: String = f.tag if f.tag != "" else f.kind; n[k] = n.get(k, 0) + 1
@@ -800,6 +810,7 @@ func afford(l: Label, ok: bool) -> void:
 	l.set_meta("ok", int(ok)); l.add_theme_color_override("font_color", KIND[l.get_meta("kind")] if ok else Color("fff0d8")); var s: StyleBox = StyleBoxEmpty.new() if ok else Nine.make("tag"); var edge := 2 if ok or l.has_meta("thin") else 3; s.content_margin_left = edge; s.content_margin_right = edge; s.content_margin_top = 0; s.content_margin_bottom = 0; l.add_theme_stylebox_override("normal", s)
 func changed() -> void:
 	if not g: return
+	g.think_again()
 	for id in cards:
 		var c: Dictionary = cards[id]; var shut: bool = c.tier > g.rank_for(id) if Data.TOWERS.has(id) else false; c.ok = g.state != g.BUILD or (not shut and g.workers > 0 and g.short_of(g.cost_of(id)) == "")
 		if g.run and Data.RUN.dearer.has(id): var now: Dictionary = g.cost_of(id); for x in c.chips: x[1] = now.get(x[0], x[1]); x[2].text = str(x[1])          # in a run every further farm or cannon costs more
@@ -1017,9 +1028,9 @@ func say(id: String, near: Control = null) -> void:
 		if takes: para(notes, hexes(takes) + (", level" if takes > 1 else ""), 18, DIM); if g.state == g.BUILD and shut == "": para(notes, "%s turn" % by("R", "X"), 18, GOLD)
 	if shut != "": para(tip_box, shut, 18, GOLD)
 	for k: String in decree_says(id): para(tip_box, k, 18, GOLD)
-	if faces.has(id) and faces[id].hues:
+	if faces.has(id) and faces[id].hues and (g.state != g.BUILD or not g.tactic_of(id)):          # (whoever has the choice: his road shines in the colour of his sign while one reads this)
 		var q := row(tip_box, 3); for h in faces[id].hues: pic(q, "chevron", 24).modulate = Color(h, 1)
-		text(q, "  Dotted line" if Data.FOES[who(id)].climb == Flight.FLY else "  Road: %s" % ", ".join(faces[id].hues.map(func(h): return Marks.name_of(h))), 18, PALE, light_)
+		text(q, "  Dotted line" if Data.FOES[who(id)].climb == Flight.FLY else "  By water" if Data.FOES[who(id)].climb == Swim.SWIM else "  Road: %s" % ", ".join(faces[id].hues.map(func(h): return Marks.name_of(h))), 18, PALE, light_)
 	if cost and not (takes and shut != "") or Data.TOOLS.has(id):
 		var r := row(tip_box, 14); r.custom_minimum_size.y = 28
 		for k in cost: afford(price(r, k, cost[k], 20, 26), g.res.get(k, 0) >= cost[k])

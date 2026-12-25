@@ -1,6 +1,6 @@
 extends RefCounted
 ## The alliance, broken on purpose: tools/runtest.sh ally --break [--pair=2]. Every leader with every ally: the game is left and taken up again at each step (three cards on the table, no house yet, a house and lent towers, in the middle of the night), the choice and the house are done with a gamepad alone, orders are undone, the night runs at three times the speed, the run is lost, tried again, won and goes on, and the next run knows nothing of it. Called by allycheck.gd (c), about a quarter of a minute for each pair.
-const PAIRS := [["marshal", "thane", "fire"], ["marshal", "tollkeeper", "silver"], ["thane", "marshal", "order"], ["thane", "tollkeeper", "feathers"], ["tollkeeper", "thane", "forge"], ["tollkeeper", "marshal", "light"]]
+const PAIRS := [["marshal", "thane", "fire"], ["marshal", "tollkeeper", "silver"], ["thane", "marshal", "order"], ["thane", "tollkeeper", "feathers"], ["tollkeeper", "thane", "forge"], ["tollkeeper", "marshal", "light"], ["admiral", "marshal", "order"], ["admiral", "thane", "fire"], ["admiral", "tollkeeper", "silver"], ["marshal", "admiral", "tide"], ["thane", "admiral", "fleet"], ["tollkeeper", "admiral", "tide"]]
 static var n := -1
 static var step := 0
 static var mem := {}
@@ -45,9 +45,13 @@ static func houses(c: Node, x: Array) -> void:
 		if g.use(k, b[0], b[1]): stood.append(k)
 		else: c.ok(false, "%s cannot be built: %s" % [k, g.why])
 	c.ok(stood.size() >= 4, "level 4: his towers stand: %s" % [stood]); var sk := Alliance.skills(g.run.allies[0]); g.res = {"gold": 3000, "wood": 900, "stone": 1500, "mana": 900, "silver": 60}; for i in range(1, 4): c.ok(Skills.learn(g, sk[i].id), "his skill %s is learnt %s" % [sk[i].name, Skills.why_not(g, sk[i].id)])
+	if x[0] == "marshal": for k: String in ["frost", "spire"]:          # a run from the time when they were his: what stands there stays his, and gets better
+		var b: Array = c.best_for(k); c.ok(not k in Commanders.ALL.marshal.towers and not b.is_empty(), "%s is no longer the Marshal's" % k); if b.is_empty(): continue
+		g.put_tower(k, b[0], true, b[1]); g.workers = 9; var old: Tower = g.towers.values().filter(func(t_): return t_.id == k)[0]; var hit: float = old.dmg(); g.upgrade(old, "a"); c.ok(old.lvl == 2 and old.dmg() > hit, "but an old one of his can still be raised: level %d" % old.lvl)
 	g.hold(""); await c.wait(0.4); mem.day = tidy(g.save()); g.run.keep(g.save()); c.next({"load": true})
 static func again(c: Node, x: Array) -> void:
 	var g: Node3D = c.g; var now := tidy(g.save()); c.ok(now == mem.day, "left with everything built: all is as it was %s" % ["" if now == mem.day else differs(mem.day, now)])
+	if x[0] == "marshal": c.ok(["frost", "spire"].all(func(k): return g.towers.values().any(func(t_): return t_.id == k and t_.lvl == 2)), "his old frost and lightning stand there again, level 2")
 	for t: Tower in g.towers.values():
 		if t.d.has("seat") or g.towers.get(t.key()) != t: continue
 		var had: Dictionary = g.res.duplicate(); var paid: Dictionary = t.spent.duplicate(); var hands: int = g.workers; var id := t.id; g.remove(t.key()); if g.towers.has(t.key()) and g.towers[t.key()] == t: print("     %s stays: something stands on it" % id); continue

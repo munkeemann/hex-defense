@@ -1,0 +1,12 @@
+{
+	"row": {"tier": 3, "name": "Gulper Serpent", "short": "Gulper", "job": "control", "can": ["water"], "text": "Swallows one, spits him out far back.", "cost": {"gold": 350, "mana": 80}, "kind": "deed", "arc": 0, "range": 3, "dmg": 130.0, "cd": 9.0, "many": 1, "own": {"belly": 2.5, "sour": 0.0, "gulps": 1, "crash": 0.0}, "show": [["dmg", "Bite"], ["belly", "In its belly", "s"], ["wait", "Every"], ["range", "Reach"]], "worth": 120.0, "alarm": 1.0, "wind": 0.5, "note": "Trolls go half way back\nKings are only bitten"},
+	"cells": [[0, 0], [1, -1], [2, -1], [2, 0], [3, 0], [4, -1]], "front": 2, "from": [5],
+	"ups": [
+		{"a": {"name": "Big Gulp", "text": "Swallows two at once", "does": {"many": 1}, "look": "a wide, pale throat pouch under the jaw"},
+		 "b": {"name": "Long Lunge", "text": "+1 reach, +25% damage", "does": {"range": 1, "dmg": 1.25}, "look": "three gold rings round the neck"}},
+		{"a": {"name": "Sour Belly", "text": "Spat out: armor off 8 s", "does": {"own": {"sour": 8.0}}, "look": "green light between the belly scales", "sign": "armor"},
+		 "b": {"name": "Sky Snap", "text": "Catches flyers too", "does": {"can": ["air"]}, "look": "a tall coral sail fin on the neck"}},
+		{"a": {"name": "Second Stomach", "text": "Swallows each enemy twice", "does": {"own": {"gulps": 1}}, "look": "a second, smaller hump behind the first loop", "sign": "twin"},
+		 "b": {"name": "Cannonball", "text": "Landing hurts all around him", "does": {"own": {"crash": 1.5}}, "look": "a dented iron helmet on the lowest tooth", "sign": "splash"}}
+	]
+}

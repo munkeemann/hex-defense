@@ -14,7 +14,7 @@ ARG = [a for a in sys.argv if a.startswith("--")]; ONLY = next((a[7:].split(",")
 MODELS = next((a[9:] for a in ARG if a.startswith("--models=")), None)
 want = lambda n: not ONLY or any(fnmatch.fnmatch(n, o) for o in ONLY)
 PAD = 24; TOWERS = ["archer", "pikes", "mangonel", "frost", "knight", "little_trebuchet", "ballista", "trebuchet", "spire", "cannon", "bastion", "cathedral", "colossus"]; WORKS = ["farm", "lumber_camp", "mine", "mana_well"]; FOES = ["goblin", "orc", "wolf_rider", "troll", "lich"]
-HORDE = ["harpy", "wyvern", "sneak", "shade", "ironclad", "juggernaut", "shaman", "necromancer", "skeleton"]          # units2.py: faces for the panel, no land of their own
+HORDE = ["harpy", "wyvern", "sneak", "shade", "ironclad", "juggernaut", "shaman", "necromancer", "skeleton", "champion", "newtling", "orc_raft", "river_troll"]          # units2.py, units3.py, units4.py: faces for the panel, no land of their own
 TOWERS += ["axes", "kettle", "hammer", "rockets"]          # the dwarves
 TOWERS += ["magma", "volcano", "dragon"]; TOWERS += ["boiling_oil", "drill_ring", "spear_thrower", "little_trebuchet"]          # and the Humans' tower for a cliff edge, the squire on his platform
 TOWERS += ["grave_lantern", "burial_cart", "coffin_nailer"]          # sw2.py
@@ -29,7 +29,8 @@ TOWERS += ["giant_slingshot", "war_drum", "hound_kennels"]          # art/sw10.p
 TOWERS += ["salvage_yard", "great_storehouse", "stone_terrace"]          # shared, art/sw11.py
 TOWERS += ["chain_carousel", "mast_nets", "falling_wall"]          # art/sw12.py: nobody's towers
 TOWERS += ["council_ring", "great_turntable", "great_portcullis"]          # art/sw13.py: nobody's towers
-CASTLES = [w for w in ("marshal", "thane", "tollkeeper") if os.path.exists(os.path.join(os.path.dirname(HERE), "game", "assets", "towers", "castle_"+w+".glb"))]; TOWERS += ["seat_"+w for w in CASTLES if os.path.exists(os.path.join(os.path.dirname(HERE), "game", "assets", "towers", "seat_"+w+".glb"))]          # chip_castle_<who>_<rank> and the houses of allies, card_seat_<who>
+TOWERS += ["conch_horn", "harpoon_skiff", "rain_drum", "eel_run", "whirlpool_ring", "gulper_serpent", "kraken_cradle", "sky_whale", "twin_turrets"]          # the Tide Admiral, art/sw14.py, sw15.py; sw16.py for the Marshal
+CASTLES = [w for w in ("marshal", "thane", "tollkeeper", "admiral") if os.path.exists(os.path.join(os.path.dirname(HERE), "game", "assets", "towers", "castle_"+w+".glb"))]; TOWERS += ["seat_"+w for w in CASTLES if os.path.exists(os.path.join(os.path.dirname(HERE), "game", "assets", "towers", "seat_"+w+".glb"))]          # chip_castle_<who>_<rank> and the houses of allies, card_seat_<who>
 if ONLY and "towers" in ONLY: ONLY.remove("towers"); ONLY += [k+t for k in ("card_", "top_", "chip_") for t in TOWERS]
 if ONLY: ONLY += ["top_"+o[5:] for o in ONLY if o.startswith("card_")]          # the game lays top_X over card_X: never one without the other
 PXU = 180                                                      # raw pixels per hexagon unit for the pieces of land
@@ -432,7 +433,8 @@ def model():
     LONG += ("salvage_yard", "great_storehouse", "stone_terrace"); LOOK.update(salvage_yard=16, great_storehouse=14, stone_terrace=164)          # sw11
     LONG += ("chain_carousel", "mast_nets", "falling_wall"); LOOK.update(chain_carousel=0, mast_nets=30, falling_wall=200)          # art/sw12.py
     LONG += ("council_ring", "great_turntable", "great_portcullis"); LOOK.update(council_ring=180, great_turntable=180, great_portcullis=5)          # art/sw13.py
-    LOOK.update(seat_marshal=-14, seat_thane=20, seat_tollkeeper=-2); LONG += ("seat_marshal", "seat_thane", "seat_tollkeeper")
+    LONG += ("harpoon_skiff", "eel_run", "whirlpool_ring", "gulper_serpent", "kraken_cradle", "sky_whale", "twin_turrets"); LOOK.update(conch_horn=200, harpoon_skiff=140, rain_drum=170, eel_run=0, whirlpool_ring=0, gulper_serpent=0, kraken_cradle=0, sky_whale=0, twin_turrets=0)          # sw14.py to sw16.py
+    LOOK.update(seat_marshal=-14, seat_thane=20, seat_tollkeeper=-2, seat_admiral=-34); LONG += ("seat_marshal", "seat_thane", "seat_tollkeeper", "seat_admiral")
     def thing(n):
         """What stands on the piece of land, scaled to fit it."""
         if n in ("raise", "lower"):
@@ -487,9 +489,9 @@ def model():
     for n_ in TOWERS+WORKS+["raise", "goblin", "castle", "scaffold"]: P_["chip_"+n_] = (lambda n: lambda: chip(n))(n_)
     for n_ in ["castle_%s_%d" % (w, r) for w in CASTLES for r in (1, 2, 3, 4)]: P_["chip_"+n_] = (lambda n: lambda: chip(n))(n_)
     # heads: turn, middle of the picture as a share of the height, picture height as a share of the height, sideways
-    HEAD = dict(goblin=(26, .735, .76, 0), orc=(24, .775, .46, 0), wolf_rider=(18, .635, .47, -.135), troll=(20, .685, .45, -.045), lich=(16, .835, .42, 0), worker=(22, .72, .52, 0))
-    FACE = dict(harpy=(24, .075, .095, .76), wyvern=(52, .14, .035, 1.02), sneak=(24, .05, .065, .72), shade=(20, .08, .110, .98), ironclad=(24, .06, .145, .82), juggernaut=(16, .117, .22, 1.58), shaman=(20, .06, .150, .92), necromancer=(18, .100, .155, 1.16), skeleton=(24, .04, .165, .74))          # the horde: turn, how far before and above its neck joint the face is, picture height, in units
-    AWAY = dict(harpy=("HandR", "HandL", "WingR", "WingL"), wyvern=("HandR", "HandL", "WingR", "WingL", "Tail", "Tip"), sneak=("ArmR", "ArmL"), shade=("ArmR", "ArmL"), ironclad=("ArmL",), necromancer=("ArmL", "Book"))
+    HEAD = dict(orc_raft=(28, .46, .92, 0), goblin=(26, .735, .76, 0), orc=(24, .775, .46, 0), wolf_rider=(18, .635, .47, -.135), troll=(20, .685, .45, -.045), lich=(16, .835, .42, 0), worker=(22, .72, .52, 0))
+    FACE = dict(harpy=(24, .075, .095, .76), wyvern=(52, .14, .035, 1.02), sneak=(24, .05, .065, .72), shade=(20, .08, .110, .98), ironclad=(24, .06, .145, .82), juggernaut=(16, .117, .22, 1.58), shaman=(20, .06, .150, .92), necromancer=(18, .100, .155, 1.16), skeleton=(24, .04, .165, .74), champion=(20, .08, .230, 1.16), newtling=(26, .08, .12, .94), river_troll=(20, .13, .14, 1.32))          # the horde: turn, how far before and above its neck joint the face is, picture height, in units
+    AWAY = dict(harpy=("HandR", "HandL", "WingR", "WingL"), wyvern=("HandR", "HandL", "WingR", "WingL", "Tail", "Tip"), sneak=("ArmR", "ArmL"), shade=("ArmR", "ArmL"), ironclad=("ArmL",), necromancer=("ArmL", "Book"), newtling=("ArmR", "ArmL"), river_troll=("ArmL",))
     def head(n):
         t, mid, tall, side = HEAD[n] if n in HEAD else (FACE[n][0], 0, 0, 0); made = bring("units", n, t); arms = [o for o in made if o.get("part") in ("ForeR", "RiderArm") or (n == "worker" and o.get("part") == "ForeL") or o.get("part") in AWAY.get(n, ())]
         for o in arms: made.remove(o); bpy.data.objects.remove(o)          # no weapons: a face is read faster

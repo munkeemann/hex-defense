@@ -26,7 +26,7 @@ func promised(id: String, sign_: String) -> float: var n: int = Commanders.skill
 func near(a: float, b: float) -> bool: return absf(a - b) < 0.02 * maxf(1.0, absf(b))
 func night(kinds := []) -> void: g.queue = kinds; g.deeds.clear(g); g.queue = []; g.state = g.NIGHT
 func all(ok_: Callable) -> void:
-	ok = ok_; order(); light(); realm(); fire(); forge(); greed(); silver(); debts(); feathers(); buying(); lent()
+	ok = ok_; order(); light(); realm(); fire(); forge(); greed(); silver(); debts(); feathers(); tide(); fleet(); pearl(); buying(); lent()
 	for who: String in Commanders.ORDER: for s: Dictionary in Commanders.skills(who): ok.call(seen.has(s.id), "%s has a check" % s.id)
 	close()
 
@@ -103,6 +103,33 @@ func feathers() -> void:
 	ok.call(not o.pulled and not Traits.may(m, o), "after 3 s he is up again")
 	g.state = g.BUILD; learn("gargoyle"); night(); for q: Foe in g.foes.duplicate(): g.foes.erase(q); q.free()
 	var close := foe("troll", 2); var off := foe("troll", 14); g.deeds.step(g, 1.1); ok.call(near(close.full - close.hp, Toll.GARGOYLE.dmg * g.might()) and off.hp == off.full and close.frozen > 0.0, "The Gate Gargoyle: strikes who is nearest to the gate and holds him"); var hp: float = close.hp; g.deeds.step(g, 1.0); ok.call(close.hp == hp, "and rests"); g.deeds.step(g, 2.1); ok.call(close.hp < hp, "3 s")
+func tide() -> void:
+	game("admiral"); var t := tower("archer", Vector2i(6, 8)); var o := foe("troll", 8); Tide.throw_back(g, o, 2.0); ok.call(near(o.woes.push, 1.0) and not o.woes.has("wet"), "nothing learnt: a troll thrown half as far, and dry")
+	learn("spray"); o = foe("orc", 8); Tide.throw_back(g, o, 1.0); ok.call(near(o.woes.wet, 4.0), "Sea Spray: thrown, he is soaked for 4 s"); learn("boots"); night(); g.deeds.step(g, 0.3); ok.call(near(o.rate(), 0.8), "Wet Boots: a fifth slower"); var dry := foe("orc", 9); g.deeds.step(g, 0.3); ok.call(near(dry.rate(), 1.0), "who is dry is not")
+	g.state = g.BUILD; var was := lost(o, 10.0, t); learn("undertow"); ok.call(near(was, 10.0) and near(lost(o, 10.0, t), 12.0) and near(lost(dry, 10.0, t), 10.0), "Undertow: a fifth more on the soaked, on nobody else")
+	learn("squall"); night(); for q: Foe in g.foes.duplicate(): g.foes.erase(q); q.free()
+	var l := range(6).map(func(k): return foe("orc", 9 + k % 2)); var bird := foe("harpy", 9); g.deeds.step(g, 0.3); ok.call(not g.deeds.tide.blown, "The Great Squall waits until they are near"); var first := foe("goblin", 5); var troll := foe("troll", 9)
+	for i in 60: g.deeds.step(g, 0.05)
+	ok.call(l.all(func(f): return near(f.woes.get("push", 0.0), 6.0) and f.woes.has("wet")) and near(first.woes.push, 6.0) and near(troll.woes.push, 3.0) and not bird.woes.has("push"), "then it blows all on foot back by 6, trolls by 3, no flyers"); for f: Foe in l: f.woes.erase("push")
+	for i in 60: g.deeds.step(g, 0.05)
+	ok.call(l.all(func(f): return not f.woes.has("push")), "once a night"); ok.call(l.all(func(f): return f.woes.get("throws", 0) == 0), "and it is not one of their four throws"); g.state = g.BUILD
+func fleet() -> void:
+	game("admiral", ["seas"]); var o := foe("orc", 8); ok.call(near(Tide.throw_back(g, o, 1.0), 1.5), "Heavy Seas: half a hexagon farther"); learn("headwind"); var h := foe("harpy", 8); night(); g.deeds.step(g, 0.3); ok.call(near(h.rate(), 0.75), "Headwind: flyers a quarter slower")
+	g.state = g.BUILD; learn("landing"); o.hp = o.full; o.woes.erase("push"); night(); g.deeds.step(g, 0.3); ok.call(near(o.full - o.hp, o.full * 0.05), "Hard Landing: 5% when he comes down"); var hp := o.hp; g.deeds.step(g, 0.3); ok.call(o.hp == hp, "once for each throw")
+	g.state = g.BUILD; learn("ride"); night(); for q: Foe in g.foes.duplicate(): g.foes.erase(q); q.free()
+	var l := range(5).map(func(_k): return foe("orc", 9)); for i in 600: g.deeds.step(g, 0.05)
+	ok.call(l.all(func(f): return near(f.rate(), 0.7) and near(f.woes.get("mark", [1.0])[0], 1.2)), "The Admiral Rides: under his ray 30% slower, 20% more damage"); var out := foe("orc", 1); g.deeds.step(g, 0.3); ok.call(near(out.rate(), 1.0), "elsewhere not"); g.state = g.BUILD
+func pearl() -> void:
+	game("admiral"); ok.call(Tide.dawn(g).is_empty(), "no pearls without divers"); learn("pearls"); ok.call(Tide.dawn(g).mana == 15 and g.gains().any(func(q): return q[0] == "mana" and q[1] == 15), "Pearl Divers: 15 mana each dawn")
+	learn("salt"); night(); var i := foe("ironclad", 8); Tide.throw_back(g, i, 1.0); ok.call(near(i.bare_for, 4.0), "Salt Water: thrown, his armor is off for 4 s"); var k := foe("ironclad", 7); Deed.hold(k, 1.0); g.deeds.step(g, 0.3); ok.call(k.bare_for > 3.0, "held, too")
+	var was: int = g.res.mana; var o := foe("orc", 6); var big := foe("troll", 6); Tide.throw_back(g, o, 1.0); Deed.hold(big, 1.0); g.deeds.step(g, 0.3); var brought: int = Tide.CATCH.one + Tide.CATCH.big; ok.call(g.res.mana == was + brought and Tide.CATCH.one > 0 and Tide.CATCH.big > Tide.CATCH.one, "the first throw or hold brings mana: %d, a troll %d" % [Tide.CATCH.one, Tide.CATCH.big]); o.woes.erase("again"); Tide.throw_back(g, o, 1.0); g.deeds.step(g, 0.3); ok.call(g.res.mana == was + brought, "only the first")
+	g.state = g.BUILD; var wet := Vector2i(-1, -1); var far := wet; for v: Vector2i in g.w.h: if not g.w.wades(v): if Hex.near(v.x & 1, Tide.SHORE).any(func(q): return g.w.h.has(v + q[1]) and g.w.wades(v + q[1])): wet = v
+	else: far = v
+	var a := tower("archer", wet); var b := tower("archer", far); var n: float = b.dmg(); learn("shore"); ok.call(near(a.dmg(), n * 1.15) and near(b.dmg(), n), "Shore Lights: 15% more beside water, elsewhere nothing")
+	learn("crab"); night(); for q: Foe in g.foes.duplicate(): g.foes.erase(q); q.free()
+	var king := foe("juggernaut", 9); foe("orc", 8); for t_ in 14: g.deeds.step(g, 0.25)
+	ok.call(king.woes.has("crab") and king.bare_for > 0.0 and king.rate() < 0.8 and near(king.woes.mark[0], 1.25), "Sea Change: the strongest is a crab: slow, without armor, easier to hit"); for t_ in 100: Blows.step(g, 0.05)
+	ok.call(not king.woes.has("crab"), "for a while"); g.state = g.BUILD
 ## The Marshal with the Thane's Fire beside him.
 func lent() -> void:
 	game("marshal"); var plain := Commanders.towers().duplicate(); ok.call(not "axes" in plain and Commanders.skill("marshal", "tinder").is_empty() and Commanders.open_skills("marshal").size() == 12, "alone he has his own towers and twelve skills")

@@ -1,11 +1,13 @@
 extends "res://scripts/demo.gd"
 ## True pictures of a growing valley: tools/shot.sh run4_day1,run4_choice,run4_day3,run4_night3,run4_day7,run4_wide7,run4_end9 (run<seed>_<what><day>)      -> out/hex_run4_day1.png ...
 ##   day<n> | wide<n> (all the way out) | hero<n> (the picture's camera, in the evening) | gate<n> (at the first enemy gate) | piece<n> (the newest land) | split<n> (where a road parts) | meet<n> (with --three: where roads were led together), stump<n> (built on an old road beside the castle) | tower<n> (a tower picked, one that the land helps if there is one)
+##   road<n> (somebody of tonight is pointed at, --kind=champion --zoom=44 --fork=0: his roads are lit), lane<n> (he walks there by night, --zoom=18)
 ##   tree<n> (the commander's skills: --gold=900 --learnt=ranks,drill) | eve<n> (the sun goes down) | moon<n> (the moon comes up) | night<n> | better<n> (a tower picked in the night) | fight<n> (close to the enemy, --after=40 seconds into the night) | trader<n> | decree<n> (n = 2, 6, 10), decreed<n> (the first one was just picked) | end<n> | won<n>        choice<n>, then chosen, rise40, rise90, rise150, after (the clock of the rising land in hundredths): new land in the morning of day n
 ##   the morning: dawn<n> (night n was held, twelve came through) | morrow<n> (day n after such a night) | calm<n> (nobody came through) | idle<n> (two workers, 200 gold: the tag at the horn), busy<n> (no worker: none) | asked<n> (an upgrade is refused for stone, the trader offers it), poor<n> (the gold is not there) | dig<n> (the hint about high ground) | last<n> (the last enemy of the night falls, --after=5 frames later)      --goods=stone,wood what is missing
 ##   brown<n>, grey<n>, snow<n>, earth<n> (over the largest table top, grey crag, snow or brown rock; --zoom=22 --hour=night --south=3 --bare=1)
 ##   foes<n> (the new enemies, each at what he does: foeshow.gd)
 ##   the ally (from day 7 on): ally<n> (three offer it, --pick=1: that card chosen), place<n> (his house in the hand), bar<n> (his towers on the bar, --level=2: that tier), allied<n> (it stands), house<n> (its panel), lent<n> (his skills), --ally=thane: who, --level=3; level1 to level4 (his house at that level), seat1 to seat4 (the castle at that rank), climb1 to climb3 (it is just being raised, --at=0.5 seconds after)      --hour=night: seat, level and allied by night
+##   those who come by water: newts<n>, raft<n>, deep<n> and ford<n> (the river troll below and above), ashore<n> (the raft has landed), sinks<n> (it goes down), plunge<n> and newtfall<n> (over a waterfall), stands<n> (the troll at a ford)
 ##   life.gd: birds<n> (the castle by day, --clock=12 seconds later) | glow<n> (the castle by night, fireflies) | hurt<n> (at 40 health, by night) | sore<n> (by day) | fall20, fall60, fall95 (the castle comes down, hundredths of a second after the last blow)
 ##   the commander's great skills (deeds.gd): angel<n> (she strikes), wyrm<n> (--at=2.8 seconds after he was called), shield<n> (the Sanctuary takes a blow)      --close=22: how near; --commander=thane for his
 var bot: Node
@@ -51,6 +53,14 @@ func run() -> void:
 					if range(g.w.land.spawn.size()).any(func(j): return g.run.parts(j)): break
 					await day(g.day + 3, false); g.light.pass_day(0.0); g.set_night(0.0); g.light.turning = false; g.light.morning = false
 				g.regrow(); await sleep(1.0); g.show_routes(); print("ROADS THAT PART, day ", g.day + 1, ": ", g.run.courses.map(func(c): return c.map(func(s): return s[2].size()))); for c in g.run.courses: for s_ in c: for q in s_[2]: var a: Vector2 = Hex.centre(q.from).lerp(Hex.centre(q.to), 0.5); g.fly_to(Vector3(a.x, 0, a.y)); g.want_zoom = 26.0
+			"road", "lane":          # somebody of tonight is pointed at (--kind=champion) and his roads are lit where they part; lane: he himself on his way there by night
+				var who_: String = arg("kind", "champion"); g.regrow(); await sleep(1.0); g.show_routes(); g.hud.foes_panel(); await sleep(0.3); print("TONIGHT, day ", g.day + 1, ": ", g.count(), ", mood ", g.run.plan(g.day + 1).mood, "; ", g.hud.faces.keys().map(func(q): return [q, g.tactic_of(q)]))
+				var from_: Array = g.groups().filter(func(q): return q[1] == who_ and g.run.forks(who_, q[4])); var gate_: int = from_[0][4] if from_ else 0; var two: Array = g.run.forks(who_, gate_); if two.is_empty(): print("no fork"); continue
+				var f_: Array = two[int(arg("fork", "0")) % two.size()]; var b_: Vector2 = Hex.middle(Array(f_[0] + f_[1], TYPE_VECTOR2I, "", null)); g.fly_to(Vector3(b_.x, 0, b_.y + float(arg("south", "0")))); g.want_zoom = float(arg("zoom", "44"))
+				if k == "lane":
+					g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.queue.clear(); g.queue.append([9999.0, "goblin", 0]); g.state = g.NIGHT; g.hud.big.visible = false; g.hud.big_sub.visible = false; var c_: Variant = g.sides(who_, gate_)[0]; g.spawn([0.0, who_, gate_, 1.0, "", "", c_]); var x_: Foe = g.foes[-1]; var way_: Array = f_[0 if c_ is int and c_ == 0 else 1 if c_ is int else c_[int(arg("fork", "0")) % two.size()]]
+					x_.i = x_.path.find(way_[way_.size() / 3]); x_.cell = x_.path[x_.i]; x_.hp *= 20.0; x_.full = x_.hp; for q in 20 * int(arg("after", "4")): g.step(0.05)
+					g.fly_to(x_.position); g.want_zoom = float(arg("zoom", "18"))
 			"tower": var l: Array = g.towers.values().filter(func(t): return t.gifts); var t: Tower = l[0] if l else g.towers.values()[0]; g.fly_to(t.position); g.want_zoom = 18.0; g.pick(t.cell); print("GIFTS of it: ", t.gifts)
 			"pick": await picking()
 			"trader": g.res.gold = 900; g.hud.trader()
@@ -78,6 +88,13 @@ func run() -> void:
 			"fight": g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.state = g.NIGHT; for q in 20 * int(arg("after", "40")): g.step(0.05)
 			"angel", "wyrm", "shield": sky(k)
 			"foes": g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; load("res://scripts/foeshow.gd").stage(g, Array(arg("who", "").split(",", false)), arg("at", "0.55")); g.want_zoom = float(arg("zoom", "20"))          # the new enemies, --who=harpy,wyvern --zoom=30
+			"newts", "raft", "deep", "ford", "ashore", "sinks", "plunge", "newtfall", "stands":          # those who come by water: --zoom=16
+				g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; load("res://scripts/foeshow.gd").at_sea(g, [{"newts": "newtling", "newtfall": "newtling", "deep": "river_troll", "ford": "river_troll", "stands": "river_troll"}.get(k, "orc_raft")], {"ashore": "land", "sinks": "sink", "newtfall": "plunge"}.get(k, k), float(arg("at", "0.85" if k == "ashore" else "0.5"))); g.want_zoom = float(arg("zoom", "20"))
+				if k in ["sinks", "plunge", "newtfall", "stands"]:          # --after=0.4,0.9,1.4: so many seconds after the blow, a picture each
+					var secs := 0.0; for x_ in arg("after", "0.9").split(","):
+						while secs < float(x_): await get_tree().process_frame; secs += get_process_delta_time()
+						Engine.time_scale = 0.0; await snap(s if not "," in arg("after", "") else s + "_" + x_); Engine.time_scale = 1.0; print("  after ", snappedf(secs, 0.01))
+					continue
 			"birds": g.want_zoom = float(arg("zoom", "38"))
 			"glow", "hurt": g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.queue.clear(); g.queue.append([9999.0, "goblin", 0]); g.state = g.NIGHT; g.fly_to(g.home_view()); g.want_zoom = float(arg("zoom", "38")); g.life.look_round(); if k == "hurt": g.hp = 40.0; g.life.struck()
 			"sore": g.hp = 40.0; g.life.fresh()
@@ -91,6 +108,7 @@ func run() -> void:
 		if k == "better": g.hud.visible = true; g.res.gold = 400; g.res.wood = 200; g.res.stone = 200; var t: Tower = g.towers.values().filter(func(x): return x.lvl < 3)[0]; g.fly_to(t.position); g.want_zoom = 22.0; g.pick(t.cell); g.hud.changed(); await sleep(1.0)          # a tower picked in the night: the one thing one can do then
 		if k == "fight" and g.foes: var f: Foe = g.foes[g.foes.size() / 2]; g.fly_to(f.position); g.want_zoom = 22.0
 		g.aim_camera(1.0); await frames(6); await sleep(1.6); g.aim_camera(1.0); await frames(2)
+		if k == "road" and g.hud.faces.has(arg("kind", "champion")): g.hud.look_at(arg("kind", "champion")); g.hud.say(arg("kind", "champion"), g.hud.faces[arg("kind", "champion")].arrows.get_parent()); await frames(12)
 		if k in ["asked", "poor"]: g.upgrade(g.towers[g.picked]); await frames(2)
 		if k == "pick" and arg("peek", ""): g.hud.pick_b[arg("peek", "")].mouse_entered.emit(); g.hud.pick_b[arg("peek", "")].add_theme_stylebox_override("normal", Choices.plate("hover")); await frames(2)
 		if arg("lack", "") != "": g.towers.values().map(func(t): t.knows.clear()); g.hud.tell()          # --lack=1: no tower has any answer

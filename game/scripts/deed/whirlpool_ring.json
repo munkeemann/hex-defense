@@ -1,0 +1,12 @@
+{
+	"row": {"tier": 3, "name": "Whirlpool Ring", "short": "Whirlpool", "job": "control", "can": ["sight", "water"], "text": "Drags the crowd back into one knot.", "cost": {"gold": 340, "stone": 50, "mana": 70}, "kind": "deed", "arc": 360, "range": 3, "dmg": 26.0, "cd": 7.0, "stagger": 0.6, "own": {"pull": 2.0, "wet": 0.0}, "show": [["pull", "Drags back"], ["dmg", "Damage"], ["wait", "Every"], ["range", "Reach"]], "worth": 120.0, "alarm": 0.6, "over": true, "wind": 0.5, "note": "A small tower fits in its eye", "lamp": ["5fd8e0", 0.6, 3.0, 0.5]},
+	"cells": [[0, 0], [0, 1], [1, 1], [2, 0], [2, -1], [1, -1]], "front": 0,
+	"ups": [
+		{"a": {"name": "Strong Current", "text": "Drags half a hexagon farther", "does": {"own": {"pull": 0.5}}, "look": "three carved stone fish on the rim that spout into the ring", "sign": "knock"},
+		 "b": {"name": "Foam Arms", "text": "+1 reach", "does": {"range": 1}, "look": "white foam arms that curl up over the rim"}},
+		{"a": {"name": "Wet Through", "text": "Soaked for 6 s", "does": {"own": {"wet": 6.0}}, "look": "two tipping water jars of blue glass on the rim", "sign": "slow"},
+		 "b": {"name": "Grindstones", "text": "3 times the damage", "does": {"dmg": 3.0}, "look": "round millstones rolling along in the water"}},
+		{"a": {"name": "Dizzy Spell", "text": "They reel 0.6 s longer", "does": {"stagger": 0.6}, "look": "a gold spiral set into the inner rim, glowing with each pull"},
+		 "b": {"name": "Open Guard", "text": "+20% damage from all, 3 s", "does": {"mark": [1.2, 3.0]}, "look": "helmets and small shields bobbing round in the water"}}
+	]
+}

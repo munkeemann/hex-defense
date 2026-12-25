@@ -1,6 +1,6 @@
 {
 	"row": {
-		"tier": 2, "name": "Giant Slingshot", "short": "Slingshot", "shared": true, "job": "damage",
+		"tier": 2, "name": "Giant Slingshot", "short": "Slingshot", "shared": true, "job": "damage", "can": ["water"],
 		"text": "One round stone jumps from enemy to enemy.",
 		"cost": {"gold": 165, "wood": 45, "stone": 15},
 		"kind": "deed", "arc": 0, "range": 5, "dmg": 95.0, "cd": 2.3, "wind": 0.17,

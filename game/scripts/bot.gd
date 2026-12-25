@@ -70,20 +70,22 @@ func road() -> Dictionary:
 	var on := {}; var by := {}; var all := 0.0; _kinds = []; _sky = {}; _ons = {}; var parts := {}
 	for q: Array in g.groups():
 		var f: Dictionary = Data.FOES[q[1]]; var n: float = q[2] * f.hp * (q[5] if q.size() > 5 else 1.0) / f.speed; var both: Array = g.sides(q[1], q[4], q[7] if q.size() > 7 else "") if g.has_method("sides") else []; all += n; var l: Array = f.get("traits", []); var sort := ["air" in l, "armor" in l, "stealth" in l]
-		for b in (both if both else [0]): var k := [sort, q[4], f.climb, f.get("float", false), b]; parts[k] = parts.get(k, 0.0) + n / maxi(both.size(), 1)
+		for b in (both if both else [0]): var k := [sort, q[4], f.climb, f.get("float", false), b, f.get("dives", false)]; parts[k] = parts.get(k, 0.0) + n / maxi(both.size(), 1)
 		if both.is_empty(): var k := [q[4], f.climb, f.get("float", false)]; by[k] = by.get(k, 0.0) + n
 		else: for b in both: var k := [q[4], f.climb, f.get("float", false), b]; by[k] = by.get(k, 0.0) + n / both.size()          # where the road parts they share themselves out
 	for k in by: if k[1] != Flight.FLY: for v in g.way.callv(k): on[v] = on.get(v, 0.0) + by[k] / all
 	for k in parts:
-		var c := {}; for v in g.way.callv(k.slice(1)): c[v] = c.get(v, 0.0) + parts[k] / all; if k[0][0]: _sky[v] = true
-		_kinds.append([k[0], c, parts[k] / all])
+		var c := {}; for v in g.way.callv(k.slice(1, 5)): c[v] = c.get(v, 0.0) + parts[k] / all; if k[0][0]: _sky[v] = true
+		var wet := {}; if k[2] == Swim.SWIM: var p: Array = g.way.callv(k.slice(1, 5)); for i in Swim.shore(g, k[1]): wet[p[i]] = Swim.deep(g.w, p[i])          # and which of these lie in the water
+		if k[5]: for i in Swim.stands(g, k[1]): var v: Vector2i = g.way.callv(k.slice(1, 5))[i]; c[v] += parts[k] / all * Swim.STAND * Data.FOES.river_troll.speed / 1.732          # there he stands for a while
+		_kinds.append([k[0], c, parts[k] / all, wet, k[5]])
 	return on
 ## The same as a tower sees it that has these answers: whom it cannot reach is not there, armor leaves it a third, and the stealthed count only where another tower sees them. A good player looks at what is missing: an answer that few of his towers have yet is worth more to him.
 var _ons := {}
 var _more := {}               ## how much more an answer is worth that few of his towers have
 var wise := true
 func on_for(can: Array) -> Dictionary:
-	var has_ := ["air" in can, "armor" in can, "sight" in can]; if _ons.has(has_): return _ons[has_]
+	var has_ := ["air" in can, "armor" in can, "sight" in can, "water" in can, "dry" in can, "bursts" in can]; if _ons.has(has_): return _ons[has_]
 	var o := {}; var lit := {}; var all := 0.0; var have := [0.0, 0.0, 0.0]
 	for t: Tower in g.towers.values():
 		var n: float = 1.0 * t.dmg() / t.wait() * crowd(t.id, 3.0) * (t.many() if t.d.has("crew") else 1); all += n; for i in 3: if t.knows.has(["air", "armor", "sight"][i]): have[i] += n
@@ -97,9 +99,12 @@ func on_for(can: Array) -> Dictionary:
 		else: k *= more[0]
 		if q[0][1]: k *= more[1] if has_[1] else Data.ARMOR
 		if q[0][2] and has_[2]: k *= more[2]
-		for v in q[1]: o[v] = o.get(v, 0.0) + q[1][v] * (k * 0.2 if blind and not lit.has(v) else k)
+		for v in q[1]:
+			var u := k * 0.2 if blind and not lit.has(v) else k
+			if q[3].has(v): u *= Swim.GOOD if has_[3] else 0.0 if has_[4] or q[4] and q[3][v] == 2 else Swim.BURST if has_[5] else 1.0          # the rule of the water (Swim.reaches, Swim.eased)
+			o[v] = o.get(v, 0.0) + q[1][v] * u
 	_ons[has_] = o; return o
-static func can(id: String) -> Array: return ["air", "armor", "sight"].filter(func(k): return Traits.answers(id, k))
+static func can(id: String) -> Array: return ["air", "armor", "sight", "water"].filter(func(k): return Traits.answers(id, k)) + ([] if Swim.reaches_from(id) else ["dry"]) + (["bursts"] if Data.TOWERS[id].has("splash") else [])
 ## How many enemies one blow is worth, by how many hexagons of road (n) are in reach. A single shot finds its one enemy whenever somebody is there; a fan or a row strikes all who are in it.
 const DENSE := 1.4           ## enemies on one hexagon of road while they come
 static func crowd(id: String, n: float) -> float:
@@ -188,7 +193,7 @@ func covered() -> Dictionary:
 	var o := {}; var cold := {}
 	for t: Tower in g.towers.values():
 		if cools(t.id): cold.merge(t.cells); continue
-		var mine := on_for(t.knows.keys()); var n := 0.0; for u in t.cells: n += mine.get(u, 0.0)
+		var mine := on_for(t.knows.keys() + can(t.id).filter(func(k): return k in ["dry", "bursts"])); var n := 0.0; for u in t.cells: n += mine.get(u, 0.0)
 		if n > 0.0: var each: float = worth(t.id, n) * (1.0 if t.d.kind == "deed" else t.dmg() / t.d.dmg * t.d.cd / t.wait()) / maxf(n, 3.0) * FROST; for u in t.cells: if _on.has(u): o[u] = o.get(u, 0.0) + each * _on[u]
 	for u in cold: o.erase(u)
 	return o
@@ -253,7 +258,7 @@ func build(sk: String) -> void:
 	kind = "fair" if sk == "fair" else "good"; for t: Tower in g.towers.values(): while t.owes(): g.pick_owed(t, pick_for(t))
 	ally_pick(sk); decree_pick(sk); var wise := sk != "fair"; var ids := [sk.trim_prefix("only-")] if sk.begins_with("only-") else Commanders.towers().filter(func(id): return not id in arg("without", "").split(",") and not (id in Commanders.SHARED and has("own"))); look(sk, ids.filter(func(id): return Data.tier(id) <= g.rank + 1)); var day: int = g.day
 	if wise and day == 0: var x: Variant = best(sk, ids); if x: do(x)          # who holds the first night first
-	works(sk); rise(sk, ids); house(sk)
+	works(sk); rise(sk, ids); house(sk); g.rethought()
 	study(sk, true)
 	if wise and g.rank > 1 and ids.any(cools) and g.towers.size() > 3: look(sk, ids.filter(func(id): return Data.tier(id) <= g.rank))          # what stands already decides where frost helps
 	for i in 40:
@@ -262,6 +267,7 @@ func build(sk: String) -> void:
 			break
 		if not wise and rng.randf() < 0.12: g.workers -= 1; continue          # one more pair of hands he did not think of
 		var x: Variant = best(sk, ids); if x == null or not do(x): break
+		if g.rethought(): look(sk, ids.filter(func(id): return Data.tier(id) <= g.rank))          # some of tonight take another road now, because of what he has built: he sees it as the player does
 	study(sk, false); for t: Tower in Deed.all(g): t.deed.pick = t.deed.wise()
 	Deed.lend(g)
 ## When the castle is raised: as soon as it can be paid with a tower of the new tier beside it, not before the nights that ask for it. A fair player comes to it later.
@@ -277,7 +283,7 @@ func swap(k: String) -> bool:
 	var ok: bool = g.trade(k); if ok: swaps[k] = swaps.get(k, 0) + 1
 	return ok
 ## The commander's skills, in the order in which he buys them. first: before the towers of the day, and then only one that is worth clearly more than its gold; afterwards with what is left, so that the next rank of the castle can still be paid. A fair player looks into the window now and then and takes the cheapest.
-const STUDY := {"marshal": ["ranks", "drill", "menders", "toll", "vigil", "banner", "wall", "sanctuary", "dawnstar", "legion", "angel", "peace"], "thane": ["anvil", "loot", "forgeworks", "breakers", "scrap", "tinder", "oath", "spread", "overheat", "hoard", "blast", "wyrm"], "tollkeeper": ["coin", "purse", "book", "lantern", "feather", "seal", "scale", "hourglass", "chest", "raven", "gargoyle", "chain"]}
+const STUDY := {"marshal": ["ranks", "drill", "menders", "toll", "vigil", "banner", "wall", "sanctuary", "dawnstar", "legion", "angel", "peace"], "thane": ["anvil", "loot", "forgeworks", "breakers", "scrap", "tinder", "oath", "spread", "overheat", "hoard", "blast", "wyrm"], "tollkeeper": ["coin", "purse", "book", "lantern", "feather", "seal", "scale", "hourglass", "chest", "raven", "gargoyle", "chain"], "admiral": ["seas", "pearls", "spray", "salt", "boots", "headwind", "shore", "landing", "undertow", "ride", "squall", "crab"]}
 func study(sk: String, first: bool) -> void:
 	if arg("gift", "") and g.skills.is_empty(): g.skills = Array(arg("gift", "").split(",")); g.uphold()          # --gift=angel: what one skill alone is worth
 	if like and arg("study", "") != "soon" and g.day < 8: return
@@ -305,6 +311,10 @@ func stronger(id: String) -> float:
 	if d.has("vault"): o += minf(0.3, d.vault * floorf(g.res.get("silver", 0) / 5.0)) * g.towers.values().reduce(func(a, t): return a + Data.TOWERS[t.id].cost.gold * (1.0 + 0.7 * (t.lvl - 1)), 0.0)
 	if d.has("notice") or d.has("gargoyle"): o += 80.0 * g.day
 	if d.has("sanctuary"): o += 60.0 * g.day
+	if d.has("pearls"): o += 30.0 * left
+	for k: String in ["spray", "boots", "undertow", "seas", "headwind", "landing", "salt"]: if d.has(k): o += 45.0 * g.day
+	if d.has("shore"): o += 0.15 * g.towers.values().filter(func(t): return Tide.ashore(g, t)).reduce(func(a, t): return a + Data.TOWERS[t.id].cost.get("gold", 0) * (1.0 + 0.7 * (t.lvl - 1)), 0.0)
+	if d.has("squall") or d.has("ride") or d.has("crab"): o += 100.0 * g.day
 	return o
 ## --ally=thane: always him if he is offered, --ally=none: never anybody. Else a good player takes whoever answers most of what comes, a fair one any.
 func ally_pick(sk: String) -> void:
@@ -531,6 +541,8 @@ func valleys() -> void:
 				if g.hp <= 0: log_.append("   still standing: %s" % ", ".join(g.foes.map(func(f): return "%s%s %d%%" % [f.kind, " (boss)" if f.bulk > 1.0 else "", 100 * f.hp / f.full])))
 				if not g.state in [g.BUILD, g.LAND] or g.day >= int(arg("days", "99")): break
 			var good: bool = g.hp > 0 and g.state == g.OVER; won += int(good); var n: int = g.run.past.size() - int(not good); ends.append(n)
+			var wet_ := {}; for x: Tower in g.towers.values(): var c: Array = wet_.get_or_add(x.id, [0, 0, 0]); c[0] += int(x.wet); c[1] += int(x.dealt); c[2] += Data.TOWERS[x.id].cost.get("gold", 0)
+			print("WET ", sd, " ", JSON.stringify(wet_)); print("SWAM ", sd, " [ashore, slain in the water] ", JSON.stringify(Swim.told)); Swim.told = {}
 			print("RUN %s seed %d: %s %d nights, castle %d, longest night %d s, ranks on day %s, gold left %d a day, %d towers %d works, damage %s, skills %s, sites %d of %d, deals %s, idle %s, %s (%d ms: land %d, building %d, nights %d)" % [sk, sd, "WON" if good else "FELL after", n, g.hp, slow, "/".join(ranks), left.reduce(func(a, b): return a + b, 0) / left.size(), g.towers.size(), g.works.size(), by_tower(), " ".join(g.skills) if g.skills else "none", Sites.held.size(), Sites.all(g).size(), "/".join(["wood", "stone", "mana"].map(func(k): return str(swaps.get(k, 0)))), "/".join(lazy), ", ".join(land + g.run.decrees), Time.get_ticks_msec() - since, cost[0] / 1000, cost[1] / 1000, cost[2] / 1000])
 			if has("long"): for l in log_: print("     ", l)
 		ends.sort(); print("SUM %s: %d runs, %d won, nights held %s" % [sk, ends.size(), won, " ".join(ends.map(func(x): return str(x)))])
@@ -562,7 +574,7 @@ func decks() -> void:
 				for k: String in l: var d: Dictionary = Data.DECREES[k]; if d.has("who") and not d.who.any(func(id): return id in can) or d.has("whose") and not who in d.whose: wrong[k] = true
 		var well: bool = g.run.commander == who and three and wrong.is_empty(); bad += int(not well); print("%s %s: forty runs, only decrees he can use: %s" % ["ok  " if well else "FAIL", who, wrong.keys()])
 	for who: String in Commanders.ORDER: for friend: String in Commanders.ORDER: if friend != who:          # with an ally: his towers have their decrees too, and nothing else comes in
-		clear(); g.commander = who; Commanders.now = who; open_run(5); var can: Array = Commanders.towers() + Data.WORK_IDS; var lent: Array = Alliance.LOAN[friend].towers; var wrong := {}; var his := {}; var three := true; var same := true
+		clear(); g.commander = who; Commanders.now = who; open_run(5); var can: Array = Commanders.towers() + Data.WORK_IDS; var lent: Array = Alliance.lends(friend); var wrong := {}; var his := {}; var three := true; var same := true
 		for sd in 40:
 			g.run.seed_ = sd; var a := {"who": friend, "branch": Alliance.LOAN[friend].lend[0], "day": Data.RUN.allies[0]}
 			for day: int in Data.DECREE_DAYS:

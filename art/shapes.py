@@ -44,3 +44,12 @@ CELLS["council_ring"] = [(0,0),(1,0),(1,1),(0,2),(-1,2),(-1,1)]          # six r
 CELLS["great_turntable"] = [(0,0),(1,0),(0,1),(-1,1),(-1,0),(0,-1),(1,-1)]          # one and a full ring
 CELLS["great_portcullis"] = [(0,0),(-1,0),(-1,1),(3,0),(4,0),(4,-1)]; FRONT["great_portcullis"] = 1          # three under each tower; the road runs through between them
 CELLS["seat_marshal"] = [(0,0),(1,-1)]; FRONT["seat_marshal"] = -1          # the knights' hall of an allied Marshal (art/castle_marshal.py): the hall on one hexagon, its tower on the other
+CELLS["conch_horn"] = [(0,0),(0,1)]          # the blue towers of the Tide Admiral (art/sw14.py, art/sw15.py): the mouth in front, the coils behind it
+CELLS["harpoon_skiff"] = [(0,0),(0,1),(0,2)]          # a rowing boat, bow in front
+CELLS["eel_run"] = [(0,0),(-1,1),(1,0),(2,-1)]          # a channel that winds
+CELLS["whirlpool_ring"] = [(0,0),(0,1),(1,1),(2,0),(2,-1),(1,-1)]          # six round an open eye
+CELLS["gulper_serpent"] = [(0,0),(1,-1),(2,-1),(2,0),(3,0),(4,-1)]; FRONT["gulper_serpent"] = 2          # from the tail to the head
+CELLS["kraken_cradle"] = [(0,0),(1,0),(1,1),(-1,1),(-2,1),(0,-1),(1,-2)]          # the pool and three bent arms
+CELLS["sky_whale"] = [(0,0),(1,0),(2,0),(3,0),(1,-1),(0,1),(4,-1),(3,1)]; FRONT["sky_whale"] = 10          # snout, back, two fins, two flukes
+CELLS["twin_turrets"] = [(0,0),(1,0),(2,0),(2,1),(2,2)]; FRONT["twin_turrets"] = 8          # a turret at each end, a bent walk between them
+CELLS["seat_admiral"] = [(0,0),(0,1)]          # the old flagship of an allied Tide Admiral (art/castle_admiral.py): a stout ship hauled ashore, bow to the north

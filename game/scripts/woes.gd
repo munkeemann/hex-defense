@@ -11,7 +11,7 @@ var blues := MultiMeshInstance3D.new()          ## mage fire on the ground
 var sicks := MultiMeshInstance3D.new()          ## a bad smell round whoever a dead animal has made sick
 var cracks := MultiMeshInstance3D.new()
 var signs := {}               ## what a deed has done to him (Deed.reveal and the rest): an open eye, an arrow down, a chain, a crossed heart
-const SIGNS := {"shown": "shown", "low": "low", "bound": "bound", "shut": "shut"}
+const SIGNS := {"shown": "shown", "low": "low", "bound": "bound", "shut": "shut", "wet": "wet"}
 const EACH := 30
 var t := 0.0
 var seen := 0.0              ## behind the title both are drawn once, too small to see: then the first fire of a night costs nothing
@@ -44,6 +44,8 @@ static func sign_mesh(k: String) -> Mesh:
 		"low": for q: Array in [[1.0, rim, 0.0], [0.72, Color("8ff0ff"), 0.01]]:
 			var s: float = q[0]; flat.call([Vector2(0, -0.50) * s, Vector2(0.44, 0.0) * s, Vector2(-0.44, 0.0) * s], q[1], q[2]); flat.call([Vector2(-0.18, 0.02) * s, Vector2(0.18, 0.02) * s, Vector2(0.18, 0.50) * s, Vector2(-0.18, 0.50) * s], q[1], q[2])
 		"bound": for x: float in [-0.24, 0.24]: flat.call(round_.call(0.32, Vector2(x, 0), 0.8), rim, 0.0 if x < 0 else 0.02); flat.call(round_.call(0.24, Vector2(x, 0), 0.8), Color("d3dbe8"), 0.01 if x < 0 else 0.03); flat.call(round_.call(0.11, Vector2(x, 0), 0.8), rim, 0.015 if x < 0 else 0.035)
+		"wet": for q: Array in [[1.0, rim, 0.0], [0.76, Color("6fd8f2"), 0.01]]:
+			var s: float = q[0]; flat.call(round_.call(0.34 * s, Vector2(0, -0.14)), q[1], q[2]); flat.call([Vector2(0.30 * s, -0.02 - 0.06 * (1.0 - s)), Vector2(0, 0.52 * s), Vector2(-0.30 * s, -0.02 - 0.06 * (1.0 - s))], q[1], q[2])
 		"shut":
 			flat.call(round_.call(0.50), rim, 0.0); flat.call(round_.call(0.41), Color("7ddc8a"), 0.01); flat.call([Vector2(-0.10, -0.30), Vector2(0.10, -0.30), Vector2(0.10, 0.30), Vector2(-0.10, 0.30)], Color.WHITE, 0.02); flat.call([Vector2(-0.30, -0.10), Vector2(0.30, -0.10), Vector2(0.30, 0.10), Vector2(-0.30, 0.10)], Color.WHITE, 0.02)
 			flat.call([Vector2(-0.46, -0.34), Vector2(-0.34, -0.46), Vector2(0.46, 0.34), Vector2(0.34, 0.46)], Color("d2324a"), 0.03)
@@ -60,19 +62,23 @@ func _process(dt: float) -> void:
 	t += dt; var many := {}; for k in SIGNS: many[k] = 0
 	var n := 0; var c := 0; var b := 0; var s := 0; var far: float = clampf(g.zoom / 22.0, 1.0, 1.9)          # from far away a little larger, or one would not see them
 	if g.state in [g.NIGHT, g.OVER]:
+		var big := lerpf(1.0, far, 0.5); var t11 := t * 11.0; var t6 := t * 6.0; var tongues := fires.multimesh; var axis := Vector3(0, 0, 1); var small := Basis.from_scale(Vector3.ONE * 0.36 * far)
 		for f: Foe in g.foes:
-			if f.woes.is_empty() or not f.seen: continue
-			var ill := false; var hot: bool = f.woes.has("burn")
-			if hot and f.woes.has("sick"): hot = false; for q: Array in f.woes.burn.values(): var sick: bool = is_instance_valid(q[2]) and q[2].law.has("sick"); ill = ill or sick; hot = hot or not sick
+			var w: Dictionary = f.woes; if w.is_empty() or not f.seen: continue          # whatever is asked of him more than once is asked once: with 120 of them each question counts
+			var ill := false; var hot := w.has("burn"); var marked := w.has("mark"); var rest := w.size() - int(hot) - int(marked)
+			if hot and rest and w.has("sick"): hot = false; for q: Array in w.burn.values(): var sick: bool = is_instance_valid(q[2]) and q[2].law.has("sick"); ill = ill or sick; hot = hot or not sick
 			if ill: for i in 4:          # puffs that rise from him and grow thin
 				if s >= SICKS - 1: break
-				var k := fmod(t * 0.55 + f.phase + i * 0.25, 1.0); var a := f.phase + i * 1.9 + t * 0.8; sicks.multimesh.set_instance_transform(s, Transform3D(Basis.from_scale(Vector3.ONE * maxf(0.21 * f.size * lerpf(1.0, far, 0.5) * sin(k * PI), 0.002)), f.at + Vector3(cos(a) * 0.34, 0.45 + 1.0 * k, sin(a) * 0.34) * f.size)); s += 1
-			if hot: for i in 3:
-				if n >= FIRES: break
-				var a := f.phase + i * 2.1; n = put(n, f.at + Vector3(cos(a) * 0.17, 0.16 + 0.24 * i, sin(a) * 0.17) * f.size, 0.58 * f.size * lerpf(1.0, far, 0.5), a)
-			if f.woes.has("mark") and c < CRACKS: cracks.multimesh.set_instance_transform(c, Transform3D(Basis.from_scale(Vector3.ONE * 0.36 * far), f.at + Vector3(0, f.size * 1.18 + 0.62, 0))); c += 1
-			var over := int(f.woes.has("mark"))          # one above the other
-			for k: String in SIGNS: if f.woes.has(k) and many[k] < EACH: signs[k].multimesh.set_instance_transform(many[k], Transform3D(Basis.from_scale(Vector3.ONE * 0.36 * far), f.at + Vector3(0, f.size * 1.18 + 0.62 + 0.40 * far * over, 0))); many[k] += 1; over += 1
+				var k := fmod(t * 0.55 + f.phase + i * 0.25, 1.0); var a := f.phase + i * 1.9 + t * 0.8; sicks.multimesh.set_instance_transform(s, Transform3D(Basis.from_scale(Vector3.ONE * maxf(0.21 * f.size * big * sin(k * PI), 0.002)), f.at + Vector3(cos(a) * 0.34, 0.45 + 1.0 * k, sin(a) * 0.34) * f.size)); s += 1
+			if hot and n < FIRES:          # three tongues, as put() lays them
+				var size := f.size; var at := f.at; var a := f.phase; var wide := 0.58 * size * big * 0.9; var high := 0.58 * size * big
+				for i in 3:
+					tongues.set_instance_transform(n, Transform3D(Basis(axis, 0.16 * sin(t6 + a * 3.0)).scaled(Vector3(wide, high * (1.19 + 0.15 * sin(t11 + a * 5.0)), wide)), at + Vector3(cos(a) * 0.17, 0.16 + 0.24 * i, sin(a) * 0.17) * size)); n += 1; a += 2.1
+					if n >= FIRES: break
+			if marked and c < CRACKS: cracks.multimesh.set_instance_transform(c, Transform3D(small, f.at + Vector3(0, f.size * 1.18 + 0.62, 0))); c += 1
+			if not rest: continue          # nothing else is done to him
+			var over := int(marked)          # one above the other
+			for k: String in SIGNS: if w.has(k) and many[k] < EACH: signs[k].multimesh.set_instance_transform(many[k], Transform3D(small, f.at + Vector3(0, f.size * 1.18 + 0.62 + 0.40 * far * over, 0))); many[k] += 1; over += 1
 		for v: Vector2i in Blows.pools:
 			if not g.w.h.has(v): continue
 			var p: Vector3 = g.board.over(v); var cold: bool = Blows.pools[v].values().any(func(q): return is_instance_valid(q[2]) and q[2].law.has("blue"))

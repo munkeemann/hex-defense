@@ -6,6 +6,7 @@ var growth: Growth           ## and how its land is drawn, chosen and joined; nu
 var w: World
 var board: Board
 var marks: Marks
+var swim: Swim               ## and the blue one of those who come by water
 var flight: Flight           ## the dotted way of those who fly
 var fx: Fx
 var sfx: Sfx
@@ -110,8 +111,8 @@ func _ready() -> void:
 	look = home_view(); if run and run.three() and run.added() == 0: look.z += 6.0; w.land.stand.w = 46.0 * maxf(1.0, 1.78 / get_viewport().get_visible_rect().size.aspect()); zoom = w.land.stand.w; want_zoom = zoom          # three gates, only there: from further off, on the narrower screen of the Deck further still, and further south none of them lies behind the bar or the horn
 	want = look; board = null; if run and not quiet: growth = Growth.new(); add_child(growth); growth.begin(self)          # a run draws its land with a board and a scenery of its own
 	Foe.in_run = run != null; if not board: board = Board.new()
-	add_child(board); board.setup(w); marks = Marks.new(); add_child(marks); marks.setup(board); flight = Flight.new(); add_child(flight); flight.setup(self)
-	fx = Fx.new(); fx.quiet = quiet; add_child(fx); sfx = Sfx.new(); sfx.quiet = quiet or "--padcheck" in args or "--updatecheck" in args or "--smoke" in args or "--runsmoke" in args or "--runcheck" in args or "--allycheck" in args or "--roads3check" in args or "--barcheck" in args or args.any(func(a): return a.begins_with("--shot")); add_child(sfx)
+	add_child(board); board.setup(w); marks = Marks.new(); add_child(marks); marks.setup(board); flight = Flight.new(); add_child(flight); flight.setup(self); swim = Swim.new(); add_child(swim); swim.setup(self)
+	fx = Fx.new(); fx.quiet = quiet; add_child(fx); sfx = Sfx.new(); sfx.quiet = quiet or "--padcheck" in args or "--updatecheck" in args or "--smoke" in args or "--runsmoke" in args or "--watersave" in args or "--runcheck" in args or "--allycheck" in args or "--roads3check" in args or "--barcheck" in args or args.any(func(a): return a.begins_with("--shot")); add_child(sfx)
 	stage(); Deck.open(self); if growth: growth.staged()
 	if not quiet: life = Life.new(); add_child(life); life.setup(self)
 	Diary.open(self)
@@ -119,7 +120,8 @@ func _ready() -> void:
 	pace()          # whatever the scene before this one has left behind
 	if run and not quiet: go_on.call_deferred()
 	if not quiet and not "--cold" in args: var warm := Warm.new(); add_child(warm); warm.setup(self)
-	if quiet: add_child(load("res://fixedtest.gd" if "--fixedtest" in args else "res://splittest.gd" if "--splittest" in args else "res://scripts/bot.gd").new())
+	if quiet: add_child(load("res://watertest.gd" if "--watertest" in args else "res://fixedtest.gd" if "--fixedtest" in args else "res://splittest.gd" if "--splittest" in args else "res://scripts/tacticcheck.gd" if "--tacticcheck" in args else "res://scripts/bot.gd").new())
+	elif "--watersave" in args: add_child(load("res://watersavetest.gd").new())
 	elif "--runsmoke" in args: add_child(load("res://scripts/runsmoke.gd").new())
 	elif "--roads3check" in args: add_child(load("res://scripts/roads3check.gd").new())
 	elif "--runcheck" in args: add_child(load("res://scripts/runcheck.gd").new())
@@ -132,6 +134,7 @@ func _ready() -> void:
 	elif "--blowcheck" in args: add_child(load("res://scripts/blowcheck.gd").new())
 	elif "--panelcheck" in args: add_child(load("res://scripts/panelcheck.gd").new())
 	elif "--splittest" in args: add_child(load("res://splittest.gd").new())
+	elif "--tacticcheck" in args: add_child(load("res://scripts/tacticcheck.gd").new())
 	elif "--sitecheck" in args: add_child(load("res://scripts/sitecheck.gd").new())
 	elif "--sitesmoke" in args: add_child(load("res://scripts/sitesmoke.gd").new())
 	elif "--foecheck" in args: add_child(load("res://scripts/foecheck.gd").new())
@@ -161,7 +164,8 @@ func stand_up() -> void:
 	castle = Castle.make(commander); Castle.dress(castle, rank)
 	add_child(castle); castle.position = w.pos(w.land.castle); castle.rotation.y = Hex.dir_yaw(Hex.dir_to(w.land.castle, w.land.door))
 	var a := Models.anim(castle); if a and a.has_animation("idle"): a.play("idle")
-	marshal = Commanders.figure(commander); add_child(marshal); marshal.position = w.pos(w.land.marshal); marshal.rotation.y = Hex.yaw(Vector2(0.7 * hand, 0.7)); marshal.scale = Vector3.ONE * 1.15; pose(marshal, "idle")
+	marshal = Commanders.figure(commander); add_child(marshal); marshal.position = w.pos(w.land.marshal); if commander == "admiral": var off: Vector3 = marshal.position - w.pos(w.land.castle); off.y = 0.0; marshal.position += off.normalized() * 0.85          # his ray is wide: a step further out, or a wing lies over the gate
+	marshal.rotation.y = Hex.yaw(Vector2(0.7 * hand, 0.7)); marshal.scale = Vector3.ONE * 1.15; pose(marshal, "idle")
 ## Enemy gates and glowing springs that the land has and the screen has not yet.
 func stage_new() -> void:
 	for i in range(gates.size(), w.land.spawn.size()):
@@ -335,7 +339,7 @@ func go_on() -> void:
 	if k and k.get("won", false): return
 	if k and k.get("land", false): morning_land(); return
 	run.keep(save(), false, again); if torn: hud.torn(again)
-	if again: start_night()
+	run.bound = again; if again: start_night()
 ## Before the game is left: by day a run is kept as it stands. False only if there was something to keep and it could not be written.
 func put_aside() -> bool: return not run or quiet or state != BUILD or run.keep(save())
 ## Not everybody says that he leaves: the power goes, Steam ends the game. So what was ordered by day is kept too: when the pause menu opens, when another window comes to the front, and else every KEEP seconds. Only if there is something new, and the whole day is compared, so no order has to say that it was given.
@@ -385,13 +389,24 @@ func count(n := day, gates_ := 0) -> Dictionary:
 func tough() -> float: return run.tough(day + 1) if run else Data.TOUGH[mini(day, Data.TOUGH.size() - 1)]
 ## How hard the angel and the wyrm strike (Deeds): in a run it grows with the enemies, so that they stay worth their price.
 func might() -> float: return 45.0 + 45.0 * tough() if run else 90.0
-## round_: 1 = the longer way round, wherever the road parts (a run: Run.sides says who takes which)
-func way(i: int, climb := 1, floats := false, round_ := 0) -> Array[Vector2i]: return Flight.way(w, i) if climb == Flight.FLY else run.way(i, climb, floats, round_) if run else w.lay(w.land.spawn[i], w.land.gate, climb, floats)
+## round_: 1 = the other way, wherever the road parts (a run: Run.sides says who takes which)
+func way(i: int, climb := 1, floats := false, round_: Variant = 0) -> Array[Vector2i]: return Flight.way(w, i) if climb == Flight.FLY else Swim.way(self, i, round_) if climb == Swim.SWIM else run.way(i, climb, floats, round_) if run else w.lay(w.land.spawn[i], w.land.gate, climb, floats)
 ## The same in words for the panel of an enemy, "" where no road parts.
 func parts_say(kind: String) -> String:
-	if Data.FOES[kind].climb == Flight.FLY: return ""          # no road, no fork
-	for i in w.land.spawn.size(): if run and run.parts(i): return {[0]: "\nRoad forks: quickest way", [1]: "\nRoad forks: long way"}.get(sides(kind, i), "\nRoad forks: both ways")
+	var how := tactic_of(kind); return "\n" + Data.TACTICS[how].say if how else ""
+## How this face of tonight chooses its road (Data.TACTICS), "" if none of them comes to a fork. k: an enemy, "boss" or "purse".
+func tactic_of(k: String) -> String:
+	if run: for q in groups(): var tag: String = q[7] if q.size() > 7 else ""; if (tag if tag else q[1]) == k and run.forks(q[1], q[4]): return Run.tactic(q[1], tag)
 	return ""
+## Something was built, better or gone: do those who look at the towers think of another road now? Then the arrows and the faces show it.
+var thought := []
+func think_again() -> void:
+	if rethought(): show_routes(); if hud and not quiet: hud.show_roads()
+func rethought() -> bool:
+	if not run or state != BUILD or not range(w.land.spawn.size()).any(run.parts): return false
+	run.look_round(); run._sure = true; var now := []; for q in groups(): if Run.tactic(q[1], q[7] if q.size() > 7 else "") in ["careful", "proud"]: now.append([q[1], q[4], sides(q[1], q[4], q[7] if q.size() > 7 else "")])
+	run._sure = false; if now == thought: return false
+	thought = now; return true
 func sides(kind: String, gate: int, tag := "") -> Array: return run.sides(kind, gate, tag) if run else [0]
 func hands(n: int) -> int: var l: Array = Data.ROADS3.workers if run and run.three() else Data.RUN.workers if run else Data.WORKERS; return l[mini(n, l.size() - 1)]
 func best_level() -> int: return Data.RUN.levels if run else 3
@@ -507,7 +522,7 @@ func gains() -> Array:
 		var at := board.spot(v) + Vector3(0, 1.5, 0); var id: String = works[v].id; var n := w.near(v, func(u): return w.feat.get(u, "") == "forest") if id == "lumber_camp" else w.faces(v) if id == "mine" else 1
 		for k: String in Data.WORKS[id].gives: o.append([k, Data.WORKS[id].gives[k] * n, at]); at.y += 0.7
 	for t: Tower in Deed.all(self): var up := t.tall + 0.4; var more: Dictionary = t.deed.owed if t.deed.owed else t.deed.brings(); for k: String in more: if more[k]: o.append([k, int(more[k]), t.position + Vector3(0, up, 0)]); up += 0.7
-	var own: Dictionary = Toll.dawn(self); for k: String in own: if own[k]: o.append([k, own[k], castle.position + Vector3(0, 3.4 + lift, 0)]); lift += 0.8
+	var own: Dictionary = Toll.dawn(self).merged(Tide.dawn(self)); for k: String in own: if own[k]: o.append([k, own[k], castle.position + Vector3(0, 3.4 + lift, 0)]); lift += 0.8
 	return o
 ## The new morning before its signs have risen: kept at once, so nobody fights a night twice that he has held.
 func tomorrow() -> Dictionary:
@@ -522,7 +537,7 @@ func routes_on(n: int) -> Array:
 	var out := []
 	for g in groups(n):
 		var f: Dictionary = Data.FOES[g[1]]; if f.climb == Flight.FLY: continue          # not on the ground: skies()
-		for b: int in sides(g[1], g[4], g[7] if g.size() > 7 else ""): var k := [g[4], f.climb, f.get("float", false), b]; if not k in out: out.append(k)
+		for b: Variant in sides(g[1], g[4], g[7] if g.size() > 7 else ""): var k := [g[4], f.climb, f.get("float", false), b]; if not k in out: out.append(k)
 	return out
 ## The ways of those who fly that night, one from each of their gates.
 func skies(n: int) -> Array:
@@ -537,13 +552,18 @@ func roads() -> Array:
 ## The arrows on tonight's roads. They only change with the day and the land, never with an order (Marks sees by itself that they are the same).
 func show_routes() -> void:
 	if flight: flight.show_ways(skies(day) if state == BUILD else [])
+	var rivers := Swim.rivers(self, day) if swim and state == BUILD else []; if swim: swim.show_ways(rivers)
 	if state != BUILD: marks.routes = []; return
 	var taken := []; var show := []
-	var list := routes_on(day); list.sort_custom(func(a, b): return a[1] * 2 + a[3] < b[1] * 2 + b[3])
+	var weight := func(x: Variant) -> int: return x * 2 if x is int else 1
+	var list := routes_on(day); list.sort_custom(func(a, b): return a[1] * 3 + weight.call(a[3]) < b[1] * 3 + weight.call(b[3]))
 	for k in list:
+		if k[1] == Swim.SWIM: continue          # blue, on the water
 		var p := way.callv(k) as Array[Vector2i]; var c := Color("5cffb0") if k[2] else (Color("b9f04e") if k[1] > 1 else Color("ff5a3c"))
 		if p in taken: continue
 		taken.append(p); show.append([p, Color(c, 0.95), [0.0, 0.26, -0.26][mini(taken.size() - 1, 2)]])
+	for q: Array in rivers: if not show.any(func(x): return x[0].has(q[0][q[1]])): show.append([q[0].slice(q[1]), Color(Swim.HUE, 0.95), 0.0])          # where they go ashore and nobody else walks tonight
+	for k in list: if k[1] == Swim.SWIM: var p := way.callv(k) as Array[Vector2i]; var ashore := p.slice(Swim.shore(self, k[0])); if not show.any(func(x): return x[0] == ashore): show.append([ashore, Color(Swim.HUE, 0.95), 0.0, "only if pointed at"])
 	marks.show_routes(show)
 ## What the decrees and the commander's skills do for towers: after every change of them.
 func uphold() -> void:
@@ -560,12 +580,12 @@ func start_night() -> void:
 	forget_night(true)
 	hewers = workers          # who is idle now breaks stone until dawn
 	if run:
-		run.keep(save(), false, true); queue = run.muster(day + 1); if run.grows(day + 1) and not quiet: run.think()
+		run.decide(day + 1); run.keep(save(), false, true); queue = run.muster(day + 1); if run.grows(day + 1) and not quiet: run.think()
 	else: for g in groups(): for i in g[2]: queue.append([g[0] + i * g[3], g[1], g[4]])
 	queue.sort_custom(func(a, b): return a[0] < b[0]); total = queue.size()
 	Blows.clear(self); Drill.clear(self)
 	Deeds.stand(self); Foe.hush = Deeds.peace(self); deeds.clear(self)
-	fallen.clear(); risen = 0; Deed.nightfall(self)          # after the save: who comes back to this night pays anew
+	fallen.clear(); risen = 0; landed = 0; Deed.nightfall(self)          # after the save: who comes back to this night pays anew
 	Diary.horn(); if quiet: state = NIGHT; return
 	if run and queue: var p := way(queue[0][2]); fly_to(w.pos(p[mini(3, p.size() - 1)]))          # where the first of them will come out
 	later(hud.night_jobs() + [func(): sfx.music(1.0), salute])
@@ -652,10 +672,11 @@ func step(dt: float) -> void:
 func spawn(q: Array) -> void:
 	var f := Foe.new(); add_child(f); var d: Dictionary = Data.FOES[q[1]]; f.setup(q[1], way(q[2], d.climb, d.get("float", false), q[6] if q.size() > 6 else 0), tough()); f.from = q[2]
 	if run: run.arm(f, q)
+	if d.climb == Swim.SWIM: Swim.enters(self, f)
 	f.place(self); foes.append(f)
 	if not quiet:
 		fx.flash(f.position + Vector3(0, 0.8, 0), Color(1, 0.3, 0.1), 2.2, 0.3)
-		if q[1] in ["troll", "lich"] or q[1] in ["wyvern", "juggernaut", "necromancer"] and not foes.any(func(x): return x != f and x.kind == q[1]): sfx.play("boss", -6); hud.shout("%s!" % (q[4] if run and q[4] != "" else Data.FOES[q[1]].name), Data.FOES[q[1]].color); fx.shake = 0.12
+		if q[1] in ["troll", "lich"] or q[1] in ["wyvern", "juggernaut", "necromancer", "champion"] and not foes.any(func(x): return x != f and x.kind == q[1]): sfx.play("boss", -6); hud.shout("%s!" % (q[4] if run and q[4] != "" else Data.FOES[q[1]].name), Data.FOES[q[1]].color); fx.shake = 0.12
 		var m := f.model; m.scale = Vector3.ONE * 0.2; create_tween().tween_property(m, "scale", Vector3.ONE * f.bulk, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 func foe_hits(f: Foe) -> void:
 	if state != NIGHT: return
@@ -674,10 +695,11 @@ func slips(f: Foe, harm := true) -> void:
 	if harm: fx.label(f.position + Vector3(0, f.d.size + 0.9, 0), "-%d" % f.d.hit, Color("ff7a62"), 44 if f.d.hit < 10 else 64)
 	fx.dust(f.position, 12, 0.3 * f.d.size + 0.15, Color("4a3f55")); f.leave()
 var fallen := []             ## who fell where, for the necromancers (Traits.fell)
+var landed := 0              ## how many orcs came ashore from rafts tonight
 var risen := 0               ## how many have stood up again as skeletons tonight
 func foe_dies(f: Foe) -> void:
 	var loot := int(Skills.number(self, "bounty", 0.0)); if loot and f.d.gold: f.d = f.d.duplicate(); f.d.gold += loot
-	Deeds.leap(self, f); Deed.fallen(self, f, by); Toll.fell(self, f)
+	Deeds.leap(self, f); Deed.fallen(self, f, by); Toll.fell(self, f); Tide.fell(self, f)
 	Traits.fell(self, f)
 	foes.erase(f); slain += 1; stats.slain += 1; res.gold += f.d.gold; stats.gold += f.d.gold
 	if f.tag == "boss" and state == NIGHT: win_hoard(f)          # not when an arrow that was still in the air fells him after the castle
@@ -865,10 +887,11 @@ func splat(x: Shot) -> void:
 ## whole: a blow of the angel or the wyrm, no armor stops it.
 func strike(f: Foe, n: float, t: Tower, whole := false) -> void:
 	if f.dead or not Traits.meets(t, f) or away and away.any(func(x): return x[0] == f): return          # (what was still in the air when a ferry took him finds nobody)
-	n = Blows.worth(self, t, f, n); var full := n; n = Traits.through(t, f, n, whole)
+	n = Blows.worth(self, t, f, n); if f.wet: n = Swim.eased(t, n)
+	var full := n; n = Traits.through(t, f, n, whole)
 	if f.armored and not quiet: Traits.clang(self, f, n < full)
 	var stopped := f.shield > 0          # by his shield: such a blow leaves neither fire nor marks
-	if t and f.shield == 0: t.dealt += minf(n, maxf(f.hp, 0))
+	if t and f.shield == 0: t.dealt += minf(n, maxf(f.hp, 0)); if f.wet: t.wet += minf(n, maxf(f.hp, 0))
 	by = t; f.hurt(n, self); by = null
 	Blows.after(self, t, f, 0.0 if stopped else n)
 ## He flies out of his saddle, away from the tower that stabbed him, and the ground shows it.
@@ -876,6 +899,7 @@ func throw_down(f: Foe, secs: float, t: Tower) -> void:
 	f.unseat(secs); Diary.threw(); if quiet: return
 	fx.flash(f.chest(), Color(1, 0.95, 0.8), 1.5, 0.16); fx.dust(f.position, 10, 0.34); fx.jolt(f, Vector2(f.at.x - t.position.x, f.at.z - t.position.z), 0.20, 0.42, 0.5); fx.shake = maxf(fx.shake, 0.03)
 	var lands := f.create_tween(); lands.tween_interval(0.44); lands.tween_callback(func(): if not f.dead: fx.dust(f.position + Vector3(sin(f.face), 0.0, cos(f.face)), 7, 0.26); sfx.play("hit", -13, 0.6))          # behind his mount
+const LEAP := 2.8            ## so far lightning leaps from one to the next; farther to and from whoever is soaked
 ## One blow or shot, by the kind of the tower (Data.TOWERS).
 func tower_fires(t: Tower) -> void:
 	if t.d.kind == "summon": Drill.call_out(self, t); return
@@ -908,9 +932,9 @@ func tower_fires(t: Tower) -> void:
 		"bolt":
 			var pts := [t.eye(), f.chest()]; var hit := [f]
 			while hit.size() < t.chain():
-				var best: Foe = null; var least := 2.8; var last: Vector3 = hit[-1].at
+				var best: Foe = null; var least := INF; var last: Vector3 = hit[-1].at; var far := LEAP * (Tide.WET.leap if hit[-1].woes.has("wet") else 1.0)
 				for q: Foe in foes:
-					var away := q.at.distance_to(last); if away < least and not q in hit and Traits.may(t, q): least = away; best = q
+					var away := q.at.distance_to(last); if away < least and away < (far if not q.woes.has("wet") else LEAP * Tide.WET.leap) and not q in hit and Traits.may(t, q): least = away; best = q
 				if not best: break
 				hit.append(best); pts.append(best.chest())
 			fx.bolt(pts); sfx.play("chain", -11)
@@ -1444,8 +1468,9 @@ func reach_here(id: String, v: Vector2i) -> int: return Tower.reach_of(id) + (Da
 var hits := -1               ## how many hexagons of their road the tower in the hand would reach from here, -1 = it is not about that
 ## Every hexagon they will walk tonight, and the road of a gate that still sleeps. With a tower in the hand or picked that strikes flyers also what they cross.
 func their_road() -> Dictionary:
+	var swims: bool = tower_at(picked) == null or Swim.reaches_from(tower_at(picked).id) if tool == "" else Data.TOWERS.has(tool) and Swim.reaches_from(tool)          # their way in the water, for a tower that strikes them there
 	var t := tower_at(picked) if tool == "" else null; var out := {}; if t.knows.has("air") if t else Traits.answers(tool, "air"): for p in skies(day): for v in p: out[v] = true
-	for k in routes_on(day) + range(gates.size() * 2).filter(func(i): return not awake(i / 2)).map(func(i): return [i / 2, 1, false, i % 2]): for v in way.callv(k): out[v] = true
+	for k in routes_on(day) + range(gates.size() * 2).filter(func(i): return not awake(i / 2)).map(func(i): return [i / 2, 1, false, i % 2]): if k[1] != Swim.SWIM or swims: for v in way.callv(k): out[v] = true
 	return out
 ## A big preview over ground that is not level yet stands on its highest hexagon.
 func stand_ghost(on: Array[Vector2i]) -> void:
@@ -1625,7 +1650,7 @@ func draw_bars() -> void:
 		if f.hp >= f.full and not big:          # from afar a red dot over each unhurt head: so they can be counted
 			if near and sign_ == 0.0: continue
 			var dot := dot_ if size < 0.9 else dot_ * 1.25; b[o] = dot; b[o + 5] = dot; b[o + 7] = at.y + size + 0.24; b[o + 16] = 1.0; b[o + 17] = 1.0; if look == 1: look = 0
-		else: b[o] = clampf(size * 0.85, 0.6, 1.5); b[o + 5] = 0.19 if big else 0.13; b[o + 7] = at.y + size + 0.32; b[o + 16] = clampf(f.hp / f.full, 0.0, 1.0); b[o + 17] = 0.0
+		else: b[o] = clampf(size * 0.85, 0.6, 1.5); b[o + 5] = 0.19 if big else 0.13; b[o + 7] = at.y + size + 0.32 + (0.55 if f.kind == "champion" else 0.0); b[o + 16] = clampf(f.hp / f.full, 0.0, 1.0); b[o + 17] = 0.0
 		b[o + 3] = at.x; b[o + 11] = at.z
 		if bar_looks[n] != look: bar_looks[n] = look; var c: Color = TINTS[look]; b[o + 12] = c.r; b[o + 13] = c.g; b[o + 14] = c.b
 		n += 1; o += BAR

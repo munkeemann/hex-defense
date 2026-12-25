@@ -5,6 +5,7 @@ const PEOPLES := {
 	"mages": ["Mages", "4f8ff0", ["frost", "spire", "cathedral"]],
 	"dwarves": ["Dwarves", "d9482f", ["axes", "kettle", "hammer", "rockets", "magma", "volcano", "dragon"]],
 	"bears": ["Bears", "9a6236", ["cannon"]],
+	"merfolk": ["Merfolk", "35c4c0", ["conch_horn", "harpoon_skiff", "rain_drum", "eel_run", "whirlpool_ring", "gulper_serpent", "kraken_cradle", "sky_whale"]],
 	"ravens": ["Ravens", "3a3150", []],          # all of the Toll Keeper's own
 	"free": ["Free Folk", "7fb04a", []]}          # all the shared ones
 var raised := []              ## the banners one sees

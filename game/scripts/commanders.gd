@@ -3,8 +3,8 @@ class_name Commanders
 ## tree: three branches of four, each skill needs the one before it. The last of a branch is its great one. from = the first day it can be bought.
 ## does, for towers (as in Data.DECREES: who, tier, high; dmg, wait, range, splash, slow, vs, can): Tower.laws. For the rest: Run.skill(name) gives the number.
 const ALL := {
-	"marshal": {"name": "The White-Blue Marshal", "short": "The Marshal", "say": "Order. Light. Stone.", "color": Color("9cc8ff"), "colors": ["white", "blue"], "unit": "marshal",
-		"towers": ["archer", "pikes", "mangonel", "spear_thrower", "little_trebuchet", "ballista", "frost", "knight", "boiling_oil", "drill_ring", "trebuchet", "spire", "cannon", "bastion", "cathedral", "colossus"],
+	"marshal": {"name": "The White Marshal", "short": "The Marshal", "say": "Order. Light. Stone.", "color": Color("9cc8ff"), "colors": ["white"], "unit": "marshal",
+		"towers": ["archer", "pikes", "mangonel", "spear_thrower", "little_trebuchet", "ballista", "knight", "boiling_oil", "drill_ring", "trebuchet", "twin_turrets", "cannon", "bastion", "cathedral", "colossus"],
 		"tree": {
 			"order": {"name": "Order", "skills": [
 				{"id": "ranks", "name": "Close Ranks", "text": "Towers side by side: +12% damage", "cost": {"gold": 90, "wood": 20}, "does": {"beside": 1.12}},
@@ -39,7 +39,7 @@ const ALL := {
 				{"id": "scrap", "name": "Scrap", "text": "Take down: 90% back", "cost": {"gold": 100, "wood": 30}, "does": {"scrap": 0.9}},
 				{"id": "oath", "name": "Blood Oath", "text": "Castle below half: towers +30% damage", "cost": {"gold": 230, "stone": 60, "wood": 60}, "does": {"oath": 1.3}},
 				{"id": "hoard", "name": "Dragon Hoard", "text": "Every 100 gold kept: +2% damage, 30% at most", "cost": {"gold": 420, "stone": 120, "wood": 80}, "does": {"hoard": 0.02}}]}}},
-	"tollkeeper": {"name": "The Toll Keeper", "short": "The Toll Keeper", "say": "Silver. Debts. Feathers.", "color": Color("a98cff"), "colors": ["black"], "unit": "tollkeeper", "silver": true, "start": {"silver": 16},
+	"tollkeeper": {"name": "The Toll Keeper", "short": "The Toll Keeper", "say": "Silver. Debts. Feathers.", "color": Color("a98cff"), "colors": ["black"], "unit": "tollkeeper", "silver": true, "start": {"silver": 20},
 		"towers": ["grave_lantern", "burial_cart", "coffin_nailer", "ragged_scarecrow", "offering_bowl", "quill_fan", "roost_tree", "ledger_house", "grudge_urn", "black_ferry", "gargoyle_ledge", "locked_mausoleum", "hiring_hall", "toll_house", "nine_black_bells", "old_raven", "raven_parliament"],
 		"tree": {          # a skill is named after its picture, skill_<id>.png
 			"silver": {"name": "Silver", "skills": [
@@ -56,8 +56,26 @@ const ALL := {
 				{"id": "lantern", "name": "Raven Scouts", "text": "Castle spots stealth within 7 hexagons", "cost": {"gold": 80, "mana": 25}, "does": {"vigil": 7}},
 				{"id": "feather", "name": "Clipped Wings", "text": "Flyers: +40% damage", "cost": {"gold": 130, "mana": 40}, "does": {"vs": {"air": 1.4}}},
 				{"id": "raven", "name": "A Murder of Ravens", "text": "Ravens pull flyers down: all towers hit them", "cost": {"gold": 240, "mana": 80, "silver": 10}, "does": {"ravens": 1}},
-				{"id": "gargoyle", "name": "The Gate Gargoyle", "text": "A stone gargoyle guards the gate at night", "cost": {"gold": 450, "mana": 130, "silver": 25}, "does": {"gargoyle": 1}}]}}}}
-const ORDER := ["marshal", "thane", "tollkeeper"]
+				{"id": "gargoyle", "name": "The Gate Gargoyle", "text": "A stone gargoyle guards the gate at night", "cost": {"gold": 450, "mana": 130, "silver": 25}, "does": {"gargoyle": 1}}]}}},
+	"admiral": {"name": "The Tide Admiral", "short": "The Admiral", "say": "Salt. Patience. Whales.", "color": Color("35c4c0"), "colors": ["blue"], "unit": "admiral", "start": {"mana": 15, "stone": -15},          # he throws them back and holds them: they walk his road again (tide.gd)
+		"towers": ["archer", "conch_horn", "harpoon_skiff", "mangonel", "ballista", "frost", "rain_drum", "eel_run", "spire", "whirlpool_ring", "gulper_serpent", "kraken_cradle", "sky_whale"],
+		"tree": {
+			"tide": {"name": "Tide", "skills": [
+				{"id": "spray", "name": "Sea Spray", "text": "Thrown enemies are soaked for 4 s", "cost": {"gold": 80, "mana": 20}, "does": {"spray": 4.0}},
+				{"id": "boots", "name": "Wet Boots", "text": "Soaked enemies: 20% slower", "cost": {"gold": 130, "mana": 40}, "does": {"boots": 0.8}},
+				{"id": "undertow", "name": "Undertow", "text": "Soaked enemies: +20% damage", "cost": {"gold": 240, "mana": 80}, "does": {"undertow": 1.2}},
+				{"id": "squall", "name": "The Great Squall", "text": "Once a night a storm blows the crowd back", "cost": {"gold": 450, "mana": 150}, "does": {"squall": 1}}]},
+			"fleet": {"name": "Fleet", "skills": [
+				{"id": "seas", "name": "Heavy Seas", "text": "Throws: half a hexagon farther", "cost": {"gold": 90, "mana": 25}, "does": {"seas": 0.5}},
+				{"id": "headwind", "name": "Headwind", "text": "Flyers: 25% slower", "cost": {"gold": 130, "wood": 40, "mana": 20}, "does": {"headwind": 0.75}},
+				{"id": "landing", "name": "Hard Landing", "text": "Each throw takes 5% health", "cost": {"gold": 250, "mana": 80}, "does": {"landing": 0.05}},
+				{"id": "ride", "name": "The Admiral Rides", "text": "Under his ray: 30% slower, +20% damage", "cost": {"gold": 480, "wood": 90, "mana": 130}, "does": {"ride": 1}}]},
+			"pearl": {"name": "Pearl", "skills": [
+				{"id": "pearls", "name": "Pearl Divers", "text": "+15 mana a dawn", "cost": {"gold": 90, "stone": 20}, "does": {"pearls": 15}},
+				{"id": "salt", "name": "Salt Water", "text": "Thrown or held: armor off 4 s", "cost": {"gold": 140, "mana": 45}, "does": {"salt": 4.0}},
+				{"id": "shore", "name": "Shore Lights", "text": "Towers within 2 of water: +15% damage", "cost": {"gold": 230, "mana": 70}, "does": {"shore": 1.15}},
+				{"id": "crab", "name": "Sea Change", "text": "Every 10 s the strongest becomes a crab", "cost": {"gold": 460, "mana": 160}, "does": {"crab": 1}}]}}}}
+const ORDER := ["marshal", "thane", "tollkeeper", "admiral"]
 ## Towers that belong to everybody, whoever leads.
 const SHARED := ["caltrop_barrow", "watch_post", "swinging_log", "foragers_hut", "barrel_ramp", "long_parapet", "giant_slingshot", "salvage_yard", "hound_kennels", "war_drum", "great_storehouse", "chain_carousel", "mast_nets", "stone_terrace", "falling_wall", "great_turntable", "council_ring", "great_portcullis"]
 static var now := "marshal"          ## who leads in this scene (Game._ready)
@@ -78,7 +96,9 @@ static func led() -> Array: return ORDER.filter(func(c): return drafts or [1, 2,
 ## His figure on the hill. Until hers is made the Marshal stands in, in her colours.
 static func figure(id: String) -> Node3D:
 	if Toll.is_there("units", ALL[id].unit): return Models.make("units", ALL[id].unit)
-	var o := Models.make("units", "marshal"); Toll.darken(o, true); return o
+	var o := Models.make("units", "marshal"); if id == "admiral": Tide.dye(o, true)
+	else: Toll.darken(o, true)
+	return o
 static func has(id: String) -> bool: return ALL.has(id)
 ## Whose people build it: the commanders who have it on their own list, [] for the shared ones.
 static func folk(id: String) -> Array: return ORDER.filter(func(c): return id in ALL[c].towers)

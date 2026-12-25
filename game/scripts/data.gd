@@ -69,23 +69,36 @@ const TOOLS := {
 const LEVELS := [{}, {"dmg": 1.0, "range": 0, "cd": 1.0}, {"dmg": 1.35, "range": 0, "cd": 0.94, "cost": 0.6}, {"dmg": 1.9, "range": 1, "cd": 0.88, "cost": 0.9}, {"dmg": 2.8, "range": 1, "cd": 0.78, "cost": 1.4}]
 ## hit = what he takes from the castle, blow = from a soldier who stands in his way (Drill).
 const FOES := {
-	"goblin": {"name": "Goblin", "hp": 30.0, "speed": 1.45, "gold": 3, "hit": 2.0, "blow": 10.0, "climb": 2, "size": 0.65, "color": Color("a8dc4a"), "text": "Climbs low cliffs.", "weak": "Mangonel, Cannon"},
-	"orc": {"name": "Orc", "hp": 90.0, "speed": 0.95, "gold": 6, "hit": 4.0, "blow": 18.0, "climb": 1, "size": 0.95, "color": Color("ff7a52"), "text": "Keeps to the road."},
-	"wolf_rider": {"name": "Wolf Rider", "hp": 70.0, "speed": 2.3, "gold": 7, "hit": 4.0, "blow": 20.0, "climb": 1, "parts": [1], "size": 1.15, "color": Color("ff7a52"), "text": "Very fast. Pikes throw him.", "weak": "Pikes, Frost"},
-	"troll": {"name": "Troll", "hp": 520.0, "speed": 0.7, "gold": 30, "hit": 15.0, "blow": 60.0, "climb": 1, "size": 1.75, "traits": ["big"], "color": Color("ff7a52"), "text": "Very tough.", "weak": "Cathedral"},
-	"lich": {"name": "Lich", "hp": 1100.0, "speed": 0.72, "gold": 100, "hit": 25.0, "blow": 70.0, "climb": 1, "float": true, "size": 1.9, "traits": ["big"], "color": Color("5cffb0"), "text": "Crosses deep water."},
+	"goblin": {"name": "Goblin", "hp": 30.0, "speed": 1.45, "gold": 3, "hit": 2.0, "blow": 10.0, "climb": 2, "tactic": "wanders", "size": 0.65, "color": Color("a8dc4a"), "text": "Climbs low cliffs.", "weak": "Mangonel, Cannon"},
+	"orc": {"name": "Orc", "hp": 90.0, "speed": 0.95, "gold": 6, "hit": 4.0, "blow": 18.0, "climb": 1, "tactic": "wanders", "size": 0.95, "color": Color("ff7a52"), "text": "Keeps to the road."},
+	"wolf_rider": {"name": "Wolf Rider", "hp": 70.0, "speed": 2.3, "gold": 7, "hit": 4.0, "blow": 20.0, "climb": 1, "tactic": "shortest", "size": 1.15, "color": Color("ff7a52"), "text": "Very fast. Pikes throw him.", "weak": "Pikes, Frost"},
+	"troll": {"name": "Troll", "hp": 520.0, "speed": 0.7, "gold": 30, "hit": 15.0, "blow": 60.0, "climb": 1, "tactic": "wanders", "size": 1.75, "traits": ["big"], "color": Color("ff7a52"), "text": "Very tough.", "weak": "Cathedral"},
+	"lich": {"name": "Lich", "hp": 1100.0, "speed": 0.72, "gold": 100, "hit": 25.0, "blow": 70.0, "climb": 1, "float": true, "tactic": "shortest", "size": 1.9, "traits": ["big"], "color": Color("5cffb0"), "text": "Crosses deep water."},
 	"harpy": {"name": "Harpy", "hp": 60.0, "speed": 1.5, "gold": 6, "hit": 3.0, "climb": 99, "fly": 1.7, "size": 0.9, "color": Color("d9a0ff"), "traits": ["air"], "text": "Flies straight."},
 	"wyvern": {"name": "Wyvern", "hp": 620.0, "speed": 1.0, "gold": 40, "hit": 14.0, "climb": 99, "fly": 2.3, "size": 1.7, "color": Color("d9a0ff"), "traits": ["air", "big"], "text": "Flies straight. Tough."},
-	"sneak": {"name": "Goblin Sneak", "hp": 65.0, "speed": 1.35, "gold": 7, "hit": 3.0, "blow": 14.0, "climb": 2, "size": 0.65, "color": Color("9aa4c8"), "traits": ["stealth"], "text": "Climbs low cliffs."},
-	"shade": {"name": "Shade", "hp": 210.0, "speed": 1.7, "gold": 16, "hit": 7.0, "blow": 26.0, "climb": 1, "float": true, "size": 1.05, "color": Color("9aa4c8"), "traits": ["stealth"], "text": "Fast. Crosses deep water."},
-	"ironclad": {"name": "Ironclad Orc", "hp": 140.0, "speed": 0.8, "gold": 11, "hit": 6.0, "blow": 24.0, "climb": 1, "size": 1.05, "color": Color("c9d2de"), "traits": ["armor"], "text": "Keeps to the road."},
-	"juggernaut": {"name": "Juggernaut", "hp": 900.0, "speed": 0.55, "gold": 55, "hit": 20.0, "blow": 75.0, "climb": 1, "size": 1.8, "color": Color("c9d2de"), "traits": ["armor", "big"], "text": "Very tough. Slow."},
-	"shaman": {"name": "Orc Shaman", "hp": 170.0, "speed": 0.9, "gold": 18, "hit": 4.0, "blow": 12.0, "climb": 1, "size": 1.0, "color": Color("7dffb0"), "traits": [], "heals": {"share": 0.06, "every": 3.0, "near": 2}, "text": "Heals those around him."},
-	"necromancer": {"name": "Necromancer", "hp": 380.0, "speed": 0.7, "gold": 45, "hit": 10.0, "blow": 25.0, "climb": 1, "size": 1.2, "color": Color("7dffb0"), "traits": [], "raises": {"what": "skeleton", "near": 3, "most": 12, "every": 2.5}, "text": "Raises the fallen."},
+	"sneak": {"name": "Goblin Sneak", "hp": 65.0, "speed": 1.35, "gold": 7, "hit": 3.0, "blow": 14.0, "climb": 2, "tactic": "careful", "size": 0.65, "color": Color("9aa4c8"), "traits": ["stealth"], "text": "Climbs low cliffs."},
+	"shade": {"name": "Shade", "hp": 210.0, "speed": 1.7, "gold": 16, "hit": 7.0, "blow": 26.0, "climb": 1, "float": true, "tactic": "shortest", "size": 1.05, "color": Color("9aa4c8"), "traits": ["stealth"], "text": "Fast. Crosses deep water."},
+	"ironclad": {"name": "Ironclad Orc", "hp": 140.0, "speed": 0.8, "gold": 11, "hit": 6.0, "blow": 24.0, "climb": 1, "tactic": "longest", "size": 1.05, "color": Color("c9d2de"), "traits": ["armor"], "text": "Keeps to the road."},
+	"juggernaut": {"name": "Juggernaut", "hp": 900.0, "speed": 0.55, "gold": 55, "hit": 20.0, "blow": 75.0, "climb": 1, "tactic": "shortest", "size": 1.8, "color": Color("c9d2de"), "traits": ["armor", "big"], "text": "Very tough. Slow."},
+	"shaman": {"name": "Orc Shaman", "hp": 170.0, "speed": 0.9, "gold": 18, "hit": 4.0, "blow": 12.0, "climb": 1, "tactic": "careful", "size": 1.0, "color": Color("7dffb0"), "traits": [], "heals": {"share": 0.06, "every": 3.0, "near": 2}, "text": "Heals those around him."},
+	"necromancer": {"name": "Necromancer", "hp": 380.0, "speed": 0.7, "gold": 45, "hit": 10.0, "blow": 25.0, "climb": 1, "tactic": "careful", "size": 1.2, "color": Color("7dffb0"), "traits": [], "raises": {"what": "skeleton", "near": 3, "most": 12, "every": 2.5}, "text": "Raises the fallen."},
+	"champion": {"name": "Ogre Champion", "hp": 1400.0, "speed": 0.5, "gold": 90, "hit": 20.0, "blow": 80.0, "climb": 1, "tactic": "proud", "size": 2.2, "traits": ["big"], "color": Color("ff9a52"), "text": "Huge and proud."},
+	"newtling": {"name": "Newtling", "hp": 62.0, "speed": 1.7, "ashore": 0.75, "gold": 6, "hit": 3.0, "blow": 14.0, "climb": 97, "tactic": "wanders", "size": 0.8, "draft": 0.42, "color": Color("58d6ff"), "traits": ["water"], "text": "Swims fast, walks slowly."},
+	"orc_raft": {"name": "Orc Raft", "hp": 180.0, "speed": 0.95, "gold": 30, "hit": 14.0, "blow": 40.0, "climb": 97, "tactic": "wanders", "size": 1.9, "draft": 0.0, "crew": "orc", "color": Color("58d6ff"), "traits": ["water"], "text": "Seven orcs. Sink it before it lands."},
+	"river_troll": {"name": "River Troll", "hp": 480.0, "speed": 0.8, "gold": 32, "hit": 14.0, "blow": 55.0, "climb": 97, "tactic": "shortest", "size": 1.7, "draft": 0.3, "dives": true, "color": Color("58d6ff"), "traits": ["water", "big"], "text": "Dives. Stands up at fords."},
 	"skeleton": {"name": "Skeleton", "hp": 45.0, "speed": 1.0, "gold": 0, "hit": 1.0, "blow": 9.0, "climb": 1, "size": 0.85, "color": Color("7dffb0"), "traits": [], "text": "Raised by a necromancer."}}
-## traits: "air" flies straight over the land and only towers that can "air" strike it. "armor": see ARMOR. "stealth": nobody aims at it unless a tower that can "sight" has it in reach. "big": trolls and all their size. fly = how high above the ground (with climb 99, Flight.FLY).
-const TRAITS := {"air": {"name": "Flying", "text": "Only some towers reach it", "color": Color("d9a0ff")}, "armor": {"name": "Armored", "text": "Takes 35% unless broken", "color": Color("c9d2de")}, "stealth": {"name": "Stealthed", "text": "Hidden until seen", "color": Color("9aa4c8")}}
-## parts = which ways it takes where a road parts: [1] only the long way round. Without it: whoever climbs or floats takes the quickest, everybody else both in turn (Run.sides).
+## traits: "air" flies straight over the land and only towers that can "air" strike it. "armor": see ARMOR. "stealth": nobody aims at it unless a tower that can "sight" has it in reach. "big": trolls and all their size. fly = how high above the ground (with climb 99, Flight.FLY). "water" (with climb 97, Swim.SWIM): comes by the river, see swim.gd; ashore = the share of his pace he has on land, draft = how deep he lies in the water, crew = who gets off where it lands, dives = nobody sees him in the deep.
+const TRAITS := {"air": {"name": "Flying", "text": "Only some towers reach it", "color": Color("d9a0ff")}, "armor": {"name": "Armored", "text": "Takes 35% unless broken", "color": Color("c9d2de")}, "stealth": {"name": "Stealthed", "text": "Hidden until seen", "color": Color("9aa4c8")}, "water": {"name": "Swims", "text": "Walls, blows and traps miss it", "color": Color("58d6ff")}}
+## tactic = which way it takes where a road parts (Run.sides): chosen at the horn from the towers as they stand, never changed in the night. Without a fork, and for flyers, it means nothing. The kings go the shortest way.
+## say = its few words under the name, color = its roads on the land while one points at it.
+const TACTICS := {
+	"wanders": {"say": "Wanders: any road", "color": Color("fff0c4")},          ## each one picks at every fork by himself, by the seed of the run
+	"shortest": {"say": "Takes the shortest road", "color": Color("ff4a2e")},
+	"longest": {"say": "Takes the longest road", "color": Color("58d0ff")},
+	"careful": {"say": "Avoids tower fire", "color": Color("c86bff")},          ## the way on which the towers would do the least to him,
+	"proud": {"say": "Seeks the most tower fire", "color": Color("ffd21f")}}          ## and the most
+## The proud one, late and alone: from this night on so many a night (Data.RUN.first says when at the earliest), never beside a king.
+const CHAMPIONS := {8: 1, 11: 2}
 ## Groups: [start second, foe, how many, seconds between them, gate]. The high road (gate 1) is half as long again: who is slow starts first.
 const WAVES := [
 	[[0.0, "goblin", 8, 1.0, 0], [10.0, "orc", 5, 1.7, 0], [23.0, "goblin", 8, 0.7, 0], [32.0, "orc", 3, 1.2, 0]],
@@ -102,7 +115,7 @@ const RUN := {
 	"start": {"gold": 230, "wood": 60, "stone": 60, "mana": 30},
 	"dawn": {"gold": 80, "wood": 15, "stone": 15}, "dawn_more": {"gold": 8},          ## each dawn, and so much more for every night that was held
 	"workers": [4, 4, 5, 5, 5, 6, 6, 6, 7, 7, 7, 8],
-	"hit": {"goblin": 1, "wolf_rider": 2, "orc": 2, "troll": 7, "lich": 12, "harpy": 2, "wyvern": 8, "sneak": 2, "shade": 4, "ironclad": 3, "juggernaut": 10, "shaman": 2, "necromancer": 5, "skeleton": 1},          ## whoever reaches the gate strikes once, takes so much of the castle's 100, and is gone (the two kings: BOSSES)
+	"hit": {"goblin": 1, "wolf_rider": 2, "orc": 2, "troll": 7, "lich": 12, "harpy": 2, "wyvern": 8, "sneak": 2, "shade": 4, "ironclad": 3, "juggernaut": 10, "shaman": 2, "necromancer": 5, "champion": 12, "skeleton": 1, "newtling": 2, "orc_raft": 14, "river_troll": 7},          ## whoever reaches the gate strikes once, takes so much of the castle's 100, and is gone (the two kings: BOSSES)
 	"mend": 4,                ## of the castle, each dawn
 	"idle": {"stone": 3},     ## what each worker who is still free at the horn has broken by dawn
 	"trader": {"gold": 100, "more": 20, "gives": {"wood": 30, "stone": 30, "mana": 25}},          ## what a deal costs, how much more every further one of the same day, and what one gets
@@ -115,8 +128,8 @@ const RUN := {
 	"tough": [1.0, 1.15, 1.35, 1.6, 1.9, 2.2, 2.6, 3.0, 3.5, 4.0, 4.6, 5.2],          ## how much more each of them has: so the crowd does not grow without end
 	"endless": 1.16,
 	"front": 0.3,             ## each further gate brings so much more
-	"first": {"goblin": 1, "orc": 1, "wolf_rider": 3, "harpy": 4, "troll": 5, "ironclad": 5, "sneak": 7, "shaman": 7, "wyvern": 8, "lich": 9, "shade": 9, "necromancer": 10, "juggernaut": 10, "skeleton": 99},          ## the first night of each kind
-	"dear": {"harpy": 2.0, "wyvern": 1.8, "sneak": 1.3, "shade": 1.3, "ironclad": 1.7, "juggernaut": 1.7, "shaman": 2.0, "necromancer": 2.5},          ## one of these asks for so many times his health of the budget: he is harder to fell than he looks
+	"first": {"goblin": 1, "orc": 1, "wolf_rider": 3, "harpy": 4, "troll": 5, "ironclad": 5, "sneak": 7, "shaman": 7, "wyvern": 8, "lich": 9, "shade": 9, "necromancer": 10, "juggernaut": 10, "champion": 8, "skeleton": 99, "newtling": 4, "orc_raft": 7, "river_troll": 9},          ## the first night of each kind
+	"dear": {"harpy": 2.0, "wyvern": 1.8, "sneak": 1.7, "shade": 1.6, "ironclad": 1.7, "juggernaut": 1.7, "shaman": 2.6, "necromancer": 3.2, "champion": 1.6, "wolf_rider": 1.2, "newtling": 1.5, "orc_raft": 3.03, "river_troll": 1.6},          ## one of these asks for so many times his health of the budget: he is harder to fell than he looks
 	"news": 2,                ## and never more new kinds than this in one night
 	"shy": 0.6,               ## the first night of a new kind brings only so much of its share
 	"most": 95,               ## enemies in one night (a mood may say otherwise: "crowd"); if the budget asks for more, each of them is tougher instead. More gates bring more
@@ -226,4 +239,13 @@ const DECREES := {
 	"wages": {"name": "Full Wages", "text": "Hiring Hall: duelists +30% damage, health", "icon": "chip_hiring_hall", "who": ["hiring_hall"], "dmg": 1.3, "hp": 1.3, "from": 6},
 	"wings": {"name": "Stone Wings", "text": "Gargoyle Ledge, Black Bells: cost 1 health less", "icon": "chip_gargoyle_ledge", "who": ["gargoyle_ledge", "nine_black_bells"], "own": {"fare": -1}, "from": 6},
 	"irons": {"name": "Cold Iron", "text": "Black Ferry, Mausoleum: +1 reach, 15% faster", "icon": "chip_locked_mausoleum", "who": ["black_ferry", "locked_mausoleum"], "range": 1, "wait": 0.85, "from": 6},
-	"dues": {"name": "Grave Tax", "text": "+5 silver a dawn", "icon": "mini_silver", "gains": {"silver": 5}, "until": 6, "whose": ["tollkeeper"]}}
+	"dues": {"name": "Grave Tax", "text": "+5 silver a dawn", "icon": "mini_silver", "gains": {"silver": 5}, "until": 6, "whose": ["tollkeeper"]},
+	# of the Marshal, in the place of his frost and his spire
+	"recruits": {"name": "Good Recruits", "text": "Drill Yard: soldiers +30% damage, health", "icon": "chip_drill_ring", "who": ["drill_ring"], "dmg": 1.3, "hp": 1.3},
+	"javelins": {"name": "Sharp Spears", "text": "Spear Thrower: +1 reach, +25% damage", "icon": "chip_spear_thrower", "who": ["spear_thrower"], "range": 1, "dmg": 1.25},
+	# of the Tide Admiral alone
+	"breath": {"name": "Deep Breath", "text": "Conch Horn: throws half a hexagon farther", "icon": "chip_conch_horn", "who": ["conch_horn"], "own": {"push": 0.5}},
+	"barbs": {"name": "Long Harpoons", "text": "Harpoon Skiff: +1 reach, +25% damage", "icon": "chip_harpoon_skiff", "who": ["harpoon_skiff"], "range": 1, "dmg": 1.25},
+	"monsoon": {"name": "Monsoon", "text": "Rain Drum: +1 reach, soaks 2 s longer", "icon": "chip_rain_drum", "who": ["rain_drum"], "range": 1, "own": {"wet": 2.0}},
+	"voltage": {"name": "Angry Eels", "text": "Eel Run: +25% damage, leaps to 1 more", "icon": "chip_eel_run", "who": ["eel_run"], "dmg": 1.25, "chain": 1},
+	"depths": {"name": "Out of the Deep", "text": "Whirlpool, Gulper, Kraken: 20% faster", "icon": "chip_kraken_cradle", "who": ["whirlpool_ring", "gulper_serpent", "kraken_cradle"], "wait": 0.8, "from": 6}}

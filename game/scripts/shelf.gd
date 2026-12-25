@@ -11,7 +11,7 @@ const JOBS := {
 	"support": {"name": "Support", "color": Color("a5e88c")},
 	"soldiers": {"name": "Soldiers", "color": Color("dfe6f8")},
 	"land": {"name": "Land", "color": Color("d9b488")}}
-const TRAIT := {"air": "air", "armor": "armor", "sight": "stealth"}          ## what a row calls it (can) -> Data.TRAITS
+const TRAIT := {"air": "air", "armor": "armor", "sight": "stealth", "water": "water"}          ## what a row calls it (can) -> Data.TRAITS
 
 ## The towers of the design of 24 December: their job, and the one trait they are there for. A row may say it itself ("job", "can").
 const PLAN := {"caltrop_barrow": ["damage"], "watch_post": ["support", "sight"], "swinging_log": ["damage"], "foragers_hut": ["resources"], "barrel_ramp": ["damage"], "long_parapet": ["support"], "giant_slingshot": ["damage"], "salvage_yard": ["resources"], "hound_kennels": ["soldiers", "sight"], "war_drum": ["support"], "great_storehouse": ["resources"], "chain_carousel": ["damage"],

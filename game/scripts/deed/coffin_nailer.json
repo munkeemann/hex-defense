@@ -2,7 +2,7 @@
 	"row": {
 		"tier": 1, "name": "Coffin Nailer", "short": "Nailer", "job": "damage",
 		"text": "One long nail. It cracks armor for all.",
-		"cost": {"gold": 75, "wood": 10, "silver": 2}, "silver": true,
+		"cost": {"gold": 65, "wood": 10, "silver": 2}, "silver": true,
 		"kind": "deed", "can": ["armor"], "arc": 0, "range": 5, "dmg": 115.0, "cd": 2.0, "wind": 0.37,
 		"own": {"crack": 4, "bar": 0.0, "deep": 0}, "show": [["dmg", "Damage"], ["wait", "Every", "s"], ["range", "Reach"], ["crack", "Cracks for", "s"]],
 		"note": "Aims at the armored first",

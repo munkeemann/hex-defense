@@ -1,7 +1,7 @@
 {
 	"row": {
 		"tier": 2, "name": "Roost Tree", "short": "Roost", "job": "damage", "text": "Its ravens peck flyers. Fed at dusk, twice as many.",
-		"cost": {"gold": 155, "stone": 20, "silver": 6}, "kind": "deed", "can": ["air"], "arc": 360, "range": 6,
+		"cost": {"gold": 130, "stone": 20, "silver": 4}, "kind": "deed", "can": ["air"], "arc": 360, "range": 6,
 		"dmg": 70.0, "cd": 1.7, "own": {"toll": 3, "dusk": 3, "ground": 0.0, "clip": 0.0, "loot": 0.0}, "show": [["many", "Ravens"], ["dmg", "Each peck"], ["wait", "Every"], ["range", "Reach"]], "worth": 210.0,
 		"silver": true, "wind": 0.3, "over": true, "many": 3, "note": "Only strikes flyers\nHigh ground: more reach",
 		"for": "air"

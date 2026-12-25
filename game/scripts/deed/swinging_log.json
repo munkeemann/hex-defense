@@ -1,6 +1,6 @@
 {
 	"row": {
-		"tier": 1, "name": "Swinging Log", "short": "Log", "shared": true, "job": "damage",
+		"tier": 1, "name": "Swinging Log", "short": "Log", "shared": true, "job": "damage", "can": ["water"],
 		"text": "Knocks down all before it, then is slowly pulled back.",
 		"cost": {"gold": 85, "wood": 30},
 		"kind": "melee", "thrust": true, "sweep": 1.0, "arc": 120, "range": 1, "dmg": 47.0, "cd": 5.5, "wind": 0.6,

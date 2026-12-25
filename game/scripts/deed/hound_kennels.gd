@@ -14,7 +14,7 @@ func step(dt: float) -> void:
 	for m: Drill.Man in pack():
 		var way := -1
 		for f: Foe in g.foes:
-			if f.dead or f.air: continue
+			if f.dead or f.air or f.wet: continue
 			var far := Hex.dist(f.cell, m.cell)
 			if num("howl") > 0.0 and far <= 1: Deed.slow(f, 1.0 - num("howl"), 0.6)
 			if not f.sneaks: continue

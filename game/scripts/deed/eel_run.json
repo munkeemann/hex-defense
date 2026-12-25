@@ -1,0 +1,12 @@
+{
+	"row": {"tier": 2, "name": "Eel Run", "short": "Eel Run", "job": "damage", "can": ["armor", "water"], "text": "Sparks leap to 4. Breaks armor.", "cost": {"gold": 185, "stone": 15, "mana": 40}, "kind": "bolt", "arc": 360, "range": 1, "dmg": 48.0, "cd": 1.7, "chain": 4, "wind": 0.3, "note": "Leaps farther between the soaked", "lamp": ["6ff0d8", 0.7, 2.8, 0.6]},
+	"cells": [[0, 0], [-1, 1], [1, 0], [2, -1]], "front": 0,
+	"ups": [
+		{"a": {"name": "Fat Eel", "text": "+25% damage", "does": {"dmg": 1.25}, "look": "a thick coral collar round the eel's neck"},
+		 "b": {"name": "Long Spark", "text": "Leaps to 3 more", "does": {"chain": 3}, "look": "three tall spiral shells on the rim that glow at each spark"}},
+		{"a": {"name": "Fish Kite", "text": "Also strikes flyers", "does": {"can": ["air"]}, "look": "a small fish kite on a silver thread above the middle bend"},
+		 "b": {"name": "First Shock", "text": "First hit counts double", "does": {"first": 2.0}, "look": "two copper balls on short posts that spit small sparks"}},
+		{"a": {"name": "Second Eel", "text": "Every 2nd time: two sparks", "does": {"twin": 2}, "look": "a smaller golden eel swimming after the first"},
+		 "b": {"name": "Numb Legs", "text": "Staggers 0.4 s, +10% damage", "does": {"stagger": 0.4, "dmg": 1.1}, "look": "blue sea urchins along the rim that crackle"}}
+	]
+}

@@ -8,6 +8,11 @@ var armored := false
 var sneaks := false
 var hidden := false           ## stealthed, and nobody sees him now
 var bare_for := 0.0           ## seconds without his armor (sunder)
+var wet := false             ## he swims (swim.gd): until step "shore" of his path he is in the water,
+var under := false           ## dived: nobody sees him (then he is hidden, too)
+var shore := 0
+var sink := 0.0
+var trail: MeshInstance3D
 var woes := {}                ## what the towers' picks have done to him: fire, marks and so on (Blows)
 var opened := false           ## and that one has seen it fly open
 var pulled := false           ## a flyer held low: every tower can strike him (Deed.pull_down)
@@ -57,7 +62,7 @@ var ap: AnimationPlayer
 var now := ""
 var flash_t := 0.0
 var phase := randf() * TAU
-const GAIT := {"goblin": 1.12, "orc": 0.66, "wolf_rider": 2.11, "troll": 0.61, "sneak": 1.25, "ironclad": 0.54, "juggernaut": 0.50, "shaman": 0.58, "necromancer": 0.62, "skeleton": 0.80}   ## ground speed each walk was animated for
+const GAIT := {"goblin": 1.12, "orc": 0.66, "wolf_rider": 2.11, "troll": 0.61, "sneak": 1.25, "ironclad": 0.54, "juggernaut": 0.50, "shaman": 0.58, "necromancer": 0.62, "champion": 0.50, "skeleton": 0.80, "newtling": 1.25, "orc_raft": 0.95, "river_troll": 0.62}   ## ground speed each walk was animated for
 static var skins := {}                ## the creatures' own two paints, with a light of their own at night (foe.gdshader)
 static var ghost: ShaderMaterial      ## the flat warm shape one sees through land
 static var white: StandardMaterial3D
@@ -116,6 +121,8 @@ func place_air(g: Node, dt := 0.0, r := -1.0) -> void:
 	low_at = Flight.ground(g, Hex.at(p.x, p.z)); shade.position.y = low_at + 0.10 - at.y; if dt <= 0.0 or at_gate: face = Flight.yaw(path); model.rotation.y = face
 	if ap: var k := maxf(r if r >= 0.0 else rate(), 0.35) * (speed / gait if now == "walk" else 1.0); if k != pace: pace = k; ap.speed_scale = k          # his wings beat on in the frost, or he would hang there like a picture
 	if tint_changed() and not behind: wear(tint(_tint))
+## The first step of his path to which he can be thrown back: whoever has come ashore stays on land.
+func first() -> int: return shore if shore > 0 and not wet else 0
 func progress() -> float: return path.size() - i - s
 func rate() -> float:
 	if frozen > 0.0: return 0.0
@@ -145,6 +152,10 @@ func crown(k: float, name_: String, loot: int) -> void:
 	d = d.duplicate(); d.gold *= loot; if k <= 1.0: return
 	d.name = name_; d.gold *= 3; bulk = 1.3; d.size *= bulk; size = d.size; hp *= k; full = hp; model.scale = Vector3.ONE * bulk
 
+var drop := 0                 ## over a waterfall, so many levels (Swim.look):
+var plunge := 0.0            ## how high he is in the air
+var out := 0.0               ## how far out over the edge he shoots, clear of the falling sheet
+var fell := 0.0              ## and how fast he falls
 func step(dt: float, g: Node) -> void:
 	if dead: return
 	if colds: thaw(dt)
@@ -166,10 +177,10 @@ func step(dt: float, g: Node) -> void:
 			elif swing <= 0: g.foe_hits(self)
 	else:
 		at_gate = false
-		if now != "walk" and (swing <= -0.99 or hit_t < 0.5) and (now != "thrown" or frozen <= 0.0): play("walk")
+		if now != "walk" and (swing <= -0.99 or hit_t < 0.5) and (not now in ["thrown", "shake"] or frozen <= 0.0): play("walk")
 		hit_t -= dt
 		s += dt * speed * r / 1.732
-		if s >= 1.0 and i < last: s -= 1.0; i += 1; cell = path[i]; r = rate()
+		if s >= 1.0 and i < last: s -= 1.0; i += 1; cell = path[i]; r = rate(); if wet: Swim.moves(g, self); if dead: return          # a raft that has landed is no more
 	if cell != told: told = cell; g.entered.append(cell)
 	place(g, dt, r)
 	if by_hand: owed += dt; beat += 1; if seen and (beat % 2 == 0 or g.zoom < 26.0): ap.advance(owed); owed = 0.0
@@ -220,8 +231,9 @@ func place(g: Node, dt := 0.0, r := -1.0) -> void:
 	var y := atan2(-dir.x, -dir.y)          # Hex.yaw
 	if dt <= 0.0: face = y; model.rotation.y = y
 	elif absf(angle_difference(face, y)) > 0.002: face = lerp_angle(face, y, clampf(dt * 9.0, 0, 1)); model.rotation.y = face          # on a straight stretch it looks ahead already
-	if ap: var k := 1.0 if now == "thrown" else maxf(r if r >= 0.0 else rate(), 0.001) * (speed / gait if now == "walk" else 1.0); if k != pace: pace = k; ap.speed_scale = k
+	if ap: var k := 1.0 if now == "thrown" or now == "shake" else maxf(r if r >= 0.0 else rate(), 0.001) * (speed / gait if now == "walk" else 1.0); if k != pace: pace = k; ap.speed_scale = k
 	if tint_changed() and not behind: wear(tint(_tint))
+	if trail: Swim.look(self, dt); return
 	if hidden and dt > 0.0 and absf(i + s - step_at) > 0.35: step_at = i + s; var fx: Fx = g.fx; fx.dust(position + Vector3(0, 0.05, 0), 3, 0.20, Color("cfc6b2"))
 var skin: Array[MeshInstance3D] = []          ## all he is made of
 func wear(m: Material) -> void:
@@ -252,17 +264,18 @@ func hurt(n: float, g: Node) -> void:
 	hp -= n; flash_t = 0.07
 	if hp <= 0 and rises > 0 and not woes.has("shut"): rises -= 1; hp = full * Data.TWISTS.rise.health; frozen = 0.7; reels = true; g.fx.flash(chest(), Color(0.3, 1, 0.6), 1.8, 0.5); g.fx.ring(position, Color(0.35, 1, 0.65), 1.1, 0.6); return
 	if hp <= 0:
-		dead = true; g.foe_dies(self)
+		dead = true; if wet: Swim.count(kind, 1)
+		g.foe_dies(self)
 ## Out of the air: one sees where he comes down.
 func hits_ground() -> void: if shade: shade.visible = false; var fx: Fx = get_parent().fx; fx.dust(position, 7, 0.22 * size + 0.12)
 ## It has struck the gate and is gone, up in dark smoke.
 func leave() -> void:
 	var t := create_tween(); t.tween_interval(0.10); t.tween_property(model, "scale", Vector3.ONE * 0.06, 0.28).set_ease(Tween.EASE_IN); t.tween_callback(queue_free)
 func fall() -> void:
-	if hidden: hidden = false; cloak(false)          # who dies unseen is seen to fall
+	if hidden and not under: hidden = false; cloak(false)          # who dies unseen is seen to fall
 	flash_t = 0; tint_changed(); wear(null)
 	if ap: ap.speed_scale = 1.0; ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
-	now = ""; play("death")
+	now = ""; play("death"); if wet: Swim.sinks(get_parent(), self); return
 	var t := create_tween()
 	if air: t.set_parallel(); t.tween_property(self, "position:y", low_at + 0.05, 0.42).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); if not ap: t.tween_property(model, "rotation:z", 2.4 if lane > 0.0 else -2.4, 0.42)
 	if air: t.tween_property(shade, "scale", shade.scale * 0.6, 0.42); t.chain().tween_callback(hits_ground); t.set_parallel(false)

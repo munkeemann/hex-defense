@@ -16,6 +16,7 @@ var alone := false            ## it looked and nobody was in its reach. Until so
 var day := 0                  ## the day it was built (same-day refunds are full)
 var spent := {}
 var hands := 1                ## workers it has taken on the day it was built: Undo gives them all back
+var wet := 0.0               ## and how much of it to those who swam (tools/bot.sh prints it as WET)
 var dealt := 0.0
 var model: Node3D
 var head: Node3D
@@ -151,6 +152,8 @@ func play(n: String) -> void:
 func dmg(l := 0) -> float: return d.dmg * Data.LEVELS[l if l else lvl].dmg * (Data.GIFTS.frost.dmg if gifts.has("frost") else 1.0) * law.get("dmg", 1.0) * aid * share_of()
 ## Several archers on one tower: each one more adds so much of what the first did (crew), so every arrow is a little weaker. 1 for all other towers.
 func share_of() -> float: return (1.0 + (many() - 1) * d.crew) / many() if d.has("crew") else 1.0
+## Roughly what it does to one enemy who stands in its reach, a second: for those who look at the towers before they choose a road (Run.danger). A deed says what it is worth against a crowd, a third of that meets one.
+func dps() -> float: return d.get("worth", 0.0) / 3.0 * Data.LEVELS[lvl].dmg * aid if d.kind == "deed" else dmg() / maxf(wait(), 0.05) * (many() if d.has("crew") or d.kind == "summon" else 1)
 var aid := 1.0                ## what its neighbours and the banner add (Deeds.stand)
 func base_range(l := 0) -> int: return 0 if d.range == 0 else d.range + law.get("reach", 0) if d.kind in CLOSE else maxi(1, d.range + Data.LEVELS[l if l else lvl].range + (Data.GIFTS.frost.range if gifts.has("frost") else 0) + law.get("range", 0) - dimmed(d))
 static var fog := 0          ## a run: in thick fog all but the knight reach so much less (Run.weather)

@@ -3,8 +3,8 @@ extends Node
 ## Each of them is a sheet over the whole picture that Hud knows as its open window: so the pad finds its buttons there as in every other window. One of them is always lit, whoever leads: pad, mouse or keys.
 const Stand := preload("res://scripts/stand.gd")
 const TAN := Color("f6dfb8"); const DEEP := Color("2a1420"); const SOFT := Color("e6d8c8")
-const PLAYS := {"marshal": "Many towers, side by side", "thane": "Few towers, heavy blows", "tollkeeper": "Silver for every grave"}
-const HUES := {"marshal": ["f2f4fa", "3f74e0"], "thane": ["d8412c"], "tollkeeper": ["55497a"]}
+const PLAYS := {"marshal": "Many towers, side by side", "thane": "Few towers, heavy blows", "tollkeeper": "Silver for every grave", "admiral": "Throws them back down the road"}
+const HUES := {"marshal": ["f2f4fa", "3f74e0"], "thane": ["d8412c"], "tollkeeper": ["55497a"], "admiral": ["1f9aa8"]}
 const LEVELS := [["first", "The First Valley", "3 nights, to learn"], ["grow", "A Growing Valley", "12 nights, ever more land"], ["roads3", "Three Roads", "12 nights, lead them into one"]]
 static var anew_ := false            ## "Again" after the First Valley: the scene comes anew and its first day begins at once
 static var page := ""                ## of the title: "" the list, "people", "levels". It outlives the screen, for a new leader makes a new one (Game.lead)

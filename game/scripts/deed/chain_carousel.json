@@ -1,6 +1,6 @@
 {
 	"row": {
-		"tier": 3, "name": "Chain Carousel", "short": "Carousel", "shared": true, "job": "damage",
+		"tier": 3, "name": "Chain Carousel", "short": "Carousel", "shared": true, "job": "damage", "can": ["water"],
 		"text": "Stone balls whirl round it. Close up: twice the blows.",
 		"cost": {"gold": 325, "wood": 50, "stone": 65},
 		"kind": "deed", "arc": 360, "range": 2, "dmg": 23.0, "cd": 0.8, "wind": 0.15,

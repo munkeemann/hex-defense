@@ -129,7 +129,7 @@ func warned() -> void:
 			if Data.traits(k).any(func(x): return Data.TRAITS.has(x)) and g.hud.answered_by(k).get_slice(": ", 1) == "": none.append(k)
 		ok(wrong.is_empty() and none.is_empty(), "%s: every tip names towers of his own %s%s" % [who, wrong, none])
 	Commanders.now = g.commander; clear(); g.day = day; g.state = g.NIGHT
-const ANSWERS := ["Hit by: ", "Broken by: ", "Seen by: ", "Weak to: "]
+const ANSWERS := ["Hit by: ", "Broken by: ", "Seen by: ", "Weak to: ", "Best: "]
 ## Growing valleys: who comes when.
 func plans() -> void:
 	var first: Dictionary = Data.RUN.first; var early := []; var many := []; var crowd_ := []; var come := {}; var none := []; var most := {}
@@ -149,4 +149,4 @@ func plans() -> void:
 			most[p.mood] = maxi(most.get(p.mood, 0), c)
 		if not met.has("harpy") and not met.has("wyvern") or not met.has("ironclad") and not met.has("juggernaut") or not met.has("sneak") and not met.has("shade"): none.append(sd)
 	ok(crowd_.is_empty(), "never more than six faces in the panel %s" % [crowd_.slice(0, 2)]); ok(early.is_empty(), "nobody comes before his night %s" % [early.slice(0, 4)]); ok(many.is_empty(), "never more than two new ones in a night %s" % [many.slice(0, 4)]); print("     in how many of 60 valleys each comes: ", come); print("     most in one night: ", most); ok(none.size() <= 6, "flyers, armor and stealth in nearly every valley; not all three in %d: %s" % [none.size(), none])
-	ok(["harpy", "wyvern", "ironclad", "juggernaut", "sneak", "shade", "shaman", "necromancer"].all(func(k): return come.get(k, 0) >= 12), "each of the eight comes in at least every fifth")
+	ok(["harpy", "wyvern", "ironclad", "juggernaut", "sneak", "shade", "shaman", "necromancer", "champion"].all(func(k): return come.get(k, 0) >= 12), "each of the nine comes in at least every fifth")

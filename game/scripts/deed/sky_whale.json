@@ -1,0 +1,12 @@
+{
+	"row": {"tier": 4, "name": "Sky Whale", "short": "Whale", "job": "damage", "text": "Drops on the road. Stuns all.", "cost": {"gold": 820, "stone": 40, "mana": 150}, "kind": "deed", "arc": 360, "range": 6, "dmg": 240.0, "cd": 7.0, "splash": 2.6, "stagger": 1.2, "own": {"push": 1.0, "calf": 0.0}, "show": [["dmg", "Belly flop"], ["wait", "Every"], ["range", "Reach"]], "worth": 420.0, "alarm": 3.0, "over": true, "wind": 1.4, "note": "Aims where they stand thickest\nThrows them 1 hexagon back", "lamp": ["7fd8ff", 0.8, 4.5, 1.8]},
+	"cells": [[0, 0], [1, 0], [2, 0], [3, 0], [1, -1], [0, 1], [4, -1], [3, 1]], "front": 10,
+	"ups": [
+		{"a": {"name": "Big Belly", "text": "Wider splash", "does": {"splash": 0.6}, "look": "a broad band of pale, grooved belly plates with a gold rim"},
+		 "b": {"name": "Eager Whale", "text": "20% faster", "does": {"wait": 0.8}, "look": "small sails of blue cloth on both side fins"}},
+		{"a": {"name": "Cloud Diver", "text": "Strikes flyers on its way down", "does": {"can": ["air"]}, "look": "a wreath of small white clouds round the tail"},
+		 "b": {"name": "Iron Barnacles", "text": "Breaks armor", "does": {"can": ["armor"]}, "look": "dark iron barnacles on chin and belly"}},
+		{"a": {"name": "Whale Calf", "text": "A calf too: half damage", "does": {"own": {"calf": 0.5}}, "look": "a small calf that floats beside the mother's fin", "sign": "twin"},
+		 "b": {"name": "Sea Anchor", "text": "Longer stun, 1 farther", "does": {"stagger": 0.6, "own": {"push": 1.0}}, "look": "a big bronze anchor on a chain under the chin"}}
+	]
+}

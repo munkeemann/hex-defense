@@ -6,7 +6,8 @@ extends RefCounted
 const LOAN := {
 	"marshal": {"towers": ["archer", "pikes", "knight", "drill_ring", "boiling_oil", "bastion"], "lend": ["light", "order"], "creature": "angel"},
 	"thane": {"towers": ["axes", "kettle", "hammer", "rockets", "magma", "volcano"], "lend": ["fire", "forge"], "creature": "wyrm"},
-	"tollkeeper": {"towers": ["grave_lantern", "coffin_nailer", "roost_tree", "ledger_house", "toll_house", "nine_black_bells"], "lend": ["feathers", "silver"], "creature": "gargoyle"}}
+	"tollkeeper": {"towers": ["grave_lantern", "coffin_nailer", "roost_tree", "ledger_house", "toll_house", "nine_black_bells"], "lend": ["feathers", "silver"], "creature": "gargoyle"},
+	"admiral": {"towers": ["conch_horn", "harpoon_skiff", "eel_run", "spire", "whirlpool_ring", "kraken_cradle"], "lend": ["fleet", "tide"], "creature": "ray"}}
 const SHARE := 0.6            ## what a level of his house costs, as a share of the same rank of the castle
 const TOP := 4
 const STEP := 0.13            ## how high the paving of a house lies
@@ -17,7 +18,10 @@ const SILVER := 10            ## grave silver the Toll Keeper brings along, or n
 static func table() -> Dictionary:
 	var o := {}; for id: String in Commanders.ORDER: if LOAN.has(id) and loan(id).size() >= 4: o[id] = {"colors": Commanders.ALL[id].colors, "lend": LOAN[id].lend}
 	return o
-static func loan(who: String) -> Array: return LOAN[who].towers.filter(func(t): return Data.TOWERS.has(t) and (Commanders.drafts or not Data.TOWERS[t].get("draft", false)))
+## What he lends to him who leads now: what the leader has himself is no gift, another tower comes for it.
+const SPARE := {"archer": "spear_thrower"}
+static func lends(who: String) -> Array: var own: Array = Commanders.ALL.get(Commanders.now, {}).get("towers", []); return LOAN[who].towers.map(func(t): return SPARE.get(t, t) if t in own and who != Commanders.now else t)
+static func loan(who: String) -> Array: return lends(who).filter(func(t): return Data.TOWERS.has(t) and (Commanders.drafts or not Data.TOWERS[t].get("draft", false)))
 ## Three cards [{"who", "branch"}], from the seed alone: never a colour that is there already, one of each colour first, and if there are too few commanders those shown come a second time with their other branch. colors = what the leader has.
 static func offer(seed_: int, colors: Array, allies: Array, all := table()) -> Array:
 	var r := RandomNumberGenerator.new(); r.seed = hash([seed_, 53, allies.size()]); var gone := colors.duplicate(); for a: Dictionary in allies: if all.has(a.who): gone.append(all[a.who].colors[0])
@@ -42,10 +46,10 @@ static func house(g: Node3D, who: String) -> Tower:
 static func level(g: Node3D, who: String) -> int: var t := house(g, who); return t.lvl if t else 0
 ## Up to which tier this lent tower may be built: the best house of those who lend it.
 static func level_for(g: Node3D, id: String) -> int:
-	var o := 0; for a: Dictionary in Commanders.allies: if id in LOAN[a.who].towers: o = maxi(o, level(g, a.who))
+	var o := 0; for a: Dictionary in Commanders.allies: if id in lends(a.who): o = maxi(o, level(g, a.who))
 	return o
 static func lender(id: String) -> String:
-	for a: Dictionary in Commanders.allies: if id in LOAN[a.who].towers: return a.who
+	for a: Dictionary in Commanders.allies: if id in lends(a.who): return a.who
 	return ""
 ## The first who has no house yet, "" if everybody lives somewhere.
 static func homeless(g: Node3D) -> String:
@@ -137,7 +141,7 @@ static func why_not_skill(g: Node3D, id: String) -> String:
 	return ""
 
 # ------------------------------------------------------------------ what one sees and reads
-const DOES := {"air": "Strikes flyers", "armor": "Breaks armor", "stealth": "Sees stealthed"}
+const DOES := {"air": "Strikes flyers", "armor": "Breaks armor", "stealth": "Sees stealthed", "water": "Strikes in water"}
 ## The traits that come in these nights, that no tower which stands answers, and that he answers.
 static func answers(g: Node3D, who: String, plans: Array) -> Array:
 	var need := {}; for p: Dictionary in plans: for q: Array in p.groups: for x: String in Data.traits(q[1]): if DOES.has(x): need[x] = true

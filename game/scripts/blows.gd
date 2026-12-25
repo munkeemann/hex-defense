@@ -7,7 +7,7 @@ const SHOOK := 0.4            ## a quake after so little, or after half of what 
 const KNOCK := 4.0            ## and so long before he is thrown back again
 const TWIN := 0.16            ## the second blow of two follows so soon
 const PICKED := ["burn", "sunder", "mark", "knock", "finish", "first", "blaze", "freeze", "slow", "stagger"]          ## a tower with none of them has nothing to do after its blow
-const LASTS := ["free", "again", "shook", "shown", "low", "shut", "bound"]          ## what is only counted down (the last four: Deed.reveal, pull_down, seal, hold)
+const LASTS := ["free", "again", "shook", "shown", "low", "shut", "bound", "wet", "crab"]          ## what is only counted down (Deed.reveal, pull_down, seal, hold; Tide.soak, change)
 static var beat := 0.0
 static var pools := {}        ## burning ground: hexagon -> {tower: [damage a second, ticks left, tower]}
 static var waiting := []      ## second blows on their way: [tower, seconds]
@@ -17,6 +17,7 @@ static var echo: Tower        ## the one who strikes a second time just now
 ## How much a blow is worth before armor.
 static func worth(g: Node3D, t: Tower, f: Foe, n: float) -> float:
 	if f.woes.has("mark"): n *= f.woes.mark[0] * Skills.number(g, "dun", 1.0)          # First Reminder
+	if f.woes.has("wet"): n = Tide.wetter(g, t, n)
 	if t == null: return n
 	if t.law.has("vs"): for k: String in t.law.vs: if k in f.traits or k == f.kind or k == "big" and f.tag == "boss": n *= t.law.vs[k]
 	if t.law.has("first") and not f.woes.get("first", {}).has(t.get_instance_id()): n *= t.law.first
@@ -25,6 +26,7 @@ static func worth(g: Node3D, t: Tower, f: Foe, n: float) -> float:
 	return n
 ## The blow has fallen: n = what was left of it behind his armor, 0 if a shield stopped it. That one leaves no trace.
 static func after(g: Node3D, t: Tower, f: Foe, n: float) -> void:
+	if Deed.ears and Deed.ears.has(t) and not f.dead: for x: Deed in Deed.ears[t]: x.called(t, f)
 	if t and t.deed and n > 0.0 and not t.deed.deep: t.deed.deep = true; t.deed.struck(f, n); t.deed.deep = false          # what it does there may strike again, but only once
 	if f.dead: felled(g, t, f); return
 	if t == null or not t.busy or n <= 0.0: return
@@ -65,8 +67,8 @@ static func shove(f: Foe, steps: float) -> void:
 static func fly_back(g: Node3D, f: Foe, dt: float) -> void:
 	var n: float = minf(f.woes.push, dt * 6.0); f.woes.push -= n; f.s -= n
 	if f.s < 0.0:
-		if f.i == 0: f.s = 0.0; f.woes.push = 0.0
-		else: f.s += 1.0; f.i -= 1; f.cell = f.path[f.i]
+		if f.i <= f.first(): f.s = 0.0; f.woes.push = 0.0
+		else: f.s += 1.0; f.i -= 1; f.cell = f.path[f.i]; if f.wet: Swim.dives(g, f)
 	if f.woes.push <= 0.0: f.woes.erase("push")
 ## Whoever falls, by whatever hand (t = null: the castle's bowmen, the angel or the wyrm).
 static func felled(g: Node3D, t: Tower, f: Foe) -> void:
@@ -91,7 +93,7 @@ static func step(g: Node3D, dt: float) -> void:
 		waiting.erase(x); if is_instance_valid(x[0]): echo = x[0]; g.tower_fires(x[0]); echo = null
 	beat += dt; var bites := int((beat + 0.001) / TICK); beat -= bites * TICK
 	for f: Foe in (g.foes.duplicate() if bites else g.foes):
-		var w := f.woes; if bites and pools and (not f.air or f.pulled) and pools.has(f.cell): for p: Array in pools[f.cell].values(): sear(g, p[2], f, p[0] * TICK * mini(bites, p[1]))
+		var w := f.woes; if bites and pools and not f.wet and (not f.air or f.pulled) and pools.has(f.cell): for p: Array in pools[f.cell].values(): sear(g, p[2], f, p[0] * TICK * mini(bites, p[1]))
 		if f.frozen > 0.0 and w.get("free", 0.0) < FREE: w.free = FREE          # whatever holds him, a star or a fall from the saddle too
 		if w.is_empty(): continue
 		if w.has("mark"): w.mark[1] -= dt; if w.mark[1] <= 0.0: w.erase("mark")

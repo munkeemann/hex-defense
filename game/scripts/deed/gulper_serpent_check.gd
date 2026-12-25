@@ -1,0 +1,8 @@
+extends RefCounted
+static func run(c: Node) -> void:
+	c.clear(); c.g.w.put_back(c.bare); c.g.state = c.g.BUILD; var t: Tower = c.put(); c.fight(); c.g.away.clear(); t.cool = 999.0; var r: int = c.reach(t)[-1]; var wait := func(s: float) -> void: for i in roundi(s * 20): Deed.night(c.g, 0.05)
+	var o: Foe = c.one("orc", r, 0.5, 50.0); o.frozen = 0.0; t.deed.fires(o); c.ok(not o in c.g.foes and o.hp < o.full, "bitten and swallowed"); wait.call(2.6); c.ok(o in c.g.foes and o.i == mini(r, 3) and o.cell == o.path[o.i], "2.5 s later he is back at step %d of his road, from step %d" % [o.i, r])
+	o.i = r; o.cell = o.path[r]; t.deed.fires(o); c.ok(o in c.g.foes, "only once"); c.learn(t, ["a", "a", "a"]); o.i = r; o.s = 0.5; o.cell = o.path[r]; t.deed.fires(o); c.ok(not o in c.g.foes, "Second Stomach: once more"); wait.call(2.6); c.ok(o.i >= (r + mini(r, 3)) / 2 and o.i < maxi(r, 1), "half as far: step %d" % o.i); o.dead = true; c.g.foes.erase(o)
+	var b: Foe = c.one("troll", r, 0.5, 9.0); b.frozen = 0.0; c.learn(t, []); t.deed.fires(b); wait.call(2.6); c.ok(b.i == r / 2, "a troll half way back"); b.dead = true; c.g.foes.erase(b)
+	var k: Foe = c.one("troll", r, 0.5, 9.0); k.tag = "boss"; k.frozen = 0.0; t.deed.fires(k); c.ok(k in c.g.foes and k.hp < k.full, "kings are only bitten"); k.dead = true; c.g.foes.erase(k)
+	c.learn(t, ["a", "a", "b"]); var i: Foe = c.one("ironclad", r, 0.5, 99.0); i.frozen = 0.0; var near: Foe = c.one("orc", mini(r, 3), 0.5, 99.0); near.frozen = 0.0; t.deed.fires(i); wait.call(2.6); c.ok(i.bare_for > 5.0, "Sour Belly: no armor"); c.ok(near.hp < near.full, "Cannonball: whoever stands there feels it")

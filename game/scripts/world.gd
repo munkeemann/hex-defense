@@ -201,13 +201,16 @@ func reach(on: Array[Vector2i], base: int, lob := false, guns: Array[Vector2i] =
 func painted(on: Array[Vector2i], cells: Array[Vector2i], lob := false, guns: Array[Vector2i] = [], only := {}) -> Dictionary: return _struck(on, _strokes(on, guns if guns else on, cells), 99, lob, only)
 ## What the land leaves of a fan (_fan, _strokes).
 func _struck(on: Array[Vector2i], fan: Array, base: int, lob: bool, only: Dictionary) -> Dictionary:
-	var out := {}; var o := on[0]
+	var out := {}; var o := on[0]; var under: Dictionary = land.under; var tall := {}; var top := -99          # how high each gun stands, asked once
+	for t in on: var ht: int = h[t]; tall[t - o] = ht; top = maxi(top, ht)          # (its guns stand on its own ground)
 	for c: Array in fan:
 		var v: Vector2i = o + c[0]; var l: int = h.get(v, -99); if l == -99 or only and not only.has(v): continue
 		l = maxi(l, -1); var low := l
-		if land.under.has(v): low = maxi(land.under[v], -1); var both := low; low = mini(l, low); l = maxi(l, both)          # the ground below a bridge
+		if under.has(v): low = maxi(under[v], -1); var both := low; low = mini(l, low); l = maxi(l, both)          # the ground below a bridge
+		var most := base + clampi(top - low, 0, 3)
 		for g: Array in c[1]:          # its guns, the nearest first
-			var t: Vector2i = o + g[0]; var ht: int = h[t]; var d: int = g[1][0]
+			var d: int = g[1][0]; if d > most: break          # those that follow are no nearer
+			var t: Vector2i = o + g[0]; var ht: int = tall[g[0]]
 			if d > base + clampi(ht - low, 0, 3): continue
 			if lob or d == 1 or d <= base + clampi(ht - l, 0, 3) and _sees(t, v, g[2], g[1], l, on) or low < l and _sees(t, v, g[2], g[1], low, on): out[v] = maxi(d - base, 0); break
 	return out
@@ -253,25 +256,29 @@ func _sees(t: Vector2i, v: Vector2i, odd: int, q: Array, level: int, on: Array[V
 		if h.get(u, -99) <= y0 + dy * m[low] + HAIR or u in on: continue          # where the line is lowest over this hexagon
 		if not land.under.has(u): return false
 		for i in range(roundi(m[1] * n), roundi(m[2] * n) + 1): if _in_stone(u, y0 + dy * i / n): return false
-	for f: float in q[2][1]:
+	for e: Array in q[2][1]:          # points that lie just between two cells: which of the two counts is only asked if one of them is high enough
+		var f: float = e[0]; var y := y0 + dy * f; if h.get(t + e[1], -99) <= y + HAIR and h.get(t + e[2], -99) <= y + HAIR and h.get(t + e[3], -99) <= y + HAIR: continue
 		var p := Hex.centre(t).lerp(Hex.centre(v), f); var u := Hex.at(p.x, p.y)
-		if u != t and u != v and h.has(u) and _in_stone(u, y0 + dy * f) and not u in on: return false
+		if u != t and u != v and h.has(u) and _in_stone(u, y) and not u in on: return false
 	return true
 ## Is a shot at this height in the ground of u? A bridge is open below.
 const HAIR := 1e-6          ## a line that just touches the ground is free: without this the last digit of the computer would decide
 func _in_stone(u: Vector2i, y: float) -> bool: return h[u] > y + HAIR and (not land.under.has(u) or land.under[u] > y or y > h[u] - 0.9)
 ## The lines of sight to all hexagons so far away, for whoever has a moment (Warm): the first bastion in the hand asks for three hundred of them at once.
 static func rehearse(d: int) -> void: for odd in 2: for q: Array in Hex.near(odd, d): if q[0] == d and q[2] == null: q[2] = _line(odd, q[1], d)
-## What a straight line passes over, worked out once for each step: [[step to the cell, where the line enters, where it leaves], ...] and the points that lie just between two cells.
+## What a straight line passes over, worked out once for each step: [[step to the cell, where the line enters, where it leaves], ...] and the points that lie just between two cells: [where, the three nearest cells].
 static func _line(odd: int, step: Vector2i, d: int) -> Array:
 	var t := Vector2i(odd, 0); var a := Hex.centre(t); var b := Hex.centre(t + step); var over := {}; var edge := []; var n := d * 4
 	for i in range(1, n):
 		var f := float(i) / n; var p := a.lerp(b, f); var u := Hex.at(p.x, p.y); var to := p - Hex.centre(u); var r := to.length(); var side := maxf(maxf(absf(to.dot(Hex.DIRS[0])), absf(to.dot(Hex.DIRS[1]))), absf(to.dot(Hex.DIRS[2])))          # how far it lies towards the nearest of the six neighbours
-		if sqrt(r * r - 2.0 * Hex.S3 * side + 3.0) - r < 0.001: edge.append(f)          # just as near to that one's middle
+		if sqrt(r * r - 2.0 * Hex.S3 * side + 3.0) - r < 0.001: edge.append([f] + _nearest(p, t))          # just as near to that one's middle
 		elif u != t and u != t + step:
 			if over.has(u): over[u][2] = f
 			else: over[u] = [u - t, f, f]
 	return [over.values(), edge]
+## The three cells whose middles are nearest to p, as steps from t.
+static func _nearest(p: Vector2, t: Vector2i) -> Array:
+	var u := Hex.at(p.x, p.y); var l: Array = [u] + range(6).map(func(d): return Hex.next(u, d)); l.sort_custom(func(a, b): return Hex.centre(a).distance_squared_to(p) < Hex.centre(b).distance_squared_to(p)); return l.slice(0, 3).map(func(c): return c - t)
 ## A melee tower strikes what stands within so many steps of its ground, one level up or down at most (a giant that reaches further: one more).
 func beside(on: Array[Vector2i], far := 1, front := Vector2.ZERO, arc := 360) -> Dictionary:
 	var out := {}; var eye := Hex.middle(on); var half := deg_to_rad(arc * 0.5) + 0.012

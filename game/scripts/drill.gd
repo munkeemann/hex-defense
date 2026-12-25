@@ -102,7 +102,7 @@ static func drum(g: Node3D, t: Tower, dt: float) -> void:
 static func comes(g: Node3D, t: Tower) -> Array:
 	var v := before(g, t.id, t.foot, t.cells); var best := []; var least := 1 << 30
 	for f: Foe in g.foes:
-		if f.air or f.dead: continue
+		if f.air or f.wet or f.dead: continue
 		var k := f.path.find(v, f.i); if k >= 0 and k - f.i < least: least = k - f.i; best = [f, k]
 	return best
 ## The missing ones run out, one after the other.
@@ -123,7 +123,7 @@ static func call_out(g: Node3D, t: Tower) -> void:
 static func step(g: Node3D, dt: float) -> void:
 	if g.men.is_empty(): return
 	var by := {}          # who stands on which hexagon: so each of them only looks round himself
-	for f: Foe in g.foes: if not f.air and not f.dead: (by.get_or_add(f.cell, []) as Array).append(f)
+	for f: Foe in g.foes: if not f.air and not f.wet and not f.dead: (by.get_or_add(f.cell, []) as Array).append(f)
 	for m: Man in g.men.duplicate():
 		if not is_instance_valid(m.t): m.leave(); g.men.erase(m); m.queue_free()          # its tower is gone
 		elif m.hp > 0.0: act(g, m, dt, by)

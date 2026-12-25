@@ -1,0 +1,12 @@
+{
+	"row": {"tier": 1, "name": "Conch Horn", "short": "Conch", "job": "control", "text": "Blows the nearest three back.", "cost": {"gold": 75, "mana": 10}, "kind": "deed", "arc": 120, "range": 2, "dmg": 18.0, "cd": 4.8, "many": 3, "own": {"push": 1.5}, "show": [["push", "Throws back"], ["dmg", "Damage"], ["wait", "Every"], ["range", "Reach"]], "worth": 34.0, "alarm": 0.4, "wind": 0.45, "note": "Each throw goes less far\nAfter four they stand firm"},
+	"cells": [[0, 0], [0, 1]], "front": 0, "from": [0],
+	"ups": [
+		{"a": {"name": "Deep Note", "text": "Throws half a hexagon farther", "does": {"own": {"push": 0.5}}, "look": "a thick pearl ring round the mouth", "sign": "knock"},
+		 "b": {"name": "Wide Mouth", "text": "Throws one more enemy", "does": {"many": 1}, "look": "a flared, scalloped coral rim on the lip"}},
+		{"a": {"name": "Salt Spray", "text": "Armor off 3 s", "does": {"sunder": 3.0}, "look": "white salt crust and a dripping bowl of brine under the lip"},
+		 "b": {"name": "Gull Call", "text": "Throws flyers back too", "does": {"can": ["air"]}, "look": "a white gull sitting on the highest spike"}},
+		{"a": {"name": "Echo", "text": "Every 3rd time: two notes", "does": {"twin": 3}, "look": "a small second conch on the big one's back"},
+		 "b": {"name": "Rally Note", "text": "Towers beside it: 12% faster", "does": {"bless": [1, 0.88]}, "look": "a teal signal flag with the silver ray, flying from the tip"}}
+	]
+}

@@ -12,6 +12,7 @@ var peak := 0.0               ## the thickest crowd of tonight so far,
 var all := 0.0                ## and the whole night, both in health
 var look_in := 0.0
 var toll := Toll.new()        ## the Toll Keeper's
+var tide := Tide.new()        ## the Tide Admiral's
 const NEAR_CASTLE := 5        ## hexagons: the King's Peace
 const ANGEL := {"every": 2.5, "reach": 6, "dmg": 2.25}          ## dmg here and below: so many times Game.might, so they grow with the nights
 const BEAT := 0.5
@@ -22,7 +23,8 @@ const WYRM := {"road": 12, "comes": 1.7, "pace": 4.5, "dmg": 3.0, "ground": 0.2,
 static func stand(g: Node3D) -> void:
 	Sites.look(g)
 	var beside := Skills.number(g, "beside", 1.0); var many := 1.0 + Skills.number(g, "many", 0.0) * floori(g.towers.values().filter(func(t): return not t.d.has("seat")).size() / 4.0)
-	for t: Tower in g.towers.values(): t.aid = many * (beside if beside != 1.0 and in_rank(g, t) else 1.0)
+	var shore := Skills.number(g, "shore", 1.0)
+	for t: Tower in g.towers.values(): t.aid = many * (beside if beside != 1.0 and in_rank(g, t) else 1.0) * (shore if shore != 1.0 and Tide.ashore(g, t) else 1.0)
 static func in_rank(g: Node3D, t: Tower) -> bool:
 	for v: Vector2i in t.foot: for d in 6: var o: Tower = g.tower_at(Hex.next(v, d)); if o and o != t and not o.d.has("seat"): return true
 	return false
@@ -49,10 +51,11 @@ static func peace(g: Node3D) -> Dictionary:
 
 # ------------------------------------------------------------------ the night
 func clear(g: Node3D) -> void:
-	spared = 0; angel_in = 1.0; burn_in = 0.0; flown = false; flight = {}; embers.clear(); peak = 0.0; look_in = 0.0; all = 0.0; toll.clear(g)
+	spared = 0; angel_in = 1.0; burn_in = 0.0; flown = false; flight = {}; embers.clear(); peak = 0.0; look_in = 0.0; all = 0.0; toll.clear(g); tide.clear(g)
 	for q: Array in g.queue: all += Data.FOES[q[1]].hp * g.tough() * (q[3] if q.size() > 3 else 1.0)
-	if not g.quiet: Heavens.stage(g, self); Toll.stage(g, self); Heavens.leave(g)
+	if not g.quiet: Heavens.stage(g, self); Toll.stage(g, self); Tide.stage(g, self); Heavens.leave(g)
 func step(g: Node3D, dt: float) -> void:
+	if Tide.here(g): tide.step(g, dt)
 	if g.skills.is_empty(): return
 	if Toll.here(g): toll.step(g, dt)
 	if Skills.number(g, "angel", 0.0) > 0.0: watch_over(g, dt)
@@ -85,7 +88,7 @@ func watch_over(g: Node3D, dt: float) -> void:
 ## The thickest stretch of any road: [its health, the road, its first hexagon].
 func thickest(g: Node3D) -> Array:
 	var on := {}; var ways := {}; var best := [0.0, [], 0]
-	for f: Foe in g.foes: if not f.dead: on[f.cell] = on.get(f.cell, 0.0) + f.hp; var p: Array = g.way(f.from) if f.air else f.path; ways[p.hash()] = p          # whoever flies counts where he is, but the wyrm burns a road, not their line through the air
+	for f: Foe in g.foes: if not f.dead: on[f.cell] = on.get(f.cell, 0.0) + f.hp; var p: Array = g.way(f.from) if f.air or f.wet else f.path; ways[p.hash()] = p          # whoever flies counts where he is, but the wyrm burns a road, not their line through the air
 	for p: Array in ways.values():
 		var sum := 0.0
 		for i in p.size():
@@ -115,4 +118,4 @@ func breathe(g: Node3D, dt: float) -> void:
 func smoulder(g: Node3D) -> void:
 	if embers.is_empty(): return
 	for v: Vector2i in embers.keys(): embers[v] -= BEAT; if embers[v] <= 0.0: embers.erase(v)
-	for f: Foe in g.foes.duplicate(): if embers.has(f.cell) and not f.dead and not f.air: g.strike(f, WYRM.ground * g.might() * BEAT, null, true)
+	for f: Foe in g.foes.duplicate(): if embers.has(f.cell) and not f.dead and not f.air and not f.wet: g.strike(f, WYRM.ground * g.might() * BEAT, null, true)

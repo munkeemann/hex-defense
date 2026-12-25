@@ -44,7 +44,7 @@ func rules() -> void:
 	var a := raise("archer", ground("archer", 0.3)); a.lent = []; clear()
 func row_(d: Dictionary) -> void:
 	ok(d.name != id and Data.short(id).length() <= 10, "name \"%s\", on the card \"%s\"" % [d.name, Data.short(id)]); ok(d.text.length() <= 60, "its text is short: \"%s\" (%d letters)" % [d.text, d.text.length()])
-	ok(Tower.KINDS.has(d.kind) and Tower.KINDS[d.kind].needs.all(func(k): return float(d[k][0] if d.get(k) is Array else d.get(k, 0.0)) > 0.0), "kind \"%s\" has the numbers it needs" % d.kind); ok(d.has("shared") == (id in Commanders.SHARED) and (id in Commanders.SHARED or id in Commanders.ALL.tollkeeper.towers), "it is on the list of somebody")
+	ok(Tower.KINDS.has(d.kind) and Tower.KINDS[d.kind].needs.all(func(k): return float(d[k][0] if d.get(k) is Array else d.get(k, 0.0)) > 0.0), "kind \"%s\" has the numbers it needs" % d.kind); ok(d.has("shared") == (id in Commanders.SHARED) and (id in Commanders.SHARED or not Commanders.folk(id).is_empty()), "it is on the list of somebody")
 	var u: Array = Ups.STEPS.get(id, []); ok(u.size() == 3 and u.all(func(s): return s.has("a") and s.has("b")), "three times two picks")
 	for i in u.size(): for p: String in u[i]: var r: Dictionary = u[i][p]; ok(r.text.length() <= 36 and not r.does.is_empty() and Nine.pic("sign_" + Choices.sign_of(r)) != null, "%s%d %s: \"%s\" does %s" % [p, i + 1, r.name, r.text, r.does])
 func tell() -> void:

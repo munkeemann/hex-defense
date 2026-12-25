@@ -1,0 +1,12 @@
+{
+	"row": {"tier": 2, "name": "Rain Drum", "short": "Rain Drum", "job": "control", "can": ["sight"], "text": "Soaks all in reach. Soaked ones fly farther.", "cost": {"gold": 130, "mana": 35}, "kind": "deed", "arc": 360, "range": 3, "dmg": 3.0, "cd": 4.8, "own": {"wet": 4.0, "slide": 0.0, "salty": 0.0, "cold": 1.0, "thunder": 0.0}, "show": [["wet", "Soaked for", "s"], ["wait", "Every"], ["range", "Reach"]], "worth": 40.0, "alarm": 0.0, "over": true, "wind": 0.9, "note": "Thrown farther, up to 2 hexagons\nLightning hurts them more", "lamp": ["7cc8e8", 0.4, 2.2, 1.0]},
+	"cells": [[0, 0]], "front": 0,
+	"ups": [
+		{"a": {"name": "Wide Cloud", "text": "+1 reach", "does": {"range": 1}, "look": "a second, smaller cloud beside the first"},
+		 "b": {"name": "Long Soak", "text": "Stays soaked 4 s longer", "does": {"own": {"wet": 4.0}}, "look": "a rain barrel, full to the brim, with a ladle", "sign": "slow"}},
+		{"a": {"name": "Slick Kelp", "text": "Soaked ones fly farther still", "does": {"own": {"slide": 0.25}}, "look": "glossy green kelp hung round the rim", "sign": "knock"},
+		 "b": {"name": "Salt Rain", "text": "First soaking: armor off 6 s", "does": {"own": {"salty": 6.0}}, "look": "a crust of white salt and two salt blocks at the foot", "sign": "armor"}},
+		{"a": {"name": "Cold Rain", "text": "Soaked ones: 20% slower", "does": {"own": {"cold": -0.2}}, "look": "icicles along the rim, a pale blue cloud", "sign": "slow"},
+		 "b": {"name": "Thunder Beat", "text": "Every 3rd roll: all stagger 0.6 s", "does": {"own": {"thunder": 0.6}}, "look": "a gold lightning bolt hung in the cloud", "sign": "stagger"}}
+	]
+}

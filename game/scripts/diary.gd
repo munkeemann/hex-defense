@@ -112,7 +112,7 @@ static func land(p: Grow.Piece) -> void: if me: say("land", {"card": p.card, "at
 ## So long did the day take. The horn has sounded: who comes, by which gate and which way.
 static func horn() -> void: if me and me.began: me._horn()
 func _horn() -> void:
-	var t := Time.get_ticks_msec(); var come := {}; for q: Array in g.queue: var k := "gate %d%s" % [q[2] + 1, " round" if q.size() > 6 and q[6] else ""]; come.get_or_add(k, {})[q[1]] = come.get_or_add(k, {}).get(q[1], 0) + 1
+	var t := Time.get_ticks_msec(); var come := {}; for q: Array in g.queue: var k := "gate %d%s" % [q[2] + 1, " mixed" if q.size() > 6 and q[6] is Array else " round" if q.size() > 6 and q[6] else ""]; come.get_or_add(k, {})[q[1]] = come.get_or_add(k, {}).get(q[1], 0) + 1
 	var o := {"seconds": snappedf((t - since) / 1000.0, 0.1), "in_menus": snappedf(idle, 0.1), "turned": turns, "refused": refused, "in_hand": hand.duplicate(), "who": g.count(), "ways": come}; o.merge(stand()); if g.run: var p: Dictionary = g.run.plan(g.day + 1); o.merge({"mood": p.mood, "twist": p.twist, "tough": p.tough})
 	thrown = 0; hoard = false
 	if g.hud.tagged(): o.tag = true          # a worker and the means for a tower were left, and the horn said so

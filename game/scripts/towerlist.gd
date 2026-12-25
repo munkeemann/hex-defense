@@ -2,7 +2,7 @@ extends RefCounted
 ## All towers of a commander on one sheet (key L, X on a pad, a click on the tier's name): a row for each tier, his own on the left, everybody's on the right. A press on a sign at the top leaves only those in the light that are there for it. A press on a tower takes it in the hand.
 ## One of the hud's windows, so it opens, closes and is walked through with a pad like all others.
 const Shelf := preload("res://scripts/shelf.gd")
-const SIGNS := ["damage", "slows", "support", "resources", "soldiers", "land", "air", "armor", "sight"]
+const SIGNS := ["damage", "slows", "support", "resources", "soldiers", "land", "air", "armor", "sight", "water"]
 static var only := ""            ## the sign that is pressed
 static func can_open(h: Hud) -> bool: return h.g.state == h.g.BUILD
 static func open(h: Hud, first := "") -> void:

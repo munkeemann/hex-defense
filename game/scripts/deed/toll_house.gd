@@ -12,7 +12,7 @@ var snapped := false          ## it lies broken before the house
 var asked := {}               ## who has paid tonight
 var small := 0                ## and how many of the others
 func dusk() -> void: beam = null; rest = 0.0; snapped = false; till = [0, 0]; asked.clear(); small = 0
-func stops_(f: Foe) -> bool: return not f.dead and not f.air and f.size >= LEAST
+func stops_(f: Foe) -> bool: return not f.dead and not f.air and not f.wet and f.size >= LEAST
 func comes(f: Foe) -> bool: return range(f.i, mini(f.i + LOOK, f.path.size())).any(func(k): return t.cells.has(f.path[k]))
 func ready() -> bool:
 	t.target = null; if beam or rest > 0.0: return false
@@ -27,7 +27,7 @@ func step(dt: float) -> void:
 	rest -= dt; var fee := num("small") > 0.0; if snapped and rest <= 0.0: mend()
 	till_in -= dt; if till_in <= 0.0 and till[0] + till[1] > 0: ring_up()
 	for f: Foe in g.foes:
-		if f.dead or f.air or not t.cells.has(f.cell) or asked.has(f.get_instance_id()): continue
+		if f.dead or f.air or f.wet or not t.cells.has(f.cell) or asked.has(f.get_instance_id()): continue
 		if f.size < LEAST:
 			if fee and f.kind != "skeleton": asked[f.get_instance_id()] = true; small += 1
 		elif beam and beam.cells.has(f.cell) and f.s >= 0.35:
@@ -43,7 +43,7 @@ func up() -> void: if seen(): for a: AnimationPlayer in t.aps: if a.assigned_ani
 func broken(x: Deed.Wall) -> void:
 	beam = null; if x.hp > 0.0: rest = 1.0; up(); return
 	rest = num("up"); snapped = true; var hurts := num("splinters")
-	if hurts > 0.0: for f: Foe in g.foes.duplicate(): if not f.dead and not f.air and x.cells.keys().any(func(v): return Hex.dist(v, f.cell) <= 1): strike(f, hurts)
+	if hurts > 0.0: for f: Foe in g.foes.duplicate(): if not f.dead and not f.air and not f.wet and x.cells.keys().any(func(v): return Hex.dist(v, f.cell) <= 1): strike(f, hurts)
 	if not seen(): return
 	for v: Vector2i in x.cells: g.fx.chips(g.w.pos(v) + Vector3(0, 0.8, 0), Color("8a5a2c"), 16); if hurts > 0.0: g.fx.ring(g.w.pos(v), Color(1.0, 0.85, 0.6, 0.8), 2.4, 0.4)
 	var snaps := t.aps.filter(func(a): return a.has_animation("broken")); if snaps.is_empty(): up()

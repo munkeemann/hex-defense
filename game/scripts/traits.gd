@@ -1,9 +1,9 @@
 class_name Traits
 ## Flying, stealthed, armored (Data.TRAITS): who may aim at whom, and what is left of a blow. A tower's answers: Tower.can (its row, its picks, its commander's skills). And those who help the others: they heal, they raise the fallen (Data.FOES).
 ## May this tower aim at him? Asked for everybody in reach at every shot, so the common case comes first.
-static func may(t: Tower, f: Foe) -> bool: return f.plain or (not f.air or f.pulled or t.knows.has("air")) and not f.hidden
+static func may(t: Tower, f: Foe) -> bool: return f.plain or (not f.air or f.pulled or t.knows.has("air")) and (Swim.reaches(t, f) if f.wet else not f.hidden)
 ## May a blow of this tower touch him at all? A blow that strikes a whole place finds the hidden too, but nobody in the air.
-static func meets(t: Tower, f: Foe) -> bool: return t == null or not f.air or f.pulled or t.knows.has("air")
+static func meets(t: Tower, f: Foe) -> bool: return t == null and not f.under or t != null and (Swim.reaches(t, f) if f.wet else not f.air or f.pulled or t.knows.has("air"))
 ## What is left of a blow on his armor. t = null: the castle's bowmen (they do not break it) and the angel and the wyrm (whole = true).
 static func through(t: Tower, f: Foe, n: float, whole := false) -> float: return n if whole or not f.armored or f.bare_for > 0.0 or t and t.knows.has("armor") else n * Data.ARMOR
 ## Does this tower, as it is built today, have the answer to that trait?
@@ -54,7 +54,7 @@ static func thread(g: Node3D, f: Foe, to: Vector3) -> void:
 ## Who fell on the ground lies there for a while: [seconds, hexagon, his road, how far on it, his side of it, his gate, his pace on it].
 const LIES := 9.0
 static func fell(g: Node3D, f: Foe) -> void:
-	if f.woes.has("shut") or f.air or f.kind == "skeleton" or f.d.has("raises") or g.w.h.get(f.cell, -9) < -1 or f.at_gate or f.tag == "boss" or not g.foes.any(func(o): return o.casts and o != f): return
+	if f.woes.has("shut") or f.air or f.wet or f.kind == "skeleton" or f.d.has("raises") or g.w.h.get(f.cell, -9) < -1 or f.at_gate or f.tag == "boss" or not g.foes.any(func(o): return o.casts and o != f): return
 	if f.d.get("float", false) and range(f.i, f.path.size()).any(func(k): return g.w.level_on(f.path, k) < -1): return          # he floated: his bones would have to walk through deep water
 	g.fallen.append([LIES, f.cell, f.path, f.i, f.s, f.lane, f.from, f.haste])
 ## The necromancer: the last who fell near him stands up where he fell, as a skeleton, and walks on.

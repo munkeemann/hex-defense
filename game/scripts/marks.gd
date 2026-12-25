@@ -21,6 +21,8 @@ const STEP := 1.732 / LEG
 var legs := {}
 var dist := 0.0
 var only: Array = []              ## paths: while an enemy is looked at, only its own roads show
+var tint: Variant = null          ## then all of them in this one colour, not in those of the routes,
+var slim := 1.0                   ## and so large: a road somebody only may take is thinner
 var mat := ShaderMaterial.new()
 var glow := ShaderMaterial.new()
 var hover_at := Vector2i(-999, -999)
@@ -222,7 +224,8 @@ func _process(dt: float) -> void:
 	if climbs: stand_steps()
 	if beam.visible: var t := fmod(Time.get_ticks_msec() / 1000.0, 1.1) / 1.1; beam.position = beam_at + beam_way * 0.20 * smoothstep(0.0, 0.55, t) * (1.0 - smoothstep(0.7, 1.0, t))          # it nudges forward, again and again
 	if hover.visible: seen = Engine.get_process_frames()
-	var show := range(routes.size()).filter(func(j): return only.is_empty() or routes[j][0] in only)
+	var show := range(routes.size()).filter(func(j): return only.is_empty() and routes[j].size() < 4 or routes[j][0] in only)
+	var one: bool = tint != null and not only.is_empty() and not show.is_empty(); if one: show.append(-1)          # -1: all in one colour
 	if show and not plans.has(show): plans[show] = plan(show)
 	var many: int = plans[show].hues if show else 1
 	# few and large: one a hexagon where a road runs alone; where roads share the ground their colours take turns. Seen from far away they are larger still and stand further apart
@@ -232,7 +235,7 @@ func _process(dt: float) -> void:
 		return
 	var crowd: Dictionary = plans[show].crowd; var lies: Dictionary = plans[show].lies; var o := 0; var b := nums; var room := b.size(); look_through(get_viewport().get_camera_3d()); var tight := gap / maxf(1.0, roundf(gap / (0.84 * eye)))          # where a road runs alone its arrows close up
 	for a: Array in plans[show].rows:
-		var j: int = a[0]; var r: Array = routes[j]; var full: float = (r[0].size() - 1.6) * 1.732; var c := Color(hue(r[1]), 1.0); var p: Array[Vector2i] = r[0]; var end := p.size() - 1
+		var j: int = a[0]; var r: Array = routes[j]; var full: float = (r[0].size() - 1.6) * 1.732; var c := Color(tint if one else hue(r[1]), 1.0); var p: Array[Vector2i] = r[0]; var end := p.size() - 1
 		for run: Array in a[2]:
 			var from := maxf(run[0], 0.9); var till := minf(run[1], full); var first := from + fposmod(dist + gap * a[1] / many - run[2] - from, gap) - gap; var k := -1
 			while true:
@@ -242,7 +245,7 @@ func _process(dt: float) -> void:
 				var t := at / STEP; var w := int(t); var v := p[mini((w + LEG / 2) / LEG, end)]; var there: Variant = inside.get(v); if there == null: there = sees(v, lies[v])
 				if not there or crowd[v] > 1 and absf(fposmod(at - first + 0.01, gap) - 0.01) >= 0.02: continue          # outside the picture; or one of those between the others, where that room is for the other colours
 				var q := spot(j, w); var here: Transform3D = q[0][(w + LEG / 2) % LEG]; var ahead: Transform3D = spot(j, w + 1)[0][(w + 1 + LEG / 2) % LEG]
-				var big := eye * (1.0 if q[1] else 1.28); var x := here.basis.x * big; var y := here.basis.y; var z := here.basis.z * big; var m := here.origin.lerp(ahead.origin, t - w)          # over grass and water they are larger, with a darker edge
+				var big := eye * (1.0 if q[1] else 1.28) * (slim if one else 1.0); var x := here.basis.x * big; var y := here.basis.y; var z := here.basis.z * big; var m := here.origin.lerp(ahead.origin, t - w)          # over grass and water they are larger, with a darker edge
 				if o >= room: room += 64 * ARROW; b.resize(room)
 				b[o] = x.x; b[o + 1] = y.x; b[o + 2] = z.x; b[o + 3] = m.x; b[o + 4] = x.y; b[o + 5] = y.y; b[o + 6] = z.y; b[o + 7] = m.y; b[o + 8] = x.z; b[o + 9] = y.z; b[o + 10] = z.z; b[o + 11] = m.z
 				b[o + 12] = c.r; b[o + 13] = c.g; b[o + 14] = c.b; b[o + 15] = r[1].a * clampf(minf(at - 0.9, full - at) * 1.2, 0, 1); b[o + 16] = 0.0 if q[1] else 1.0; o += ARROW
@@ -269,7 +272,8 @@ func plan(show: Array) -> Dictionary:
 	if slips.is_empty(): share()
 	var hues := []; var crowd := {}; var rows := []; var drawn := {}; var lies := {}; var box := AABB(board.w.pos(routes[show[0]][0][0]), Vector3.ZERO)
 	for j: int in show:
-		var c := hue(routes[j][1]); if not c in hues: hues.append(c); drawn[c] = {}
+		if j < 0: continue
+		var c := hue(routes[j][1]) if show[-1] >= 0 else Color.WHITE; if not c in hues: hues.append(c); drawn[c] = {}
 		var p: Array = routes[j][0]; var slip: PackedFloat32Array = slips[j]; var seen_: Dictionary = drawn[c]; var mine := []; var gone := true
 		for i in p.size():
 			if not lies.has(p[i]): lies[p[i]] = board.w.pos(p[i]); box = box.expand(lies[p[i]])
