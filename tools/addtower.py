@@ -9,7 +9,7 @@ tools/towercheck.sh net.tower.json plays the tower in a copy of the game first.
 The file (the Tower Workshop's to_game.py writes it, tools/towers/sample_net.json is one):
   id        small letters, digits and _          name, short   short = on the card, at most 10 letters          text   at most six words
   tier      1 to 4, a commander has ten of a tier      cost          {"gold": 70, "wood": 20}, also stone and mana
-  cells     [[q, r], ...], 1 to 7 hexagons that touch: q = columns to the right, r = down the column. They may lie anywhere
+  cells     [[q, r], ...], hexagons that touch, as many as Data.SIZES knows: q = columns to the right, r = down the column. They may lie anywhere
   front     0 to 11, where it looks: 0 = north, then steps of 30 degrees clockwise
   arc       how wide it sees, in degrees: 360 = all round, 0 = one straight row          range, near   in hexagons; near = blind closer than that, 0 = never
   dmg, cd   damage, seconds between two blows     kind          one of Tower.KINDS (arrow = the plain shooter), and the number that kind needs
@@ -69,7 +69,7 @@ class Table:
 def led(text, who): return Table(text, r'^\t"%s": \{(?s:(?!^\t").)*?"towers": (?=\[)' % who)          # the names in his list
 def pair(v): return isinstance(v, list) and len(v) == 2 and all(number(x) for x in v)
 def tables(files):
-    f = files; g = {k: Table(f[DATA], r"^const %s := " % k) for k in ("TOWERS", "TOWER_IDS", "TIERS", "WORKS", "TOOLS", "FOES", "SIZES")}; g["HEX"] = Table(f[HEX], r"^const SHAPES := "); g["KINDS"] = Table(f[TOWER], r"^const KINDS := "); g["CLOSE"] = Table(f[TOWER], r"^const CLOSE := ")
+    f = files; g = {k: Table(f[DATA], r"^(?:const|static var) %s := " % k) for k in ("TOWERS", "TOWER_IDS", "TIERS", "WORKS", "TOOLS", "FOES", "SIZES")}; g["HEX"] = Table(f[HEX], r"^(?:const|static var) SHAPES := "); g["KINDS"] = Table(f[TOWER], r"^const KINDS := "); g["CLOSE"] = Table(f[TOWER], r"^const CLOSE := ")
     for c in LEADS: g[c] = led(f[WHO], c)
     g["CELLS"] = Table(f[SHAPES], r"^CELLS = "); g["FRONT"] = Table(f[SHAPES], r"^FRONT = "); g["SHAPE"] = Table(f[LOOK], r"^SHAPE = "); g["CARDS"] = Table(f[UI], r"\bTOWERS = (?=\[)"); g["YAW"] = Table(f[UI], r"^ +LOOK = "); return g
 def put(table, name, entry, gap, before=None):
@@ -266,7 +266,7 @@ def add(files, d):
     if d.get("steep"): row.append('"steep": true')
     if d.get("lamp"): row.append('"lamp": ["%s", %s]' % (d["lamp"][0].lstrip("#").lower(), ", ".join(real(x) for x in d["lamp"][1:])))
     new = dict(files); after = next((x for x in g["TOWER_IDS"].value if T[x]["tier"] > tier), None)          # it goes behind the others of its tier
-    new[DATA] = put(g["TOWERS"], i, '"%s": {%s}' % (i, ", ".join(row)), "\n\t", after); new[DATA] = put(Table(new[DATA], r"^const TOWER_IDS := "), i, '"%s"' % i, " ", after)
+    new[DATA] = put(g["TOWERS"], i, '"%s": {%s}' % (i, ", ".join(row)), "\n\t", after); new[DATA] = put(Table(new[DATA], r"^(?:const|static var) TOWER_IDS := "), i, '"%s"' % i, " ", after)
     new[WHO] = put(g[who], i, '"%s"' % i, " ", next((x for x in g[who].value if T[x]["tier"] > tier), None))
     if not old:
         new[HEX] = put(g["HEX"], shape, '"%s": {"cells": [%s], "front": %d%s}' % (shape, ", ".join("Vector2i(%d, %d)" % c for c in cells), front, ', "from": [%s]' % ", ".join(map(str, guns)) if guns else ""), "\n\t")
@@ -349,7 +349,7 @@ def tried(ok, files, g, ids, net, free, who):
         f = judge(tables(full), net)[0]; ok(len(f) == 1 and "full" in f[0], "a fifth in a tier: %s" % f)
         f = judge(g, dict(net, short=g["TOWERS"].value[ids[0]]["short"])); ok(not f[0] and len(f[1]) == 1 and "another short name" in f[1][0], "two cards of one name: %s" % f[1])
 def broken(ok, g, ids, net):
-    l = [("eight hexagons", {"cells": [[q, 0] for q in range(8)]}), ("a gap", {"cells": [[0, 0], [1, 0], [3, 0]]}), ("a hexagon twice", {"cells": [[0, 0], [1, 0], [1, 0]]}), ("an unknown weapon", {"kind": "laser"}), ("a ball without its splash", {"kind": "ball"}), ("a volley at nine", {"kind": "volley", "many": 9}), ("a tower of the game", {"id": ids[0]}), ("a workplace", {"id": "farm"}), ("capitals", {"id": "Net"}), ("no name", {"name": ""}),
+    l = [("a hexagon too many", {"cells": [[q, 0] for q in range(max(g["SIZES"].value) + 1)]}), ("a gap", {"cells": [[0, 0], [1, 0], [3, 0]]}), ("a hexagon twice", {"cells": [[0, 0], [1, 0], [1, 0]]}), ("an unknown weapon", {"kind": "laser"}), ("a ball without its splash", {"kind": "ball"}), ("a volley at nine", {"kind": "volley", "many": 9}), ("a tower of the game", {"id": ids[0]}), ("a workplace", {"id": "farm"}), ("capitals", {"id": "Net"}), ("no name", {"name": ""}),
         ("a long card", {"short": "Net Thrower"}), ("a long line", {"text": "It throws nets over everyone who comes by."}), ("tier five", {"tier": 5}), ("no gold", {"cost": {"wood": 20}}), ("iron", {"cost": {"gold": 5, "iron": 2}}), ("front 12", {"front": 12}), ("arc 400", {"arc": 400}), ("a row over a corner", {"arc": 0, "front": 1}), ("a bolt with a fan", {"kind": "pierce"}), ("blind to all", {"near": 2}), ("no damage", {"dmg": 0}), ("next to none", {"dmg": .001}), ("too quick", {"cd": .1}), ("quicker than its blow", {"kind": "melee", "sweep": .5, "cd": .3}), ("half a hexagon", {"range": 2.5}), ("a word for a number", {"dmg": "2"}), ("no reach", {"range": None}), ("slow 1.5", {"slow": 1.5}), ("a lamp without height", {"lamp": ["ffb868", 1, 2]}), ("it sees nothing", {"kind": "melee", "sweep": .5, "range": 1, "arc": 10, "front": 2}), ("a third commander", {"commander": "king"}), ("an answer nobody knows", {"can": ["water"]}), ("oil that does not burn", {"kind": "spit"}), ("a burn without its time", {"kind": "vent", "burn": [.4]}), ("a burn of five blows", {"burn": [5, 3]}), ("a dragon without breath", {"kind": "flame"}),
         ("nothing painted", {"sees": []}), ("painted twice", {"sees": [[0, -1], [0, -1]]}), ("its own ground painted", {"sees": [[0, 0]]}), ("painted too far away", {"sees": [[0, -10]]}), ("too much paint", {"sees": [[q, r] for q in range(-4, 5) for r in range(-9, -1)]}), ("half a hexagon painted", {"sees": [[0, .5]]}), ("words for paint", {"sees": "all"})]
     for what, x in l: f = judge(g, dict(net, **x))[0]; ok(len(f) == 1, "%s: %s" % (what, " | ".join(f) or "NOBODY MINDS"))

@@ -35,4 +35,4 @@ def drape():
     q((-74, -84), (-60, -96), (60, -96), (74, -84), (74, -34), (60, -22), (-60, -22), (-74, -34)); q((-13, -22), (13, -22), (13, 84), (-13, 84)); q((-21, 84), (21, 84), (24, 94), (0, 112), (-24, 94))
     for s in (-1, 1): d.line([((cx+s*46)*S, (cy-96)*S), ((cx+s*46)*S, (cy-22)*S)], fill=0, width=5*S)
     m = m.resize(i.size, L).filter(ImageFilter.GaussianBlur(.6)); b = np.asarray(i).astype(np.float32).copy(); s = (np.asarray(m)/255.0)[..., None]; b[..., :3] = b[..., :3]*(1-s)+np.clip(b[..., :3]*np.array([1.28, 1.9, 1.7])+np.array([22, 26, 14]), 0, 255)*s; save(Image.fromarray(b.astype("uint8"), "RGBA"), "drape_thane")
-portrait(); save(outline(raw("hero_thane"), 2, 6, 4, .7), "thane"); drape(); save(redden(Image.open(os.path.join(DST, "chip_castle.png")).convert("RGBA"), .72), "chip_castle_thane")
+if __name__ == "__main__": portrait(); save(outline(raw("hero_thane"), 2, 6, 4, .7), "thane"); drape(); save(redden(Image.open(os.path.join(DST, "chip_castle.png")).convert("RGBA"), .72), "chip_castle_thane")

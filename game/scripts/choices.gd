@@ -10,6 +10,7 @@ const LESS := Color("ffb27a")          ## the price of a pick: one archer more, 
 static func sign_of(r: Dictionary) -> String:
 	var d: Dictionary = r.does; if d.has("can"): return d.can[0]
 	if d.has("vs"): return d.vs.keys()[0]
+	if r.has("sign"): return r.sign
 	for k: String in LOOKS: if d.has(k): return SAME.get(k, k)
 	return "dmg"
 ## Is there something to pick for this tower now?
@@ -34,10 +35,10 @@ static func signs(h: Hud, par: Node, knows: Array) -> void:
 	var q := h.row(par, 4); q.name = "Knows"; q.custom_minimum_size.y = 26
 	for k: Array in l: h.pic(q, "mini_" + k[0], 23); h.text(q, k[1], 17, Data.TRAITS[{"sight": "stealth"}.get(k[0], k[0])].color.lerp(Hud.PALE, 0.35)); if k != l[-1]: h.space(q, 5, 0)
 ## What the land, the decrees and the skills do for it, in gold. One of them with all its words, of several only the names: the numbers above have them in already, and the pointer brings the words.
-static func helps(h: Hud, par: Node, says: Array) -> void:
+static func helps(h: Hud, par: Node, says: Array, brief := false) -> void:
 	if says.is_empty(): return
-	var l := h.para(par, says[0] if says.size() == 1 else ", ".join(says.map(func(s): return s.get_slice(": ", 0).replace(" ", "\u00a0"))), 17, Hud.GOLD); l.name = "Helps"
-	if says.size() > 1: l.mouse_filter = Control.MOUSE_FILTER_STOP; l.mouse_entered.connect(func(): h.say("pick:Bonuses:" + "\n".join(says), l)); l.mouse_exited.connect(h.unsay)
+	var l := h.para(par, ("%d bonuses" % says.size() if says.size() > 1 else says[0].get_slice(": ", 0)) if brief else says[0] if says.size() == 1 else ", ".join(says.map(func(s): return s.get_slice(": ", 0).replace(" ", "\u00a0"))), 17, Hud.GOLD); l.name = "Helps"
+	if says.size() > 1 or brief: l.mouse_filter = Control.MOUSE_FILTER_STOP; l.mouse_entered.connect(func(): h.say("pick:Bonuses:" + "\n".join(says), l)); l.mouse_exited.connect(h.unsay)
 static func plate(look: String) -> StyleBoxFlat:
 	var b := StyleBoxFlat.new(); b.set_corner_radius_all(9); b.set_border_width_all(2); b.shadow_color = Color(0.02, 0.03, 0.09, 0.5); b.shadow_size = 3; b.shadow_offset = Vector2(0, 2)
 	b.bg_color = {"normal": Color("23397c"), "hover": Color("3155ae"), "pressed": Color("1b2c60"), "disabled": Color("222a44")}[look]; b.border_color = {"normal": Color("c99a45"), "hover": Color("ffe39a"), "pressed": Color("ffd169"), "disabled": Color("5d6684")}[look]; return b
@@ -56,7 +57,7 @@ static func cards(h: Hud, par: Node, t: Tower) -> void:
 	for b: Button in h.pick_b.values(): b.custom_minimum_size = Vector2(WIDE, maxf(tall, 112.0))
 	var c := h.row(par, 14); c.alignment = BoxContainer.ALIGNMENT_CENTER; c.custom_minimum_size.y = 30
 	if free: h.text(c, "Free", 22, Hud.GOLD, h.serif); return
-	for k: String in cost: h.afford(h.price(c, k, cost[k], 20, 26), g.res[k] >= cost[k])
+	for k: String in cost: h.afford(h.price(c, k, cost[k], 20, 26), g.res.get(k, 0) >= cost[k])
 	if g.state != g.NIGHT: h.afford(h.price(c, "worker", 1, 20, 28), g.workers > 0)
 ## "+1" stays with the word before it, "4 s" together: no line begins with a lone number.
 static func tied(s: String) -> String: return s.replace("castle +", "castle\u00a0+").replace(" s,", "\u00a0s,").trim_suffix(" s") + ("\u00a0s" if s.ends_with(" s") else "")
@@ -64,15 +65,29 @@ static func tied(s: String) -> String: return s.replace("castle +", "castle\u00a
 static func lay(h: Hud, l: Label, words: String, y: float, f: Font, size: int) -> float:
 	var w := WIDE - 14.0; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.add_theme_constant_override("line_spacing", -2); l.position = Vector2(7, y); var n := f.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_CENTER, w, Hud.px(size)); var one := f.get_height(Hud.px(size)); var rows := maxi(1, roundi(n.y / one)); l.size = Vector2(w, rows * one); return y + rows * (one - 2.0)
 ## The numbers in a tower's window, by its kind: [name, word], and how each is written.
-static func numbers(d: Dictionary) -> Array: return [["many", "Soldiers"], ["hp", "Health"], ["dmg", "Damage"], ["again", "Next squad"]] if d.kind == "summon" else [["many", "Archers"], ["dmg", "Each arrow"], ["wait", "Every"], ["range", "Reach"]] if d.has("crew") else [["dmg", "Damage"], ["slow", "Slows"] if d.kind == "frost" else ["wait", "Every"], ["range", "Reach"]]
-static func shown(t: Tower, o: Dictionary, k: String) -> String: return "%d%%" % roundi(100 * (1.0 - t.slow(o.get("law", t.law)))) if k == "slow" else "%.0f s" % o[k] if k == "again" else ("%.2f s" if t.d.cd < 0.5 else "%.1f s") % o[k] if k == "wait" else "%d" % o[k]
+static func numbers(d: Dictionary) -> Array: return d.get("show", []).map(func(q): return [q[0] if q[0] in PLAIN else "own:" + q[0], q[1]]) if d.has("show") or d.kind == "deed" else [["many", "Soldiers"], ["hp", "Health"], ["dmg", "Damage"], ["again", "Next squad"]] if d.kind == "summon" else [["many", "Archers"], ["dmg", "Each arrow"], ["wait", "Every"], ["range", "Reach"]] if d.has("crew") else [["dmg", "Damage"], ["slow", "Slows"] if d.kind == "frost" else ["wait", "Every"], ["range", "Reach"]]
+## A tower with a file of its own says in "show" what stands in its panel: [["dmg", "Damage"], ["burst", "Burst"], ["lasts", "Lasts", "s"], ["bonus", "Neighbors", "+%"]]. Those not in PLAIN are its "own" numbers.
+const PLAIN := ["dmg", "wait", "range", "many", "hp", "again"]
+static func own(d: Dictionary, k: String, n: float) -> String:
+	var how := ""; for q: Array in d.get("show", []): if q[0] == k and q.size() > 2: how = q[2]
+	var s := "%d" % roundi(n) if absf(n - roundf(n)) < 0.05 or absf(n) >= 20.0 else "%.1f" % n
+	return "+%d%%" % roundi(n * 100.0) if how == "+%" else "%d%%" % roundi(n * 100.0) if how == "%" else s + (" " + how if how else "")
+## The same for a tower that is not built yet, for the words over its card.
+static func first(id: String, law: Dictionary) -> Array:
+	var d: Dictionary = Data.TOWERS[id]; var o := []
+	for q: Array in d.get("show", []):
+		var x: float = {"dmg": d.dmg * law.get("dmg", 1.0), "wait": d.cd * law.get("wait", 1.0), "range": Tower.reach_of(id), "many": d.get("many", 0) + law.get("many", 0), "hp": d.get("hp", 0.0) * law.get("hp", 1.0), "again": d.get("again", 0.0) * law.get("again", 1.0) * law.get("wait", 1.0)}.get(q[0], 0.0) if q[0] in PLAIN else (float(d.get("own", {}).get(q[0], 0.0)) + law.get("own", {}).get(q[0], 0.0)) * law.get("times", {}).get(q[0], 1.0)
+		o.append([q[1], ("%.1f s" % x if q[0] == "wait" else "%.0f s" % x if q[0] == "again" else "%d" % x) if q[0] in PLAIN else own(d, q[0], x)])
+	return o
+static func shown(t: Tower, o: Dictionary, k: String) -> String: return own(t.d, k.trim_prefix("own:"), Deed.number(t, k.trim_prefix("own:"), o.law)) if k.begins_with("own:") else "%d%%" % roundi(100 * (1.0 - t.slow(o.get("law", t.law)))) if k == "slow" else "%.0f s" % o[k] if k == "again" else ("%.2f s" if t.d.cd < 0.5 else "%.1f s") % o[k] if k == "wait" else "%d" % o[k]
 ## What the numbers of the panel become: in gold what the level itself brings, in green what the card under the pointer does beyond that, its new reach on the land too.
 static func peek(h: Hud, t: Tower, pick: String) -> void:
 	if not is_instance_valid(t) or h.nexts.is_empty(): return
 	var g := h.g; var to: int = t.lvl + int(t.owes() == 0); var o := t.as_if(g.w, to, t.picks + [pick] if pick else t.picks); var now := t.as_if(g.w, t.lvl, t.picks); var bare := t.as_if(g.w, to, t.picks)
 	for k: String in h.nexts:
 		var l: Label = h.nexts[k]; var say := shown(t, o, k); var own: bool = say != shown(t, bare, k)          # the card itself does it, not only the level
-		l.text = say if say != shown(t, now, k) else ""; l.add_theme_color_override("font_color", LESS if own and k == "dmg" and o.dmg < now.dmg - 0.5 else GREEN if own else Hud.GOLD); (l.get_parent().get_child(l.get_index() - 1) as Control).visible = l.text != ""
+		var word := say.get_slice(" ", 1) if " " in say else ""; if word.length() > 1 and shown(t, now, k).ends_with(" " + word): say = say.get_slice(" ", 0)          # "2 hexagons > 3": the word stands there already
+		l.text = say if say != shown(t, now, k).trim_suffix(" " + word) and say != shown(t, now, k) else ""; l.add_theme_color_override("font_color", LESS if own and k == "dmg" and o.dmg < now.dmg - 0.5 else GREEN if own else Hud.GOLD); (l.get_parent().get_child(l.get_index() - 1) as Control).visible = l.text != ""
 	var add := {}
 	if pick:
 		for v in o.cells: if not t.cells.has(v): add[v] = Color(0.45, 1.0, 0.55, 0.34)

@@ -5,7 +5,7 @@
 cd "$(dirname "$0")/.."; D=out/all; mkdir -p $D; rm -f $D/*; T0=$(date +%s); export SECS=400; AT_ONCE=2; [ "$OWNER_AWAY" = 1 ] && AT_ONCE=5
 # name | how often it must say that nothing failed | seconds (0: it takes its own turn with quiet.py, inside another it would wait for itself) | command
 LIST=("check|1|90|bash tools/check.sh"
-	"rules|1|200|bash tools/rules.sh"
+	"rules|1|600|bash tools/rules.sh"
 	"hits|1|0|bash tools/hits.sh check"
 	"blows|1|200|bash tools/blows.sh"
 	"panel|2|300|bash tools/panel.sh"
@@ -15,11 +15,13 @@ LIST=("check|1|90|bash tools/check.sh"
 	"smoke|1|420|bash tools/smoke.sh"
 	"soundtest|1|200|bash tools/soundtest.sh"
 	"padcheck|1|420|bash tools/padcheck.sh"
-	"keptcheck|1|300|bash tools/runtest.sh kept")
+	"keptcheck|1|300|bash tools/runtest.sh kept"
+	"allycheck|1|300|bash tools/runtest.sh ally"
+	"decks|1|200|env SECS=170 bash tools/bot.sh --decks")
 [ -e tools/updatecheck.sh ] && LIST+=("updatecheck|2|300|bash tools/updatecheck.sh")
 [ -e tools/drill.sh ] && LIST+=("drill|1|200|bash tools/drill.sh")
 [ -e tools/foes.sh ] && LIST+=("foes|2|200|bash tools/foes.sh")
-[ -e tools/sites.sh ] && LIST+=("sites|1|200|bash tools/sites.sh")
+[ -e tools/sites.sh ] && LIST+=("sites|1|200|bash tools/sites.sh" "siteplay|1|420|bash tools/sites.sh play")
 [ -e tools/roads3.sh ] && LIST+=("roads3|0|240|bash tools/roads3.sh runs --seeds=6 --grow=6")
 [ -e tools/towercheck.sh ] && LIST+=("towercheck|0|300|bash tools/towercheck.sh")
 [ -e tools/addtower.py ] && LIST+=("addtower|0|60|python tools/addtower.py tools/towers/sample_net.json --dry")

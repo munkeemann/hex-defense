@@ -1,0 +1,20 @@
+{
+	"row": {
+		"tier": 1, "name": "Coffin Nailer", "short": "Nailer", "job": "damage",
+		"text": "One long nail. It cracks armor for all.",
+		"cost": {"gold": 75, "wood": 10, "silver": 2}, "silver": true,
+		"kind": "deed", "can": ["armor"], "arc": 0, "range": 5, "dmg": 115.0, "cd": 2.0, "wind": 0.37,
+		"own": {"crack": 4, "bar": 0.0, "deep": 0}, "show": [["dmg", "Damage"], ["wait", "Every", "s"], ["range", "Reach"], ["crack", "Cracks for", "s"]],
+		"note": "Aims at the armored first",
+		"worth": 50.0
+	},
+	"cells": [[0, 0], [1, 0], [2, 0]], "front": 10, "from": [0],
+	"ups": [
+		{"a": {"name": "Heavy Hammer", "text": "Each nail hits harder", "does": {"dmg": 1.35}, "look": "iron weights bolted to the hammer head"},
+		 "b": {"name": "Greased Rail", "text": "Strikes more often", "does": {"wait": 0.76}, "look": "a grease pot with a brush, shine on the rail"}},
+		{"a": {"name": "Long Nail", "text": "Goes through two enemies", "sign": "through", "does": {"own": {"deep": 1}}, "look": "a longer nail with silver rings"},
+		 "b": {"name": "Crowbar", "text": "Cracked armor lets more in", "sign": "mark", "does": {"own": {"bar": 0.4}}, "look": "a big crowbar leaning on the rail"}},
+		{"a": {"name": "Nail Box", "text": "Every third strike: 2 nails", "does": {"twin": 3}, "look": "an open crate full of nails"},
+		 "b": {"name": "Tall Coffin", "text": "Hits big enemies harder", "does": {"vs": {"big": 1.8}}, "look": "a tall open coffin standing ready"}}
+	]
+}

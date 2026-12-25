@@ -31,6 +31,8 @@ static func heights(g_: Node3D, p: Array[Vector2i]) -> PackedFloat64Array:
 	w._ways[key] = o; return o
 ## Also where the land ends: the mountains round the valley stand there (Board.outer).
 static func ground(g_: Node3D, v: Vector2i) -> float: return maxf((g_.w.h[v] if g_.w.h.has(v) else g_.board.outer.get(v, 0) if g_.board else 0) * Hex.LEVEL, Hex.WATER)
+## The same for one who is held low (Deed.pull_down): the ground, or the roof that stands there.
+static func low(g_: Node3D, v: Vector2i) -> float: var t: Tower = g_.tower_at(v); return maxf(ground(g_, v), t.position.y + t.tall - 1.1) if t else ground(g_, v)
 ## Where a flyer is who has come so far (Foe.i, Foe.s), without his own height above the land.
 static func at(g_: Node3D, p: Array[Vector2i], i: int, s: float, lane: float) -> Vector3:
 	var n := p.size() - 1; var k := clampf(i + s - 0.5, 0.0, n); var a := Hex.centre(p[0]); var b := Hex.centre(p[n]); var c := a.lerp(b, k / maxi(n, 1)); var dir := (b - a).normalized(); var h := heights(g_, p); var j := mini(int(k), n)

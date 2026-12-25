@@ -6,7 +6,7 @@ class_name Ups
 ## can = kinds of enemy it now has an answer to: "air" strikes flyers, "armor" breaks armor, "sight" sees the stealthed. vs = {trait or enemy: so many times the damage}.
 ## burn = [share of the blow each second, seconds]. sunder = seconds without armor. mark = [so much more damage from everyone, seconds]. knock = steps thrown back, at most once in 4 s for each. gold = more gold for whom it fells. mend = castle health for so many felled: [felled, health]. twin = every so many blows a second one at once. finish = fells whoever has less than this share left (no kings). bless = [towers within so many hexagons, so many times their pause]. first = the first blow on each enemy counts so many times. blaze = the ground burns: [share of the blow each second, seconds]. through = a spear goes on through all who walk on its line, each of them gets this share of what the one before got.
 ## Of a thrower of animals (shell "animal"): beast = which one flies ("cow", "goat"; else a pig), many = so many at once, side by side. sick = its burn is a sickness: green, no flames. ripe = a bigger, greener splat. Its knock moves only those it hits squarely.
-const STEPS := {
+static var STEPS := {
 	"archer": [
 		{"a": {"name": "Second Archer", "text": "+1 archer", "does": {"many": 1}, "look": "a second quiver stand"}, "b": {"name": "Longbow", "text": "+1 reach, +25% damage", "does": {"range": 1, "dmg": 1.25}, "look": "tall yew bows leaning on the parapet"}},
 		{"a": {"name": "Lookout", "text": "+1 archer, sees stealthed", "does": {"many": 1, "can": ["sight"]}, "look": "a gold lantern on an arm at the parapet"}, "b": {"name": "Bodkin Bow", "text": "Breaks armor, +20% damage", "does": {"can": ["armor"], "dmg": 1.2}, "look": "a rack of steel-tipped arrows"}},
@@ -100,6 +100,7 @@ const STEPS := {
 		{"a": {"name": "Wings", "text": "Flyers: double damage", "does": {"vs": {"air": 2.0}}, "look": "unfolded bronze wings"}, "b": {"name": "Molten Claws", "text": "Armor off 3 s", "does": {"sunder": 3.0}, "look": "glowing claws gripping the base"}},
 		{"a": {"name": "Wildfire", "text": "Burns 4 s longer", "does": {"burn": [0.25, 4.0]}, "look": "flames along the spine"}, "b": {"name": "Hoard", "text": "+4 gold for each felled", "does": {"gold": 4}, "look": "a heap of gold at the feet"}}]}
 const PICKS := ["a", "b"]
+static func _static_init() -> void: for id: String in Rows.all(): if Rows.all()[id].ups: STEPS[id] = Rows.all()[id].ups          # towers with a file of their own
 static func row(id: String, step: int, pick: String) -> Dictionary: return STEPS[id][step][pick] if STEPS.has(id) and step < STEPS[id].size() and pick in PICKS else {}
 ## Everything a tower with these picks ("a", "b" or "" for one not made yet) has learnt, one row for each.
 static func learnt(id: String, picks: Array) -> Array:

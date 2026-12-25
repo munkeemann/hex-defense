@@ -170,6 +170,7 @@ func _forms(name: String) -> void:
 		"Wide Basin": _lake(.34, 2.0, 5.4, 4.6); _table(.18, -8.6, 3.4, 1, 2.8); _wood(.12, 8.6, 2.6, 2.0); _arm(0); _bluff(-1, .68, 6.4, 4, 2.3); _arm(1); _bluff(-1, .68, 6.4, 4, 2.3)
 		"High Side Valley": _crotch(1.6); _table_at(_px, _pz, 4.6, 6); _arm(0); _bluff(-1, .64, 4, 4, 2.0); _arm(1); _bluff(-1, .48, 2, 4, 1.8); _bluff(1, .77, -6.2, 4, 1.8)
 		"Long Way, Short Way": _crotch(1.0); _table_at(_px, _pz, 4.0, 5); _arm(1); _bluff(-1, .45, 2, 4, 1.8); _bluff(1, .75, -6.2, 4, 2.0)
+		"valley": _valley_forms(_card)
 		"The King's Meadow": _bluff(-1, .58, 7.3, 4, 2.3, TURF); _gate(.80, -10.2, -7.2, 4, 1.9); _wood(.44, -11.4, 2.6, 2.0); _wood(.24, 14.0, 4.6, 2.8); _put(CRYSTAL, .44, 10.4); _put(ROCKS, .2, 1.0)
 		"Lake Home": _lake(.60, 3.2, 5.6, 7.0); _table(.60, 3.6, 2.6, 1, 0, true); _wood(.60, 3.8, 1.9, 1.9); _bluff(1, .58, 9.6, 4, 2.4); _gate(.81, 7.2, 10.2, 4, 2.0); _wood(.30, -15.0, 3.6, 2.2); _wood(.46, -13.4, 2.4, 1.8); _put(CRYSTAL, .30, 12.4)
 		"Falls Home": _bluff(1, .52, -6.0, 4, 1.8); _gate(.76, 7.3, 10.3, 4, 2.1); _hang(1, .33, 6.0, 5.2, 7); _wood(.14, 14.6, 4.0, 2.0); _wood(.58, -11.6, 3.0, 1.8); _put(CRYSTAL, .92, 7.4)
@@ -206,6 +207,7 @@ class Piece:                              ## what a step of growth gave
 	var splits: Array[Dictionary] = []    ## where its road parts and joins again: {"from": cell, "to": cell, "ways": [[cells], [cells]]}; from lies nearer to the enemy's gate, and whoever walks through all cells of one way takes that way
 	var closed := NONE_CELL               ## the enemy gate that is gone now: a milestone on the road
 	var also: Array[Vector2i] = []        ## and the others, where a piece joins roads (Three Roads)
+	var led: Array = []                    ## and those roads themselves: from where each comes in back to its old gate, for the picture of the choice
 	var gates: Array[int] = []            ## its new mouths
 	var site := {}                        ## the neutral site on it, if there is one: {"kind", "cells"} (Sites)
 	var extra := {}                       ## what Land has no list for yet: brook (fords in high water), oak, ruin, pier, field, cells of falling water; as Array[Vector2i]
@@ -233,7 +235,7 @@ func _init(seed := 1, with_home := "", with_mirror := 0, empty := false) -> void
 	for i in 48: di.append(r.uniform(0.0, PI))
 	_sway = ph[45]; _waves(ph, di)
 	lev.resize(NN); lev.fill(VOID); sight = lev.duplicate(); own.resize(NN); own.fill(-1); arm.resize(NN); arm.fill(-1); rule.resize(NN); rule.fill(0); kind.resize(NN); kind.fill(0); flo = kind.duplicate(); out = kind.duplicate(); outk = kind.duplicate()
-	var h: String = HOMES.keys()[r.integers(HOMES.size())]; var m := 1 if r.integers(2) else -1; home = with_home if with_home else h; mirror = with_mirror if with_mirror else m; _home(HOMES[home], mirror, r)
+	r.next(); var m := 1 if r.integers(2) else -1; home = with_home if with_home else kind_of(seed_); mirror = with_mirror if with_mirror else m; _home(HOMES[home] if HOMES.has(home) else _any_card(), mirror, r)
 ## The same run once more, free to try things on: arrays are only copied when one of the two changes them.
 func clone() -> Grow:
 	var g := _blank()
@@ -244,7 +246,7 @@ func clone() -> Grow:
 	return g
 func _blank() -> Grow: return Grow.new(0, "", 0, true)
 ## A new run of the level that is asked for, or of the kept one (its land is still to be laid piece by piece, as in log).
-static func begin(d: Dictionary) -> Grow: return Roads3.new(int(d.get("seed", 1)), "", int(d.get("mirror", 0))) if d.get("level", "") == Roads3.LEVEL else Grow.new(int(d.get("seed", 1)), d.get("home", ""), int(d.get("mirror", 0)))
+static func begin(d: Dictionary) -> Grow: return Roads3.new(int(d.get("seed", 1)), d.get("home", ""), int(d.get("mirror", 0))) if d.get("level", "") == Roads3.LEVEL else Grow.new(int(d.get("seed", 1)), d.get("home", ""), int(d.get("mirror", 0)))
 ## All that has to be kept of a run. Grow.from() plays it again.
 func save() -> Dictionary: return {"rules": RULES, "seed": seed_, "home": home, "mirror": mirror, "log": log.duplicate(true), "shown": Array(shown), "sites": sites}
 static func from(d: Dictionary) -> Grow:
@@ -1138,12 +1140,156 @@ func _crotch(back: float) -> void:          # the point between the two ways of 
 		if sqrt(dx * dx + dz * dz) - _p[b + 3] - _p2[b + 3] > 0: i = b if b > 0 else n - N; break
 	var x := (_p[i] + _p2[i]) * 0.5; var z := (_p[i + 1] + _p2[i + 1]) * 0.5; var dx := x - _p[0]; var dz := z - _p[1]; var q := sqrt(dx * dx + dz * dz); _px = x - dx / q * (back - 4); _pz = z - dz / q * (back - 4)
 
+# ------------------------------------------------------------------ brushes for a home that the seed puts together. x is counted toward the river's side and mirrored with the land; no brush covers a road
+var _dice: Dice; var _off: PackedFloat64Array = []          # the dice of the home; how far from the nearest road a hexagon lies
+func _pick(l: Array) -> Variant: return l[_dice.integers(l.size())]
+## How far every hexagon lies from the nearest road, up to 9 units; 99 beyond.
+func _roads_off(ps: Array[PackedFloat64Array], c: Card) -> void:
+	_off = []; _off.resize(NN); _off.fill(99.0); var d := PackedFloat64Array(); d.resize(NN); d.fill(81.0)
+	for q in _roads(ps, c, _m):
+		for k in range(0, q.size() - 1, 4):
+			var x := q[k]; var z := q[k + 1]
+			for a in range(int(ceilf((x - 9) / 1.5)) - C0, int(floorf((x + 9) / 1.5)) - C0 + 1):
+				var dx := 1.5 * (a + C0) - x; var o := 0.5 * (a & 1); dx *= dx
+				for b in range(int(ceilf((z - 9) / S3 - o)) - R0, int(floorf((z + 9) / S3 - o)) - R0 + 1): var dz := S3 * (b + R0 + o) - z; var e := dx + dz * dz; var i := b * NC + a; if e < d[i]: d[i] = e; _off[i] = e
+	for i in _ids: if _off[i] < 99.0: _off[i] = sqrt(_off[i])
+## Free land round a place in the world, x counted toward the side of the main river (mirrored with the land). keep: so far from every road.
+func _spread(x: float, z: float, rx: float, rz: float, keep := 0.0, lim := 1.0) -> void:
+	_oval(x * _m, z, rx, rz, -1, lim)
+	if keep > 0.0:
+		var b := PackedInt32Array(); var d := PackedFloat64Array(); for k in _b.size(): if _off[_b[k]] >= keep: b.append(_b[k]); d.append(_bd[k])
+		_b = b; _bd = d
+func _lake_at(x: float, z: float, rx: float, rz: float) -> void:
+	_spread(x, z, rx, rz, 2.6, 1.16)
+	for k in _b.size():
+		var i := _b[k]; gOwn[i] = 1
+		if _bd[k] >= 1.0: gL[i] = mini(gL[i], 1)
+		else: gL[i] = -2 if _bd[k] < 0.80 and _off[i] > 3.6 else -1; gK[i] = NONE
+func _wood_at(x: float, z: float, rx: float, rz: float, hill := 2) -> void:
+	_spread(x, z, rx, rz, 2.8)
+	for k in _b.size(): var i := _b[k]; gOwn[i] = 1; if f_rd[i] > 0.2 and gL[i] >= 0 and not _firm[i]: gL[i] = mini(gL[i], hill if _bd[k] < 0.7 else 1); gK[i] = FOREST
+func _field_at(x: float, z: float, rx: float, rz: float, what := FIELD) -> void:
+	_spread(x, z, rx, rz, 2.4)
+	for i in _b: gOwn[i] = 1; if f_rd[i] > 0.2 and gL[i] >= 0 and not _firm[i]: gL[i] = mini(gL[i], 1); gK[i] = what
+## A mountain from the wall inwards: broad steps up to `top`, highest in its middle.
+func _mount(ax: float, az: float, bx: float, bz: float, wa: float, wb: float, top: int, keep := 3.0) -> void:
+	_bar(ax * _m, az, bx * _m, bz, wa, wb, 1.6)
+	for k in _b.size():
+		var i := _b[k]; if _off[i] < keep: continue
+		gOwn[i] = 1; var d := -_bd[k]; if f_rd[i] < 0.2 and d < 1.5: continue
+		var l := 1 if d < 0.0 else 4 if d < 1.7 else 7 if d < 3.2 else 10 if d < 4.6 else 13; gL[i] = maxi(gL[i] if gL[i] < 14 else 0, mini(l, top)); gK[i] = MOOR if gL[i] in range(4, 8) else NONE
+func _mesa(x: float, z: float, r: float, level: int, what := MOOR) -> void:
+	_spread(x, z, r + 1.7, r + 1.7, 2.4); for i in _b: gOwn[i] = 1; if f_rd[i] > 0.3 and not _firm[i]: gL[i] = 1; gK[i] = NONE
+	_spread(x, z, r, r, 2.8); for i in _b: if f_rd[i] > -0.6: gL[i] = level; gK[i] = what; _still[i] = 1
+## Whoever looks down on the land sees every road: what stands south of one goes up in steps he can look over.
+const OVER: PackedInt32Array = [2, 4, 5, 7, 9, 11]
+func _low() -> void:
+	for i in _ids:
+		if _off[i] > 1.3: continue
+		for k in 6: var v := i + (k + 1) * NC; if gL[v] > OVER[k] and gK[v] != CASTLE: gL[v] = OVER[k]; if gK[v] == MOOR and OVER[k] < 4: gK[v] = NONE
+## A green shelf high behind the castle; its lake falls down the wall into a pool.
+func _falls_at(s: int, z: float) -> void:
+	var level := 7; _mount(26.0 * s, z - 6, 19.0 * s, z, 7.0, 7.4, 12); _spread(18.0 * s, z + 0.4, 5.6, 6.4)
+	for i in _b: gL[i] = level; gK[i] = TURF; _still[i] = 1; gOwn[i] = 1
+	_spread(17.6 * s, z, 3.2, 3.6); for i in _b: gL[i] = level; gK[i] = TARN
+	var px := 10.4 * s; _spread(px, z, 3.0, 2.8, 2.4); for k in _b.size(): var i := _b[k]; gOwn[i] = 1; gL[i] = -2 if _bd[k] < 0.62 else -1; gK[i] = NONE; _still[i] = 1
+	_spill = PackedFloat64Array([17.6 * s * _m, z, px * _m, z, level])
+## Rock on both sides of every road, two broad steps of it; only round the castle and toward the player it is open.
+func _canyon(castle_at: Vector2, at: Array, south := 19.0) -> void:
+	var rim: int = _pick([4, 4, 5]); var top: int = _pick([6, 8]); var near: float = _pick([3.2, 3.8])
+	for i in _ids:
+		var o := _off[i] + 0.9 * _noise(7, i); var dx := _fx(i) - castle_at.x; var z := _fz(i); if o < near or f_raw[i] > 7.5 or dx * dx + (z - castle_at.y) * (z - castle_at.y) < 90.0 or z > south: continue
+		if f_line[i] >= 1000: continue
+		_raise(i, 4 if z > south - 7.0 else rim if o < 6.6 else top, MOOR); gOwn[i] = 1
+	for k in _lines.size():          # and here and there it stands back: green ground beside the road
+		_p = _lines[k]; _spot([at[0], at[2], at[3]][k], [at[1], 0.0, 0.0][k]); _oval(_px, _pz, 4.4, 4.4, -1, 1.0); for i in _b: if _firm[i]: _firm[i] = 0; _still[i] = 0; gL[i] = 1; gK[i] = NONE
+	_p = _lines[0]
+## Where their gates will stand nothing south of them hides them. They stand far up in the first view, where one looks flatter: one level a row, and the hexagons beside count too.
+func _clear_gates() -> void:
+	for l in _chain:
+		for i in l.slice(-4):
+			for k in 6: for d in [-2, -1, 0, 1, 2]: var v: int = i + (k + 1) * NC + d; var h := maxi(lev[i], 0) + k + 1; if own[v] >= 0 and lev[v] > h and not v in l and not kind[v] in [CASTLE, POST, KING, FOOT]: _set_level(v, h, NONE if kind[v] == MOOR and h < 4 or kind[v] == FOREST and h > 6 else kind[v])
+## Level green ground for a tower of seven hexagons, beside a road and out of the woods, at n places.
+func _greens(n: int, castle_at: Vector2) -> void:
+	var may := PackedInt32Array(); var got := []
+	for i in _ids: if _off[i] > 4.0 and _off[i] < 5.8 and gOwn[i] and f_rd[i] > 1.4 and not _firm[i] and gL[i] < 7 and _fz(i) < 24.0 and Vector2(_fx(i), _fz(i)).distance_squared_to(castle_at) > 56.0: may.append(i)
+	for _t in 60:
+		if may.is_empty() or got.size() >= n: return
+		var i := may[_dice.integers(may.size())]; var at := Vector2(_fx(i), _fz(i)); var on := PackedInt32Array([i]); for d in 6: on.append(i + OFF[(i & 1) * 6 + d])
+		var ok := true; for v in on: ok = ok and _zone[v] == 1 and not _firm[v] and gL[v] >= 0 and _off[v] > 2.2 and not gK[v] in [TARN, FALL, CASTLE]
+		if not ok or got.any(func(g): return g.distance_squared_to(at) < 36.0): continue
+		got.append(at); var l := mini(gL[i], 2); for v in on: gL[v] = l; gK[v] = NONE; gOwn[v] = 1; _still[v] = 1; _firm[v] = 1
+## Crystal, loose rock and wood: at the first good places of a list the seed has shuffled. Every land has them, near enough to a road that they can be guarded, not in its way.
+func _stores(spots: Array, woods: int, castle_at: Vector2) -> void:
+	var got := []; var near := func(i: int) -> bool: return Vector2(_fx(i), _fz(i)).distance_squared_to(castle_at) < 52.0
+	var place := func(what: int, r: float) -> void:
+		for t in _dice.permutation(spots.size()):
+			for q: Array in [[0.0, 0.0], [2.6, 0.0], [-2.6, 0.0], [0.0, 2.6], [0.0, -2.6], [3.6, 3.0], [-3.6, -3.0]]:
+				var x: float = (spots[t][0] + q[0]) * _m; var z: float = spots[t][1] + q[1]; var i := _cell(x, z)
+				if _zone[i] != 1 or gL[i] < 0 or gL[i] > 2 or _firm[i] or not gOwn[i] or _off[i] < 3.4 or _off[i] > 8.0 or f_rd[i] < 0.6 or near.call(i) or gK[i] in [CASTLE, FOREST, TARN] or got.any(func(g): return (g[0] - x) ** 2 + (g[1] - z) ** 2 < 90.0): continue
+				got.append([x, z]); _disc(what, x, z, r); _firm[i] = 1; return
+		for _t in 400:          # none of them is good here: anywhere beside the road
+			var i := _ids[_dice.integers(_ids.size())]
+			if gL[i] < 0 or gL[i] > 2 or _firm[i] or not gOwn[i] or _off[i] < 2.8 or _off[i] > 9.0 or f_rd[i] < 0.6 or _fz(i) > 25.0 or near.call(i) or gK[i] in [CASTLE, TARN]: continue
+			_disc(what, _fx(i), _fz(i), r); _firm[i] = 1; return
+	place.call(CRYSTAL, 0.9); place.call(CRYSTAL, 0.9); place.call(ROCKS, 0.9); place.call(ROCKS, 1.2)
+	var n := 0; for i in _ids: if gK[i] == FOREST and gOwn[i] and gL[i] >= 0 and gL[i] < 7: n += 1
+	for low: int in [2, 5]:          # where there is little low ground the trees climb the rock
+		for t in _dice.permutation(spots.size()):
+			if n >= woods: return
+			_spread(spots[t][0], spots[t][1], 3.0, 2.6, 2.8)
+			for i in _b: if (gK[i] == NONE or low > 2 and gK[i] == MOOR) and (low > 2 or not _firm[i]) and gK[i] != CRYSTAL and gL[i] >= 0 and gL[i] <= low and f_rd[i] > 0.4 and not near.call(i): gK[i] = FOREST; gOwn[i] = 1; n += 1
+
+# ------------------------------------------------------------------ a home valley from the seed
+## What one remembers the beginning by. The homes of runs kept before (HOMES) stay as they were: a save names its home, and only these names are new.
+const VALLEYS := ["The King's Valley", "The Lake Valley", "The Falls Valley", "The Table Valley", "The Rock Valley", "The Ridge Valley", "The Forest Valley", "The Gorge Valley"]
+static func kind_of(seed: int) -> String: return VALLEYS[Dice.new([seed & 0xFFFFFFFF, 59]).integers(VALLEYS.size())]
+var _card: Card; var _base := ""; var _flanks := []          # whose road this home has (of HOMES), and what stands on its four flanks
+func _any_card() -> Card:          # one of the proven roads, in new country
+	var K := home; _dice = Dice.new([seed_, 42]); _base = _pick({"The King's Valley": ["The King's Meadow", "Twin Shores", "Falls Home"], "The Lake Valley": ["Lake Home"], "The Falls Valley": ["Falls Home"], "The Table Valley": ["Table Home", "The King's Meadow"], "The Rock Valley": ["Castle Rock"], "The Ridge Valley": ["The King's Meadow", "Twin Shores", "Table Home"], "The Forest Valley": ["The King's Meadow", "Falls Home", "Castle Rock"], "The Gorge Valley": ["The King's Meadow", "Falls Home", "Twin Shores"]}[K])
+	var old: Card = HOMES[_base]; var c := Card.new({"walls": old.walls}); for k: String in ["w", "L", "out", "river", "road", "castle", "bend"]: c.set(k, old.get(k))
+	if K in ["The King's Valley", "The Forest Valley"]: c.walls = PackedFloat64Array([-0.6, -0.6])
+	c.rock = 3 if K == "The Rock Valley" else 1; c.name = "valley"; c.role = "home"
+	var all: Array = {"The King's Valley": ["meadow", "field", "meadow", "wood"], "The Lake Valley": ["tarn", "wood", "meadow", "tarn", "steps"], "The Falls Valley": ["wood", "steps", "meadow", "peak"], "The Table Valley": ["mesa", "mesa", "mesa", "steps"], "The Rock Valley": ["meadow", "tarn", "wood", "peak"], "The Ridge Valley": ["wood", "meadow", "steps"], "The Forest Valley": ["wood", "wood", "tarn", "wood"], "The Gorge Valley": ["", "", "peak", "tarn"]}[K]
+	_flanks = []; for k in 4: _flanks.append(_pick(all))
+	if K == "The Ridge Valley": var s: int = _pick([0, 2]); _flanks[s] = "ridge"; _flanks[s + 1] = "peak"
+	return c
+func _valley_forms(c: Card) -> void:
+	var K := home; var m := _m; _roads_off([_lines[0]], c); _spot(c.castle[0], c.castle[1]); var castle_at := Vector2(_px, _pz)
+	if K == "The Gorge Valley": _canyon(castle_at, _pick([[.62, 1.0, 0, 0], [.46, 5.0, 0, 0], [.70, 3.0, 0, 0]]), 14.0)
+	var skin: Array = {"The King's Valley": [3, TURF, 0.5], "The Forest Valley": [2, FOREST, 0.4], "The Table Valley": [6, MOOR, 0.5], "The Ridge Valley": [5, MOOR, 0.2], "The Lake Valley": [4, TURF, 0.2]}.get(K, [4, MOOR, 0.0]); var l: int = skin[0]; var w: int = skin[1]; var h: float = skin[2]
+	match _base:          # the walls its road winds round
+		"The King's Meadow": _bluff(-1, .58, 7.3, l, 2.3 + h, w); _gate(.80, -10.2, -7.2, l, 1.9 + h, w)
+		"Lake Home": _lake(.60, 3.2, 5.6 + h * 3, 7.0); _table(.60, 3.6, 2.6, 1, 0, true); _wood(.60, 3.8, 1.9, 1.9); _bluff(1, .58, 9.6, l, 2.4 + h, w); _gate(.81, 7.2, 10.2, l, 2.0 + h, w)
+		"Falls Home": _bluff(1, .52, -6.0, l, 1.8 + h, w); _gate(.76, 7.3, 10.3, l, 2.1 + h, w)
+		"Table Home": _bluff(-1, .60, -2.0, l, 1.8 + h, w); _rock(.60, 2.2, 4.4, 5.1, 7); _bluff(1, .81, -7.2, l, 2.0 + h, w)
+		"Castle Rock": _bluff(-1, .59, 7.2, l, 2.2 + h, w); _bluff(1, .81, -7.2, l, 2.0 + h, w)
+		"Twin Shores": _bluff(-1, .57, 7.4, l, 2.3 + h, w); _bluff(1, .81, -7.4, l, 2.1 + h, w)
+	if K == "The Falls Valley": _hang(_pick([1, 1, -1]), .33, 6.0, 5.2, 7)
+	for k in 4: if not (_spill and k % 2 == 0): _flank(_flanks[k], 1 if k < 2 else -1, [.36, .68][k % 2] + 0.02 * (_dice.integers(5) - 2))
+	_low(); _greens(4, castle_at); var spots := []; for q: Array in [[.20, 12.4], [.36, 13.0], [.45, 10.4], [.52, -11.6], [.70, 12.0], [.72, -11.6], [.44, -12.6], [.90, 7.4], [.60, 11.0], [.16, 9.0], [.88, -8.0], [.62, -9.0]]: _spot(q[0], q[1]); spots.append([_px * m, _pz])
+	_stores(spots, 17, castle_at)
+## What stands in the wall beside the valley at u.
+func _flank(what: String, side: int, u: float) -> void:
+	_spot(u, side * (_edge(u) + 3.6)); var x := _px * _m; var z := _pz; _spot(u, side * (_edge(u) + 14.0)); var fx := _px * _m; var fz := _pz; _spot(u, side * (_edge(u) - 1.0)); var nx := _px * _m; var nz := _pz
+	match what:
+		"ridge": _mount(fx, fz - 3, nx, nz, 7.6, 5.2, 13)
+		"peak": _mount(fx, fz, x, z, 6.0, 4.6, 13)
+		"wood": _wood_at(x, z, 6.0, 5.4, 3)
+		"meadow": _field_at(x, z, 6.4, 6.4, NONE); _wood_at((x + fx) / 2, (z + fz) / 2, 2.6, 2.4, 1)
+		"field": _field_at(x, z, 6.6, 6.4, NONE); _field_at(x, z, 4.0, 3.2)
+		"tarn": _field_at(x, z, 6.4, 6.4, NONE); _lake_at(x, z, 4.0, 4.2)
+		"steps": for q: Array in [[7.0, 2, 0.0], [5.4, 4, 0.2], [3.8, 6, 0.4]]: _spread(lerpf(x, fx, q[2]), lerpf(z, fz, q[2]), q[0], q[0], 2.8); for i in _b: gOwn[i] = 1; if f_rd[i] > 0.4: gL[i] = q[1]; gK[i] = MOOR if q[1] > 3 else TURF
+		"mesa": _field_at(x, z, 6.4, 6.4, NONE); _mesa(x, z, 3.7, _pick([5, 6, 8]))
+
 # ------------------------------------------------------------------ home, gates and roads
 func _home(c: Card, m: int, r: Dice) -> void:
-	var g := Gate.new(); g.z = 21.0; g.w = 13.5; g.rv = 5.4 * m; g.rw = 3.9; g.lv = -4.0 * m; var turn := r.integers(13) - 6 + c.bend * m
+	_card = c; var g := Gate.new(); g.z = 21.0; g.w = 13.5; g.rv = 5.4 * m; g.rw = 3.9; g.lv = -4.0 * m; var turn := r.integers(13) - 6 + c.bend * m
 	var s := g.clone(); s.a = PI; s.rv = -5.4 * m; var k := Card.new({"w": 9.0, "L": 45.0, "river": [0.3, -7.0 * m], "wide": 1.4}); _south = _line(s, 0, k, false, 1.0, 1, false, true)          # the river runs on toward the player
 	for b in range(0, _south.size(), N): _south[b + 3] = 13.5 + 7 * _south[b + 4]; _south[b + 5] = 0.0; _south[b + 7] = 3.9
-	_lines = [_line(g, turn, c, false, 1.0, m, false, true)]; _par = [-1]; _up = [1]; gates = [_end(_lines[0], 0)]; _grow([0], c, m, OWN + 1.0); _porch(2 if m > 0 else 4); _doors(-1)
+	_lines = [_line(g, turn, c, false, 1.0, m, false, true)]; _par = [-1]; _up = [1]; gates = [_end(_lines[0], 0)]; _grow([0], c, m, OWN + 1.0); last.card = home; names[0] = home; _porch(2 if m > 0 else 4)
+	if c.name == "valley": _clear_gates()
+	_doors(-1)
 	var ts := _way(gates[0], [[_nodes_now(), _far(0)]], [], 0.0); _keep_way(gates[0], ts); _misty(_mist_round(last.cells, [])); first = last; _hand_over([0]); var l := first.land; var v := cell_of(castle); var at := Hex.centre(v)
 	l.castle = v; l.gate = cell_of(door); l.door = Hex.next(v, 2 if m > 0 else 4); l.marshal = cell_of(post); l.look = at + Vector2(9.0 * m, -5.5); l.normal = 36.0; l.far = 80.0; l.stand = Vector4(l.look.x + 1.5 * m, 2.5, l.look.y - 4.0, 46.0); l.notch = Vector2(gates[0].x, gates[0].z)
 func _nodes_now() -> Nodes: _stamped(); return _P

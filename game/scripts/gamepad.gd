@@ -244,7 +244,7 @@ func release(b: String) -> void:
 			"l3": seek()
 			"y": say("Hold Y: sound the horn")
 			"a": say("Hold A: sound the horn")
-			"x": say("Hold X: take down")
+			"x": var t: Tower = g.towers.get(g.picked); say("Hold X: move the house" if t and t.d.has("seat") else "Hold X: take down")          # the house of an ally is never taken down
 	match b:
 		"a": if not hud.modal() and not picking(): send(false)
 		"r3": tilts = false; g.swing(false); loosen()
@@ -275,7 +275,7 @@ func refused() -> bool:
 	return true
 ## LB and RB: every tower of the open tiers and every workplace, one after the other. Those nobody can pay for today are left out.
 func cycle(by: int) -> void:
-	g.catch_up(); var l: Array = []; for t in range(1, g.rank + 1): l.append_array(Hud.tower_ids(t))
+	g.catch_up(); var l: Array = []; for t in range(1, hud.reach_() + 1): l.append_array(Hud.tower_ids(t))
 	l.append_array(Data.WORK_IDS); var i := l.find(g.tool); if i < 0: i = l.find(last) - by if last in l else (-1 if by > 0 else 0)
 	for k in l.size():
 		i = posmod(i + by, l.size()); var id: String = l[i]; if hud.refusal(id) != "" or not hud.cards.has(id): continue

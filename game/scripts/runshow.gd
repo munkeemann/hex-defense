@@ -5,6 +5,7 @@ extends "res://scripts/demo.gd"
 ##   the morning: dawn<n> (night n was held, twelve came through) | morrow<n> (day n after such a night) | calm<n> (nobody came through) | idle<n> (two workers, 200 gold: the tag at the horn), busy<n> (no worker: none) | asked<n> (an upgrade is refused for stone, the trader offers it), poor<n> (the gold is not there) | dig<n> (the hint about high ground) | last<n> (the last enemy of the night falls, --after=5 frames later)      --goods=stone,wood what is missing
 ##   brown<n>, grey<n>, snow<n>, earth<n> (over the largest table top, grey crag, snow or brown rock; --zoom=22 --hour=night --south=3 --bare=1)
 ##   foes<n> (the new enemies, each at what he does: foeshow.gd)
+##   the ally (from day 7 on): ally<n> (three offer it, --pick=1: that card chosen), place<n> (his house in the hand), bar<n> (his towers on the bar, --level=2: that tier), allied<n> (it stands), house<n> (its panel), lent<n> (his skills), --ally=thane: who, --level=3; level1 to level4 (his house at that level), seat1 to seat4 (the castle at that rank), climb1 to climb3 (it is just being raised, --at=0.5 seconds after)      --hour=night: seat, level and allied by night
 ##   life.gd: birds<n> (the castle by day, --clock=12 seconds later) | glow<n> (the castle by night, fireflies) | hurt<n> (at 40 health, by night) | sore<n> (by day) | fall20, fall60, fall95 (the castle comes down, hundredths of a second after the last blow)
 ##   the commander's great skills (deeds.gd): angel<n> (she strikes), wyrm<n> (--at=2.8 seconds after he was called), shield<n> (the Sanctuary takes a blow)      --close=22: how near; --commander=thane for his
 var bot: Node
@@ -23,11 +24,13 @@ func run() -> void:
 		if k == "fall": await fall(n / 100.0); await snap(s); Engine.time_scale = 1.0; continue
 		if k == "cost": var c: Node = load("res://scripts/cost.gd").new(); c.g = g; c.bot = bot; add_child(c); await c.cost(n); continue
 		if k in ["step", "trace", "hand"]: var c: Node = load("res://scripts/stepcost.gd").new(); c.g = g; c.bot = bot; add_child(c); await c.call("measure_step" if k == "step" else k, n); continue
-		deciding = k.begins_with("decree"); await day(n if n else g.day + 1, k == "choice"); g.light.pass_day(0.0); g.set_night(0.0); g.light.turning = false; g.light.morning = false
+		deciding = k.begins_with("decree") or k == "ally"; calling = k == "ally"; await day({"seat": 2, "climb": 2, "level": 7}.get(k, n) if n else g.day + 1, k == "choice"); g.light.pass_day(0.0); g.set_night(0.0); g.light.turning = false; g.light.morning = false
 		match k:
 			"choice": await until(func(): return g.growth.choice != null); var c: Choose = g.growth.choice; await until(func(): return not c.busy and c.fresh == [null, null, null]); await sleep(0.8); await snap(s); continue
 			"wide": g.want_zoom = g.farthest(); g.want = g.w.pos(g.w.path(g.w.land.spawn[0], g.w.land.gate)[g.way(0).size() / 2])
 			"hero": g.workers = 0; g.want_zoom = g.w.land.stand.w; g.light.pass_day(1.0); g.hud.root.visible = false
+			"first": var v: Vector3 = g.home_view(); g.want = Vector3(v.x, 0, v.z + 6.0); g.want_zoom = g.w.land.stand.w          # Three Roads: as the first day opens
+			"home": g.fly_to(g.home_view() + Vector3(0, 0, float(arg("south", "0")))); g.want_zoom = float(arg("zoom", "38"))          # the first look at a valley, --zoom=46 --south=6
 			"gate": g.next_gate()
 			"meet":          # Three Roads: where the roads come together, --zoom=70, --bare=1 without the plates
 				var l: Array = g.run.grow.old_roads(); if l: var at_: Vector2 = Hex.centre(l[-1][0]); g.fly_to(Vector3(at_.x, 0, at_.y + float(arg("south", "0")))); g.want_zoom = float(arg("zoom", "60")); g.hud.root.visible = arg("bare", "") == ""; g.marks.visible = arg("bare", "") == ""
@@ -45,10 +48,16 @@ func run() -> void:
 				g.res = {"gold": int(arg("gold", "300")), "wood": 160, "stone": 150, "mana": 90}; g.skills = Array(arg("learnt", "").split(",", false)); g.uphold(); g.hud.changed(); SkillTree.open(g.hud)
 			"dawn": await ended(n); g.hud.big.visible = true; g.hud.big_sub.visible = true
 			"morrow", "calm": g.day -= 1; came(k == "morrow"); g.day += 1; g.hud.big.visible = false; g.hud.big_sub.visible = false; g.hud.day_begins(true); g.hud.big.visible = arg("cry", "") != ""; g.hud.big_sub.visible = g.hud.big.visible
-			"idle", "busy": g.workers = 2 if k == "idle" else 0; g.res = {"gold": 200, "wood": 60, "stone": 60, "mana": 40}; g.hud.changed()
+			"idle", "busy": g.workers = int(arg("hands", "2")) if k == "idle" else 0; g.stand_idlers(); g.skills = Array(arg("learnt", "").split(",", false)); g.uphold(); g.res = {"gold": 200, "wood": 60, "stone": 60, "mana": 40}; g.hud.changed(); if arg("zoom", ""): g.fly_to(g.w.pos(g.w.land.gate)); g.want_zoom = float(arg("zoom", "20"))          # --hands=9 --zoom=12: the idle ones at the gate
 			"asked", "poor": var t: Tower = g.towers.values()[0]; t.lvl = 1; g.fly_to(t.position); g.pick(t.cell); g.workers = 3; g.res = {"gold": 900 if k == "asked" else 300, "wood": 900, "stone": 900, "mana": 900}; for q in arg("goods", "stone").split(","): g.res[q] = 5
 			"dig": g.workers = 3; g.pick(g.NOWHERE); g.stats.erase("dug"); g.hud.bare_t = 5.9
 			"decree": g.hud.decree()
+			"ally":
+				await sleep(0.3); if not g.hud.modal(): g.hud.decree()
+				if arg("pick", ""): var cards: Array = g.hud.window.get_meta("cards"); await sleep(0.7); cards[int(arg("pick", "0"))].pressed.emit()          # the three who offer an alliance; --pick=1: that card is chosen
+			"place", "house", "lent", "bar", "allied", "level": allied(k, n)
+			"climb": g.rank = clampi(n + 1, 2, 4); Castle.dress(g.castle, g.rank - 1); g.fly_to(g.castle.position); g.want_zoom = float(arg("zoom", "24")); await sleep(0.6); g.cheer(); await sleep(float(arg("at", "0.5"))); Engine.time_scale = 0.0; await snap(s); Engine.time_scale = 1.0; continue          # it is just being raised from rank n; the clock stands, or it is up before the picture is taken
+			"seat": g.rank = clampi(n, 1, 4); Castle.dress(g.castle, g.rank); g.hud.changed(); g.fly_to(g.castle.position); g.want_zoom = float(arg("zoom", "26"))          # the castle at rank n
 			"last":
 				g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.queue.clear(); g.queue.append([9999.0, "goblin", 0]); g.state = g.NIGHT; var road: Array = g.way(0)
 				g.fly_to(g.w.pos(road[road.size() - 9])); g.want_zoom = 30.0; g.hud.big.visible = false; g.hud.big_sub.visible = false
@@ -66,6 +75,7 @@ func run() -> void:
 			"end", "won":
 				if k == "end": came(true)          # its card names who it was
 				g.finish(k == "won"); g.set_night(0.0 if k == "won" else 1.0); await sleep(1.0)
+		if k in ["seat", "level", "allied", "climb"] and arg("hour", "") == "night": var at_: Vector3 = g.want; var z_: float = g.want_zoom; g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.queue.clear(); g.queue.append([9999.0, "goblin", 0]); g.state = g.NIGHT; g.want = at_; g.want_zoom = z_; g.hud.big.visible = false; g.hud.big_sub.visible = false          # --hour=night: castle or house with their windows lit, before anybody comes
 		if k in ["birds", "glow", "hurt", "sore"]: g.light.clock = float(arg("clock", "0")); g.light.drift(0.0)
 		if k == "fight" and arg("woes", "") and g.towers: var by: Tower = g.towers.values()[0]; for i in g.foes.size(): var q: Foe = g.foes[i]; q.woes = [{"burn": {1: [0.0, 99, by]}}, {"mark": [1.2, 99.0]}, {}][i % 3]; q.seen = true; if i % 6 == 0: Blows.pools[q.cell] = {1: [0.0, 99, by]}          # --woes=1: every third burns, every third is marked
 		if k == "better": g.hud.visible = true; g.res.gold = 400; g.res.wood = 200; g.res.stone = 200; var t: Tower = g.towers.values().filter(func(x): return x.lvl < 3)[0]; g.fly_to(t.position); g.want_zoom = 22.0; g.pick(t.cell); g.hud.changed(); await sleep(1.0)          # a tower picked in the night: the one thing one can do then
@@ -184,15 +194,40 @@ func day(n: int, choosing: bool) -> void:
 		while not g.run.grows(g.day): g.day += 1
 		g.state = g.LAND; g.choose_land(); return
 	g.run.deal(); if deciding: g.run.asked = []
-	g.quiet = true; bot.build("good"); g.quiet = false; g.begin_day(); g.hud.big.visible = false; g.hud.big_sub.visible = false; g.fly_to(g.home_view())
+	if calling: g.run.calls = []
+	g.quiet = true; bot.build("good"); if arg("build", ""): stand_all(Array(arg("build", "").split(",")))
+	g.quiet = false; g.begin_day(); g.hud.big.visible = false; g.hud.big_sub.visible = false; g.fly_to(g.home_view())
+	for t: Tower in g.towers.values(): if t.d.has("seat") and not Alliance.figure(t): Alliance.stand(g, t)          # the bot put it there in silence
+var calling := false           ## nor does he pick an ally
+## --build=grave_lantern,burial_cart:aba,...: these towers too, each at its best place left, with these picks (else ab)
+func stand_all(l: Array) -> void:
+	var was: Array = [g.rank, g.workers, g.res.duplicate()]
+	for s: String in l:
+		g.rank = 4; g.workers = 60; for r in Data.RES + ["silver"]: g.res[r] = 9000
+		var id := s.get_slice(":", 0); bot._sees.clear(); bot.look("plain", [id]); var x: Array = bot._best[id].filter(func(p): return p.dig == bot.NONE and g.why_not(id, p.cell, p.turn) == ""); if x.is_empty() or not g.use(id, x[0].cell, x[0].turn): print("no place for ", id); continue
+		var t: Tower = g.towers[Tower.key_of(id, x[0].cell)]; t.day = -1; t.picks = Array((s.get_slice(":", 1) if ":" in s else "ab").split("")); t.lvl = 1 + t.picks.size(); t.aim_cells(g.w); if t.deed: t.deed.pick = t.deed.options().size() - 1
+	g.finish_orders(); g.rank = was[0]; g.workers = was[1]; g.res = was[2]; for t: Tower in g.towers.values(): t.show_level()
 var deciding := false          ## the decree of that morning stays open for its picture
 func take() -> void: var c: Array = bot.land_for("good"); bot._sees.clear(); g.take_land(c[0], c[1], c[2], c[3])
+## The ally (--ally=thane) and his house (--level=3): place = it is to be put down, allied = it stands, house = its panel, lent = his skills.
+func allied(k: String, n: int) -> void:
+	var who: String = g.run.allies[0].who if g.run.allies else ""; if who == "": print("nobody has joined"); return
+	g.rank = 3; Castle.dress(g.castle, 3); g.set_process(true); g.hold(""); g.res = {"gold": 640, "wood": 180, "stone": 210, "mana": 120, "silver": 14}; g.workers = 4; var id := Alliance.seat(who); var t := Alliance.house(g, who); var road: Dictionary = bot.roads_ever()
+	if k == "place":
+		var at := Alliance.place_for(g, id, road); if t: at = [t.cell, t.side]; g.towers.erase(t.key()); g.w.clear(t.foot); t.queue_free()
+		g.side = at[1]; g.hold(id); g.hover = at[0]; g.set_process(false); g.fly_to(Vector3(Hex.centre(at[0]).x, 0, Hex.centre(at[0]).y)); g.want_zoom = 26.0; g.refresh_marks(); g.hud.tick(0.1); return
+	if not t: print("no house"); return
+	t.lvl = clampi(n if k == "level" else int(arg("level", "2")), 1, 4); t.show_level(); if not Alliance.figure(t): Alliance.stand(g, t)
+	g.fly_to(t.position); g.want_zoom = float(arg("zoom", "20")); g.hud.changed()
+	if k == "house": g.pick(t.cell); g.hud.changed()
+	if k == "lent": SkillTree.open(g.hud, true)
+	if k == "bar": g.pick(g.NOWHERE); g.hud.deal(); g.catch_up(); g.hud.show_tier(t.lvl, 1); g.hud.changed()
 ## A tower and the two cards of its next step: --who=cannon --steps=ab (what was picked before) --peek=a (the pointer on a card) --owe=1 (it has climbed without picking) --poor=1 --decrees=siege,high (what holds)
 func picking() -> void:
-	var id := arg("who", "cannon"); g.rank = 4; g.workers = 40; for r in Data.RES: g.res[r] = 9000
+	var id := arg("who", "cannon"); g.rank = 4; g.workers = 40; for r in Data.RES + ["silver"]: g.res[r] = 9000
 	if not g.towers.values().any(func(t): return t.id == id): bot.look("plain", [id]); var x: Variant = bot.best("plain", [id]); if x: bot.do(x)
 	g.finish_orders(); g.catch_up(); var l: Array = g.towers.values().filter(func(t): return t.id == id); if l.is_empty(): print("no place for ", id); return
 	var t: Tower = l[0]; t.picks = Array(arg("steps", "").split("")).filter(func(c): return c != ""); t.lvl = 1 + t.picks.size(); if arg("owe", ""): t.lvl += int(arg("owe", ""))
-	t.show_level(); t.aim_cells(g.w); Blows.blessings(g); t.dealt = 12400.0; g.night_dealt[t.get_instance_id()] = 3120.0; g.workers = 7; g.res = {"gold": 1240, "wood": 260, "stone": 310, "mana": 95}; if arg("poor", ""): g.res.stone = 5; g.res.gold = 300
+	t.show_level(); t.aim_cells(g.w); Blows.blessings(g); t.dealt = 12400.0; g.night_dealt[t.get_instance_id()] = 3120.0; g.workers = 7; g.res = {"gold": 1240, "wood": 260, "stone": 310, "mana": 95, "silver": 24}; if arg("poor", ""): g.res.stone = 5; g.res.gold = 300
 	if arg("decrees", ""): g.run.decrees = Array(arg("decrees", "").split(",")); g.uphold()
 	g.fly_to(t.position); g.want_zoom = 20.0; await frames(4); g.pick(t.cell); g.hud.changed(); await frames(3); print("PANEL of %s: %s, top %s, tonight's words end at %s, horn %s, screen %s" % [id, g.hud.info.get_global_rect(), g.hud.info_top, g.hud.says.get_global_rect().end.y, g.hud.horn.get_global_rect(), g.hud.root.size])

@@ -11,6 +11,7 @@ var embers := {}              ## hexagon -> seconds it still burns
 var peak := 0.0               ## the thickest crowd of tonight so far,
 var all := 0.0                ## and the whole night, both in health
 var look_in := 0.0
+var toll := Toll.new()        ## the Toll Keeper's
 const NEAR_CASTLE := 5        ## hexagons: the King's Peace
 const ANGEL := {"every": 2.5, "reach": 6, "dmg": 2.25}          ## dmg here and below: so many times Game.might, so they grow with the nights
 const BEAT := 0.5
@@ -20,15 +21,15 @@ const WYRM := {"road": 12, "comes": 1.7, "pace": 4.5, "dmg": 3.0, "ground": 0.2,
 ## Neighbours and the banner: the same all night, so they are counted when something is built, taken down or learnt (Tower.aid).
 static func stand(g: Node3D) -> void:
 	Sites.look(g)
-	var beside := Skills.number(g, "beside", 1.0); var many := 1.0 + Skills.number(g, "many", 0.0) * floori(g.towers.size() / 4.0)
+	var beside := Skills.number(g, "beside", 1.0); var many := 1.0 + Skills.number(g, "many", 0.0) * floori(g.towers.values().filter(func(t): return not t.d.has("seat")).size() / 4.0)
 	for t: Tower in g.towers.values(): t.aid = many * (beside if beside != 1.0 and in_rank(g, t) else 1.0)
 static func in_rank(g: Node3D, t: Tower) -> bool:
-	for v: Vector2i in t.foot: for d in 6: var o: Tower = g.tower_at(Hex.next(v, d)); if o and o != t: return true
+	for v: Vector2i in t.foot: for d in 6: var o: Tower = g.tower_at(Hex.next(v, d)); if o and o != t and not o.d.has("seat"): return true
 	return false
 ## Oath and hoard change in the middle of a night: asked at each blow (Blows.worth).
 static func fervor(g: Node3D) -> float:
 	if g.skills.is_empty(): return 1.0
-	var k := 1.0; if g.hp < Data.CASTLE_HP / 2.0: k = Skills.number(g, "oath", 1.0)
+	var k := Toll.fervor(g) if Toll.here(g) else 1.0; if g.hp < Data.CASTLE_HP / 2.0: k *= Skills.number(g, "oath", 1.0)
 	return k * (1.0 + minf(0.3, Skills.number(g, "hoard", 0.0) * floori(g.res.gold / 100.0)))
 ## Burning (Blows): so much harder it burns,
 static func hot(g: Node3D) -> float: return Skills.number(g, "burn_dmg", 1.0)
@@ -48,11 +49,12 @@ static func peace(g: Node3D) -> Dictionary:
 
 # ------------------------------------------------------------------ the night
 func clear(g: Node3D) -> void:
-	spared = 0; angel_in = 1.0; burn_in = 0.0; flown = false; flight = {}; embers.clear(); peak = 0.0; look_in = 0.0; all = 0.0
+	spared = 0; angel_in = 1.0; burn_in = 0.0; flown = false; flight = {}; embers.clear(); peak = 0.0; look_in = 0.0; all = 0.0; toll.clear(g)
 	for q: Array in g.queue: all += Data.FOES[q[1]].hp * g.tough() * (q[3] if q.size() > 3 else 1.0)
-	if not g.quiet: Heavens.stage(g, self); Heavens.leave(g)
+	if not g.quiet: Heavens.stage(g, self); Toll.stage(g, self); Heavens.leave(g)
 func step(g: Node3D, dt: float) -> void:
 	if g.skills.is_empty(): return
+	if Toll.here(g): toll.step(g, dt)
 	if Skills.number(g, "angel", 0.0) > 0.0: watch_over(g, dt)
 	if Skills.number(g, "wyrm", 0.0) > 0.0: hunt(g, dt)
 	burn_in -= dt; if burn_in > 0.0: return

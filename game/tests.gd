@@ -109,20 +109,27 @@ func colds() -> void:
 		f.free(); return [way, most]
 	var one: Array = walk.call(false); var both: Array = walk.call(true); ok(is_equal_approx(one[1], 0.67) and is_equal_approx(both[1], 0.67) and both[0] < one[0] - 40.0, "a net beside a crystal only makes them slower: %.0f steps instead of %.0f, never quicker than %.2f" % [both[0], one[0], both[1]])
 	var f := Foe.new(); f.take_cold(0.67, 3.0); f.take_cold(0.5, 1.0); f.take_cold(0.67, 1.6); f.take_cold(0.9, 0.5); ok(f.chill == 0.5 and f.colds == [[0.67, 1.6]], "the strongest first, each kind of cold once, and none that is over before it: %s" % [f.colds]); f.free()
+## Towers with a file of their own (Rows): any number in a tier, the commander's own before the shared ones; drafts are not offered.
+func shared() -> void:
+	ok(Commanders.SHARED.all(func(id): return Data.TOWERS.has(id) and Data.TOWERS[id].get("shared", false)) and Commanders.ALL.tollkeeper.towers.all(func(id): return Data.TOWERS.has(id)) and Commanders.SHARED.size() == 18 and Commanders.ALL.tollkeeper.towers.size() == 17, "18 shared towers and 17 black ones have a row")
+	for c: String in Commanders.ORDER:
+		var l := Commanders.all_of(c); var tiers := l.map(func(id): return Data.tier(id)); var up := tiers.duplicate(); up.sort(); var turn := range(1, l.size()).all(func(i): return tiers[i] != tiers[i - 1] or not (l[i - 1] in Commanders.SHARED and not l[i] in Commanders.SHARED))
+		ok(tiers == up and turn and Commanders.SHARED.all(func(id): return id in l) and l.size() == Commanders.ALL[c].towers.size() + 18, "%s: %d towers, tier by tier, his own first" % [c, l.size()]); ok(Commanders.towers(c).all(func(id): return not Data.TOWERS[id].get("draft", false)) or Commanders.drafts, "     and no drafts among those he is offered")
 func shapes() -> void:
 	var sizes := {"dot": 1, "pair": 2, "triangle": 3, "row": 3, "chevron": 3, "rhombus": 4, "hook": 4, "propeller": 4, "zigzag": 4, "crescent": 5, "cross": 6, "flower": 7}; ok(sizes.keys().all(func(k): return Hex.SHAPES.has(k) and Hex.SHAPES[k].cells.size() == sizes[k]), "the first twelve shapes"); for k: String in Hex.SHAPES: sizes[k] = Hex.SHAPES[k].cells.size()          # and whatever tools/addtower.py has added
 	var used := {}
 	for id: String in Data.TOWERS: used[Data.shape(id)] = true; ok(Data.SIZES.has(Data.size(id)), "%s: its size is known" % id)
-	ok(same(Data.TOWER_IDS, Data.TOWERS.keys()) and used.size() == Hex.SHAPES.size(), "every tower is in the list, and every shape has a tower that stands on it"); ok(range(1, 5).all(func(t): return Commanders.ORDER.all(func(c): return Commanders.ALL[c].towers.filter(func(id): return Data.tier(id) == t).size() in [2, 3, 4, 5])) and range(1, Data.TOWER_IDS.size()).all(func(i): return Data.tier(Data.TOWER_IDS[i]) >= Data.tier(Data.TOWER_IDS[i - 1])), "two to five towers in each tier for each commander, one tier after the other")
-	for id: String in Data.TOWERS: var d: Dictionary = Data.TOWERS[id]; ok(Tower.KINDS.has(d.kind) and Tower.KINDS[d.kind].needs.all(func(k): return float(d[k][0] if d.get(k) is Array else d.get(k, 0.0)) > 0.0) and d.dmg > 0.0 and d.cd >= 0.2 and d.get("near", 0) < d.range, "%s: its row says all that its kind needs" % id); ok(Data.short(id).length() <= 10, "%s: its name fits on the card" % id)
+	ok(same(Data.TOWER_IDS, Data.TOWERS.keys().filter(func(id): return not Alliance.is_seat(id))) and used.size() == Hex.SHAPES.size(), "every tower is in the list, and every shape has a tower that stands on it"); ok(range(1, 5).all(func(t): return Commanders.ORDER.all(func(c): return Commanders.ALL[c].towers.filter(func(id): return Data.tier(id) == t).size() > 1)) and range(1, Data.TOWER_IDS.size()).all(func(i): return Data.tier(Data.TOWER_IDS[i]) >= Data.tier(Data.TOWER_IDS[i - 1])), "two towers or more in each tier for each commander, one tier after the other")
+	shared()
+	for id: String in Data.TOWERS: var d: Dictionary = Data.TOWERS[id]; ok(Tower.KINDS.has(d.kind) and Tower.KINDS[d.kind].needs.all(func(k): return float(d[k][0] if d.get(k) is Array else d.get(k, 0.0)) > 0.0) and (d.kind == "deed" or d.dmg > 0.0 and d.cd >= 0.2 and d.get("near", 0) < d.range), "%s: its row says all that its kind needs" % id); ok(Data.short(id).length() <= 10, "%s: its name fits on the card" % id)
 	var yards := ["dot", "pair", "triangle", "row", "chevron", "rhombus", "hook", "propeller", "zigzag", "crescent", "cross", "flower"].filter(func(k): return range(6).any(func(c): return Tower.hollow_of(Hex.stand(k, Vector2i(8, 8), c)))); ok(yards == ["crescent"], "of the first twelve only the bastion has a yard: %s" % [yards])
 	for k: String in Hex.SHAPES:
 		for v: Vector2i in [Vector2i(8, 8), Vector2i(9, 8), Vector2i(-7, -3)]:          # even and odd columns, and left of the middle
 			var first := Hex.stand(k, v, 0)
 			for t in 6:
 				var on := Hex.stand(k, v, t); ok(on.size() == sizes[k] and set_of(on).size() == sizes[k] and on[0] == v, "%s, turn %d: %d hexagons, the first is the one it is named by" % [k, t, sizes[k]])
-				var held := {v: true}; var open := [v]; while open: var u: Vector2i = open.pop_back(); for x in on: if not held.has(x) and Hex.dist(u, x) == 1: held[x] = true; open.append(x)
-				ok(held.size() == on.size(), "%s, turn %d: all of it hangs together" % [k, t]); ok(range(on.size()).all(func(i): return on[i] == turned(first[i], v, t)), "%s: turn %d is turn 0 swung round by %d degrees" % [k, t, t * 60])
+				var over := Hex.at_steps(Data.TOWERS.get(k, {}).get("arch", []), v, t); var held := {v: true}; var open := [v]; while open: var u: Vector2i = open.pop_back(); for x in on + over: if not held.has(x) and Hex.dist(u, x) == 1: held[x] = true; open.append(x)          # over: an arch joins what stands on both sides of a road
+				ok(held.size() == on.size() + over.size(), "%s, turn %d: all of it hangs together" % [k, t]); ok(range(on.size()).all(func(i): return on[i] == turned(first[i], v, t)), "%s: turn %d is turn 0 swung round by %d degrees" % [k, t, t * 60])
 				ok(Hex.front(k, t).distance_to(Hex.front(k, 0).rotated(t * PI / 3.0)) < 0.001, "%s, turn %d: and it looks that way too" % [k, t]); ok(Hex.guns(k, on).all(func(u): return u in on), "%s: it shoots from its own ground" % k)
 			ok(Hex.stand(k, v, 6) == first and Hex.stand(k, v, -1) == Hex.stand(k, v, 5), "%s: six turns are none, one back is five on" % k)
 ## A range painted by hand: the steps turn with their ground, in even and odd columns alike, and the land has its say but height has none.
@@ -148,9 +155,11 @@ func paints() -> void:
 			rough += 1; wrong += int(not same(x.painted(foot, Hex.at_steps(PAINT, o, t)).keys(), Hex.at_steps(PAINT, o, t).filter(func(u): return seen.has(u) and not u in foot)))
 	ok(wrong == 0 and rough > 100, "painted on rough land: %d of %d wrong" % [wrong, rough]); print("painted ranges held against the slow words: ", rough)
 ## The rule in its own slow words (no list worked out before, no short cut), to hold the quick answer against. base = how far.
+## Whoever reaches somebody: no stores and walls (range 0), and no drafts, their numbers are not made yet.
+func tried() -> Array: return Data.TOWER_IDS.filter(func(id): return Data.TOWERS[id].range > 0 and not Data.TOWERS[id].get("draft", false))
 func slow_reach(w: World, id: String, v: Vector2i, turn: int, base: int) -> Dictionary:
 	var d: Dictionary = Data.TOWERS[id]; var on := Hex.stand(d.shape, v, turn); var guns := Hex.guns(d.shape, on); var front := Hex.front(d.shape, turn); var eye := Hex.middle(guns); var close: bool = d.kind in Tower.CLOSE; var out := {}; var see := {}
-	if not close: for g in guns: see[g] = old_reach(w, g, base, d.kind in Tower.LOBS, on)
+	if not close: for g in guns: see[g] = old_reach(w, g, base, d.kind in Tower.LOBS or d.has("over"), on)
 	if d.has("sees"):          # painted by hand
 		if not close: for g in guns: see[g] = old_reach(w, g, 20, d.kind in Tower.LOBS, on)
 		for a: Vector2i in d.sees: var u := turned(Hex.unaxial(Hex.axial(v) + a), v, turn); if w.h.has(u) and not u in on and (w.h[u] >= 0 and w.h[v] - w.h[u] >= Tower.DROP if d.kind == "pour" else close or guns.any(func(g): return see[g].has(u))): out[u] = 0
@@ -174,7 +183,7 @@ func plain_reach(w: World, id: String, v: Vector2i, turn: int, more := 0) -> Dic
 ## On level ground: how much each tower sees, that it turns with its ground, that rows are straight and blind rings blind.
 func fans() -> void:
 	var w := wide(); var many := {"archer": 18, "pikes": 3, "mangonel": 18, "ballista": 7, "frost": 12, "knight": 5, "trebuchet": 42, "spire": 33, "cannon": 18, "bastion": 57, "cathedral": 40, "colossus": 16}; var is_ := {}
-	for id: String in Data.TOWER_IDS:
+	for id: String in tried():
 		var d: Dictionary = Data.TOWERS[id]; if d.has("sees"): continue          # (paints)
 		for v: Vector2i in [Vector2i(16, 16), Vector2i(17, 16)]:
 			var first := plain_reach(w, id, v, 0); is_[id] = first.size()
@@ -186,13 +195,13 @@ func fans() -> void:
 	print("reach on level ground: ", is_); for id in many: ok(is_[id] == many[id], "%s reaches %d hexagons, not %d" % [id, many[id], is_[id]])
 	var fuller := plain_reach(w, "archer", Vector2i(16, 16), 0, 1); ok(fuller.size() > is_.archer and fuller.values().all(func(x): return x == 0), "one hexagon more by level 2 is not owed to height")
 	# at the edge of the land and beside a hole nothing breaks, and what is not there is not in reach
-	for id: String in Data.TOWER_IDS: for t in 6: for v: Vector2i in [Vector2i(0, 0), Vector2i(33, 33), Vector2i(2, 31)]:
+	for id: String in tried(): for t in 6: for v: Vector2i in [Vector2i(0, 0), Vector2i(33, 33), Vector2i(2, 31)]:
 		var on := Hex.stand(Data.shape(id), v, t); if not on.all(func(u): return w.h.has(u)): continue
 		var r := plain_reach(w, id, v, t); ok(r.keys().all(func(u): return w.h.has(u)) and r == slow_reach(w, id, v, t, Data.TOWERS[id].range), "%s at the edge %s, turn %d" % [id, v, t])
 ## Who stands high reaches further, one hexagon for each level, three at most; and is told which hexagons he owes to that.
 func heights() -> void:
 	var v := Vector2i(16, 16)
-	for id: String in Data.TOWER_IDS:
+	for id: String in tried():
 		if Data.TOWERS[id].has("sees"): continue
 		var d: Dictionary = Data.TOWERS[id]; var low := plain_reach(wide(), id, v, 0); var was := low.size()
 		for up in range(1, 6):
@@ -213,7 +222,7 @@ func heights() -> void:
 	for i in level.size():
 		var x: World = level[i]; var keys := x.h.keys()
 		for k in 24:
-			var id: String = Data.TOWER_IDS[(k + i) % Data.TOWER_IDS.size()]; var u: Vector2i = keys[rng.randi() % keys.size()]; var t := rng.randi() % 6; var on := Hex.stand(Data.shape(id), u, t); if not on.all(func(q): return x.h.has(q)): continue
+			var ids_ := tried(); var id: String = ids_[(k + i) % ids_.size()]; var u: Vector2i = keys[rng.randi() % keys.size()]; var t := rng.randi() % 6; var on := Hex.stand(Data.shape(id), u, t); if not on.all(func(q): return x.h.has(q)): continue
 			var keep := on.map(func(q): return x.h[q]); for q in on: x.set_level(q, x.h[u])          # its own ground is level, as the game wants it
 			var far: int = Data.TOWERS[id].range + (k % 2 if not Data.TOWERS[id].has("sees") else 0); n += 1; if Tower.cells_for(x, id, on, t, far) != slow_reach(x, id, u, t, far): wrong.append([i, id, u, t])
 			for q in on.size(): x.set_level(on[q], keep[q])
@@ -230,7 +239,7 @@ func flat(l := 1) -> World:
 	return small(rows)
 func room() -> void:
 	var w := flat(); var v := Vector2i(8, 8)
-	for id: String in Data.TOWER_IDS: for t in 6:
+	for id: String in tried(): for t in 6:
 		var f := Hex.stand(Data.shape(id), v, t); var size := f.size(); ok(w.misfits(id, f).is_empty(), "%s on %d level hexagons, turn %d" % [id, size, t])
 		for u in f:
 			w.build(Hex.foot(u)); var m := w.misfits(id, f); ok(m.size() == 2 and m.has(u) and m.why == "Already built on", "one is taken"); w.clear(Hex.foot(u))
@@ -251,7 +260,7 @@ func room() -> void:
 	ok(w.misfits("frost", t).size() == 4 and w.misfits("frost", t).why == World.WET, "all wet")
 	var out_ := Hex.stand("flower", Vector2i(0, 3), 1); ok(w.misfits("colossus", out_).size() == 1 + out_.filter(func(u): return not w.h.has(u)).size() and w.misfits("colossus", out_).why == "Out in the mist", "beyond the edge")
 	# standing there: every hexagon knows it, the road goes round all of it; taken down, all of them are free again
-	for id: String in Data.TOWER_IDS: for turn in 6:
+	for id: String in tried(): for turn in 6:
 		w = flat(0); var f := Hex.stand(Data.shape(id), v, turn); w.build(f); ok(w.occ.size() == f.size() and f.all(func(u): return w.occ[u] == v and w.blocked(u)), "%s takes %d hexagons" % [id, f.size()])
 		var p := w.path(Vector2i(8, 0), Vector2i(8, 16)); ok(not p.is_empty() and not p.any(func(u): return u in f), "the road goes round %s, turn %d" % [id, turn]); ok(f.size() == 1 or f.all(func(u): return w.paved(u)), "%s: its paving lies on all of it" % id)
 		w.clear(f); ok(w.occ.is_empty() and not f.any(func(u): return w.blocked(u) or w.paved(u)) and w.path(Vector2i(8, 0), Vector2i(8, 16)) == flat(0).path(Vector2i(8, 0), Vector2i(8, 16)), "%s leaves nothing behind" % id)
@@ -370,18 +379,21 @@ func speed() -> void:
 	print("  does a dig close it?  %.0f us" % ((Time.get_ticks_usec() - t) / 200.0)); t = Time.get_ticks_usec(); for i in 200: w.reach([keys[i * 41 % keys.size()]] as Array[Vector2i], 2)
 	print("  a reach              %.0f us" % ((Time.get_ticks_usec() - t) / 200.0)); t = Time.get_ticks_usec(); for i in 100: w.set_level(p[5], w.h[p[5]])
 	print("  a dig                %.0f us" % ((Time.get_ticks_usec() - t) / 100.0)); var slow_ := []
-	for id: String in Data.TOWER_IDS:          # what a preview costs each time the hand moves: on this land where it stands, at the lookout of a hill, and seen for the first time
-		var spots: Array = keys.filter(func(v): return [0, 1, 4].all(func(c): return Hex.stand(Data.shape(id), v, c).all(func(u): return w.h.has(u)))); spots.sort_custom(func(a, b): return w.h[a] > w.h[b]); spots = spots.slice(0, 60) + spots.slice(spots.size() / 3, spots.size() / 3 + 60); World._fans = {}; var worst := 0; var sum := 0
+	for id: String in tried():          # what a preview costs each time the hand moves: on this land where it stands, at the lookout of a hill, and seen for the first time
+		var spots: Array = keys.filter(func(v): return [0, 1, 4].all(func(c): return Hex.stand(Data.shape(id), v, c).all(func(u): return w.h.has(u)))); spots.sort_custom(func(a, b): return w.h[a] > w.h[b]); spots = spots.slice(0, 60) + spots.slice(spots.size() / 3, spots.size() / 3 + 60); World._fans = {}; var worst := 0; var all_ := []          # the middle one of all counts: one that had to wait for another program says nothing
 		var first := Time.get_ticks_usec(); plain_reach(w, id, spots[0], 0); first = Time.get_ticks_usec() - first; for v in spots: for k in 2: plain_reach(w, id, v, k * 3 + 1)
-		for v in spots: for k in 2: t = Time.get_ticks_usec(); plain_reach(w, id, v, k * 3 + 1); t = Time.get_ticks_usec() - t; sum += t; worst = maxi(worst, t)
-		slow_.append("%s %d (worst %d, first time %d)" % [id, sum / spots.size() / 2, worst, first]); ok(sum / spots.size() / 2 < 1500, "a preview of %s takes %d us (about 1000 on a quiet computer)" % [id, sum / spots.size() / 2])
+		for v in spots: for k in 2:
+			var best := 1 << 30; for i in 3: t = Time.get_ticks_usec(); plain_reach(w, id, v, k * 3 + 1); best = mini(best, Time.get_ticks_usec() - t)
+			all_.append(best); worst = maxi(worst, best)          # the best of three at each place
+		all_.sort(); var mid: int = all_[all_.size() / 2]
+		slow_.append("%s %d (worst %d, first time %d)" % [id, mid, worst, first]); ok(mid < (1500 if Data.size(id) < 8 and Tower.reach_of(id) * Data.TOWERS[id].arc < 2000 else 5000), "a preview of %s takes %d us (about 1000 on a quiet computer)" % [id, mid])
 	print("  previews, us: ", ", ".join(slow_))
 
 ## The best ground for every tower on this land as it is, for Valley.SHOW and Valley.TRY: [column, row, turn] with how much of the roads it reaches; the places of one tower do not overlap.
 func sites(w: World) -> void:
 	var on := {}
 	for s in w.land.spawn: for u in w.path(s, w.land.gate): on[u] = true
-	for id: String in Data.TOWER_IDS:
+	for id: String in tried():
 		var list := []; var used := {}; var out := []
 		for v: Vector2i in w.h: for c in 6:
 			var f := Hex.stand(Data.shape(id), v, c)

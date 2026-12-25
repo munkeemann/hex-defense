@@ -1,0 +1,22 @@
+{
+	"row": {
+		"tier": 1, "name": "Foragers' Hut", "short": "Foragers", "shared": true, "job": "resources",
+		"text": "Each morning: wood, stone or gold from the land beside it.",
+		"cost": {"gold": 60, "wood": 15},
+		"kind": "deed", "arc": 360, "range": 0, "dmg": 0.0, "cd": 0.0, "wind": 0.8, "steep": true,
+		"own": {"wood": 10, "stone": 9, "gold": 6, "kinds": 1, "yield": 1.0, "more": 0, "berries": 0, "loft": 0},
+		"show": [["wood", "Each forest", "wood"], ["stone", "Each rock", "stone"], ["gold", "Each meadow", "gold"]],
+		"note": "Brings what it has most of beside it\nBeside a Great Storehouse: 50% more",
+		"lamp": ["ffb868", 0.3, 1.8, 0.9],
+		"worth": 0.0
+	},
+	"cells": [[0, 0]], "front": 0,
+	"ups": [
+		{"a": {"name": "Deep Baskets", "text": "Brings 12 more each morning", "sign": "many", "does": {"own": {"more": 12}}, "look": "two tall baskets stacked behind the hut"},
+		 "b": {"name": "Berry Stall", "text": "Also 12 gold each morning", "sign": "gold", "does": {"own": {"berries": 12}}, "look": "a small table with berries under a cream awning"}},
+		{"a": {"name": "Second Path", "text": "Uses two kinds of land", "sign": "twin", "does": {"own": {"kinds": 1}}, "look": "a signpost with two arms"},
+		 "b": {"name": "Wheelbarrow", "text": "Brings 60% more", "sign": "many", "does": {"own": {"yield": 0.6}}, "look": "an oak wheelbarrow by the door"}},
+		{"a": {"name": "Drying Loft", "text": "Double every 2nd morning", "sign": "hotter", "does": {"own": {"loft": 1}}, "look": "a rack on the roof with bundles hanging to dry"},
+		 "b": {"name": "Supper Pot", "text": "Towers beside: 10% faster", "sign": "bless", "does": {"lend": {"touch": {"wait": 0.9}}}, "look": "a kettle on three poles over a small fire"}}
+	]
+}

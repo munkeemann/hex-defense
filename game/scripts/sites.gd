@@ -21,13 +21,15 @@ static var told: Array = []              ## for pictures and tests: these kinds,
 static func seat(g: Grow, p: Grow.Piece) -> void:
 	var r := Grow.Dice.new([g.seed_, p.index, p.card.hash() & 0x7FFFFFFF, 57])
 	if told:
-		for k: String in told: if not k in g.sited: var on := _place(g, p, k, _road(g, p), r); if on: p.site = {"kind": k, "cells": on}; g.sited.append(k); return
+		for k: String in told: if not k in g.sited: var on := _place(g, p, k, _road(g, p), r); if on: p.site = made(k, on); g.sited.append(k); return
 		return
 	if r.integers(100) >= (LATE if g.sited.is_empty() and p.index > 2 else OFTEN): return
 	var may := KINDS.keys().filter(func(k): return not k in g.sited and p.index >= KINDS[k].from and p.index <= KINDS[k].until); var road := _road(g, p)
 	while may:
 		var k: String = may[r.integers(may.size())]; may.erase(k); var on := _place(g, p, k, road, r); if on.is_empty(): continue
-		p.site = {"kind": k, "cells": on}; g.sited.append(k); return
+		p.site = made(k, on); g.sited.append(k); return
+## All that is ever known of one, its rim too: the thread that lets land rise reads it, so nothing is added later.
+static func made(k: String, on: Array[Vector2i]) -> Dictionary: var s := {"kind": k, "cells": on}; rim(s); return s
 ## How far every hexagon near the new road lies from it (up to 4), and where nothing may stand: 0. Every gate from the first new one on belongs to this piece: in Three Roads also the ends of the side roads it led over.
 static func _road(g: Grow, p: Grow.Piece) -> Dictionary:
 	var o := {}; var open: Array[Vector2i] = []
@@ -82,7 +84,7 @@ static func rim(site: Dictionary) -> Dictionary:
 	if site.has("rim"): return site.rim
 	var o := {}; for v: Vector2i in site.cells: for d in 6: var u := Hex.next(v, d); if not u in site.cells: o[u] = true
 	site.rim = o; return o
-static func touched(g: Node3D, site: Dictionary) -> bool: return rim(site).keys().any(func(v): return g.tower_at(v) != null)
+static func touched(g: Node3D, site: Dictionary) -> bool: return rim(site).keys().any(func(v): var t: Tower = g.tower_at(v); return t != null and not t.d.has("seat"))          # (the house of an ally claims nothing)
 ## Would this tower touch a site that nobody holds?
 static func free_at(g: Node3D, id: String, v: Vector2i, turned: int) -> bool:
 	for p in all(g): if not p.site.kind in held: var r := rim(p.site); if Hex.dist(v, p.site.cells[0]) < 7 and Hex.stand(Data.shape(id), v, turned).any(func(u): return r.has(u)): return true
@@ -98,10 +100,18 @@ static func look(g: Node3D) -> void:
 static func deal(g: Node3D) -> void:
 	if g.tool in Data.TOWERS and not g.tool in Commanders.towers(): g.hold("")
 	if g.hud and g.state == g.BUILD: g.hud.deal(); g.hud.changed()
+## Whoever undoes a claim of today for its full price does not keep what only that claim let him build today: the name of that tower, "" if there is none (Game.remove).
+static func bound(g: Node3D, t: Tower) -> String:
+	if t.day != g.day: return ""
+	for p in all(g):
+		var id: String = opens(p.site.kind) if p.site.kind in held else ""; if id == "": continue
+		var r := rim(p.site); if not t.foot.any(func(v): return r.has(v)) or r.keys().any(func(v): var x: Tower = g.tower_at(v); return x != null and x != t): continue
+		for x: Tower in g.towers.values(): if x.id == id and x != t and x.day == g.day: return x.d.name
+	return ""
 ## The tower a site opens for whoever leads: the first of its list that is not his anyway.
 static func opens(k: String) -> String:
-	for id: String in KINDS[k].get("opens", []): if Data.TOWERS.has(id) and not id in Commanders.ALL[Commanders.now].towers: return id
-	return ""
+	var l: Array = KINDS[k].get("opens", []).filter(func(id): return Data.TOWERS.has(id) and not id in Commanders.ALL[Commanders.now].towers); l.sort_custom(func(a, b): return Alliance.lender(a) == "" and Alliance.lender(b) != "")          # rather one that no ally lends him either
+	return l[0] if l else ""
 
 # ------------------------------------------------------------------ what they give
 ## For all towers, as rows beside the decrees and skills (Game.uphold).
@@ -128,7 +138,7 @@ static func line(k: String) -> String: return "Held: " + says(k) if k in held el
 static func title(g: Node3D, v: Vector2i) -> String: var s := at(g, v); return KINDS[s.kind].name if s else "Old stones"
 ## What a tower that is still in the hand would claim here.
 static func hint(g: Node3D, id: String, v: Vector2i, turned: int) -> String:
-	if not Data.TOWERS.has(id): return ""
+	if not Data.TOWERS.has(id) or Alliance.is_seat(id): return ""
 	var on := Hex.stand(Data.shape(id), v, turned)
 	for p in all(g): if not p.site.kind in held and on.any(func(u): return rim(p.site).has(u)): return "\nClaims it: %s" % says(p.site.kind)
 	return ""

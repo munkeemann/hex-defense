@@ -1,0 +1,20 @@
+{
+	"row": {
+		"tier": 4, "name": "Raven Parliament", "short": "Parliament", "job": "support",
+		"text": "Forbids flight, armor or hiding for a night.",
+		"cost": {"gold": 560, "wood": 60, "stone": 120, "silver": 15}, "silver": true,
+		"kind": "deed", "can": ["air", "armor", "sight"], "arc": 360, "range": 6, "over": true, "dmg": 0.0, "cd": 0.0, "wind": 1.1,
+		"own": {"slows": 0.0, "fine": 0, "mark": 0.0, "second": 0}, "show": [["range", "Reach"]],
+		"note": "You choose what, every day",
+		"worth": 200.0
+	},
+	"cells": [[0, 0], [1, 0], [2, 0], [-1, 1], [-2, 2], [0, -1], [0, -2]], "front": 0,
+	"ups": [
+		{"a": {"name": "Long Debate", "text": "Reaches a third farther", "does": {"range": 2}, "look": "a tall lectern lamp with a silver hood at each wing's end"},
+		 "b": {"name": "Loud Benches", "text": "Forbidden kind walks slower", "sign": "slow", "does": {"own": {"slows": 0.25}}, "look": "a brass speaking trumpet on each roof"}},
+		{"a": {"name": "Second Motion", "text": "Forbids a second kind", "sign": "armor", "does": {"own": {"second": 1}}, "look": "a second scroll with a violet seal on the pulpit"},
+		 "b": {"name": "Heavy Fines", "text": "Forbidden kind pays coins", "sign": "gold", "does": {"own": {"fine": 5}}, "look": "an open chest of silver coins at the foot of the pulpit"}},
+		{"a": {"name": "Black Mark", "text": "Forbidden: more damage", "sign": "mark", "does": {"own": {"mark": 0.25}}, "look": "a big silver seal stamp stands on the hall's roof"},
+		 "b": {"name": "Full House", "text": "Towers beside it strike faster", "sign": "wait", "does": {"lend": {"touch": {"wait": 0.85, "text": "15% faster"}}}, "look": "one more loud raven on every wing"}}
+	]
+}

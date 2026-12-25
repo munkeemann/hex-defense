@@ -59,7 +59,9 @@ static func near(odd: int, r: int) -> Array:
 		var more := _near.duplicate(); more[k] = l; _near = more; return l          # threads read this too: the old list is never changed under their eyes
 	return _near[k]
 static var _near := {}
-static func _static_init() -> void: for r in 13: for odd in 2: near(odd, r)          # so hardly anything is ever added
+static func _static_init() -> void:
+	for r in 13: for odd in 2: near(odd, r)          # so hardly anything is ever added
+	for id: String in Rows.all(): if Rows.all()[id].ground: SHAPES[id] = Rows.all()[id].ground          # towers with a file of their own
 ## Yaw that turns a model's front (Godot -Z) toward a direction (x, z).
 static func yaw(d: Vector2) -> float: return atan2(-d.x, -d.y)
 static func dir_yaw(d: int) -> float: return yaw(DIRS[d])
@@ -67,7 +69,7 @@ static func dir_yaw(d: int) -> float: return yaw(DIRS[d])
 # ------------------------------------------------------------------ footprints that can be turned
 ## What towers stand on (art/HUMANS.md has pictures). Steps [q, r] from the first hexagon, as the tower stands at turn 0, looking up the map: q = columns to the right, r = down the column, so (0,-1) is north, (1,-1) north-east, (1,0) south-east, (0,1) south, (-1,1) south-west, (-1,0) north-west.
 ## front = where it looks at turn 0, in steps of 30 degrees clockwise from north. from = which of its hexagons it shoots from (none: all of them).
-const SHAPES := {
+static var SHAPES := {
 	"dot": {"cells": [Vector2i(0, 0)], "front": 0},
 	"pair": {"cells": [Vector2i(0, 0), Vector2i(1, -1)], "front": -1},
 	"triangle": {"cells": [Vector2i(0, 0), Vector2i(-1, 1), Vector2i(0, 1)], "front": 1},

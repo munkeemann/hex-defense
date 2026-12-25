@@ -20,13 +20,15 @@ var haste := {}                  ## [enemy, gate, way] -> for each step of its r
 var _plans := {}
 var commander := "marshal"       ## who leads it (Commanders); his skills are kept with the day (Game.save)
 var decrees: Array = []          ## what was decreed (ids of Data.DECREES), in the order it was picked
+var allies: Array = []           ## who has joined: [{"who", "branch", "day"}] (Alliance)
+var calls: Array = []            ## the three who offer it this morning, until one of them is picked
 var asked: Array = []            ## the three of this morning, until one of them is picked
 var decided := -1                ## the day the last one was picked on: a later version of the game may deal other cards, and he is still not asked twice
 
 # ------------------------------------------------------------------ the land
 ## how: {"seed": n} (with "home", "mirror" if wanted) or what keep() has written. Gives back the world; false land (another version of the rules) gives null.
 func open(game: Node3D, how: Dictionary) -> World:
-	g = game; commander = how.get("commander", "marshal") if Commanders.has(how.get("commander", "marshal")) else "marshal"; Grow.gifts = PackedStringArray(Data.GIFTS.keys()); var s: Dictionary = how.get("grow", how); seed_ = int(s.get("seed", 1)); endless = how.get("endless", false); second = how.get("second", false); past = how.get("past", []).duplicate(); worth = how.get("worth", []).duplicate(); decrees = how.get("decrees", []).filter(func(k): return Data.DECREES.has(k)); decided = how.get("decided", -1)
+	g = game; commander = how.get("commander", "marshal") if Commanders.has(how.get("commander", "marshal")) else "marshal"; Grow.gifts = PackedStringArray(Data.GIFTS.keys()); var s: Dictionary = how.get("grow", how); seed_ = int(s.get("seed", 1)); endless = how.get("endless", false); second = how.get("second", false); past = how.get("past", []).duplicate(); worth = how.get("worth", []).duplicate(); decrees = how.get("decrees", []).filter(func(k): return Data.DECREES.has(k)); decided = how.get("decided", -1); allies = how.get("allies", []).filter(Alliance.known)
 	grow = Grow.begin(s); grow.sites = s.get("sites", not how.has("grow")); pieces = [grow.first]; var w := World.new(grow.first.land); w.loose = true
 	for c: Array in s.get("log", []):
 		var p := grow.add(c[0], int(c[1]), int(c[2]), int(c[3])); if p == null: return null
@@ -312,6 +314,7 @@ func bless(t: Tower) -> void:
 ## What the land would do for a tower on this place.
 func gifts_at(id: String, v: Vector2i) -> Dictionary:
 	var o := {}; var near := func(list: Array, r: int) -> bool: return list.any(func(u): return Hex.dist(u, v) <= r)
+	if Alliance.is_seat(id): return o          # they are for towers
 	if Data.TOWERS.has(id) and with("oak").any(func(p): return near.call(p.extra.oak, Data.GIFTS.oak.near)): o.oak = true
 	if Data.TOWERS.get(id, {}).get("kind", "") == "frost" and with("frost").any(func(p): return near.call(p.land.ice, Data.GIFTS.frost.near)): o.frost = true
 	return o
@@ -364,7 +367,7 @@ func keep(now: Dictionary, land := false, night := false, won := false) -> bool:
 	if not won: Records.held(seed_, now.day, endless)
 	# written beside the old file, read back, and only then put in its place: there is a whole run on the disk at every moment
 	if FileAccess.file_exists(file() + ".tmp"): kept()          # the last one never got there: first that, or for a moment there would be none
-	var f := FileAccess.open(file() + ".tmp", FileAccess.WRITE); if f: f.store_var({"version": VERSION, "grow": grow.save(), "endless": endless, "past": past, "worth": worth, "morning": g.morning, "now": now, "land": land, "night": night, "second": second, "won": won, "decrees": decrees, "decided": decided, "commander": commander, "diary": Diary.book()}); f.close()
+	var f := FileAccess.open(file() + ".tmp", FileAccess.WRITE); if f: f.store_var({"version": VERSION, "grow": grow.save(), "endless": endless, "past": past, "worth": worth, "morning": g.morning, "now": now, "land": land, "night": night, "second": second, "won": won, "decrees": decrees, "decided": decided, "commander": commander, "allies": allies, "diary": Diary.book()}); f.close()
 	free_to_read(file() + ".tmp")
 	if not f or _read(file() + ".tmp").is_empty():          # the disk is full: the run that was kept before stays
 		if f: DirAccess.remove_absolute(ProjectSettings.globalize_path(file() + ".tmp"))          # (not opened: then what lies there is an older one, and whole)
@@ -385,12 +388,18 @@ static var seen := {}            ## what foresee() has made and foreseen() has f
 static var _ahead := []          ## [how, {run, world}, task]
 static func foresee() -> void:
 	if _ahead: return
-	for how: Dictionary in [{"seed": randi() % 1000000 + 1}, kept()]:
+	for how: Dictionary in [{"seed": new_seed("")}, kept()]:
 		if how.is_empty(): continue
 		var o := {}; _ahead.append([how, o, WorkerThreadPool.add_task(func() -> void: o.run = Run.new(); o.world = o.run.open(null, how))])
 ## The number of the valley that is ready, for the button on the title.
-static func anew() -> Dictionary: return {"seed": next_seed()} if level == "" else {"seed": randi() % 1000000 + 1, "level": level}          ## the same level once more
-static func next_seed() -> int: return _ahead[0][0].seed if _ahead else randi() % 1000000 + 1
+static func anew() -> Dictionary: return {"seed": next_seed()} if level == "" else {"seed": new_seed(level), "level": level}          ## the same level once more
+static func next_seed() -> int: return _ahead[0][0].seed if _ahead else new_seed("")
+## A new valley begins on other land than the last three did (Records knows their seeds).
+static func new_seed(l: String) -> int:
+	var was := level; level = l; var kind := func(s: int) -> String: return Roads3.kind_of(s) if l == Roads3.LEVEL else Grow.kind_of(s)
+	var late: Array = Records.read().last.slice(-3).map(func(r): return kind.call(int(r[0]))); level = was; var o := randi() % 1000000 + 1
+	while kind.call(o) in late: o = randi() % 1000000 + 1
+	return o
 static func foreseen(how: Dictionary) -> bool:
 	seen = {}
 	for a: Array in _ahead:
@@ -406,6 +415,7 @@ static func forget() -> void: for x: String in [file(), file() + ".tmp"]: if Fil
 # ------------------------------------------------------------------ the decrees (Data.DECREES)
 ## Is this decree of any use to whoever leads: it speaks of no building at all, of a work, or of a tower he can build. A tower on nobody's own list belongs to everybody.
 static func suits(k: String, who: String) -> bool:
+	if Data.DECREES[k].has("whose"): return who in Data.DECREES[k].whose          # it brings something only he can use
 	return not Data.DECREES[k].has("who") or Data.DECREES[k].who.any(func(id): return Data.WORKS.has(id) or id in Commanders.ALL[who].towers or Data.TOWERS.has(id) and not Commanders.ALL.values().any(func(c): return id in c.towers))
 ## The three that lie there on the morning after n nights, [] on any other. Dealt from the seed and the commander alone: a run that is taken up again finds the same three, and none comes twice.
 ## had = what he has decreed already: it is not laid before him again (another version of the game may have dealt otherwise), the next ones move up. Whoever has too few cards of his own sees some again that he has passed over: there are always three.
@@ -413,6 +423,9 @@ func dealt(n: int, had := []) -> Array:
 	if not n + 1 in Data.DECREE_DAYS: return []
 	var r := RandomNumberGenerator.new(); r.seed = hash([seed_, 31]); var all := shuffled(Data.DECREES.keys().filter(suits.bind(commander)), r); var pool := all.duplicate(); var o := []
 	for day: int in Data.DECREE_DAYS:
+		for a: Dictionary in allies:          # what an ally lends has its decrees too, from the first deal after he came: what lay there before stays as it was
+			var his := Data.DECREES.keys().filter(func(k): return a.day < day and not k in all and Data.DECREES[k].get("who", []).any(func(t): return t in Alliance.LOAN[a.who].towers))
+			if his: r.seed = hash([seed_, 31, day]); all += his; pool = shuffled(pool + his, r)
 		if day == n + 1: for k in had: pool.erase(k)
 		o = pool.filter(func(k): return day >= Data.DECREES[k].get("from", 0) and day <= Data.DECREES[k].get("until", 99)); var now := o.filter(func(k): return not Data.DECREES[k].has("from")); o = o.slice(0, 3)
 		if now and not o.any(func(k): return k in now): o[2] = now[0]          # one of them always speaks of something that may stand already
@@ -421,7 +434,23 @@ func dealt(n: int, had := []) -> Array:
 	for late in [false, true]: for k in all: if o.size() < 3 and not k in o and not k in had and n + 1 >= Data.DECREES[k].get("from", 0) and (late or n + 1 <= Data.DECREES[k].get("until", 99)): o.append(k)
 	return o
 ## The day begins: is there something to decree?
-func deal() -> void: asked = [] if decided == g.day else dealt(g.day, decrees)
+func deal() -> void: calls = Alliance.offer(seed_, Commanders.ALL[commander].colors, allies) if ally_due() else []; asked = [] if decided == g.day else dealt(g.day, decrees)
+## Has an ally not been picked who was due by now? (A run from before there were any is asked on its next morning.)
+static var alone := "--ally=none" in OS.get_cmdline_user_args()          ## for tests that are about something else, and bots that go without
+func ally_due() -> bool: return not alone and Data.RUN.allies.filter(func(n): return g.day >= n).size() > allies.size()
+func owes_pick() -> bool: return not (asked.is_empty() and calls.is_empty())
+## The player has picked an ally: he is there from now on, and brings the first skill of his branch.
+func ally(i: int) -> void:
+	var a: Dictionary = calls[i].duplicate(); a.day = g.day; Diary.say("ally", {"who": a.who, "branch": a.branch, "offered": calls.map(func(c): return c.who)}); calls = []; allies.append(a); Commanders.allies = allies; var gift: String = Alliance.skills(a)[0].id
+	for m: Dictionary in [{"skills": g.skills, "res": g.res}, g.morning]:          # this day played again begins with them, too
+		if m.has("skills") and not gift in m.skills: m.skills.append(gift)
+		if a.who == "tollkeeper" and m.has("res"): m.res.silver = m.res.get("silver", 0) + Alliance.SILVER
+	g.uphold()
+## The plans of the next nights, as they will come if nothing changes: looked at, not lived.
+func foretell(n: int) -> Array:
+	var was := past.duplicate(); var kept_ := _plans.duplicate(); var o := []
+	for i in n: var k: int = g.day + 1 + i; var p := plan(k); o.append(p); if past.size() < k: past.append(p.mood)
+	past = was; _plans = kept_; return o
 ## The player has picked: from now on it holds.
 func enact(id: String) -> void:
 	if not id in asked: return

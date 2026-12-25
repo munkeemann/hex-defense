@@ -8,17 +8,18 @@ const RIM := 35.0                         ## no line comes nearer to the player 
 const LONG := 84.0                        ## no road that is led over is longer than this
 const NEAR := 7.0                         ## so far before the end of the new middle road the others come in
 static var MORE := {}                     ## the cards only this level lays: bends, and where roads meet
-static var DRAWN := {}                    ## the three arms of the home land
+static var DRAWN := {}                    ## the three arms of the first home land: runs kept before 25 December 2026 still begin on it, and only they
+const FIRST := "Three Roads"              ## its name in their saves
 var idle: Array[int] = []                 ## closed gates at the end of side roads that were led over: nobody comes that way any more, but the road still lies there (old_roads)
 var _ends: Array = []                     ## for every line [where it begins, where it ends, how far from there]: 0 = the castle, n = gate n - 1
 var _net: Array = []; var _netted := -1   ## how far it is along the valleys between any two of these
 
 static func _static_init() -> void:
 	for c: Array in [
-		["The Long Bend", "bend", 100, "a wide green bend round one low hill", "Bends the road north, much room", "Long, no gap", {"does": "turn", "w": 10.5, "L": 33.0, "river": [0.30, 8.2, 0.70, 7.4], "road": [0.20, 4.6, 0.42, -3.4, 0.62, -4.6, 0.80, 2.4], "walls": [-0.4, -0.3]}],
-		["Hook Rock", "bend", 100, "the road bends sharply round a flat-topped rock", "Bends the road, one rock sees it all", "Little room outside", {"does": "turn", "w": 10.0, "L": 33.0, "river": [0.30, 8.8, 0.72, 8.4], "road": [0.24, 5.2, 0.42, 3.8, 0.62, 3.8, 0.80, -4.4], "walls": [0.3, 0.2]}],
-		["Willow Bend", "bend", 90, "the road bends between two dark woods", "Bends the road, much forest", "Forest: less room", {"does": "turn", "w": 10.0, "L": 33.0, "river": [0.32, 8.6, 0.70, 3.0], "road": [0.24, 5.4, 0.46, 0, 0.72, -5.4], "walls": [-0.2, -0.1]}],
-		["Blue Bend", "bend", 70, "crystals stand in the outer wall of a bend", "Bends the road, one crystal", "Little room", {"does": "turn", "w": 9.6, "L": 33.0, "river": [0.30, 3.0, 0.70, 8.0], "road": [0.30, 4.8, 0.55, -4.4, 0.78, 3.4], "walls": [0.4, 0.4]}],
+		["The Long Bend", "bend", 100, "a wide green bend round one low hill", "Much room", "Long, no gap", {"does": "turn", "w": 10.5, "L": 33.0, "river": [0.30, 8.2, 0.70, 7.4], "road": [0.20, 4.6, 0.42, -3.4, 0.62, -4.6, 0.80, 2.4], "walls": [-0.4, -0.3]}],
+		["Hook Rock", "bend", 100, "the road bends sharply round a flat-topped rock", "One rock sees it all", "Little room outside", {"does": "turn", "w": 10.0, "L": 33.0, "river": [0.30, 8.8, 0.72, 8.4], "road": [0.24, 5.2, 0.42, 3.8, 0.62, 3.8, 0.80, -4.4], "walls": [0.3, 0.2]}],
+		["Willow Bend", "bend", 90, "the road bends between two dark woods", "Much forest", "Forest: less room", {"does": "turn", "w": 10.0, "L": 33.0, "river": [0.32, 8.6, 0.70, 3.0], "road": [0.24, 5.4, 0.46, 0, 0.72, -5.4], "walls": [-0.2, -0.1]}],
+		["Blue Bend", "bend", 70, "crystals stand in the outer wall of a bend", "One crystal", "Little room", {"does": "turn", "w": 9.6, "L": 33.0, "river": [0.30, 3.0, 0.70, 8.0], "road": [0.30, 4.8, 0.55, -4.4, 0.78, 3.4], "walls": [0.4, 0.4]}],
 		["Meeting Waters", "join", 100, "two rivers and two roads meet on a broad meadow", "One gate less", "Towers on the side road stand idle", {"does": "join", "gift": ["market", "Market: +30 gold each dawn"], "w": 11.0, "river": [0.4, 8.6], "road": [0.30, -5.0, 0.56, 3.6], "road2": [0.24, 4.4, 0.50, -4.4, 0.74, 3.6], "walls": [-0.3, -0.3]}],
 		["Old Crossroads", "join", 90, "an old watch stands on the rock where two roads meet", "One gate less, rock over both roads", "Towers on the side road stand idle", {"does": "join", "gift": ["market", "Market: +30 gold each dawn"], "w": 10.5, "river": [0.4, 7.8], "road": [0.34, -4.6, 0.62, 3.2], "road2": [0.28, 4.6, 0.54, -4.4, 0.76, 3.2], "walls": [0.2, 0.2]}],
 		["Three Kings' Meet", "join", 100, "three roads and three rivers run together on one broad meadow", "One gate for all", "Towers on both side roads stand idle", {"does": "join", "gift": ["market", "Market: +90 gold each dawn"], "w": 11.5, "river": [0.4, 8.2], "road": [0.30, -5.0, 0.56, 3.6], "road2": [0.24, 4.4, 0.50, -4.4, 0.74, 3.6], "walls": [0.0, 0.0]}]]:
@@ -29,14 +30,15 @@ static func _static_init() -> void:
 		var k := Card.new(c[1]); k.name = c[0]; k.role = "arm"; DRAWN[k.name] = k
 
 func _init(seed := 1, with_home := "", with_mirror := 0, empty := false) -> void:
-	super(seed, "", with_mirror, empty); home = "Three Roads"
+	_named = with_home; super(seed, "", with_mirror, empty)
 func _blank() -> Grow: return Roads3.new(0, "", 0, true)
 func clone() -> Grow: var g: Roads3 = super(); g.idle = idle.duplicate(); g._ends = _ends.duplicate(); return g
 func save() -> Dictionary: var d := super(); d.level = LEVEL; return d
 
 # ------------------------------------------------------------------ home
 func _home(_c: Card, m: int, r: Dice) -> void:
-	var g := Gate.new(); g.z = 7.0; g.w = 11.0; g.rv = 5.4 * m; g.rw = 3.0; g.lv = 0.0
+	if _named != FIRST: _any_home(m, r); return
+	home = FIRST; _drawn = [DRAWN["12"], DRAWN["4"], DRAWN["8"]]; var g := Gate.new(); g.z = 7.0; g.w = 11.0; g.rv = 5.4 * m; g.rw = 3.0; g.lv = 0.0
 	var s := g.clone(); s.a = PI; s.rv = -5.4 * m; s.rw = 3.4; var k := Card.new({"w": 9.0, "L": 60.0, "river": [0.3, -7.0 * m], "wide": 1.4}); _south = _line(s, 0, k, false, 1.0, 1, false, true)          # all water runs on toward the player
 	for b in range(0, _south.size(), N): _south[b + 3] = 9.0 + 6 * _south[b + 4]; _south[b + 5] = 0.0; _south[b + 7] = maxf(_south[b + 7], 3.4)
 	_lines = [_line(g, r.integers(9) - 4, DRAWN["12"], false, 1.0, m, false, false)]
@@ -44,9 +46,14 @@ func _home(_c: Card, m: int, r: Dice) -> void:
 		var a := Gate.new(); a.x = 2.0 * side; a.z = 7.5; a.a = 120.0 * RAD * side; a.w = 9.0; a.rw = 1.5; a.lv = 0.0; a.rv = -6.8 * m if side == m else -13.5 * m
 		_lines.append(_line(a, -(38 + r.integers(9)) * side, DRAWN["4" if side == m else "8"], false, 1.0, m, false, false))
 	_par = [-1, -1, -1]; _up = [1, 2, 4]; _ends = [[0, 1, 0.0], [0, 2, 0.0], [0, 3, 0.0]]; for i in 3: gates.append(_end(_lines[i], i)); _keep_way(gates[i], _first_ways(gates[i]))
-	var c := Card.new({"road": [0.5, 0], "walls": [0, 0]}); c.name = "home"; c.role = "arm"; _grow([0, 1, 2], c, m, OWN + 1.0); _porch(2 if m > 0 else 4); _doors(-1)
-	_misty(_mist_round(last.cells, [])); last.card = ""; names[0] = "Three Roads"; first = last; _hand_over([0, 1, 2]); var l := first.land; var v := cell_of(castle); var at := Hex.centre(v)
-	l.castle = v; l.gate = cell_of(door); l.door = Hex.next(v, 2 if m > 0 else 4); l.marshal = cell_of(post); l.look = at + Vector2(6.0 * m, 4.0); l.normal = 60.0; l.far = 90.0; l.stand = Vector4(l.look.x, 2.5, l.look.y - 4.0, 46.0); l.notch = Vector2(gates[0].x, gates[0].z)
+	_lay_home("home", m)
+func _lay_home(forms: String, m: int) -> void:
+	var c := Card.new({"road": [0.5, 0], "walls": [0, 0]}); c.name = forms; c.role = "arm"; _grow([0, 1, 2], c, m, OWN + 1.0); _porch(2 if m > 0 else 4)
+	if forms == "any": _clear_gates()
+	_doors(-1)
+	_misty(_mist_round(last.cells, [])); last.card = ""; names[0] = FIRST; first = last; _hand_over([0, 1, 2]); var l := first.land; var v := cell_of(castle); var at := Hex.centre(v)
+	l.castle = v; l.gate = cell_of(door); l.door = Hex.next(v, 2 if m > 0 else 4); l.marshal = cell_of(post); l.look = at + Vector2(6.0 * m, 4.0); if forms == "any": l.look.y += minf(0.0, Hex.centre(cell_of(gates[0].cell)).y + 23.6)          # the north gate stands clear of the bar
+	l.normal = 60.0; l.far = 90.0; l.stand = Vector4(l.look.x, 2.5, l.look.y - 4.0, 46.0); l.notch = Vector2(gates[0].x, gates[0].z)
 func _first_ways(g: Gate) -> PackedInt32Array: return _bow(roundi(g.a / RAD), 2)
 ## From this heading back to north in even bends.
 static func _bow(deg: int, least := 1) -> PackedInt32Array:
@@ -64,6 +71,7 @@ func _forms(name: String) -> void:
 			for k in _b.size(): if _bd[k] < 1: gOwn[_b[k]] = 1
 			_table_at(x, z, 5.0, 1); _disc(CASTLE, x, z, 1.9)
 			for i in _ids: if _fz(i) > 26.5 + 1.8 * _noise(10, i): gOwn[i] = 0          # toward the player the land ends in one soft line
+		"any": _any_forms()
 		"The Long Bend": _bluff(1, .50, 2.0, 3, 2.6, TURF, 1.6); _field(.50, -9.0, 2.6, 2.0)
 		"Hook Rock": _bluff(-1, .52, -1.0, 6, 3.0); _put(ROCKS, .50, 10.6, 1.2)
 		"Willow Bend": _bluff(-1, .26, 3.4, 2, 2.2, FOREST); _bluff(1, .72, -3.2, 2, 2.2, FOREST); _wood(.50, -10.2, 2.4, 1.6)
@@ -72,6 +80,110 @@ func _forms(name: String) -> void:
 		"Old Crossroads": _bluff(1, .34, -3.0, 4, 1.8); _shore(1); _wedge(MOOR, 5, 3.6); _pits()
 		"Three Kings' Meet": _bluff(1, .32, -3.4, 4, 1.8); _shore(1); _shore(2); _wedge(MOOR, 4, 2.6); _pits()
 		_: super(name)
+# ------------------------------------------------------------------ a home land from the seed
+## No two runs begin alike. The gates (12, 4 and 8 o'clock), the castle and the middle lines of the three valleys stay, so all that grows later fits as before; what lies between is put together from parts: one of eight characters (what one remembers the land by),
+## and by the seed the course of each road and river, what stands on the two shoulders beside the north road, what lies in the south, and where crystals, rocks and woods are. The run keeps only the name of its character; the seed gives the rest.
+const KINDS := ["The Great Lake", "The High Ridge", "The Castle Rock", "The Wide Meadow", "The Old Forest", "The Deep Gorge", "The Table Rocks", "The High Falls"]
+static func kind_of(seed: int) -> String: return KINDS[Dice.new([seed & 0xFFFFFFFF, 48]).integers(KINDS.size())]
+## The north road: the points it winds through, its walls [side, u, tip, half], where the river runs east of the castle or west of it (then the road leaves on the other side).
+const MIDDLE := [
+	{"road": [0.20, 0.4, 0.42, 4.6, 0.56, -0.6, 0.69, -8.2, 0.84, -3.4], "walls": [[-1, .42, 2.8, 1.8], [1, .69, -6.2, 1.9]], "east": [0.24, 6.4, 0.42, 9.4, 0.68, 8.4]},
+	{"road": [0.20, 0.4, 0.37, 4.4, 0.55, 8.0, 0.73, 5.6, 0.87, -2.0], "walls": [[-1, .56, 5.8, 3.4]], "east": [0.24, 6.6, 0.40, 10.4, 0.58, 12.6, 0.76, 10.0]},
+	{"road": [0.20, 0.8, 0.36, 3.2, 0.52, -4.2, 0.67, -8.8, 0.82, -6.6], "walls": [[-1, .36, 1.4, 1.6], [1, .66, -6.6, 3.0]], "east": [0.24, 6.4, 0.44, 7.8, 0.68, 4.0]},
+	{"road": [0.20, 0.4, 0.36, 5.6, 0.47, 0.0, 0.58, -7.6, 0.70, 0.0, 0.82, 6.6], "walls": [[-1, .37, 3.8, 1.6], [1, .58, -5.6, 1.7], [-1, .82, 4.8, 1.6]], "east": [0.24, 7.0, 0.36, 10.4, 0.58, 4.0, 0.82, 11.4]},
+	{"road": [0.20, 0.8, 0.35, 4.6, 0.51, 8.2, 0.67, 1.6, 0.81, -4.4], "walls": [[-1, .49, 6.0, 2.2], [1, .80, -2.4, 1.9]], "west": [0.16, -13.6, 0.34, -13.0, 0.54, -10.8, 0.80, -9.0]},
+	{"road": [0.20, 0.8, 0.34, 6.4, 0.50, 4.0, 0.63, -4.6, 0.78, 0.6, 0.88, 4.6], "walls": [[-1, .35, 4.6, 1.6], [1, .63, -2.6, 2.0]], "west": [0.16, -13.6, 0.34, -13.2, 0.62, -9.4, 0.84, -6.0]}]
+## A side road, first turn toward the south; mirrored it turns north first. v > 0 is south here. Walls: [side the wall comes from, u, tip, half].
+const SIDE := [
+	{"road": [0.34, 5.4, 0.64, -4.8, 0.85, 2.0], "walls": [[-1, .34, 3.2, 1.8], [1, .65, -2.4, 1.8]]},
+	{"road": [0.28, 2.4, 0.50, 6.8, 0.72, 4.6, 0.87, -1.4], "walls": [[-1, .51, 4.6, 2.8]]},
+	{"road": [0.27, 4.2, 0.46, -4.6, 0.64, 4.4, 0.82, -3.8], "walls": [[-1, .27, 2.2, 1.4], [1, .46, -2.6, 1.4], [-1, .64, 2.6, 1.4]]}]
+var _named := ""; var _drawn: Array[Card] = []; var _plan := {}          # the name that was asked for; the three arms; what the seed has chosen
+func _any_card() -> Card: return null          # that of the growing valley
+func _any_home(m: int, r: Dice) -> void:
+	home = _named if _named in KINDS else kind_of(seed_); _dice = Dice.new([seed_, 32]); var P := {}; _plan = P; var K := home
+	# the north road and the main river
+	P.north = _pick({"The Great Lake": [0, 1, 2, 3], "The High Ridge": [0, 1, 3, 4], "The Castle Rock": [4, 5, 1, 0], "The Wide Meadow": [1, 2, 5], "The Old Forest": [0, 2, 3, 5], "The Deep Gorge": [0, 2, 3], "The Table Rocks": [0, 3, 1, 2], "The High Falls": [1, 0, 3]}[K])
+	var n: Dictionary = MIDDLE[P.north]; P.west = n.has("west"); P.dry = K == "The Table Rocks" and not P.west
+	# the side roads: which course, which turn first, and where the water is: "in" joins the main river, "pond" ends on the way, "" none near the road
+	P.side = []
+	for k in 2:
+		var turn: int = _pick([1, -1]); if K == "The Great Lake": turn = -1
+		var way: int = _pick([1, 1, 0] if K == "The Great Lake" else [0, 1, 2]); var water: String = _pick(["in", "in", "pond"])
+		if K == "The High Ridge" and k == 0: water = "pond"
+		if K == "The Table Rocks": water = "pond"
+		if k == 0 and P.west and K != "The Great Lake": water = "pond"
+		P.side.append({"turn": turn, "way": way, "water": water})
+	# shoulders (beside the north road, 0 on the river's usual side, 1 behind the castle) and the south
+	var all := ["peak", "wood", "meadow", "tarn", "steps"]
+	P.shoulder = {"The Great Lake": [_pick(["wood", "meadow", "peak"]), _pick(["wood", "steps"])], "The High Ridge": [_pick(["ridge"]), _pick(["meadow", "wood", "steps"])], "The Castle Rock": [_pick(["meadow", "wood", "tarn"]), _pick(["", "wood"])], "The Wide Meadow": [_pick(["meadow", "field"]), _pick(["meadow", "field"])],
+		"The Old Forest": [_pick(["wood", "tarn"]), "wood"], "The Deep Gorge": [_pick(["", "peak", "tarn"]), _pick(["", "", "wood"])], "The Table Rocks": ["tables", "tables"], "The High Falls": [_pick(all), "falls"]}[K]
+	P.south = {"The Great Lake": "lake", "The Table Rocks": "tables", "The Wide Meadow": "field", "The Old Forest": "wood"}.get(K, _pick(["river", "wood", "field", "lake"] if K != "The Deep Gorge" else ["river", "wood"]))
+	var lake: bool = P.south == "lake"
+	# the three lines
+	var g := Gate.new(); g.z = 7.0; g.w = 11.0; g.rv = (-13.6 if P.west else 5.4) * m; g.rw = 3.0; g.lv = 0.0
+	var s := g.clone(); s.a = PI; s.rv = -g.rv; s.rw = 3.4; var k_ := Card.new({"w": 9.0, "L": 60.0, "river": [0.3, (12.0 if P.west else -7.0) * m], "wide": 1.4}); _south = _line(s, 0, k_, false, 1.0, 1, false, true)
+	for b in range(0, _south.size(), N): _south[b + 3] = 9.0 + 6 * _south[b + 4]; _south[b + 5] = 0.0; _south[b + 7] = -2.0 if P.dry else maxf(_south[b + 7], 3.4)
+	var meadow := K == "The Wide Meadow"; var hw: Array = [-0.6, -0.5] if meadow else [0.5, 0.3] if K in ["The High Ridge", "The Deep Gorge"] else [-0.5, -0.2]
+	var c := Card.new({"w": 12.0, "L": 35.0, "out": -1 if P.west else 1, "river": n.west if P.west else n.east, "road": n.road, "walls": hw}); if P.dry: c.dry = PackedFloat64Array([-1.0, 0.74])
+	_drawn = [c]; _lines = [_line(g, r.integers(9) - 4, c, false, 1.0, m, false, false)]
+	for k in 2:
+		var side := m if k == 0 else -m; var q: Dictionary = P.side[k]; var f := 1 if k == 0 else -1; var a := Gate.new(); a.x = 2.0 * side; a.z = 7.5; a.a = 120.0 * RAD * side; a.w = 9.0; a.rw = 1.5; a.lv = 0.0
+		var road := PackedFloat64Array(); var pts: Array = SIDE[q.way].road; for i in range(0, pts.size(), 2): road.append(pts[i]); road.append(pts[i + 1] * q.turn * f)
+		var last_: float = pts[-1] * q.turn; var water := 1 if last_ < 0 else -1          # the road leaves across from its last turn, the river on the other side: 1 south
+		if q.water == "in" and not lake: water = -1 if k == 0 else 1          # to the main river it comes north of this road and south of that one
+		if lake: water = 1
+		c = Card.new({"w": 10.5, "L": 27.0, "out": water * f, "road": road, "river": [0.30, 7.4 * water * f, 0.66, 7.4 * water * f], "walls": hw if meadow else [-0.5, -0.4]}); a.rv = (6.8 if k == 0 else 13.5) * water * side
+		if lake: c.dry = PackedFloat64Array([-1.0, 0.36])
+		elif q.water != "in": c.dry = PackedFloat64Array([-1.0, 0.80])
+		q.river = water; _drawn.append(c); _lines.append(_line(a, -(44 + r.integers(9)) * side, c, false, 1.0, m, false, false))          # six degrees further north than the old land: with fewer, one run in ten had its one gate only on day 10
+	_par = [-1, -1, -1]; _up = [1, 2, 4]; _ends = [[0, 1, 0.0], [0, 2, 0.0], [0, 3, 0.0]]; for i in 3: gates.append(_end(_lines[i], i)); _keep_way(gates[i], _first_ways(gates[i]))
+	_lay_home("any", m)
+func _any_forms() -> void:
+	var P := _plan; var K := home; var ps := [_lines[0], _lines[1], _lines[2]]; _roads_off([_lines[0], _lines[1], _lines[2]], Card.new({"role": "arm"})); _p = ps[0]; var m := _m; var n: Dictionary = MIDDLE[P.north]; var south: String = P.south
+	for i in _ids: if f_line[i] < 0 and f_raw[i] < 1.6: gOwn[i] = 1          # the south, between the roads from 4 and 8 o'clock
+	# the walls the roads wind round, each in the manner of the land
+	var skin: Array = {"The Wide Meadow": [3, TURF, 0.5], "The Old Forest": [2, FOREST, 0.4], "The Table Rocks": [6, MOOR, 0.4], "The High Ridge": [5, MOOR, 0.2], "The Great Lake": [4, TURF, 0.2]}.get(K, [4, MOOR, 0.0])
+	var castle_at := Vector2(-6.6 * m, -0.6)
+	if K == "The Deep Gorge": _canyon(castle_at, _pick([[.34, 6.0, .50, .50], [.62, 2.0, .36, .66], [.46, -7.0, .70, .40]]))
+	for w: Array in n.walls: _bluff(w[0], w[1], w[2], skin[0], w[3] + skin[2], skin[1])
+	for k in 2:
+		var q: Dictionary = P.side[k]; var f := 1 if k == 0 else -1; _p = ps[k + 1]
+		for w: Array in SIDE[q.way].walls: _bluff(w[0] * q.turn * f, w[1], w[2] * q.turn * f, skin[0] if w[0] * q.turn < 0 else mini(skin[0], 4), w[3] + skin[2], skin[1])
+		if q.water != "in" and south != "lake": _pond(.80, 6.4 * q.river * f)
+	_p = ps[0]; if P.dry: _pond(.74, 6.6)
+	# the shoulders
+	for k in 2: _shoulder(P.shoulder[k], 1 if k == 0 else -1)
+	match south:
+		"lake": _lake_at(_dice.integers(7) - 3, 20.4 if K == "The Great Lake" else 21.6, 14.6 if K == "The Great Lake" else 8.6, 8.0 if K == "The Great Lake" else 5.0); if K == "The Great Lake": _spread(1.5, 20.4, 4.2, 3.2); for i in _b: gL[i] = 1; gK[i] = FOREST if _bd[_b.find(i)] < 0.75 else NONE
+		"wood": _wood_at(-9.0, 21.0, 6.0, 4.2); _wood_at(11.0, 22.0, 5.4, 3.6)
+		"field": _field_at(-6.0, 21.0, 5.0, 3.4); _field_at(12.0, 21.0, 4.2, 3.2); _wood_at(-14.0, 24.0, 3.0, 2.4)
+		"tables": _mesa(-8.0, 21.5, 3.6, 3, TURF); _mesa(9.0, 22.5, 3.2, 3, TURF)
+		_: _wood_at(-7.0, 23.0, 4.0, 2.6); _field_at(-1.0 if P.west else -4.0, 18.0, 3.0, 2.6); _wood_at(13.0, 23.0, 3.0, 2.4)
+	# the castle
+	var rock := K == "The Castle Rock"; var x := (-7.8 if rock else -6.6) * m; var z := -0.6; castle = _cell(x, z); x = _fx(castle); z = _fz(castle); _oval(x, z, 8.2, 8.2, -1, 1.0)
+	for k in _b.size(): if _bd[k] < 1: gOwn[_b[k]] = 1
+	if rock:
+		_oval(x, z, 8.8, 8.8, -1, 1.0); for i in _b: if _off[i] > 2.0 and f_rd[i] > -0.4: gL[i] = 1; gK[i] = NONE; gOwn[i] = 1
+		_oval(x, z, 7.4, 7.4, -1, 1.0); for i in _b: if _off[i] > 2.0 and f_rd[i] > -0.4: gL[i] = 3; gK[i] = TURF; _still[i] = 1
+		_table_at(x, z, 3.9, 4, 0, -1, false, TURF)
+	else: _table_at(x, z, 5.0, 1)
+	_disc(CASTLE, x, z, 1.9); _low(); _greens(6 if K == "The Old Forest" else 3, Vector2(x, z)); _stores([[13.0, -14.0], [-14.0, -15.0], [14.0, -2.0], [-15.0, 4.0], [16.0, 16.0], [-17.0, 15.0], [10.0, -20.0], [-10.0, -21.0], [18.0, 8.0], [-20.0, 9.0], [4.0, 14.0], [-8.0, 13.0]], 34, Vector2(x, z))
+	for i in _ids: if _fz(i) > 26.5 + 1.8 * _noise(10, i): gOwn[i] = 0          # toward the player the land ends in one soft line
+func _pond(u: float, v: float) -> void: _lake(u, v, 3.0, 2.6)
+## What stands beside the north road, on the river's usual side (s 1) or behind the castle (-1).
+func _shoulder(what: String, s: int) -> void:
+	var x := 16.0 * s; var z := -6.0 if s > 0 else -9.0
+	match what:
+		"ridge": _mount(27.0 * s, -15.0, 11.0 * s, -1.0, 8.0, 5.6, 13); _mount(22.0 * s, -20.0, 15.0 * s, -15.0, 5.0, 4.0, 10)
+		"peak": _mount(24.0 * s, z - 6, 16.0 * s, z - 1, 6.4, 5.0, 13)
+		"wood": _wood_at(x, z, 7.4, 8.4, 3)
+		"meadow": _field_at(x, z, 9.4, 9.4, NONE); _wood_at(x + 5 * s, z - 6, 3.2, 2.8, 1)
+		"field": _field_at(x, z, 9.4, 9.0, NONE); _field_at(x - s, z + 1, 4.4, 3.4)
+		"tarn": _field_at(x, z, 8.0, 8.0, NONE); _lake_at(x + s, z - 1, 4.8, 5.2)
+		"steps": for l: Array in [[8.4, 2], [6.8, 4], [5.0, 6], [3.2, 9]]: _spread(x + (9.4 - l[0]) * s, z - (9.0 - l[0]) * 0.7, l[0], l[0], 2.8); for i in _b: gOwn[i] = 1; if f_rd[i] > 0.4: gL[i] = l[1]; gK[i] = MOOR if l[1] > 3 else TURF
+		"tables": _field_at(x, z, 8.4, 8.4, NONE); _mesa(x + 1.5 * s, z + 2.0, 3.8, 5); _mesa(x + 0.5 * s, z - 6.4, 3.3, 7)
+		"falls": _falls_at(s, z)
 ## The meadow before the castle, between the roads from 4 and 8 o'clock, where the three rivers have become one.
 func _south_meadow() -> void:
 	for i in _ids: if f_line[i] < 0 and f_raw[i] < 1.6: gOwn[i] = 1
@@ -143,13 +255,20 @@ static func _inside(p: PackedFloat64Array) -> bool:
 	return true
 ## {} or what laying this card here would do: "ps" its lines, "way" the free way of its new mouth, "old" what other mouths have to change.
 func _fit3(card: String, mouth: int, turn: int, m: int) -> Dictionary:
-	_stamped(); var key := ["fit", card, mouth, turn, m]
-	if not _cache.has(key): _cache[key] = _led_over(card_of(card), mouth, m) if card_of(card).role == "join" else _laid_on(card_of(card), mouth, turn, m)
+	_stamped(); var key := ["fit", card, mouth, turn, m]; var join_ := card_of(card).role == "join"
+	if not _cache.has(key): _cache[key] = _led_over(card_of(card), mouth, m) if join_ else _laid_on(card_of(card), mouth, turn, m)
+	if _cache[key] or join_ or side_of(mouth) != 0 or not _scarce(): return _cache[key]
+	key = ["loose", card, mouth, turn, m]; if not _cache.has(key): _cache[key] = _laid_on(card_of(card), mouth, turn, m, true)
 	return _cache[key]
-func _laid_on(c: Card, mouth: int, turn: int, m: int) -> Dictionary:
+## Fewer than two cards fit here: the middle road stands at the edge of where it may go and leans outward. Then it may go as far out as STRAY if it turns back at once. Only then, so what was offered and kept before stays as it was. The land knows it by itself: a kept run is laid again without its offers.
+const STRAY := 24.0
+func _scarce() -> bool:
+	_stamped(); if not _cache.has("scarce"): offers(); _cache.erase("offers")          # while a kept run is laid, what was shown last is not known yet
+	return _cache.scarce
+func _laid_on(c: Card, mouth: int, turn: int, m: int, loose := false) -> Dictionary:
 	var g := gates[mouth]; var p := _line(g, turn, c, false, 1.0, m, false, c.role != "bend" and side_of(mouth) != 0); var n := p.size() / N; var far := _from(mouth)
 	if not _inside(p) or not _open(p, n / 3): return {}
-	if side_of(mouth) == 0 and absf(p[p.size() - N]) > 14: return {}          # the middle road stays in the middle: only so both others can reach it
+	if side_of(mouth) == 0 and absf(p[p.size() - N]) > 14 and not (loose and absf(p[p.size() - N]) < STRAY and (g.a / RAD + turn) * p[p.size() - N] < 20.0): return {}          # the middle road stays in the middle: only so both others can reach it
 	var t := Nodes.new().take(p, n / 2, n).boxed(); if not _apart(t, _add(t.s, -g.s), _P, far, 0.0): return {}
 	return _ways([p], [mouth], _end(p, _lines.size()), g, far)
 ## The other mouths keep a free way north, and the new one gets its own.
@@ -239,7 +358,7 @@ func _roads(ps: Array[PackedFloat64Array], c: Card, m: int) -> Array[PackedFloat
 	if ps.size() == 1: return super(ps, c, m)
 	var o: Array[PackedFloat64Array] = []; _mid = PackedInt32Array([0, 0, 0])
 	for k in ps.size():
-		var p := ps[k]; var L := p[p.size() - N + 5] - p[5]; var is_home := c.name == "home"; var pts: PackedFloat64Array = DRAWN[["12", "4", "8"][k]].road if is_home else c.road2 if k else c.road; var by: int = m if is_home else _by[k]; var a := p[8]; var z := p[p.size() - N + 8]
+		var p := ps[k]; var L := p[p.size() - N + 5] - p[5]; var is_home := c.role == "arm"; var pts: PackedFloat64Array = _drawn[k].road if is_home else c.road2 if k else c.road; var by: int = m if is_home else _by[k]; var a := p[8]; var z := p[p.size() - N + 8]
 		var u := PackedFloat64Array([0.0, 1.6 / L]); var v := PackedFloat64Array([a, a]); var way := PackedFloat64Array()
 		for i in range(0, pts.size(), 2): u.append(pts[i]); v.append(pts[i + 1] * by)
 		u.append(1 - 2.4 / L); u.append(1.0); v.append(z); v.append(z)
@@ -259,7 +378,8 @@ func add(card: String, mouth: int, turn: int, m: int) -> Piece:
 	_keep_way(e, fit.way); var alone := _up[segs[0]]; if join_: _up[segs[0]] = up          # while it is laid all these valleys are one
 	_grow(segs, c, m, OWN); _up[segs[0]] = alone; log.append([card, mouth, turn, m]); _doors(h)
 	for k in who.size():          # the end of a road nobody comes along any more
-		var x := _end(fit.ps[k + 1], segs[k + 1]); x.open = false; x.was = who[k]; x.cell = _chain[k + 1][-1]; x.tail = [_tail(x, 1), _tail(x, 2)]; idle.append(gates.size()); gates.append(x)
+		var x := _end(fit.ps[k + 1], segs[k + 1]); x.open = false; x.was = who[k]; x.cell = _chain[k + 1][-1]; x.tail = [_tail(x, 1), _tail(x, 2)]; idle.append(gates.size()); gates.append(x); var l := Array(x.tail[0]); var cut := 0; for i in l.size(): if l[i] in e.tail[0]: cut = i
+		last.led.append(l.slice(cut).map(func(v): return cell_of(v)))          # from where it meets the new road, not from beyond it
 	_misty(_mist_round(last.cells, moved)); _hand_over([J]); last.closed = cell_of(gates[mouth].cell); if join_: also.append(cell_of(g.cell)); also.erase(last.closed)
 	last.also = also
 	if sites: Sites.seat(self, last)
@@ -289,6 +409,7 @@ static func stones(w: World, old: Array, live: Array) -> Array:
 ## One of the three always goes on toward one gate for all: it joins roads where that is possible, else it bends one. The other two tempt with what the growing valley knows, at any mouth.
 func offers() -> PackedStringArray:
 	_stamped(); if _cache.has("offers"): return _cache.offers
+	_cache.scarce = false
 	var rng := Dice.new([seed_, log.size(), 7]); var may := []; var w := {}; var o := []; var late := names.slice(-3); var room := false
 	for k: String in CARDS.keys() + MORE.keys():
 		if not allowed(k): continue
@@ -305,7 +426,25 @@ func offers() -> PackedStringArray:
 	while o.size() < 3:
 		var seen := o.map(func(k): return card_of(k).role); var did := o.map(func(k): return card_of(k).does); var fresh := may.filter(func(k): return not card_of(k).does in did)
 		if not _draw(fresh.filter(func(k): return not card_of(k).role in seen), w, o, rng) and not _draw(fresh, w, o, rng) and not _draw(may, w, o, rng): break
+	if o.size() < 2:
+		_cache.scarce = true; may = w.keys().filter(func(k): return card_of(k).role != "join")
+		while o.size() < 3:
+			var did := o.map(func(k): return card_of(k).does)
+			if not _draw(may.filter(func(k): return not card_of(k).does in did), w, o, rng) and not _draw(may, w, o, rng): break
 	var out_ := PackedStringArray(rng.permutation(o.size()).map(func(i): return o[i])); _cache.offers = out_; return out_
+## How a card lies before the player turns it (Choose): a side road leans thirty degrees past north, toward the middle one, where the next piece joins them best; the middle one goes straight on.
+func wish(m: int) -> int: return roundi(-gates[m].a / RAD) - 30 * side_of(m)
+## [the gate the picture goes to, which place of each card]: to where roads are joined, else to where one is bent, else to a side road, for only that one has to come nearer. What does not fit there shows itself at the gate where it lies best.
+func first_places(l: Array) -> Array:
+	var lead := -1; for r in ["join", "bend"]: for i in l.size(): if lead < 0 and l[i].role == r: lead = i
+	var cost := func(d: Dictionary) -> float: return absf(d.turn - wish(d.mouth)) + 4.0 * d.get("hidden", 0.0) + (60.0 if side_of(d.mouth) == 0 and d.role != "join" else 0.0)
+	var best := func(c: Dictionary, m: int) -> int:
+		var o := -1
+		for k in c.at.size(): if (m < 0 or c.at[k].mouth == m) and (o < 0 or cost.call(c.at[k]) < cost.call(c.at[o])): o = k
+		return o
+	var m := -1; if lead >= 0: m = l[lead].at[best.call(l[lead], -1)].mouth
+	else: var low := INF; for c: Dictionary in l: var d: Dictionary = c.at[best.call(c, -1)]; if cost.call(d) < low: low = cost.call(d); m = d.mouth
+	return [m, l.map(func(c): var k: int = best.call(c, m); return k if k >= 0 else best.call(c, -1))]
 ## What one takes who wants a single gate (bots and tests): what brings roads together, else what bends one, turned so that the next join fits best. wait: both side roads first, then all at once.
 func aim(wait := false) -> Array:
 	var best := []; var top := -INF

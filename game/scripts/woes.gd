@@ -10,6 +10,9 @@ var fires := MultiMeshInstance3D.new()
 var blues := MultiMeshInstance3D.new()          ## mage fire on the ground
 var sicks := MultiMeshInstance3D.new()          ## a bad smell round whoever a dead animal has made sick
 var cracks := MultiMeshInstance3D.new()
+var signs := {}               ## what a deed has done to him (Deed.reveal and the rest): an open eye, an arrow down, a chain, a crossed heart
+const SIGNS := {"shown": "shown", "low": "low", "bound": "bound", "shut": "shut"}
+const EACH := 30
 var t := 0.0
 var seen := 0.0              ## behind the title both are drawn once, too small to see: then the first fire of a night costs nothing
 static func of(game: Node3D) -> Woes:
@@ -19,6 +22,7 @@ func _ready() -> void:
 	batch(fires, tongue(), burning(), FIRES); batch(blues, tongue([Color("e6fbff"), Color("9fe4ff"), Color("4fb2ff"), Color("2f78ff"), Color("2a48e0")]), burning(), BLUES)
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; m.billboard_keep_scale = true; m.disable_fog = true; m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	batch(cracks, shard(), m, CRACKS); var ball := SphereMesh.new(); ball.radius = 0.5; ball.height = 1.0; ball.radial_segments = 8; ball.rings = 4; batch(sicks, ball, g.fx.matte(Fx.STINK), SICKS)
+	for k: String in SIGNS: signs[k] = MultiMeshInstance3D.new(); batch(signs[k], sign_mesh(k), m, EACH)
 func batch(n: MultiMeshInstance3D, mesh: Mesh, m: Material, many: int) -> void:
 	var b := MultiMesh.new(); b.transform_format = MultiMesh.TRANSFORM_3D; b.mesh = mesh; b.instance_count = many; b.visible_instance_count = 0; n.multimesh = b; n.material_override = m; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 60, 800)); add_child(n)
 ## A small blaze, one unit high: a tall tongue that leans at its tip and two little ones at its foot, yellow below, orange, red at the points.
@@ -30,6 +34,20 @@ static func tongue(hot := [Color("ffd85a"), Color("ffc03c"), Color("ff9a28"), Co
 		for i in 4: for k in 6: for c: Array in [[i, k], [i + 1, k + 1], [i, k + 1], [i, k], [i + 1, k], [i + 1, k + 1]]: st.set_color(hot[c[0]]); st.add_vertex(p.call(c[0], c[1]))
 	return st.commit()
 static func burning() -> Material: var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.albedo_color = Color(1.25, 1.25, 1.25); m.disable_fog = true; m.cull_mode = BaseMaterial3D.CULL_DISABLED; return m
+## Flat little signs, dark rim and light inside, one unit high like the shard.
+static func sign_mesh(k: String) -> Mesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var rim := Color("1b1830")
+	var flat := func(pts: Array, c: Color, z: float) -> void: for i in range(1, pts.size() - 1): for q in [pts[0], pts[i], pts[i + 1]]: st.set_color(c); st.add_vertex(Vector3(q.x, q.y, z))
+	var round_ := func(r: float, at := Vector2.ZERO, flat_ := 1.0) -> Array: return range(12).map(func(i): return at + Vector2.from_angle(i * TAU / 12) * r * Vector2(1.0, flat_))
+	match k:
+		"shown": flat.call(round_.call(0.52, Vector2.ZERO, 0.62), rim, 0.0); flat.call(round_.call(0.42, Vector2.ZERO, 0.56), Color("fff3c4"), 0.01); flat.call(round_.call(0.19), Color("e08a1e"), 0.02); flat.call(round_.call(0.09), rim, 0.03)
+		"low": for q: Array in [[1.0, rim, 0.0], [0.72, Color("8ff0ff"), 0.01]]:
+			var s: float = q[0]; flat.call([Vector2(0, -0.50) * s, Vector2(0.44, 0.0) * s, Vector2(-0.44, 0.0) * s], q[1], q[2]); flat.call([Vector2(-0.18, 0.02) * s, Vector2(0.18, 0.02) * s, Vector2(0.18, 0.50) * s, Vector2(-0.18, 0.50) * s], q[1], q[2])
+		"bound": for x: float in [-0.24, 0.24]: flat.call(round_.call(0.32, Vector2(x, 0), 0.8), rim, 0.0 if x < 0 else 0.02); flat.call(round_.call(0.24, Vector2(x, 0), 0.8), Color("d3dbe8"), 0.01 if x < 0 else 0.03); flat.call(round_.call(0.11, Vector2(x, 0), 0.8), rim, 0.015 if x < 0 else 0.035)
+		"shut":
+			flat.call(round_.call(0.50), rim, 0.0); flat.call(round_.call(0.41), Color("7ddc8a"), 0.01); flat.call([Vector2(-0.10, -0.30), Vector2(0.10, -0.30), Vector2(0.10, 0.30), Vector2(-0.10, 0.30)], Color.WHITE, 0.02); flat.call([Vector2(-0.30, -0.10), Vector2(0.30, -0.10), Vector2(0.30, 0.10), Vector2(-0.30, 0.10)], Color.WHITE, 0.02)
+			flat.call([Vector2(-0.46, -0.34), Vector2(-0.34, -0.46), Vector2(0.46, 0.34), Vector2(0.34, 0.46)], Color("d2324a"), 0.03)
+	return st.commit()
 ## A pale six-sided shard with a dark crack through it.
 static func shard() -> Mesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -39,7 +57,8 @@ static func shard() -> Mesh:
 	for i in way.size() - 1: var s: Vector2 = (way[i + 1] - way[i]).orthogonal().normalized() * 0.055; flat.call([way[i] - s, way[i] + s, way[i + 1] + s, way[i + 1] - s], Color("16304a"), 0.02)
 	flat.call([Vector2(0.06, 0.05), Vector2(0.09, -0.03), Vector2(0.32, 0.14)], Color("16304a"), 0.02); return st.commit()
 func _process(dt: float) -> void:
-	t += dt; var n := 0; var c := 0; var b := 0; var s := 0; var far: float = clampf(g.zoom / 22.0, 1.0, 1.9)          # from far away a little larger, or one would not see them
+	t += dt; var many := {}; for k in SIGNS: many[k] = 0
+	var n := 0; var c := 0; var b := 0; var s := 0; var far: float = clampf(g.zoom / 22.0, 1.0, 1.9)          # from far away a little larger, or one would not see them
 	if g.state in [g.NIGHT, g.OVER]:
 		for f: Foe in g.foes:
 			if f.woes.is_empty() or not f.seen: continue
@@ -52,6 +71,8 @@ func _process(dt: float) -> void:
 				if n >= FIRES: break
 				var a := f.phase + i * 2.1; n = put(n, f.at + Vector3(cos(a) * 0.17, 0.16 + 0.24 * i, sin(a) * 0.17) * f.size, 0.58 * f.size * lerpf(1.0, far, 0.5), a)
 			if f.woes.has("mark") and c < CRACKS: cracks.multimesh.set_instance_transform(c, Transform3D(Basis.from_scale(Vector3.ONE * 0.36 * far), f.at + Vector3(0, f.size * 1.18 + 0.62, 0))); c += 1
+			var over := int(f.woes.has("mark"))          # one above the other
+			for k: String in SIGNS: if f.woes.has(k) and many[k] < EACH: signs[k].multimesh.set_instance_transform(many[k], Transform3D(Basis.from_scale(Vector3.ONE * 0.36 * far), f.at + Vector3(0, f.size * 1.18 + 0.62 + 0.40 * far * over, 0))); many[k] += 1; over += 1
 		for v: Vector2i in Blows.pools:
 			if not g.w.h.has(v): continue
 			var p: Vector3 = g.board.over(v); var cold: bool = Blows.pools[v].values().any(func(q): return is_instance_valid(q[2]) and q[2].law.has("blue"))
@@ -60,6 +81,7 @@ func _process(dt: float) -> void:
 				if cold and b < BLUES: b = put(b, at, 0.56, a, blues)
 				elif not cold and n < FIRES: n = put(n, at, 0.52, a)
 	if seen < 0.5: seen += dt; n = put(n, g.look, 0.002, 0.0); b = put(b, g.look, 0.002, 0.0, blues); cracks.multimesh.set_instance_transform(c, Transform3D(Basis.from_scale(Vector3.ONE * 0.002), g.look)); c += 1; sicks.multimesh.set_instance_transform(s, Transform3D(Basis.from_scale(Vector3.ONE * 0.002), g.look)); s += 1
+	for k: String in SIGNS: signs[k].multimesh.visible_instance_count = many[k]
 	sicks.multimesh.visible_instance_count = s; fires.multimesh.visible_instance_count = n; blues.multimesh.visible_instance_count = b; cracks.multimesh.visible_instance_count = c
 func put(n: int, at: Vector3, size: float, luck: float, to := fires) -> int:
 	var k := 0.78 + 0.30 * sin(t * 11.0 + luck * 5.0); to.multimesh.set_instance_transform(n, Transform3D(Basis(Vector3(0, 0, 1), 0.16 * sin(t * 6.0 + luck * 3.0)).scaled(Vector3(size * 0.9, size * (0.8 + 0.5 * k), size * 0.9)), at)); return n + 1

@@ -1,18 +1,18 @@
 extends RefCounted
-## One rule check for every skill of both commanders (called by tests.gd): a game put together by hand, without scene, pictures or sound.
+## One rule check for every skill of all commanders (called by tests.gd): a game put together by hand, without scene, pictures or sound.
 var ok: Callable
 var g: Node3D
 var seen := {}
 func game(who: String, learnt := []) -> Node3D:
 	if g: close()
-	Foe.bare = true; Foe.hush = {}; Tower.laws = []; Tower.fog = 0; Commanders.now = who
+	Foe.bare = true; Foe.hush = {}; Tower.laws = []; Tower.fog = 0; Commanders.now = who; Commanders.allies = []
 	g = load("res://scripts/game.gd").new(); g.quiet = true; g.w = World.new(); g.commander = who; g.board = Board.new(); g.board.w = g.w
 	g.fx = Fx.new(); g.fx.quiet = true; g.sfx = Sfx.new(); g.sfx.quiet = true; g.hud = load("res://scripts/bot.gd").Mute.new(); g.castle = Node3D.new(); g.marshal = Node3D.new(); g.marks = Marks.new()
 	for n in [g.board, g.fx, g.sfx, g.hud, g.castle, g.marshal, g.marks]: g.add_child(n)
-	g.res = {"gold": 5000, "wood": 5000, "stone": 5000, "mana": 5000}; g.hp = 60.0; g.state = g.BUILD
+	g.res = {"gold": 5000, "wood": 5000, "stone": 5000, "mana": 5000, "silver": 500}; g.hp = 60.0; g.state = g.BUILD
 	for s: String in learnt: learn(s)
 	return g
-func close() -> void: Foe.hush = {}; Tower.laws = []; g.free(); g = null
+func close() -> void: Commanders.allies = []; Foe.hush = {}; Tower.laws = []; g.free(); g = null
 func learn(id: String) -> void:
 	seen[id] = true; var b := Commanders.before(g.commander, id); if b and not b in g.skills: g.skills.append(b)          # only this one and what lies before it
 	ok.call(Skills.learn(g, id), "%s can be learnt" % id)
@@ -21,10 +21,12 @@ func foe(kind: String, left: int) -> Foe:          # so many hexagons before the
 func tower(id: String, v: Vector2i) -> Tower:
 	var t := Tower.new(); t.id = id; t.d = Data.TOWERS[id]; t.cell = v; t.foot = Hex.stand(t.d.shape, v); t.model = Node3D.new(); t.add_child(t.model); g.add_child(t); t.aim_cells(g.w); g.towers[v] = t; g.w.occ[v] = v; Deeds.stand(g); return t
 func lost(f: Foe, n: float, t: Tower) -> float: var was := f.hp; g.strike(f, n, t); return was - f.hp
+## The share a skill of the Toll Keeper promises on its card, the number between this sign and the next %: what it does is held against its own words, whatever the numbers are.
+func promised(id: String, sign_: String) -> float: var n: int = Commanders.skill("tollkeeper", id).text.get_slice(sign_, 1).get_slice("%", 0).to_int(); ok.call(n > 0, "%s: its card names a number" % id); return n / 100.0
 func near(a: float, b: float) -> bool: return absf(a - b) < 0.02 * maxf(1.0, absf(b))
 func night(kinds := []) -> void: g.queue = kinds; g.deeds.clear(g); g.queue = []; g.state = g.NIGHT
 func all(ok_: Callable) -> void:
-	ok = ok_; order(); light(); realm(); fire(); forge(); greed(); buying()
+	ok = ok_; order(); light(); realm(); fire(); forge(); greed(); silver(); debts(); feathers(); buying(); lent()
 	for who: String in Commanders.ORDER: for s: Dictionary in Commanders.skills(who): ok.call(seen.has(s.id), "%s has a check" % s.id)
 	close()
 
@@ -81,6 +83,35 @@ func greed() -> void:
 		var t := tower("axes", Vector2i(6, 8)); t.spent = {"gold": 100}; t.day = -1; was = g.res.gold; g.remove(t.cell); ok.call(g.res.gold - was == int(back * 100) and g.towers.is_empty(), "Scrap: %d%% back" % (back * 100))
 	g.res.gold = 0; var t := tower("axes", Vector2i(6, 8)); var f := foe("troll", 5); g.res.gold = 5000; learn("oath"); g.hp = 49.0; ok.call(near(lost(f, 10.0, t), 13.0), "Blood Oath: castle below half, +30%"); g.hp = 50.0; ok.call(near(lost(f, 10.0, t), 10.0), "not at half"); ok.call(near(lost(f, 10.0, null), 10.0 if not f.armored else 5.0), "and towers only")
 	learn("hoard"); g.res.gold = 450; ok.call(near(lost(f, 10.0, t), 10.8), "Dragon Hoard: 450 gold, +8%"); g.res.gold = 9000; ok.call(near(lost(f, 10.0, t), 13.0), "30% at most")
+func fallen(kind := "orc") -> int: var was: int = g.res.silver; g.foe_dies(foe(kind, 5)); return g.res.silver - was
+func silver() -> void:
+	game("tollkeeper"); g.state = g.NIGHT; ok.call(fallen("troll") == 0, "nothing learnt: nobody pays"); g.state = g.BUILD; learn("coin"); night(); var got := 0; for i in 20: got += fallen()
+	ok.call(got == 2, "Handling Fee: twenty fallen, two silver"); g.state = g.BUILD; g.res.silver = 45; ok.call(Toll.dawn(g).silver == Toll.KEEPS, "every dawn %d silver" % Toll.KEEPS); learn("purse"); g.res.silver = 45; ok.call(Toll.dawn(g).silver == Toll.KEEPS + 4, "Interest: 45 kept, 4 more"); g.res.silver = 900; ok.call(Toll.dawn(g).silver == Toll.KEEPS + 10, "10 at most")
+	learn("scale"); night(); ok.call(fallen("troll") == 4 and fallen() == 0, "Grave Goods: a troll 4, an orc none"); g.state = g.BUILD
+	learn("chest"); g.res.silver = 0; var t := tower("archer", Vector2i(6, 8)); var f := foe("troll", 5); g.res.silver = 52; ok.call(near(lost(f, 10.0, t), 10.0 * (1.0 + 10 * promised("chest", "+"))), "The Open Vault: 52 silver, ten times what its card promises"); g.res.silver = 900; ok.call(near(lost(f, 10.0, t), 10.0 * (1.0 + promised("chest", ", "))), "and at most as much as it says")
+func debts() -> void:
+	game("tollkeeper"); var t := tower("archer", Vector2i(6, 8)); var f := foe("troll", 5); Deed.mark(f, 1.2, 9.0); ok.call(near(lost(f, 10.0, t), 12.0), "a mark of a fifth"); learn("book"); ok.call(near(lost(f, 10.0, t), 12.0 * (1.0 + promised("book", "+"))), "First Reminder: on top what its card promises"); ok.call(near(lost(foe("troll", 5), 10.0, t), 10.0), "only on the marked")
+	learn("seal"); g.hp = 60.0; var x := Deed.new(); x.t = t; x.g = g; ok.call(x.pay_health(3) and near(g.hp, 58.0) and x.pay_health(1) and near(g.hp, 57.0), "Small Print: 3 cost 2, 1 stays 1"); g.hp = 11.0; ok.call(not x.pay_health(3) and g.hp == 11.0, "and never below ten")
+	learn("hourglass"); g.bled = 0.0; var o := foe("troll", 5); ok.call(near(lost(o, 10.0, t), 10.0), "Arrears: nothing lost, nothing owed"); Deed.bleeds(g, 12.0, null); ok.call(near(lost(o, 10.0, t), 11.2), "12 lost, +12%"); Deed.bleeds(g, 90.0, null); ok.call(near(lost(o, 10.0, t), 12.5), "25% at most")
+	learn("chain"); g.bled = 0.0; night(); f.woes.clear(); o.woes.clear(); var king := foe("juggernaut", 9); g.deeds.step(g, 2.1); ok.call(king.woes.has("notice") and near(king.woes.mark[0], 1.4) and not f.woes.has("notice"), "The Final Notice: the strongest, 40% more"); var was: int = g.res.silver; g.foe_dies(king); ok.call(g.res.silver - was == 5, "and he pays 5 silver"); g.deeds.step(g, 5.0); ok.call(not f.woes.has("notice") and not o.woes.has("notice"), "then ten seconds none")
+func feathers() -> void:
+	game("tollkeeper", ["lantern"]); night(); var home: Vector2i = g.w.land.castle; var f := foe("orc", 3); f.bear(["stealth"])
+	for i in f.path.size(): if Hex.dist(f.path[i], home) == 7: f.i = i; f.cell = f.path[i]
+	Traits.look(g); ok.call(not f.hidden, "Raven Scouts: seen seven hexagons from the castle"); g.state = g.BUILD
+	game("tollkeeper"); var t := tower("archer", Vector2i(6, 8)); var o := foe("troll", 6); o.bear(["air"]); var plain := lost(o, 10.0, t); learn("feather"); ok.call(near(lost(o, 10.0, t), plain * 1.4), "Clipped Wings: +40% on flyers")
+	learn("raven"); night(); var m := tower("mangonel", Vector2i(12, 3)); ok.call(not Traits.may(m, o), "a mangonel strikes no flyer"); g.deeds.step(g, 1.1); ok.call(o.pulled and Traits.may(m, o) and lost(o, 5.0, m) > 0.0, "A Murder of Ravens: he is pulled down and it does"); for i in 62: Blows.step(g, 0.05)
+	ok.call(not o.pulled and not Traits.may(m, o), "after 3 s he is up again")
+	g.state = g.BUILD; learn("gargoyle"); night(); for q: Foe in g.foes.duplicate(): g.foes.erase(q); q.free()
+	var close := foe("troll", 2); var off := foe("troll", 14); g.deeds.step(g, 1.1); ok.call(near(close.full - close.hp, Toll.GARGOYLE.dmg * g.might()) and off.hp == off.full and close.frozen > 0.0, "The Gate Gargoyle: strikes who is nearest to the gate and holds him"); var hp: float = close.hp; g.deeds.step(g, 1.0); ok.call(close.hp == hp, "and rests"); g.deeds.step(g, 2.1); ok.call(close.hp < hp, "3 s")
+## The Marshal with the Thane's Fire beside him.
+func lent() -> void:
+	game("marshal"); var plain := Commanders.towers().duplicate(); ok.call(not "axes" in plain and Commanders.skill("marshal", "tinder").is_empty() and Commanders.open_skills("marshal").size() == 12, "alone he has his own towers and twelve skills")
+	var purse: Dictionary = g.res.duplicate(); Commanders.allies = [{"who": "thane", "branch": "fire", "day": 6}]; g.skills.append("tinder"); g.uphold()
+	ok.call(near(Deeds.hot(g), 1.4) and g.res == purse, "the Thane's Fire: Tinder is there and nothing was paid"); ok.call(Commanders.towers().size() == plain.size() + 6 and Commanders.open_skills("marshal").size() == 16, "six towers and four skills more")
+	ok.call(Skills.why_not(g, "spread") == "House level 2" and not Skills.learn(g, "spread"), "Wildfire waits for the house"); var h := tower("seat_thane", Vector2i(12, 8)); ok.call(Skills.why_not(g, "spread") == "House level 2" and g.rank_for("axes") == 1 and g.rank_for("hammer") == 1, "level 1 opens the first tier"); h.lvl = 2
+	ok.call(Skills.learn(g, "spread") and g.res.gold == purse.gold - 150, "level 2: Wildfire, for its price"); ok.call(not Skills.learn(g, "anvil") and not "anvil" in Skills.can_learn(g), "Good Steel stays with him: another branch")
+	var a := tower("axes", Vector2i(6, 8)); var n := a.dmg(); learn("drill"); ok.call(near(a.dmg(), n * 1.25), "the Marshal's Drill holds for the Thane's axes"); learn("banner"); for v in [Vector2i(3, 3), Vector2i(14, 3)]: tower("archer", v)
+	ok.call(near(a.aid, 1.0), "three towers and a house are no four"); tower("archer", Vector2i(16, 3)); ok.call(near(a.aid, 1.05), "four towers are"); ok.call(near(h.dmg(), 0.0) and h.law.is_empty() and h.owes() == 0, "nothing holds for the house itself")
 func buying() -> void:
 	game("marshal"); g.res.gold = 100; ok.call(Skills.why_not(g, "drill").begins_with("First") and not Skills.learn(g, "drill"), "the first of a branch comes first"); ok.call(Skills.learn(g, "ranks") and g.res.gold == 10, "it costs what it says"); ok.call(not Skills.learn(g, "ranks"), "once only"); ok.call(Skills.why_not(g, "drill").begins_with("You need"), "and nothing on credit"); g.res.gold = 999; g.state = g.NIGHT; ok.call(not Skills.learn(g, "drill"), "only by day")
 	ok.call(Skills.can_learn(g).is_empty() and not Skills.learn(g, "axes"), "no skill of that name"); g.state = g.BUILD; ok.call("drill" in Skills.can_learn(g), "what can be paid now")

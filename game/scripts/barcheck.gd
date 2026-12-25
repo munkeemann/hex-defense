@@ -95,14 +95,24 @@ func the_castle() -> void:
 	await mouse(h.rank_b.get_global_rect().get_center()); ok(g.rank == 2 and g.workers == 2 and c.keys().all(func(k): return g.res[k] == was[k] - c[k]), "a click raises the castle for %s and one worker" % [c]); ok(h.tier == 2 and not h.cards.knight.lock.visible, "the Guard stands on the bar, without locks"); ok(h.big.visible and h.big.text.contains("Guard"), "and is called out: %s" % h.big.text); await wait(1.2)
 	await tap(KEY_1 + Hud.tower_ids(2).find("knight")); ok(g.tool == "knight", "its key takes the knight"); await tap(KEY_ESCAPE); ok(h.rank_words.text.contains("Crown"), "the next step is the Crown"); g.rank = 4; h.changed(); ok(not h.rank_b.visible, "above the Legends there is nothing"); await tap(KEY_K); ok(h.hint.text.contains("Highest rank"), "K says so"); await wait(2.6)
 ## A good place for this tower: [cell, turn], the one that sees most of their road (high: that owes most to its height).
-func place_for(id: String, high := false) -> Array:
+func place_for(id: String, high := false, within := 15.0) -> Array:
 	var road: Dictionary = g.their_road(); var best := []; var most := -1.0; var home := Hex.centre(g.w.land.gate)
 	for v: Vector2i in g.w.h: for r in (6 if Tower.fan_of(Data.TOWERS[id]) < 360 or Data.size(id) > 1 else 1):
-		var on := Hex.stand(Data.shape(id), v, r); if Hex.middle(on).distance_to(home) > 15 or g.why_not(id, v, r) != "" or on.any(func(u): return road.has(u)): continue
+		var on := Hex.stand(Data.shape(id), v, r); if Hex.middle(on).distance_to(home) > within or g.why_not(id, v, r) != "" or on.any(func(u): return road.has(u)): continue
 		var sees := Tower.cells_for(g.w, id, on, r, Tower.reach_of(id)); var n := 0.0
 		for u in sees: n += (1.0 if road.has(u) else 0.0) + (0.5 * sees[u] if high else 0.0)
 		n -= Hex.middle(on).distance_to(home) * 0.05; if n > most: most = n; best = [v, r]
-	return best
+	return place_for(id, high, 99.0) if best.is_empty() and within < 99.0 else best          # on some homes the ledges for the oil begin further from the castle
+## A place where the tower in the hand fits and hits their road at a turn, but not at the two turns before that, however it settles under the mouse: [cell, turn].
+func one_turn(id: String) -> Array:
+	var home := Hex.centre(g.w.land.gate); var road: Dictionary = g.their_road(); var was: int = g.side; var out := []; var l: Array = g.w.h.keys().filter(func(v): return Hex.centre(v).distance_to(home) < 40.0 and g.w.misfits(id, [v] as Array[Vector2i]).is_empty())
+	for v: Vector2i in l:
+		if out: break
+		for r in 6:
+			if out: break
+			var on := Hex.stand(Data.shape(id), v, r); if not g.w.misfits(id, on).is_empty(): continue
+			g.at_mouse = Hex.middle(on); var fit := range(6).filter(func(k): g.side = k; return g.w.misfits(id, Hex.stand(Data.shape(id), g.anchor_for(v, false), k)).is_empty()); if r in fit and not (r + 4) % 6 in fit and not (r + 5) % 6 in fit and Tower.cells_for(g.w, id, on, r, Tower.reach_of(id)).keys().any(func(c): return road.has(c)) and g.why_not(id, v, r) == "": out = [v, r]
+	g.side = was; g.at_was = Vector2.INF; return out
 ## The mouse over the middle of the ground of a tower that stands there.
 func over_place(id: String, at: Array) -> void:
 	var on := Hex.stand(Data.shape(id), at[0], at[1]); var m := Hex.middle(on); var y: float = g.board.y_of(at[0]); g.want = Vector3(m.x, y, m.y); g.look = g.want; g.aim_camera(1.0); await point_at(Vector3(m.x, y, m.y))
@@ -124,6 +134,12 @@ func the_aim() -> void:
 		var way: Vector2 = Hex.front(d.shape, g.side); await tap(KEY_R); if Data.size(id) > 1: worst = maxf(worst, Hex.middle(Hex.stand(d.shape, g.hover, g.side)).distance_to(g.at_mouse))
 		ok(absf(way.angle_to(Hex.front(d.shape, g.side))) > 1.0, "%s: one more R, another front" % id); g.hold(""); await get_tree().process_frame; ok(not g.marks.beam.visible and g.marks.steps.multimesh.instance_count == 0 and g.marks.stripes.multimesh.instance_count == 0 and g.marks.strikes.multimesh.instance_count == 0, "%s: put away, the signs are gone" % id)
 	ok(climbs > 0, "some of them owe something to their height"); ok(worst < 1.25, "turned, a large tower stays under the mouse (at most %.2f from its middle)" % worst)
+	# it lies wrong under the hand, another turn would fit: the hint says how often R
+	for id: String in ["cannon", "trebuchet"]:
+		if not id in Commanders.towers(): continue
+		g.hold(id); var at := one_turn(id); if at.is_empty(): ok(false, "%s: no place that takes it only after two turns" % id); g.hold(""); continue
+		await turn_to(posmod(at[1] + 4, 6)); await over_place(id, at); h.tick(0.05); var says_: String = h.hint.text; ok(not g.red.is_empty() and g.turns_to_fit() == 2 and says_.contains("R 2 times: fits"), "%s lies wrong: %s" % [id, says_.replace("\n", " / ")])
+		await tap(KEY_R); await tap(KEY_R); h.tick(0.05); ok(g.red.is_empty() and not h.hint.text.contains("times"), "%s: two times R, and it fits" % id); g.hold("")
 	# it glides
 	var p := place_for("knight"); g.hold("knight"); await turn_to(p[1]); await over_place("knight", p); await wait(0.4); var a: Vector3 = g.ghost.position; var there := Hex.centre(Hex.next(p[0], 2)) - Hex.centre(p[0]); var q := a + Vector3(there.x, 0, there.y)
 	await tap(KEY_R); var model_: Node3D = g.ghost.get_child(0); var left := absf(angle_difference(model_.rotation.y, -g.side * PI / 3)); ok(left < deg_to_rad(60.1), "R: the preview turns towards its new front (%.0f degrees left)" % rad_to_deg(left)); await wait(0.25); ok(absf(angle_difference(model_.rotation.y, -g.side * PI / 3)) < 0.02, "and is there a quarter of a second later")
@@ -167,8 +183,8 @@ func pictures() -> void:
 		g.rank = 1; g.side = 0; g.turned = true; g.res = {"gold": 240, "wood": 85, "stone": 60, "mana": 30}; g.workers = 3; g.want = g.home_view(); g.want_zoom = Daylight.PLAY; h.show_tier(1); h.changed(); g.aim_camera(1.0); var id := s.get_slice("-", 1); await get_tree().process_frame
 		if s.begins_with("tier"): h.show_tier(int(s.right(1)))
 		if s.begins_with("open"): g.rank = int(s.right(1)); g.res = {"gold": 640, "wood": 285, "stone": 260, "mana": 90}; h.show_tier(g.rank)
-		if s.begins_with("page"): g.rank = int(s[4]); g.res = {"gold": 640, "wood": 285, "stone": 260, "mana": 90}; h.show_tier(g.rank, int(s[5]) - 1)          # page12: tier 1, its second page
-		if s.begins_with("list"): g.rank = int(s[4]); g.res = {"gold": 640, "wood": 285, "stone": 260, "mana": 90}; h.show_tier(1); h.changed(); h.TowerList.open(h); if s.contains("-"): var l: Dictionary = h.window.get_meta("cards"); (l[id].mouse_entered if l.has(id) else h.window.get_meta("signs")[id][0].pressed).emit()          # list2-air, list4-archer: the pointer is on him
+		if s.begins_with("page"): g.rank = int(s[4]); g.res = {"gold": 640, "wood": 285, "stone": 260, "mana": 90, "silver": 24}; h.show_tier(g.rank, int(s[5]) - 1)          # page12: tier 1, its second page
+		if s.begins_with("list"): g.rank = int(s[4]); g.res = {"gold": 640, "wood": 285, "stone": 260, "mana": 90, "silver": 24}; h.show_tier(1); h.changed(); h.TowerList.open(h); if s.contains("-"): var l: Dictionary = h.window.get_meta("cards"); (l[id].mouse_entered if l.has(id) else h.window.get_meta("signs")[id][0].pressed).emit()          # list2-air, list4-archer: the pointer is on him
 		if s.begins_with("castle"): h.say("castle", h.hp_medal)
 		if s.begins_with("rank"): h.say("rank", h.rank_b)
 		if s.begins_with("tip"): g.rank = 4 if not s.begins_with("tipshut") else 1; h.bring(id); h.changed(); h.cards[id].over = true; h.say(id)

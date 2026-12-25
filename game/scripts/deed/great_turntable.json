@@ -1,0 +1,22 @@
+{
+	"row": {
+		"tier": 4, "name": "Great Turntable", "short": "Turntable", "shared": true, "job": "support",
+		"text": "Towers on it turn with it to the enemies and strike harder.",
+		"cost": {"gold": 600, "wood": 200, "stone": 60},
+		"kind": "deed", "arc": 360, "range": 0, "dmg": 0.0, "cd": 0.0, "wind": 0.1, "base": 0.35,
+		"own": {"sides": 6, "harder": 1.25},
+		"show": [["sides", "Turns to", "sides"], ["harder", "Towers on it", "+%"]],
+		"note": "Best under towers with a narrow aim\nBuild them all looking the same way",
+		"lends": {"on": {"text": "Turns with the disc"}},
+		"worth": 60.0
+	},
+	"cells": [[0, 0], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]], "front": 0,
+	"ups": [
+		{"a": {"name": "Oiled Rollers", "text": "Towers on it are 20% faster", "sign": "wait", "does": {"lend": {"on": {"wait": 0.8}}}, "look": "gleaming brass rollers and an oil can on the rim"},
+		 "b": {"name": "Raised Planks", "text": "Towers on it reach +1", "sign": "range", "does": {"lend": {"on": {"range": 1}}}, "look": "a second layer of planks along the rim"}},
+		{"a": {"name": "Iron Rims", "text": "Towers on it break armor", "sign": "armor", "does": {"lend": {"on": {"can": ["armor"]}}}, "look": "a studded iron band round the disc"},
+		 "b": {"name": "Lookout Rail", "text": "Towers on it see hidden enemies", "sign": "sight", "does": {"lend": {"on": {"can": ["sight"]}}}, "look": "a brass rail with a spyglass on the rim"}},
+		{"a": {"name": "Great Weights", "text": "Towers on it: +30% damage", "sign": "dmg", "does": {"lend": {"on": {"dmg": 1.3}}}, "look": "big stone weights that hang under the rim"},
+		 "b": {"name": "Quick Aim", "text": "First hit on each enemy: +100%", "sign": "first", "does": {"lend": {"on": {"first": 2.0}}}, "look": "a brass pointer with a red arrow on the rim"}}
+	]
+}

@@ -12,6 +12,7 @@ data = (HERE / "game/scripts/data.gd").read_text(encoding="utf-8")
 NAME = dict(re.findall(r'"(\w+)": \{(?:"tier": \d, )?(?:"can": \[[^\]]*\], )?"name": "([^"]+)"', data)); TOWERS = re.findall(r'"(\w+)": \{"tier"', data)
 HOARD = {int(n): {k: int(v) for k, v in re.findall(r'"(\w+)": (\d+)', h)} for n, h in re.findall(r'^\t(\d+): \{"say".*?"hoard": \{(.*?)\}', data, re.M)}; NIGHTS = max(HOARD, default=12)          # what the kings leave behind
 DECREE = dict(re.findall(r'"(\w+)": \{"name": "([^"]+)"', data[data.index("const DECREES"):])) if "const DECREES" in data else {}
+who = (HERE / "game/scripts/commanders.gd").read_text(encoding="utf-8"); SKILL = dict(re.findall(r'\{"id": "(\w+)", "name": "([^"]+)"', who))
 ups = (HERE / "game/scripts/upgrades.gd").read_text(encoding="utf-8")
 PICKS = {t: re.findall(r'"[ab]": \{"name": "([^"]+)"', body) for t, body in re.findall(r'^\t"(\w+)": \[\n(.*?)\}\}\]', ups, re.M | re.S)}          # a, b of the first step, then of the second, and so on
 def picked(id, step, p): l = PICKS.get(id, []); i = step * 2 + "ab".find(p); return l[i] if p in ("a", "b") and i < len(l) else p
@@ -74,11 +75,14 @@ def report(path):
         elif w == "down": made.append("took down %s at %d,%d%s" % (name(x["id"]), *x["at"], " (built the same day)" if x["same_day"] else "")); built.pop(tuple(x["at"]), None)
         elif w == "rank": made.append("raised the castle to rank %d" % x["to"])
         elif w == "trade": made.append("the trader: %s for %d gold%s" % (x["for"], x["gold"], " (offered at the refusal)" if x.get("asked") else ""))
+        elif w == "skill": made.append("learnt a skill: %s" % SKILL.get(x["id"], x["id"]))
         elif w == "hire": made.append("hired a hand for %d gold" % x["gold"])
         elif w == "no": no[x["why"]] += 1
         elif w == "again": again += 1; made.append("BEGAN THE DAY AGAIN"); day = None
         elif w == "cards": print("\nNEW LAND of %s" % ", ".join(x["cards"]), end="")
         elif w == "decree": made.append("decree: %s (of %s)" % (DECREE.get(x["id"], x["id"]), ", ".join(DECREE.get(k, k) for k in x["offered"])))
+        elif w == "ally": made.append("ally: %s, %s (of %s)" % (x["who"], x["branch"], ", ".join(x["offered"])))
+        elif w == "house": made.append("the house of %s %s, level %d" % (x["who"], "raised" if "price" in x else "moved" if x.get("moved") else "placed", x["level"]))
         elif w == "land": print(": took %s%s, now %s" % (x["card"], " (its road parts)" if x.get("splits") else "", many(x["gates"], "gate")))
         elif w == "site": made.append("; ".join(["claimed the old site: " + k for k in x["won"]] + ["lost the old site: " + k for k in x["lost"]]))
         elif w == "left": tell_orders(); print("   left the game (%s)" % x["state"])

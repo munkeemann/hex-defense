@@ -10,9 +10,13 @@ from humans1 import OAK, OAKD, OAKL, OAKM, STEEL, boulder
 ARG = {a[2:].split("=", 1)[0]: a.split("=", 1)[1] if "=" in a else "" for a in sys.argv if a.startswith("--")}
 SHAPE = dict(archer="dot", pikes="pair", mangonel="triangle", ballista="row", frost="chevron", knight="rhombus", boiling_oil="dot", spear_thrower="dot", drill_ring="ring", little_trebuchet="little_trebuchet"); TOP = .13
 SPAN = dict(archer=(3.0, 0, 1.15), pikes=(4.3, .1, .5), mangonel=(4.6, 0, .45), ballista=(6.0, 0, .45), frost=(5.4, .1, .9), knight=(5.8, 0, 1.75), boiling_oil=(3.3, .15, 1.05), drill_ring=(6.4, 0, .5), spear_thrower=(3.6, .1, 1.35), little_trebuchet=(6.0, 0, .8))          # how wide a picture, and what it looks at (y, z)
+SHAPE.update(gargoyle_ledge="gargoyle_ledge", black_ferry="black_ferry", locked_mausoleum="locked_mausoleum"); SPAN.update(gargoyle_ledge=(7.4, 0, 1.2), black_ferry=(7.6, 0, .8), locked_mausoleum=(6.2, 0, 1.0))
+SHAPE.update(toll_house="toll_house", hiring_hall="hiring_hall", old_raven="old_raven"); SPAN.update(toll_house=(7.2, 0, .5), hiring_hall=(7.6, 0, .5), old_raven=(7.6, .4, .6))          # sw6.py
 SWING = dict(mangonel=(-60, -45, -30, -15, 0))          # where the Head may look, in degrees from how it was made
 HOLLY = "f0c04a"; NP = math.pi; D = "deep"
 pol = lambda r, a, z=0.0: V((r*math.cos(math.radians(a)), r*math.sin(math.radians(a)), z))
+SHAPE.update(ragged_scarecrow="dot", quill_fan="chevron", offering_bowl="dot"); SPAN.update(ragged_scarecrow=(3.4, 0, 1.1), quill_fan=(6.2, .1, .8), offering_bowl=(3.4, 0, .7))          # art/sw3.py
+SHAPE.update(nine_black_bells="nine_black_bells", raven_parliament="raven_parliament"); SPAN.update(nine_black_bells=(9.6, 0, 1.2), raven_parliament=(9.6, .4, 1.1))          # art/sw7.py
 LETTERS = (0, 3, 1, 5, 2)          # the carved letters that look least like a sign of today
 STEELS = lambda p, n: mul(STEEL, 1.18 if n.z > .3 else .92 if n.z > -.3 else .7)
 def rod(a, b, r=.02, c=OAK, sides=6, kind="vc", r2=None): return tube([a, b], [r, r if r2 is None else r2], (lambda p, n: mul(c, 1.12 if n.z > .3 else .88)) if kind == "vc" else c, sides, kind)
@@ -417,9 +421,41 @@ def check(name, T, parts):
 def archer(T): import archer; return archer.archer_trim(T)          # art/archer.py
 def boiling_oil(T): import oil; return oil.oil_trim(T)          # art/oil.py
 def drill_ring(T): import drill; return drill.drill_trim(T)          # art/drill.py
+def gargoyle_ledge(T): import sw5; return sw5.ledge_trim(T)          # art/sw5.py
+def black_ferry(T): import sw5; return sw5.ferry_trim(T)
+def locked_mausoleum(T): import sw5; return sw5.tomb_trim(T)
 def spear_thrower(T): import spear; return spear.spear_trim(T)          # art/spear.py
 def little_trebuchet(T): import littletreb; return littletreb.treb_trim(T)          # art/littletreb.py
 ALL = dict(archer=archer, pikes=pikes, mangonel=mangonel, ballista=ballista, frost=frost, knight=knight, boiling_oil=boiling_oil, drill_ring=drill_ring, spear_thrower=spear_thrower, little_trebuchet=little_trebuchet)
+import importlib
+for n_ in ("grave_lantern", "burial_cart", "coffin_nailer"): ALL[n_] = lambda T, n=n_: importlib.import_module("sw2").TRIM[n](T)          # art/sw2.py
+SHAPE.update(grave_lantern="dot", burial_cart="burial_cart", coffin_nailer="coffin_nailer"); SPAN.update(grave_lantern=(3.6, .1, 1.35), burial_cart=(5.0, 0, .6), coffin_nailer=(6.4, 0, .7))
+def sw3_(fn):
+    def f(T): import sw3; return getattr(sw3, fn)(T)          # art/sw3.py
+    return f
+ALL.update(ragged_scarecrow=sw3_("scarecrow_trim"), quill_fan=sw3_("fan_trim"), offering_bowl=sw3_("bowl_trim"))
+def roost_tree(T): import sw4; return sw4.roost_trim(T)          # art/sw4.py: the ravens' tree, ledger and urn
+def ledger_house(T): import sw4; return sw4.ledger_trim(T)
+def grudge_urn(T): import sw4; return sw4.urn_trim(T)
+ALL.update(roost_tree=roost_tree, ledger_house=ledger_house, grudge_urn=grudge_urn); SHAPE.update(roost_tree="propeller", ledger_house="ledger_house", grudge_urn="dot"); SPAN.update(roost_tree=(6.6, .1, .8), ledger_house=(6.0, .1, .6), grudge_urn=(3.0, .05, .9))
+ALL.update(gargoyle_ledge=gargoyle_ledge, black_ferry=black_ferry, locked_mausoleum=locked_mausoleum)
+def _sw6(n): return lambda T: getattr(__import__("sw6"), n+"_trim")(T)          # art/sw6.py
+ALL.update({n: _sw6(n) for n in ("toll_house", "hiring_hall", "old_raven")})
+def nine_black_bells(T): import sw7; return sw7.bells_trim(T)          # art/sw7.py
+def raven_parliament(T): import sw7; return sw7.parliament_trim(T)
+ALL.update(nine_black_bells=nine_black_bells, raven_parliament=raven_parliament)
+def _sw8(n): return lambda T: getattr(__import__("sw8"), n)(T)          # art/sw8.py
+ALL.update(caltrop_barrow=_sw8("barrow_trim"), watch_post=_sw8("post_trim"), swinging_log=_sw8("log_trim")); SHAPE.update(caltrop_barrow="caltrop_barrow", watch_post="dot", swinging_log="swinging_log"); SPAN.update(caltrop_barrow=(5.0, 0, .7), watch_post=(4.2, .1, 1.7), swinging_log=(7.0, 0, .9))
+import sw9; ALL.update(sw9.TRIMS); SHAPE.update(foragers_hut="dot", barrel_ramp="barrel_ramp", long_parapet="long_parapet"); SPAN.update(foragers_hut=(3.0, 0, .75), barrel_ramp=(5.2, 0, .6), long_parapet=(8.2, 0, .4))
+# art/sw10.py: giant slingshot, war drum, hound kennels
+for n_ in ("giant_slingshot", "war_drum", "hound_kennels"): ALL[n_] = lambda T, n=n_: __import__("sw10").TRIMS[n](T)
+SHAPE.update(giant_slingshot="giant_slingshot", war_drum="dot", hound_kennels="hound_kennels"); SPAN.update(giant_slingshot=(7.0, 0, .8), war_drum=(3.4, .1, .9), hound_kennels=(7.0, 0, .4))
+# art/sw11.py: salvage yard, great storehouse, stone terrace
+for n_ in ("salvage_yard", "great_storehouse", "stone_terrace"): ALL[n_] = lambda T, n=n_: __import__("sw11").TRIMS[n](T); SHAPE[n_] = n_; SPAN[n_] = (7.4, 0, .5)
+# art/sw12.py: chain carousel, mast nets, falling wall
+for n_ in ("chain_carousel", "mast_nets", "falling_wall"): ALL[n_] = lambda T, n=n_: __import__("sw12").TRIMS[n](T); SHAPE[n_] = n_; SPAN[n_] = (7.6, 0, .9)
+# art/sw13.py: council ring, great turntable, great portcullis
+for n_ in ("council_ring", "great_turntable", "great_portcullis"): ALL[n_] = lambda T, n=n_: __import__("sw13").TRIMS[n](T); SHAPE[n_] = n_; SPAN[n_] = (9.0, 0, 1.2)
 if __name__ == "__main__":
     for name in (ARG["only"].split(",") if ARG.get("only") else list(ALL)):
         RND.seed(7); reset(); [mat(k) for k in ["vc", "metal"]+["glow_"+g for g in GLOW]]; T = bring(name); made = ALL[name](T); parts = {}
@@ -430,7 +466,7 @@ if __name__ == "__main__":
         print("NOTE", name, "triangles", dict(sorted(count.items())), flush=True)
         for n, o in parts.items():
             host = n.partition("_")[2] or ("Head" if n[0] == "H" else "")
-            if host: w = o.matrix_world.copy(); o.parent = T[host]; o.matrix_parent_inverse = T[host].matrix_world.inverted()
+            if host: w = o.matrix_world.copy(); o.parent = T[host]; o.matrix_parent_inverse = (Matrix.Translation(T[host].matrix_world.translation) if name == "chain_carousel" else T[host].matrix_world).inverted()
         bpy.context.view_layer.update()
         if "check" in ARG: check(name, T, parts)
         if "shots" in ARG:

@@ -1,0 +1,22 @@
+{
+	"row": {
+		"tier": 3, "name": "Mast Nets", "short": "Nets", "shared": true, "job": "control",
+		"text": "Flyers that cross the net hang in it for a while.",
+		"cost": {"gold": 290, "wood": 110, "stone": 15},
+		"kind": "deed", "can": ["air"], "arc": 360, "range": 1, "dmg": 0.0, "cd": 0.0, "wind": 0.3,
+		"sees": [[0, -1], [1, -1], [2, -1], [3, -1], [4, -1], [-1, 1], [0, 1], [1, 1], [2, 1], [3, 1]],
+		"own": {"hang": 4.5, "easy": 0.15, "heavy": 0.0, "hooks": 0.0},
+		"show": [["hang", "Holds", "s"], ["easy", "Takes", "+%"]],
+		"note": "Set it across their flight line\nKings tear free twice as fast",
+		"worth": 75.0, "for": "air"
+	},
+	"cells": [[0, 0], [1, 0], [2, 0], [3, 0]], "front": 1,
+	"ups": [
+		{"a": {"name": "Wide Wings", "text": "Net reaches 1 farther", "does": {"range": 1}, "look": "two booms that spread the net to the sides"},
+		 "b": {"name": "Tarred Rope", "text": "Flyers hang 1.5 s longer", "sign": "freeze", "does": {"own": {"hang": 1.5}}, "look": "a steaming tar pot at the foot of a mast"}},
+		{"a": {"name": "Lead Weights", "text": "Once free they fly 35% slower", "sign": "slow", "does": {"own": {"heavy": 0.35}}, "look": "lead weights along the lower rope"},
+		 "b": {"name": "Barbed Hooks", "text": "Hooks hurt the caught", "sign": "dmg", "does": {"own": {"hooks": 20}}, "look": "iron hooks knotted into the net"}},
+		{"a": {"name": "Signal Flags", "text": "Hanging flyers take 20% more", "sign": "mark", "does": {"own": {"easy": 0.2}}, "look": "a line of small bright flags to the mast top"},
+		 "b": {"name": "Crow's Nest", "text": "Towers beside it also hit flyers", "sign": "air", "does": {"lend": {"touch": {"can": ["air"], "text": "Hits flyers"}}}, "look": "a lookout barrel at the top of a mast"}}
+	]
+}

@@ -1,0 +1,20 @@
+{
+	"row": {
+		"tier": 3, "name": "Gargoyle Ledge", "short": "Gargoyles", "job": "control",
+		"text": "Rides flyers to the ground, for castle health.",
+		"cost": {"gold": 240, "stone": 60, "silver": 8}, "silver": true,
+		"kind": "deed", "can": ["air"], "arc": 120, "range": 6, "many": 1, "dmg": 260.0, "cd": 4.0, "wind": 0.42,
+		"own": {"fare": 2, "pins": 3, "stays": 8, "crash": 0}, "show": [["dmg", "Crash", "damage"], ["wait", "Every", "s"], ["range", "Reach"], ["stays", "Low for", "s"], ["fare", "A ride", "health"]],
+		"note": "Rides where your ground towers reach",
+		"worth": 110.0, "for": "air"
+	},
+	"cells": [[0, 0], [1, 0], [2, -1], [3, -1]], "front": 0,
+	"ups": [
+		{"a": {"name": "Iron Claws", "text": "Every ride hurts much more", "does": {"dmg": 1.6}, "look": "Black iron claws on all three gargoyles' feet"},
+		 "b": {"name": "Long Wings", "text": "They leap much farther", "does": {"range": 2}, "look": "Longer wings with silver tips on all three"}},
+		{"a": {"name": "Fourth Perch", "text": "Two gargoyles leap at once", "does": {"many": 1}, "look": "A fourth, small and eager gargoyle on the empty pillar"},
+		 "b": {"name": "Heavy Stone", "text": "Flyers stay down longer", "sign": "stagger", "does": {"own": {"pins": 1.5, "stays": 3}}, "look": "A ball and chain round each gargoyle's neck"}},
+		{"a": {"name": "Collection Box", "text": "Rides cost less health", "sign": "mend", "does": {"own": {"fare": -1}}, "look": "A silver offering box with a coin slot on a pillar"},
+		 "b": {"name": "Hard Landing", "text": "Crash hurts all nearby", "sign": "splash", "does": {"own": {"crash": 90}}, "look": "Smashed paving and a cracked anvil at the foot, with a neat row of tally marks"}}
+	]
+}

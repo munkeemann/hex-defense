@@ -19,9 +19,9 @@ const PLAN := {"caltrop_barrow": ["damage"], "watch_post": ["support", "sight"],
 	"roost_tree": ["damage", "air"], "ledger_house": ["support"], "grudge_urn": ["damage"], "black_ferry": ["slows"], "gargoyle_ledge": ["slows", "air"], "locked_mausoleum": ["slows"], "hiring_hall": ["soldiers"], "toll_house": ["resources"], "nine_black_bells": ["slows", "air"], "old_raven": ["damage", "air"], "raven_parliament": ["support"]}
 static func plan(id: String) -> Array: return PLAN.get(id, [""])
 ## Is it one of those every commander has? Its row says so, or it is not on his own list. What a neutral site opens for him counts as his own while he holds it, the last of them: so it lies on the page he looks at, and no key moves.
-static func shared(id: String) -> bool: return Data.TOWERS[id].get("shared", false) or not id in Commanders.ALL[Commanders.now].towers and not id in Commanders.lent
+static func shared(id: String) -> bool: return Alliance.lender(id) == "" and (Data.TOWERS[id].get("shared", false) or not id in Commanders.ALL[Commanders.now].towers and not id in Commanders.lent)
 static func ids(t: int) -> Array:
-	var l := Commanders.towers().filter(func(id): return Data.tier(id) == t); var own := l.filter(func(id): return not shared(id)); return own.filter(func(id): return not id in Commanders.lent) + own.filter(func(id): return id in Commanders.lent) + l.filter(shared)
+	var l := Commanders.towers().filter(func(id): return Data.tier(id) == t); var own := l.filter(func(id): return not shared(id)); return own.filter(func(id): return Alliance.lender(id) == "" and not id in Commanders.lent) + own.filter(func(id): return Alliance.lender(id) != "") + own.filter(func(id): return Alliance.lender(id) == "" and id in Commanders.lent) + l.filter(shared)          # his own, then what an ally lends, then what a neutral site opens
 ## The pages of a tier: [{"ids", "shared", "name"}]. fits = have six of them room beside each other?
 static func pages(t: int, fits: Callable) -> Array:
 	var out := []; var all := ids(t)

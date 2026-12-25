@@ -1,0 +1,12 @@
+{
+	"row": {"tier": 3, "name": "Toll House", "short": "Toll House", "job": "resources", "text": "Its beam stops all but goblins. They pay, then break it.", "cost": {"gold": 300, "stone": 60, "silver": 10}, "kind": "deed", "arc": 0, "range": 2, "dmg": 0.0, "cd": 0.5, "own": {"pays": 1, "gold": 6, "much": 5, "beam": 240, "count": 2.5, "up": 18, "small": 0, "splinters": 0}, "rise": {"gold": 2, "beam": 80}, "show": [["pays", "Silver each"], ["gold", "Gold each"], ["much", "Trolls pay", "times"], ["count", "Counts", "s"], ["beam", "Beam"], ["up", "Mended", "s"]], "worth": 40.0, "silver": true, "wind": 0.35, "note": "Goblins walk under it\nEach level: +2 gold, a stronger beam"},
+	"cells": [[0, 0], [-1, 0], [-1, 1], [1, 0], [2, 0]], "front": 4, "from": [4],
+	"ups": [
+		{"a": {"name": "Iron Bands", "text": "Beam twice as strong", "does": {"times": {"beam": 2.0}}, "sign": "stagger", "look": "broad iron bands round the beam"},
+		 "b": {"name": "Deep Bowl", "text": "Each pays 1 silver more", "does": {"own": {"pays": 1}}, "sign": "gold", "look": "a huge silver bowl full of coins beside the toll keeper"}},
+		{"a": {"name": "Small Print", "text": "Goblins pay 2 gold at dawn", "does": {"own": {"small": 2}}, "sign": "many", "look": "an endless price list that rolls down the roof"},
+		 "b": {"name": "Slow Counting", "text": "They count 2 s longer", "does": {"own": {"count": 2}}, "sign": "slow", "look": "a counting frame with silver beads, as high as a door"}},
+		{"a": {"name": "Spare Beam", "text": "Broken: a new beam after 5 s", "does": {"times": {"up": 0.3}}, "sign": "twin", "look": "a second beam on a rack along the house"},
+		 "b": {"name": "Splinters", "text": "Broken beam: 600 damage", "does": {"own": {"splinters": 600}}, "sign": "splash", "look": "long iron spikes in the beam"}}
+	]
+}

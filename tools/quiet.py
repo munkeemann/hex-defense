@@ -6,7 +6,8 @@ def idle():
     """Seconds since somebody last touched the mouse or the keys of this computer."""
     class Last(C.Structure): _fields_ = [("size", C.c_uint), ("time", C.c_uint)]
     l = Last(8, 0); C.windll.user32.GetLastInputInfo(C.byref(l)); return ((C.windll.kernel32.GetTickCount() - l.time) & 0xFFFFFFFF) / 1000
-MATCH = "League of Legends.exe" in subprocess.run(["tasklist", "/NH", "/FI", "IMAGENAME eq League of Legends.exe"], capture_output=True, text=True).stdout          # a match is on: two turns on 4 threads
+LEAGUE = subprocess.run(["tasklist", "/NH", "/FI", "IMAGENAME eq League*"], capture_output=True, text=True).stdout
+MATCH = "League of Legends.exe" in LEAGUE
 AWAY = os.environ.get("OWNER_AWAY") == "1" or not MATCH and idle() > 300
 TURNS = 7 if AWAY else 2 if MATCH else 5
 k = C.WinDLL("kernel32", use_last_error=True); k.CreateMutexW.restype = k.GetCurrentProcess.restype = C.c_void_p; k.WaitForMultipleObjects.restype = C.c_ulong

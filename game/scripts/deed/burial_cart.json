@@ -1,0 +1,12 @@
+{
+	"row": {"tier": 1, "name": "Burial Cart", "short": "Cart", "job": "resources", "text": "Loads the fallen in its reach. At dawn they pay silver.", "cost": {"gold": 55, "silver": 4}, "kind": "deed", "arc": 360, "range": 3, "dmg": 0.0, "cd": 0.0, "own": {"per": 4, "big": 1, "most": 8, "planks": 0, "fetch": 1, "twice": 0, "boots": 0}, "rise": {"most": 4}, "show": [["range", "Reach"], ["per", "Fallen a silver"], ["big", "Troll bonus", "silver"]], "worth": 14.0, "silver": true, "note": "At most 8 silver a night, each level +4\nAlso fetches whom towers beside it fell", "wind": 0.8},
+	"cells": [[0, 0], [1, 0]], "front": 4,
+	"ups": [
+		{"a": {"name": "Long Shovel", "text": "Loads 1 hexagon farther", "does": {"range": 1}, "look": "two long shovels strapped to the side"},
+		 "b": {"name": "Small Fee", "text": "1 silver for every 3 fallen", "does": {"own": {"per": -1}}, "sign": "gold", "look": "a small tin money box with a slot"}},
+		{"a": {"name": "Big Boots", "text": "Orcs and bigger count twice", "does": {"own": {"boots": 1}}, "sign": "big", "look": "a pair of giant boots hanging at the back"},
+		 "b": {"name": "Used Planks", "text": "Also 1 wood for every 2 fallen", "does": {"own": {"planks": 0.5}}, "sign": "gold", "look": "a bundle of planks under the box"}},
+		{"a": {"name": "Second Coffin", "text": "The first 20 count twice", "does": {"own": {"twice": 20}}, "sign": "twin", "look": "a small second coffin on top"},
+		 "b": {"name": "Paid Mourners", "text": "Towers beside it: +15% damage", "does": {"lend": {"touch": {"dmg": 1.15, "text": "+15% damage"}}}, "sign": "bless", "look": "two small ravens weeping into handkerchiefs"}}
+	]
+}

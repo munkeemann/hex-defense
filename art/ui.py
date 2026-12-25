@@ -17,6 +17,19 @@ PAD = 24; TOWERS = ["archer", "pikes", "mangonel", "frost", "knight", "little_tr
 HORDE = ["harpy", "wyvern", "sneak", "shade", "ironclad", "juggernaut", "shaman", "necromancer", "skeleton"]          # units2.py: faces for the panel, no land of their own
 TOWERS += ["axes", "kettle", "hammer", "rockets"]          # the dwarves
 TOWERS += ["magma", "volcano", "dragon"]; TOWERS += ["boiling_oil", "drill_ring", "spear_thrower", "little_trebuchet"]          # and the Humans' tower for a cliff edge, the squire on his platform
+TOWERS += ["grave_lantern", "burial_cart", "coffin_nailer"]          # sw2.py
+TOWERS += ["ragged_scarecrow", "quill_fan", "offering_bowl"]          # art/sw3.py
+TOWERS += ["roost_tree", "ledger_house", "grudge_urn"]          # sw4: Ravenfolk
+TOWERS += ["gargoyle_ledge", "black_ferry", "locked_mausoleum"]          # Ravenfolk, art/sw5.py
+TOWERS += ["toll_house", "hiring_hall", "old_raven"]          # the Ravenfolk of art/sw6.py
+TOWERS += ["nine_black_bells", "raven_parliament"]          # art/sw7.py
+TOWERS += ["caltrop_barrow", "watch_post", "swinging_log"]          # shared, art/sw8.py
+TOWERS += ["foragers_hut", "barrel_ramp", "long_parapet"]          # sw9.py, shared
+TOWERS += ["giant_slingshot", "war_drum", "hound_kennels"]          # art/sw10.py: nobody's towers
+TOWERS += ["salvage_yard", "great_storehouse", "stone_terrace"]          # shared, art/sw11.py
+TOWERS += ["chain_carousel", "mast_nets", "falling_wall"]          # art/sw12.py: nobody's towers
+TOWERS += ["council_ring", "great_turntable", "great_portcullis"]          # art/sw13.py: nobody's towers
+CASTLES = [w for w in ("marshal", "thane", "tollkeeper") if os.path.exists(os.path.join(os.path.dirname(HERE), "game", "assets", "towers", "castle_"+w+".glb"))]; TOWERS += ["seat_"+w for w in CASTLES if os.path.exists(os.path.join(os.path.dirname(HERE), "game", "assets", "towers", "seat_"+w+".glb"))]          # chip_castle_<who>_<rank> and the houses of allies, card_seat_<who>
 if ONLY and "towers" in ONLY: ONLY.remove("towers"); ONLY += [k+t for k in ("card_", "top_", "chip_") for t in TOWERS]
 if ONLY: ONLY += ["top_"+o[5:] for o in ONLY if o.startswith("card_")]          # the game lays top_X over card_X: never one without the other
 PXU = 180                                                      # raw pixels per hexagon unit for the pieces of land
@@ -365,8 +378,11 @@ def model():
         return objs
     def file(folder, n):          # with --models: the newest one there is
         own = os.path.join(ASSETS, folder, n+".glb"); l = [own]+([os.path.join(q, n+".glb") for q in MODELS.split(",")] if MODELS and folder == "towers" else []); return max((q for q in l if os.path.exists(q)), key=os.path.getmtime, default=own)
+    RANK = [1]
     def later(o):          # what only an upgrade adds, and the paving of all its hexagons (a card has one)
         while o:
+            q = o.name.split(".")[0]
+            if len(q) == 4 and q[0] == "R" and q[2] == "_" and not int(q[1]) <= RANK[0] <= int(q[3]): return True          # another rank of a castle, another level of an ally's house
             if o.name.split(".")[0] in ("Lv2", "Lv3", "Foot", "ShotCow", "ShotGoat") or "Lvl2" in o.name or o.name.lower().startswith("level2"): return True
             o = o.parent
         return False
@@ -402,8 +418,21 @@ def model():
     MAN = -64          # where the archer on his card looks: so his bow is seen from its broad side
     LONG = ("pikes", "mangonel", "ballista", "trebuchet", "cannon", "bastion", "cathedral")
     LOOK = dict(archer=20, knight=0, cannon=60, spire=0, frost=0, pikes=20, mangonel=35, ballista=35, trebuchet=48, bastion=24, cathedral=24, colossus=12, farm=0, lumber_camp=0, mine=0, mana_well=0, barrier=0, scaffold=20, keg=20, frenzy=16, little_trebuchet=20); UP = V3(0, -math.sin(rad(PITCH)), math.cos(rad(PITCH)))
+    LONG += ("raven_parliament",); LOOK.update(nine_black_bells=180, raven_parliament=180)          # sw7: the bells stand with their three posts on three corners of the card's hexagon
     LONG += ("magma", "volcano", "dragon"); LOOK.update(magma=24, volcano=12, dragon=-30)          # dwarf_b
     LONG += ("kettle", "hammer", "rockets", "drill_ring", "little_trebuchet"); LOOK.update(boiling_oil=20, drill_ring=24, spear_thrower=62, little_trebuchet=158, axes=20, kettle=24, hammer=205, rockets=118)
+    LONG += ("burial_cart", "coffin_nailer"); LOOK.update(grave_lantern=180, burial_cart=180, coffin_nailer=180)          # sw2.py
+    LONG += ("quill_fan",); LOOK.update(ragged_scarecrow=164, quill_fan=196, offering_bowl=168)          # art/sw3.py
+    LONG += ("roost_tree", "ledger_house"); LOOK.update(roost_tree=0, ledger_house=0, grudge_urn=16)          # sw4
+    LONG += ("gargoyle_ledge", "black_ferry", "locked_mausoleum"); LOOK.update(gargoyle_ledge=24, black_ferry=-14, locked_mausoleum=205)          # sw5
+    LONG += ("toll_house", "hiring_hall", "old_raven"); LOOK.update(toll_house=188, hiring_hall=180, old_raven=-30)          # sw6.py
+    LONG += ("caltrop_barrow", "swinging_log"); LOOK.update(caltrop_barrow=20, watch_post=20, swinging_log=20)          # sw8
+    LONG += ("barrel_ramp", "long_parapet"); LOOK.update(foragers_hut=166, barrel_ramp=-25, long_parapet=78)          # sw9
+    LONG += ("giant_slingshot", "hound_kennels"); LOOK.update(giant_slingshot=168, war_drum=165, hound_kennels=-150)          # art/sw10.py: as the player sees them, from behind
+    LONG += ("salvage_yard", "great_storehouse", "stone_terrace"); LOOK.update(salvage_yard=16, great_storehouse=14, stone_terrace=164)          # sw11
+    LONG += ("chain_carousel", "mast_nets", "falling_wall"); LOOK.update(chain_carousel=0, mast_nets=30, falling_wall=200)          # art/sw12.py
+    LONG += ("council_ring", "great_turntable", "great_portcullis"); LOOK.update(council_ring=180, great_turntable=180, great_portcullis=5)          # art/sw13.py
+    LOOK.update(seat_marshal=-14, seat_thane=20, seat_tollkeeper=-2); LONG += ("seat_marshal", "seat_thane", "seat_tollkeeper")
     def thing(n):
         """What stands on the piece of land, scaled to fit it."""
         if n in ("raise", "lower"):
@@ -435,6 +464,8 @@ def model():
         if n in LONG:          # made for more than one hexagon: its middle on ours, and it may stand out over the rim a little
             for o in made: o.matrix_world = Matrix.Translation((-(a.x+b.x)/2, -(a.y+b.y)/2, 0)) @ o.matrix_world
             k = min(2.05/b.z, 2.16/(b.x-a.x), 2.0/(b.y-a.y)); grow(made, k*(.96 if n == "little_trebuchet" else 1))
+            if n == "seat_tollkeeper":          # bent like an elbow: both ends over the broadest part of the land, or her table hangs in the air
+                for o in made: o.matrix_world = Matrix.Translation((.02, -.26, 0)) @ Matrix.Diagonal((.90, .90, .90, 1)) @ o.matrix_world
             if n == "little_trebuchet":          # so far from above its pigs are small: one is on its way, large enough to see what it throws
                 fly = bring("towers", "proj_pig")
                 for o in fly: o.matrix_world = Matrix.Translation((.52, 0, 1.50)) @ Matrix.Rotation(rad(-24), 4, "Y") @ Matrix.Rotation(rad(-42), 4, "Z") @ Matrix.Rotation(rad(14), 4, "X") @ Matrix.Diagonal((.82, .82, .82, 1)) @ o.matrix_world
@@ -448,12 +479,13 @@ def model():
         shoot("top_"+n)
     def chip(n):
         w, up, dn = CHIP; column(ground(n), .55, seed_(n)); res = PXU
-        if n == "castle": made = bring("towers", n); a, b = size(made); grow(made, 1.9/max(b.x-a.x, b.y-a.y)); res = 240; up = 2.5
+        if n.startswith("castle"): RANK[0] = int(n[-1]) if n[-1].isdigit() else 1; made = bring("towers", n.rstrip("_1234")); a, b = size(made); grow(made, 1.9/max(b.x-a.x, b.y-a.y)); res = 240; up = 2.5
         elif n in FOES: made = bring("units", n, 26 if n != "wolf_rider" else 50); grow(made, dict(goblin=1.45, orc=1.75, wolf_rider=1.75, troll=2.05, lich=2.1)[n]/size(made)[1].z)
         else: thing(n)
         studio(w, up+dn, res, UP*((up-dn)/2), PITCH); shoot("chip_"+n)
     for n_ in TOWERS+WORKS+["raise", "lower", "barrier", "star", "keg", "frenzy", "scaffold"]: P_["card_"+n_] = (lambda n: lambda: card(n))(n_)
     for n_ in TOWERS+WORKS+["raise", "goblin", "castle", "scaffold"]: P_["chip_"+n_] = (lambda n: lambda: chip(n))(n_)
+    for n_ in ["castle_%s_%d" % (w, r) for w in CASTLES for r in (1, 2, 3, 4)]: P_["chip_"+n_] = (lambda n: lambda: chip(n))(n_)
     # heads: turn, middle of the picture as a share of the height, picture height as a share of the height, sideways
     HEAD = dict(goblin=(26, .735, .76, 0), orc=(24, .775, .46, 0), wolf_rider=(18, .635, .47, -.135), troll=(20, .685, .45, -.045), lich=(16, .835, .42, 0), worker=(22, .72, .52, 0))
     FACE = dict(harpy=(24, .075, .095, .76), wyvern=(52, .14, .035, 1.02), sneak=(24, .05, .065, .72), shade=(20, .08, .110, .98), ironclad=(24, .06, .145, .82), juggernaut=(16, .117, .22, 1.58), shaman=(20, .06, .150, .92), necromancer=(18, .100, .155, 1.16), skeleton=(24, .04, .165, .74))          # the horde: turn, how far before and above its neck joint the face is, picture height, in units
@@ -519,7 +551,7 @@ def bake():
                 for blur, c, q in ((13, (70, 165, 255), 1.5), (5, (190, 236, 255), 1.0)): h = Image.new("RGBA", i.size, (*c, 0)); h.putalpha(t.filter(ImageFilter.GaussianBlur(blur)).point(lambda v: min(255, int(v*q*.62)) if v > 5 else 0)); i.alpha_composite(h)
                 f = thing_.copy(); f.putalpha(ImageChops.multiply(thing_.getchannel("A"), t)); i.alpha_composite(f)
             save(i, n)
-        elif n.startswith("chip_"): i = raw(n); k = .80 if n == "chip_castle" else .58; i = i.resize((round(i.width*k), round(i.height*k)), L); save(outline(i, 2 if k > .6 else 1.4, 5, 3, .75), n)
+        elif n.startswith("chip_"): i = raw(n); k = .80 if n.startswith("chip_castle") else .58; i = i.resize((round(i.width*k), round(i.height*k)), L); save(outline(i, 2 if k > .6 else 1.4, 5, 3, .75), n)
         elif n == "head_worker":          # head and shoulders, cut to the point of a hexagon below
             k = 168; h = raw(n).resize((k, k), L); m = Image.new("L", (k*4, k*4), 0); c = k/2; r = 47; ImageDraw.Draw(m).polygon([(x*4, y*4) for x, y in ((0, 0), (k, 0), (k, c+18), (c+r, c+18), (c+r*.5, c+18+r*.62), (c-r*.5, c+18+r*.62), (c-r, c+18), (0, c+18))], fill=255); h.putalpha(ImageChops.multiply(h.getchannel("A"), m.resize((k, k), L)))
             h = outline(h, 1.7, 2.5, 2, .6); q = h.getbbox(); w = max(q[2]-q[0], q[3]-q[1]); x, y = (q[0]+q[2]-w)//2, (q[1]+q[3]-w)//2; h = h.crop((x, y, x+w, y+w)).resize((100, 100), L); q = h.getchannel("A").point(lambda v: 255 if v > 150 else 0).getbbox(); save(h.crop((q[0], 0, q[2], 100)), "mini_worker")

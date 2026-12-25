@@ -52,7 +52,7 @@ func _process(_dt: float) -> void:
 	if want and want[0] == made[0][0]: _put(want)
 	elif next_: _begin(next_)
 func _exit_tree() -> void: if task >= 0: WorkerThreadPool.wait_for_task_completion(task); task = -1
-static func shape(p, roads: Array, from: Vector2, eye: Vector3, near: Dictionary) -> Array: return [_body(p, roads, from, eye, near), _way(p.land, roads, from, near)]
+static func shape(p, roads: Array, from: Vector2, eye: Vector3, near: Dictionary) -> Array: return [_body(p, roads, from, eye, near), _way(p.land, roads, from, near, p.led)]
 func _put(job: Array) -> void:
 	var p = job[1]; next_ = []; if visible and not going and body.mesh == _cache[job[0]][0] and (how > 0.0 or still): return          # it stands there already, or is about to: looking round takes nothing apart
 	going = false; body.mesh = _cache[job[0]][0]; way.mesh = _cache[job[0]][1]; hint.mesh = way.mesh
@@ -125,11 +125,12 @@ static func _body(p, roads: Array, from: Vector2, eye: Vector3, near: Dictionary
 			for d in 4: var a: Vector3 = Vector3(cos(d * PI / 2 + PI / 4), 0, sin(d * PI / 2 + PI / 4)) * box[0] * s; var b: Vector3 = Vector3(cos(d * PI / 2 + PI * 0.75), 0, sin(d * PI / 2 + PI * 0.75)) * box[0] * s; var o := Vector3(c.x, y, c.y); var lo: Vector3 = o + Vector3(0, box[1] * s, 0); var hi: Vector3 = o + Vector3(0, box[2] * s, 0); for q: Array in [[hi + a, a + b], [lo + a, a + b], [hi + b, a + b], [hi + b, a + b], [lo + a, a + b], [lo + b, a + b], [hi, Vector3.UP], [hi + a, Vector3.UP], [hi + b, Vector3.UP]]: st.set_color(grey); st.set_normal(q[1].normalized()); st.set_uv(Vector2.ZERO); st.set_uv2(Vector2(t, 0)); st.add_vertex(q[0])
 	return st.commit()
 ## A ribbon along each new road, rounded at its corners, just above the ground.
-static func _way(l: Land, roads: Array, from: Vector2, near: Dictionary) -> ArrayMesh:
+static func _way(l: Land, roads: Array, from: Vector2, near: Dictionary, led := []) -> ArrayMesh:
 	var far := 1.0; for v: Vector2i in l.h: far = maxf(far, Hex.centre(v).distance_to(from))
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var some := false
-	for r: Array in roads:
+	for r: Array in roads + led:          # led: a road that is led into the new one (Three Roads), golden and still, for nobody will come along it
 		if r.size() < 2: continue
+		st.set_color(Color.BLACK if r in led else Color.WHITE)
 		var pts := PackedVector3Array(); some = true
 		for i in r.size():
 			var c: Vector2 = Hex.centre(r[i]); if i > 0 and i < r.size() - 1: c = c * 0.4 + (Hex.centre(r[i - 1]) + Hex.centre(r[i + 1])) * 0.3          # the zigzag of the hexagons is smoothed out

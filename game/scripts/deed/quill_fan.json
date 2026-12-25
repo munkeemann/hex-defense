@@ -1,0 +1,17 @@
+{
+	"row": {
+		"tier": 1, "name": "Quill Fan", "short": "Quills", "job": "damage", "text": "Throws a spray of quills. Slowly goes bald.",
+		"cost": {"gold": 65, "silver": 4}, "kind": "deed", "can": ["air"], "arc": 120, "range": 2,
+		"dmg": 14.0, "cd": 1.5, "own": {"sheds": 0.025, "least": 0.3, "grows": 0.0}, "show": [["dmg", "Each quill"], ["wait", "Every"], ["range", "Reach"]], "worth": 36.0,
+		"silver": true, "wind": 0.42, "note": "Hits all in its fan\nBald it still does a third"
+	},
+	"cells": [[0, 0], [1, 0], [-1, 1]], "front": 0,
+	"ups": [
+		{"a": {"name": "Long Quills", "text": "+1 reach", "does": {"range": 1}, "look": "longer quills with white shafts between the others"},
+		 "b": {"name": "Spare Quills", "text": "Goes bald half as fast", "does": {"times": {"sheds": 0.5}}, "look": "a wicker basket full of black quills", "sign": "many"}},
+		{"a": {"name": "Bad Ink", "text": "Slows by 25% for 2 s", "does": {"slow": 0.75, "slow_for": 2.0}, "look": "a big open ink pot, violet ink run over the stones"},
+		 "b": {"name": "Steel Nibs", "text": "Armor off 4 s", "does": {"sunder": 4.0}, "look": "bright steel pen nibs on a rack"}},
+		{"a": {"name": "Double Snap", "text": "Every 3rd time: snaps twice", "does": {"twin": 3}, "look": "a second, smaller fan behind the first"},
+		 "b": {"name": "Raven Tailor", "text": "Its quills slowly grow back", "does": {"own": {"grows": 0.008}}, "look": "a raven in a coat with needle and thread on a stool", "sign": "mend"}}
+	]
+}

@@ -9,7 +9,7 @@ extends CanvasLayer
 signal chosen(card: String, mouth: int, turn: int, mirror: int)
 signal landed
 signal closed
-const ROLE := {"room": ["Open land", Color("a6dc8c")], "strong": ["Strong place", Color("9cc6ff")], "riches": ["Riches", Color("ffc876")], "wonder": ["Wonder", Color("d3b0ff")], "fork": ["Two roads", Color("ff9c86")], "bend": ["Bends a side road north", Color("ffd98a")], "join": ["Joins 2 roads", Color("ffd23f")]}
+const ROLE := {"room": ["Open land", Color("a6dc8c")], "strong": ["Strong place", Color("9cc6ff")], "riches": ["Riches", Color("ffc876")], "wonder": ["Wonder", Color("d3b0ff")], "fork": ["Two roads", Color("ff9c86")], "bend": ["Bends north", Color("ffd98a")], "join": ["Joins 2 roads", Color("ffd23f")]}
 static var CARD := Vector2(404, 214); const GAP := 20.0          ## on a small screen wider (setup): its words are larger there
 const SUN := 1.0           ## how much of the day's light is spent while one chooses: the sun stands in the notch, as on the picture of the first level. It glides back afterwards
 const RIPE := 0.45; const HOLD := 0.5          ## seconds until the gold button wakes after a click, and how long it wants to be held
@@ -75,9 +75,10 @@ static func ready(own) -> Array:
 static func early(game: Node3D, own, ready_cards: Array) -> Larder: var l := Larder.new(); game.add_child(l); l.start(game, own, ready_cards, first_places(own, ready_cards)); return l
 ## [the mouth, which place of each card]: what the choice shows first.
 static func first_places(_own, l: Array) -> Array:
+	if _own is Roads3: return _own.first_places(l)          # there one road is to come nearer to the other
 	var best := -1; var low := INF
 	for c in l: for d in c.at: if d.get("hidden", 0.0) + absf(d.turn) * 0.02 + (0.0 if c == l[0] else 0.5) < low: low = d.get("hidden", 0.0) + absf(d.turn) * 0.02 + (0.0 if c == l[0] else 0.5); best = d.mouth
-	var m: int = l[0].at[0].mouth if best < 0 else best; return [m, l.map(func(c): var q := first_in(c, m, 0, c.at[0].mirror); return q if q >= 0 or not _own is Roads3 else 0)]          # three roads: what fits only at another gate still shows itself (away)
+	var m: int = l[0].at[0].mouth if best < 0 else best; return [m, l.map(func(c): return first_in(c, m, 0, c.at[0].mirror))]
 static func first_in(c: Dictionary, m: int, turn_: int, mirror: int) -> int:
 	var best := -1; var low := INF
 	for k in c.at.size(): var d: Dictionary = c.at[k]; var far: float = absf(d.turn - turn_) + (0.0 if d.mirror == mirror else 9.0) + 4.0 * d.get("hidden", 0.0); if d.mouth == m and far < low: low = far; best = k
@@ -109,7 +110,8 @@ func away(i: int) -> bool: return at[i] >= 0 and cards[i].at[at[i]].mouth != mou
 func go_mouth(m: int) -> void:
 	if m == mouth or busy or sure: return
 	mouth = m; var old := at.duplicate()
-	for i in 3: var d: Dictionary = cards[i].at[maxi(old[i], 0)]; at[i] = first_at(i, m, d.turn, d.mirror); begin_block(i)
+	for i in 3: var d: Dictionary = cards[i].at[maxi(old[i], 0)]; if d.mouth != m or old[i] < 0: at[i] = first_at(i, m, grow.wish(m) if grow is Roads3 else d.turn, d.mirror)
+	for i in 3: begin_block(i)
 	if pick >= 0 and (at[pick] < 0 or away(pick)): pick = -1
 	let_go(); click(); aim(); signs(); fill(); show_card()
 func next_mouth(k := 1) -> void: if mouths.size() > 1: go_mouth(mouths[posmod(mouths.find(mouth) + k, mouths.size())])
@@ -294,7 +296,7 @@ func price() -> String:
 	var i := front(); var d := now(i) if i >= 0 and at[i] >= 0 else {}; if d.is_empty() or d.fronts_added <= 0 or not g.get("run"): return ""
 	var sum := func(c: Dictionary) -> int: return c.values().reduce(func(a, b): return a + b, 0)
 	return "%s: %d tonight, not %d" % [Run.more_words(d.fronts_added, d.fronts), sum.call(g.count(g.day, d.fronts)), sum.call(g.count())]
-func say_title() -> void: title.text = "Look around" if around else "Choose new land"; under.text = ("Left stick: move   Right stick: turn, tilt   LT RT: zoom" if pad else "Drag: move   Wheel: zoom   Held wheel: tilt, turn") if around else price() if price() != "" else "Pick one. Permanent." if pick < 0 else "Hold %s to add" % ("A" if pad else "Enter")
+func say_title() -> void: title.text = "Look around" if around else "Choose new land"; under.text = ("Left stick: move   Right stick: turn, tilt   LT RT: zoom" if pad else "Drag: move   Wheel: zoom   Held wheel: tilt, turn") if around else price() if price() != "" else "Join the roads. Permanent." if pick < 0 and grow is Roads3 and grow.mouths().size() > 1 else "Pick one. Permanent." if pick < 0 else "Hold %s to add" % ("A" if pad else "Enter")
 func look_round(on: bool) -> void:
 	if busy or sure or on == around: return
 	around = on; hot = -1; click(); aim(); for b in blocks: if b and on: b.visible = false
@@ -392,7 +394,7 @@ func write(i: int) -> void:
 	var tg := hud.sprite(c, "tag_" + k.role, Vector2(14, 12)); tg.size = Vector2(66, 60); var n := hud.text(c, k.card, 28, Hud.GOLD if i == pick else Hud.PALE, hud.serif); n.position = Vector2(86, 11); var r := hud.text(c, "Joins 3 roads" if d.get("fronts_added", 0) == -2 else role[0], 18, role[1]); r.position = Vector2(87, 43)
 	var ky := hud.sprite(c, "key_on" if on else "key", Vector2(CARD.x - 52, 16), 0.92); ky.visible = not pad; var kl := hud.centred(hud.text(ky, str(i + 1), 18, Hud.INK if on else Hud.PALE)); kl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); kl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; kl.offset_top = 3
 	if d.is_empty(): var no := hud.para(c, "Fits only at another gate", 20, Hud.DIM); no.position = Vector2(26, 86); no.size = Vector2(CARD.x - 52, 90); return
-	if away(i): var o_ := hud.text(c, "Other gate", 16, Hud.DIM, hud.light_); o_.position = Vector2(CARD.x - 26 - hud.wide_of("Other gate", 16, hud.light_), 47)
+	var far_: bool = away(i) and d.fronts_added != 0; if far_: var o_ := hud.text(c, "Other gate", 16, Hud.DIM, hud.light_); o_.position = Vector2(CARD.x - 26 - hud.wide_of("Other gate", 16, hud.light_), 47)
 	for q: Array in [[d.gift if d.gift else d.why, "pip_now", 74, Hud.PALE], [d.danger, "mini_danger", 100, Color("ffb3a2")]]:
 		var s := hud.pic(c, q[1], 22); s.position = Vector2(20, q[2] + 1); s.size = Vector2(22, 22); var size := 19; while size > 15 and hud.wide_of(q[0], size, hud.light_) > CARD.x - 66: size -= 1
 		var l := hud.text(c, q[0], size, q[3], hud.light_); l.position = Vector2(48, q[2] - 1 + (19 - size) / 2)
@@ -403,8 +405,9 @@ func write(i: int) -> void:
 	hud.space(a, 6, 1); var r2 := hud.row(a, 6); hud.coin(r2, "front", 26)
 	if d.fronts_added > 0: hud.text(r2, str(was), 20, Hud.DIM); arrow(r2); hud.text(r2, "%d gates" % d.fronts, 18, Color("ff9c86"))
 	elif d.fronts_added < 0: hud.text(r2, str(was), 20, Hud.DIM); arrow(r2); hud.text(r2, "%d %s" % [d.fronts, "gate" if d.fronts == 1 else "gates"], 18, Color("a6dc8c"))
+	elif away(i): hud.text(r2, "Other gate", 18, Hud.PALE, hud.light_)          # not beside its kind: there the name of an old site stands
 	else: hud.text(r2, "%d %s, as now" % [d.fronts, "gate" if d.fronts == 1 else "gates"], 18, Hud.PALE, hud.light_)
-	var st: Dictionary = d.piece.site; var sr := Sites.sign(hud, c, st.kind, r.position.x + r.get_combined_minimum_size().x + 12.0, CARD.x - (22.0 if pad else 58.0), 44.0) if st else null
+	var st: Dictionary = {} if far_ else d.piece.site; var sr := Sites.sign(hud, c, st.kind, r.position.x + r.get_combined_minimum_size().x + 12.0, CARD.x - (22.0 if pad else 58.0), 44.0) if st else null
 	tips[i] = [[r1, "Road to the castle: %d steps now, %s after" % [d.steps_before, len_]], [r2, "Enemy gates: %d now, %d after" % [was, d.fronts]]]; if sr: tips[i].append([sr, "Tower beside it: " + Sites.says(st.kind)])
 	var z := hud.row(c, 9); z.position = Vector2(20, 168); z.size.y = 32          # only what is there, each with its word: the pad has no mouse to ask with
 	for q: Array in [["size_3", d.room3, "place" if d.room3 == 1 else "places", "Level sites by the road: 3 hexagons (Mangonel)"], ["size_7", d.room7, "place" if d.room7 == 1 else "places", "Level sites by the road: 7 hexagons (Colossus)"], ["wood", d.wood, "wood", "Forest: lumber camps"], ["mana", d.crystal, "crystal", "Crystal: mana wells"], ["stone", d.stone, "stone", "Rock faces at the 3 best mine sites"]]:

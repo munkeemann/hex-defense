@@ -1,0 +1,20 @@
+{
+	"row": {
+		"tier": 3, "name": "Chain Carousel", "short": "Carousel", "shared": true, "job": "damage",
+		"text": "Stone balls whirl round it. Close up: twice the blows.",
+		"cost": {"gold": 325, "wood": 50, "stone": 65},
+		"kind": "deed", "arc": 360, "range": 2, "dmg": 23.0, "cd": 0.8, "wind": 0.15,
+		"own": {"wild": 0.0}, "show": [["dmg", "Each ball"], ["wait", "Every"], ["range", "Reach"]],
+		"note": "Best where the road bends round it",
+		"worth": 210.0, "alarm": 2.2
+	},
+	"cells": [[0, 0], [1, -1], [0, 1], [-1, 1], [0, -1]], "front": 0,
+	"ups": [
+		{"a": {"name": "Spiked Balls", "text": "The balls hit 25% harder", "does": {"dmg": 1.25}, "look": "iron spikes on all four stone balls"},
+		 "b": {"name": "Long Chains", "text": "Reaches one hexagon farther", "does": {"range": 1}, "look": "longer chains, a second iron ring at the end of each arm"}},
+		{"a": {"name": "Iron Flails", "text": "Breaks armor for 3 s", "sign": "armor", "does": {"sunder": 3.0}, "look": "small iron flails hang beside every ball"},
+		 "b": {"name": "Greased Hub", "text": "Spins 25% faster", "does": {"wait": 0.8}, "look": "a grease pot and a big cog wheel at the hub"}},
+		{"a": {"name": "Wild Spin", "text": "Speeds up as it hits: +35%", "sign": "wait", "does": {"own": {"wild": 0.35}}, "look": "four carved wind sails on top of the hub"},
+		 "b": {"name": "Heavy Swing", "text": "Throws enemies back", "does": {"knock": 0.6}, "look": "a crowned iron cap and thick ropes on the arms"}}
+	]
+}

@@ -11,7 +11,7 @@ func run() -> void:
 	for a: String in OS.get_cmdline_user_args(): if step == 1 and a.begins_with("--from="): Run.forget(); step = int(a.get_slice("=", 1)) - 1; again(); return          # --from=21: only the last ones (the Thane), half a minute
 	match step:
 		1: Run.forget(); g.anew({"seed": 2001})
-		2: await strikes(); await market(); await skills(); await faces(); await words(); await night_left()
+		2: await strikes(); await market(); idle_hands(); await skills(); await faces(); await words(); await night_left()
 		3: await second_try()
 		4: await no_third_try()
 		5: await dawn_left()
@@ -72,11 +72,15 @@ func market() -> void:
 	g.res.gold = 1000; var wood: int = g.res.wood; var hands: int = g.workers; await wait(0.2); g.hud.changed(); ok(g.hud.trade_b.is_visible_in_tree() and inside(g.hud.trade_b), "the trader stands beside the castle's stores"); await tap(KEY_T); ok(g.hud.modal() and inside(g.hud.window), "T opens his window"); var l: Array = g.hud.window.find_children("*", "Button", true, false).filter(func(b): return b.text == "100 gold"); ok(l.size() == 3, "three goods for 100 gold each")
 	await press(l[0]); ok(g.res.wood == wood + 30 and g.res.gold == 900 and g.workers == hands, "wood for gold, without a worker"); ok(l[0].text == "120 gold", "the next deal is dearer"); await tap(KEY_ESCAPE); ok(not g.hud.modal(), "Escape closes it")
 	g.hire(); g.hire(); var m: Dictionary = g.save(); var total: int = g.worker_total(); g.restore(m); await wait(0.1); ok(g.worker_total() == total and g.deal_price() == 120, "after loading the hired hands and the trader's price are the same: %d of %d" % [g.workers, g.worker_total()])
+## Who has nothing to do at the horn breaks stone until dawn.
+func idle_hands() -> void:
+	var was: int = g.workers; var stone := func() -> int: return g.gains().reduce(func(a, q): return a + (q[1] if q[0] == "stone" else 0), 0)
+	g.hewers = 0; var bare: int = stone.call(); g.hewers = 4; ok(stone.call() == bare + 4 * Data.RUN.idle.stone, "four idle workers: %d stone more at dawn" % (stone.call() - bare)); g.workers = 3; ok(g.hud.idle_says().contains("+%d stone" % (3 * Data.RUN.idle.stone)), "the horn says so before: %s" % g.hud.idle_says().strip_edges()); g.hewers = 0; g.workers = was
 ## The commander's skills with real clicks: the button, the key, the portrait; what is bought, what is refused, what is kept.
 func skills() -> void:
 	var own: Dictionary = g.res.duplicate(); g.skills = []; g.uphold(); for k in g.res: g.res[k] = 0
 	g.hud.changed(); await wait(0.1); ok(g.hud.tree_b.is_visible_in_tree() and inside(g.hud.tree_b) and not g.hud.tree_b.get_node("Glint").visible, "the skills' button stands under the trader's; with empty stores it does not glint"); ok(not g.hud.tree_b.get_global_rect().intersects(g.hud.trade_b.get_global_rect()) and not g.hud.tree_b.get_global_rect().intersects(g.hud.rank_b.get_global_rect()), "and lies on nothing")
-	g.res = {"gold": 250, "wood": 200, "stone": 100, "mana": 100}; g.hud.changed(); await wait(0.1); ok(g.hud.tree_b.get_node("Glint").visible, "with full ones it does"); await click_on(g.hud.tree_b); ok(g.hud.modal() and g.hud.window.has_meta("skills"), "a click opens the window"); await wait(0.4); ok(inside(g.hud.window), "all of it is on the screen: %s" % g.hud.window.get_global_rect())
+	g.res = {"gold": 250, "wood": 200, "stone": 100, "mana": 100}; g.hud.changed(); await wait(0.1); ok(g.hud.tree_b.get_node("Glint").visible, "with full ones it does"); var tag: Control = g.hud.tree_b.get_node("Many"); var rim: Control = g.hud.tree_b.get_node("Rim"); ok(tag.visible and tag.get_child(0).text == "3" and g.hud.tree_b.get_global_rect().encloses(tag.get_global_rect()), "its plate counts three that can be paid"); ok(rim.visible, "none was ever learnt: its rim glows"); g.res.gold = 120; g.hud.changed(); ok(tag.visible and not rim.visible, "not while the gold is needed for a tower"); g.res.gold = 250; g.hud.changed(); await click_on(g.hud.tree_b); ok(not rim.visible, "looked at: no more glow today"); ok(g.hud.modal() and g.hud.window.has_meta("skills"), "a click opens the window"); await wait(0.4); ok(inside(g.hud.window), "all of it is on the screen: %s" % g.hud.window.get_global_rect())
 	var l: Array = g.hud.window.get_meta("nodes"); var tree: Array = Commanders.skills(g.commander); ok(l.size() == 12 and l.all(func(q): return inside(q) and says(q).has(q.s.name) and says(q).has(q.s.text)), "twelve skills with name and words"); ok(l.filter(func(q): return not q.b.disabled).map(func(q): return q.s.id) == [tree[0].id, tree[4].id, tree[8].id], "the first of each branch is open")
 	var tight: Array = l.filter(func(q): return q.says.position.y + q.says.get_line_count() * (q.says.get_line_height() - 3) > q.prices.position.y + 4.0).map(func(q): return q.s.name); ok(tight.is_empty(), "no words on a price: %s" % [tight])
 	await click_on(l[1].b); ok(g.skills.is_empty() and g.res.gold == 250, "one for later: nothing happens"); await click_on(l[0].b); var left: int = 250 - tree[0].cost.gold; ok(g.skills == [tree[0].id] and g.res.gold == left and g.hud.modal(), "a click buys %s, the window stays" % tree[0].name); ok(not l[1].b.disabled and l[0].tick.visible, "the next one opens"); await click_on(l[0].b); ok(g.res.gold == left, "nobody pays twice")
@@ -104,7 +108,7 @@ func faces() -> void:
 	g.run.seed_ = me; g.run.past = old; g.run._plans.clear(); ok(firsts.size() >= 8 and twos.size() >= 20 and threes.values().max() <= 20, "forty seeds: %d openings, %d ways through nights 3 to 5, no kind of third night more than %d times" % [firsts.size(), twos.size(), threes.values().max()]); ok(few < 65 and lots > 95, "late nights of %d to %d enemies" % [few, lots])
 	ok(less.is_empty(), "one gate more brings more enemies on every night of every seed: %s" % [less.slice(0, 6)])
 	var own: int = g.run.seed_; while range(7, 12).all(func(n): return g.run.twist_of(n) != "fog"): g.run.seed_ += 1; g.run._plans.clear()
-	for n in range(7, 12): if g.run.plan(n).twist == "fog": g.day = n - 1; g.run.weather(); ok(Tower.fog == 1 and Commanders.towers().all(func(id): return Tower.reach_of(id) == Data.TOWERS[id].range - int(not Data.TOWERS[id].kind in Tower.CLOSE and not Data.TOWERS[id].has("sees"))), "in fog all who shoot reach one hexagon less, already by day")
+	for n in range(7, 12): if g.run.plan(n).twist == "fog": g.day = n - 1; g.run.weather(); ok(Tower.fog == 1 and Commanders.towers().all(func(id): return Tower.reach_of(id) == maxi(mini(1, Data.TOWERS[id].range), Data.TOWERS[id].range - int(not Data.TOWERS[id].kind in Tower.CLOSE and not Data.TOWERS[id].has("sees")))), "in fog all who shoot reach one hexagon less, but never less than one, already by day")
 	g.run.seed_ = own; g.day = d; g.run.past = ["horde"]; g.run._plans.clear(); g.run.weather(); g.hud.day_begins(false); ok(Tower.fog == 0, "and the fog lifts")
 func words() -> void:
 	var d: int = g.day; g.day = 8; ok(g.hud.still_to_come(false).ends_with("New land after night 10"), "day 9: %s" % g.hud.still_to_come(false)); g.day = 10; ok(g.hud.still_to_come(false).ends_with("No more new land\nThe Lich King: night 12"), "day 11: %s" % g.hud.still_to_come(false)); g.day = d
@@ -124,6 +128,8 @@ func new_one() -> void: ok(g.run != null and g.day == 0 and Run.kept().now.day =
 func until(f: Callable, secs := 30.0) -> bool:
 	var t := Time.get_ticks_msec(); while not f.call() and Time.get_ticks_msec() - t < secs * 1000: await get_tree().process_frame
 	return f.call()
+## It is day and all of the morning is on the screen: that takes a frame for every card (Game.later), on a busy computer a while.
+func laid() -> void: await until(func(): return g.state == g.BUILD and g.soon.is_empty()); await wait(0.3)
 func morning(n: int) -> void: g.day = n; g.collect(); g.morning_land()
 ## Esc in a morning with new land: before the cards are there, and while they lie on the table.
 func mist() -> void:
@@ -236,20 +242,21 @@ func decree_none() -> void:
 	ok(idle.is_empty(), "every decree is of use to somebody: %s" % [idle])
 	for v in g.towers.keys(): g.remove(v); g.towers.erase(v)
 	g.state = g.BUILD; g.rank = 4; g.workers = 99; for k in Data.RES: g.res[k] = 99999
-	g.run.decrees = []; g.run.uphold(); for id: String in Commanders.towers(): anywhere(id)
-	for id: String in Commanders.ALL.thane.towers: if not id in Commanders.towers(): anywhere(id)          # the Thane's beside them, for his decrees
+	var all_: Array = Commanders.towers().duplicate(); for who: String in Commanders.ORDER: for id: String in Commanders.ALL[who].towers: if not id in all_: all_.append(id)          # those of the others beside them, for their decrees
+	all_.sort_custom(func(a, b): return Data.size(a) > Data.size(b)); g.run.decrees = []; g.run.uphold(); for id: String in all_: anywhere(id)          # the widest first, while there is room
 	for v: Vector2i in g.w.h: if g.works.is_empty() and g.why_not("mine", v) == "": g.put_work("mine", v, true)
-	var each := {}; for id: String in Commanders.towers() + Commanders.ALL.thane.towers: each[id] = true
-	ok(g.towers.size() == each.size() and g.works.size() == 1, "one of each stands there, and a mine: %d of %d" % [g.towers.size(), each.size()])
-	var before := {}; var count := func() -> void: before.clear(); for t: Tower in g.towers.values(): before[t] = numbers(t) + [t.slow() if t.d.has("slow") else 0.0, Tower.reach_of(t.id), g.up_cost(t).get("stone", 0)]; before[null] = g.dawn_gift()
+	ok(g.towers.size() == all_.size() and g.works.size() == 1, "one of each stands there, and a mine: %d of %d" % [g.towers.size(), all_.size()])
+	var before := {}; var count := func() -> void: before.clear(); for t: Tower in g.towers.values(): before[t] = numbers(t) + [t.slow() if t.d.has("slow") else 0.0, Tower.reach_of(t.id), g.up_cost(t).get("stone", 0), t.many(), t.health()] + t.d.get("own", {}).keys().map(func(k): return Deed.number(t, k, t.law)); before[null] = g.dawn_gift()
 	count.call(); var bare: Dictionary = before.duplicate(true); var tried := 0
 	for id: String in Data.DECREES:
 		var d: Dictionary = Data.DECREES[id]; g.run.decrees = [id]; g.run.uphold(); count.call(); var wrong := []; tried += 1
 		for t: Tower in g.towers.values():
 			var on: bool = t.id in d.get("who", []) or g.w.h[t.cell] >= d.get("high", 99); var b: Array = bare[t]; var shoots: int = int(not t.d.kind in Tower.CLOSE)
-			var want := [b[0] * (d.get("dmg", 1.0) if on else 1.0), b[1] + (d.get("range", 0) * shoots if on else 0), b[2] * (d.get("wait", 1.0) if on else 1.0), b[3] + (d.get("splash", 0.0) if on else 0.0), b[4] - (d.get("colder", 0.0) if on else 0.0), b[5] + (d.get("range", 0) * shoots if on else 0), int(b[6] * d.get("up_stone", 1.0) / 5.0) * 5]
+			var want := [b[0] * (d.get("dmg", 1.0) if on else 1.0), b[1] + (d.get("range", 0) * shoots if on else 0), b[2] * (d.get("wait", 1.0) if on else 1.0), b[3] + (d.get("splash", 0.0) if on else 0.0), b[4] - (d.get("colder", 0.0) if on else 0.0), b[5] + (d.get("range", 0) * shoots if on else 0), int(b[6] * d.get("up_stone", 1.0) / 5.0) * 5, b[7] + (d.get("many", 0) if on else 0), b[8] * (d.get("hp", 1.0) if on else 1.0)]
+			var own_: Array = t.d.get("own", {}).keys(); for i in own_.size(): want.append((b[9 + i] + (d.get("own", {}).get(own_[i], 0.0) if on else 0.0)) * (d.get("times", {}).get(own_[i], 1.0) if on else 1.0))
 			for i in want.size(): if not is_equal_approx(float(before[t][i]), float(want[i])): wrong.append([t.id, i, before[t][i], want[i]])
-		for k in Data.RES: if before[null].get(k, 0) != bare[null].get(k, 0) + d.get("gains", {}).get(k, 0): wrong.append([k, before[null].get(k, 0)])
+		if d.has("own") or d.has("times"): var known: Array = d.who.map(func(k): return Data.TOWERS[k].get("own", {}).keys()).reduce(func(a, k): return a + k, []); for k: String in d.get("own", {}).keys() + d.get("times", {}).keys(): if not k in known: wrong.append("nobody has the number " + k)
+		for k in Data.RES + ["silver"]: if before[null].get(k, 0) != bare[null].get(k, 0) + d.get("gains", {}).get(k, 0): wrong.append([k, before[null].get(k, 0)])
 		ok(wrong.is_empty(), "%s: %s, and nothing else %s" % [d.name, d.text, wrong])
 	var f: Foe; g.run.decrees = ["winter"]; g.run.uphold(); g.spawn([0.0, "goblin", 0, 1.0, "", ""]); f = g.foes[-1]; f.take_cold(g.towers.values().filter(func(t): return t.id == "frost")[0].slow(), 1.0); ok(is_equal_approx(f.chill, 0.55), "whom the frost holds in a deep winter walks at %d%% of his pace" % roundi(f.chill * 100)); empty()
 	var high: Array = g.towers.values().filter(func(t): return g.w.h[t.cell] >= 3); ok(high.size() > 0, "and %d towers of %d stood high enough for High Ground" % [high.size(), g.towers.size()])
@@ -317,12 +324,12 @@ func told() -> void:
 	while g.state == g.NIGHT and t < 9000: g.step(0.05); t += 1
 	var sum: int = g.leaks.values().reduce(func(a, b): return a + b, 0); var lost: int = 100 - ceili(g.held_with); ok(g.state == g.DAWN and g.through > 0 and sum == g.through, "a night without a tower: %d came through, %d are counted: %s" % [g.through, sum, g.leaks]); ok(g.night_says().begins_with("Castle -%d: " % lost) and g.night_lost == lost, g.night_says())
 	ok(g.hud.big.text == "Night 1 held" and g.hud.big_sub.text == "%d slain, %d through, castle %d" % [g.slain, g.through, 100 - lost] and g.hud.big_low.text == g.night_says(), "at dawn: %s / %s / %s" % [g.hud.big.text, g.hud.big_sub.text, g.hud.big_low.text]); ok(g.leak_at == g.w.land.spawn[0], "and the gate is known")
-	await until(func(): return g.state == g.BUILD); await wait(0.3); ok(lines()[-1] == g.last_says() and g.last_says().begins_with("Last night -%d: " % lost) and g.hud.says_box.get_child_count() <= 3 and inside(g.hud.says), "all day under the faces: %s" % [lines()]); ok(g.hud.big_low.text == "", "the day's own words have no third line"); ok(new_ones().all(func(k): return not met.has(k)), "new are only those who were not there: %s after %s" % [new_ones(), met.keys()])
+	await laid(); ok(lines()[-1] == g.last_says() and g.last_says().begins_with("Last night -%d: " % lost) and g.hud.says_box.get_child_count() <= 3 and inside(g.hud.says), "all day under the faces: %s" % [lines()]); ok(g.hud.big_low.text == "", "the day's own words have no third line"); ok(new_ones().all(func(k): return not met.has(k)), "new are only those who were not there: %s after %s" % [new_ones(), met.keys()])
 	g.stats.met = ["goblin"]; g.hud.foes_panel(); ok(not "goblin" in new_ones() and new_ones().size() == g.hud.faces.keys().filter(func(k): return k != "goblin" and Data.FOES.has(k)).size(), "a gold tag over every other: %s" % [new_ones()])
 	plain(); g.day = 2; await fall(); empty(); var rings := func() -> int: return g.fx.get_children().filter(func(x): return x is MeshInstance3D and x.mesh == g.fx.ring_mesh and not x.is_queued_for_deletion()).size()
 	var goblins := func(n: int) -> void: for i in n: g.spawn([0.0, "goblin", 0, 1.0, "", ""])
-	goblins.call(2); var old: int = rings.call(); g.foes[0].hurt(99999.0, g); ok(rings.call() == old, "one falls, another still walks: no ring"); g.foes[0].hurt(99999.0, g); ok(rings.call() == old + 1 and g.foes.is_empty(), "the last one of the night falls in a ring of gold"); g.step(0.05); ok(g.state == g.DAWN and g.night_says() == "Nobody through" and g.hud.big_sub.text == "2 slain, nobody through" and g.hud.big_low.text == "", "a night with nobody through: %s / %s" % [g.hud.big_sub.text, g.night_says()]); await until(func(): return g.state == g.BUILD); await wait(0.3); ok(lines()[-1] == "Last night: nobody through", "and all day long: %s" % [lines()])
-	g.restore(g.save()); await wait(0.7); ok(g.night_says() == "" and g.leaks.is_empty() and not "Last night: nobody through" in lines(), "after loading there is no last night: %s" % [lines()])
+	goblins.call(2); var old: int = rings.call(); g.foes[0].hurt(99999.0, g); ok(rings.call() == old, "one falls, another still walks: no ring"); g.foes[0].hurt(99999.0, g); ok(rings.call() == old + 1 and g.foes.is_empty(), "the last one of the night falls in a ring of gold"); g.step(0.05); ok(g.state == g.DAWN and g.night_says() == "Nobody through" and g.hud.big_sub.text == "2 slain, nobody through" and g.hud.big_low.text == "", "a night with nobody through: %s / %s" % [g.hud.big_sub.text, g.night_says()]); await laid(); ok(lines()[-1] == "Last night: nobody through", "and all day long: %s" % [lines()])
+	g.restore(g.save()); await laid(); ok(g.night_says() == "" and g.leaks.is_empty() and not "Last night: nobody through" in lines(), "after loading there is no last night: %s" % [lines()])
 	var told_ := []; g.through = 2; for n in [2, 1]: g.deeds.spared = n; g.hud.held(); told_.append(g.hud.big_sub.text.get_slice(", ", 1))
 	g.through = 0; g.deeds.spared = 0; ok(told_ == ["nobody through", "1 through"], "two at the gate, the shield of light takes both, then only one: %s" % [told_])
 	# a run from before the game counted whom it had met: its earlier nights say so, or on the second morning old acquaintances would wear the tag
@@ -357,16 +364,21 @@ func owners_run() -> void:
 	if step == 1:
 		was = Run.kept(); ok(not was.is_empty(), "the kept run can still be read%s" % (", but its land follows older rules" if Run.older else "")); if was: bad_ = bad; bot.free(); g.anew({"load": true}); return
 	else:
-		await wait(0.6); var m: Dictionary = was.now; var n: Dictionary = g.save(); var on: bool = was.get("won", false); ok(g.run != null and g.day == m.day + int(on), "it opens on day %d" % (g.day + 1)); ok(built(n) == built(m), "%d towers and %d works, all as they were: %s" % [n.towers.size(), n.works.size(), built(m).filter(func(q): return not q in built(n))]); ok(g.res.keys().all(func(k): return g.res[k] >= m.res[k]) and g.hp >= m.hp if on else g.res == m.res and g.hp == m.hp, "stores and castle too: %s, %d" % [g.res, g.hp])
+		await wait(0.6); var m: Dictionary = was.now; var n: Dictionary = g.save(); var on: bool = was.get("won", false); ok(g.run != null and g.day == m.day + int(on), "it opens on day %d" % (g.day + 1)); ok(built(n) == built(m), "%d towers and %d works, all as they were: %s" % [n.towers.size(), n.works.size(), built(m).filter(func(q): return not q in built(n))]); ok(g.res.keys().all(func(k): return g.res[k] >= m.res.get(k, 0)) and g.hp >= m.hp if on else g.res.keys().all(func(k): return g.res[k] == m.res.get(k, 0)) and g.hp == m.hp, "stores and castle too: %s, %d" % [g.res, g.hp])
 		if g.state == g.LAND: await until(func(): return g.growth.choice != null and not g.growth.choice.busy); var c: Choose = g.growth.choice; c.choose(0); await until(func(): return not c.busy and c.fresh == [null, null, null]); c.add_it(); await until(func(): return g.growth.choice == null, 40.0)
 		var old: Array = m.towers.filter(func(t): return t.size() < 9 and t[2] > 1); ok(old.all(func(t): return g.towers[t[1]].lvl == t[2] + 1 and g.towers[t[1]].picks == [] and g.towers[t[1]].owes() == t[2]), "%d towers of level 2 and 3 from before the choices are 3 and 4 now, with picks for nothing" % old.size())
+		if g.run.calls:          # somebody offers an alliance: he is taken, and his house is put down
+			ok(await until(func(): return g.hud.modal(), 8.0) and g.hud.window.has_meta("alliance"), "day %d: three offer an alliance: %s" % [g.day + 1, g.run.calls.map(func(x): return x.who)]); Alliance.picked(g.hud, 0); await wait(0.2)
+		if Alliance.homeless(g) != "": var id := Alliance.seat(Alliance.homeless(g)); var at := Alliance.place_for(g, id); ok(at.is_empty() or Alliance.place(g, id, at[0], at[1]), "his house stands: %s" % [at]); g.hold("")
 		if not was.has("decrees"): ok(g.run.decrees.is_empty(), "a run from before the decrees has none")
 		if g.day + 1 in Data.DECREE_DAYS and not was.get("decrees", []).any(func(k): return k in g.run.dealt(g.day)): ok(g.run.asked.size() == 3 and await until(func(): return g.hud.modal(), 8.0) and g.hud.window == g.hud.decree_w, "day %d: it is asked for one: %s" % [g.day + 1, g.run.asked]); g.hud.decreed(g.run.asked[0]); ok(g.run.decrees.size() == was.get("decrees", []).size() + 1 and not g.hud.modal(), "and it holds: %s" % [g.run.decrees])
 		if old and g.state == g.BUILD and not g.hud.modal(): var t: Tower = g.towers[old[0][1]]; var purse: Dictionary = g.res.duplicate(); g.pick(t.cell); await wait(0.5); ok(g.hud.pick_b.size() == 2 and g.hud.info_box.find_children("*", "Label", true, false).any(func(l): return l.text == "Free"), "its panel says Free"); g.hud.pick_now("b"); ok(t.picks == ["b"] and g.res == purse and t.lvl == old[0][2] + 1, "and so it is"); g.pick(g.NOWHERE)
-		var d: int = g.day; g.hp = 1e6; if g.state == g.BUILD: g.start_night()
+		var d: int = g.day; var came: Array = g.stats.get("met", []).duplicate(); g.hp = 1e6; if g.state == g.BUILD: g.start_night()
+		came.append_array(g.count().keys())          # who really came: those the run has written down, and tonight's. Worked out again, an early night is another one if a gate has opened since
 		await until(func(): return g.state == g.NIGHT); Engine.time_scale = 8.0; var t := Time.get_ticks_msec(); await until(func(): return g.state != g.NIGHT, 150.0); Engine.time_scale = 1.0; ok(g.day == d + 1 or g.state == g.OVER, "night %d is played to dawn in %d s: %s" % [d + 1, (Time.get_ticks_msec() - t) / 1000, g.hud.slain()])
 		if g.state != g.OVER: await until(func(): return g.state in [g.BUILD, g.LAND], 20.0); ok(Run.kept().now.day == d + 1, "and the morning after it is kept")
-		var seen := {}; for i in g.day: seen.merge(g.count(i))
+		var seen := {}; for k in came: seen[k] = true
+		if not m.stats.has("met"): for i in g.day: seen.merge(g.count(i))          # a run from before that was written down
 		ok(g.state == g.OVER or not seen.keys().any(func(k): return g.is_new(k)), "nobody of the nights before is called new: %s have come, tonight %s" % [seen.keys(), g.count().keys()])
 		await wait(0.5)
 	ok(Records.file() == "" and Records.words() == "", "a game with words behind it knows nothing of the player's records"); bot.free(); Run.forget(); print("RUN CHECK failures: ", bad); get_tree().quit(mini(bad, 1))

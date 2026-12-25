@@ -7,22 +7,31 @@ func go() -> void:
 	print("PANEL failures: ", bad); get_tree().quit(mini(bad, 1))
 func rich() -> void: g.workers = 50; for k in Data.RES: g.res[k] = 90000
 func panels(many: int) -> void:
-	var h: Hud = g.hud; var low := 9999.0; var end := 0.0; var worst := ""; var horn: float = h.horn_pic.get_global_rect().position.y; var leaves := []
-	for id: String in Data.TOWER_IDS:
+	var h: Hud = g.hud; var low := 9999.0; var end := 0.0; var worst := ""; var horn: float = h.horn_pic.get_global_rect().position.y; var leaves := []; var deep := {}          # deep: whose panel lies over the horn
+	var only := []; for a in OS.get_cmdline_user_args(): if a.begins_with("--only="): only = Array(a.get_slice("=", 1).split(","))          # --only=gargoyle_ledge,archer: these alone, and how high each part of their panels is
+	for id: String in Data.TOWER_IDS if only.is_empty() else only:
 		clear(); await frames(1); var t := raise(id, ground(id)); t.day = -1; rich()
 		Tower.laws = range(many).map(func(i): return {"name": ["Siege Masters", "High Ground", "Armor Breakers", "Good Steel", "Overheat", "Crown Works", "Drill"][i], "text": ["Towers: wider splash, 15% faster", "Towers at height 3+: +20% damage", "Armored: +50% damage", "All towers: +10% damage", "All towers: 20% faster", "Bastion, Cathedral, Colossus: +30% damage", "Militia towers: +25% damage"][i], "all": true})
 		for step in 4:
 			t.lvl = step + 1; t.picks = ["a", "b", "a"].slice(0, step); t.aim_cells(g.w); t.dealt = 124000.0; g.night_dealt[t.get_instance_id()] = 31200.0; g.pick(g.NOWHERE); g.pick(t.cell); await frames(2)
+			if only: print("     %s %d: " % [id, step + 1], h.info_box.get_children().map(func(q): return "%d %s" % [q.size.y, " / ".join(q.find_children("*", "Label", true, false).map(func(x): return x.text) if q.get_child_count() else [q.get("text")])]))
 			var r: Rect2 = h.info.get_rect(); if r.position.y < low: low = r.position.y; worst = "%s %d" % [id, step + 1]
-			end = maxf(end, r.end.y)
+			end = maxf(end, r.end.y); if r.end.y > horn + 30.0: deep[id] = maxi(deep.get(id, 0), int(r.end.y))
 			for q: Button in h.pick_b.values():
 				if absf(q.size.y - h.pick_b.a.size.y) > 0.5: leaves.append("%s %d: cards of two heights" % [id, step])
 				for l: Label in q.find_children("*", "Label", true, false):
 					if not Rect2(Vector2.ZERO, q.size + Vector2.ONE).encloses(Rect2(l.get_global_rect().position - q.global_position, l.size)): leaves.append("%s: '%s' leaves its card" % [id, l.text])
 					if l.get_line_count() > 2: leaves.append("%s: '%s' has %d lines" % [id, l.text, l.get_line_count()])
-			var wide := h.info_box.size.x; for p: String in h.pick_b: Choices.peek(h, t, p); await frames(1); wide = maxf(wide, h.info_box.size.x)          # nor does it grow under the pointer
-			if wide > h.info_box.custom_minimum_size.x + 1: leaves.append("%s %d: %d wide" % [id, step, wide])
-	ok(leaves.is_empty(), "every word lies in its card: %s" % [leaves]); ok(low >= 62.0 and end <= horn + 30.0, "with %d decrees and skills the panels lie between %d (%s) and %d, the horn begins at %d, the screen is %s" % [many, low, worst, end, horn, h.root.size]); Tower.laws = []
+			var wide := h.info_box.size.x; var by := broad(h); for p: String in h.pick_b: Choices.peek(h, t, p); await frames(1); if h.info_box.size.x > wide: wide = h.info_box.size.x; by = broad(h)          # nor does it grow under the pointer
+			if wide > h.info_box.custom_minimum_size.x + 1: leaves.append("%s %d: %d wide by %s" % [id, step, wide, by])
+	ok(leaves.is_empty(), "every word lies in its card: %s" % [leaves]); ok(low >= 62.0 and end <= horn + 30.0, "with %d decrees and skills the panels lie between %d (%s) and %d, the horn begins at %d, the screen is %s %s" % [many, low, worst, end, horn, h.root.size, deep if deep else ""]); Tower.laws = []
+## The row that makes a panel too wide, in its own words.
+func broad(h: Hud) -> String:
+	var most := 0.0; var out := "?"
+	for q: Control in h.info_box.find_children("*", "HBoxContainer", true, false):
+		var w := q.get_children().filter(func(x): return x is Label and x.visible and x.autowrap_mode == TextServer.AUTOWRAP_OFF); var n := q.get_combined_minimum_size().x
+		if w.size() > 1 and n > most: most = n; out = " | ".join(w.map(func(x): return x.text)) + " %d" % n
+	return out if out != "?" else " / ".join(h.info_box.find_children("*", "Label", true, false).map(func(x): return "%s %d" % [x.text, x.get_combined_minimum_size().x]))
 func orders() -> void:
 	clear(); rich(); g.workers = 9; var at := ground("archer", 0.6, true); var was: Dictionary = g.res.duplicate(); g.use("archer", at[0], at[1]); var t: Tower = g.towers[at[0]]
 	for p in ["a", "b", "b"]: g.upgrade(t, p)

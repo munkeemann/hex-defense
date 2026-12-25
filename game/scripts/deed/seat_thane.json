@@ -1,0 +1,2 @@
+{"row": {"tier": 1, "seat": "thane", "name": "Thane's Forge Hall", "short": "Forge Hall", "text": "House of your ally.", "stands": [0.9, -1.56], "job": "support", "cost": {}, "kind": "deed", "arc": 360, "range": 0, "dmg": 0.0, "cd": 0.0, "lamp": ["ff8a40", 0.8, 3.0, 1.2]},
+	"cells": [[0, 0], [-1, 1], [0, 1]], "front": 1}

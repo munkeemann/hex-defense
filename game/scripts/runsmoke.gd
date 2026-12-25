@@ -40,8 +40,9 @@ func part(n: int) -> void:
 ## Whoever leaves while the land is chosen, or while it rises, is asked again, and nothing is lost or left behind; a key makes the land rise at once.
 func leave() -> void:
 	bot.free(); bad_ = bad; if step == 1: Run.forget(); start(int(arg("seed", "4"))); return
-	if step == 2: await wait(0.4); g.day = 2; g.collect(); g.morning_land()
-	await until(func(): return g.growth.choice != null, 30.0); var c: Choose = g.growth.choice; ok(c != null and g.state == g.LAND and g.day == 2 and g.run.added() == 0, "time %d: new land is asked for" % (step - 1)); await until(func(): return not c.busy, 20.0); bad_ = bad
+	var on := 1 if g.run.three() else 2          # the night after which the first land comes
+	if step == 2: await wait(0.4); g.day = on; g.collect(); g.morning_land()
+	await until(func(): return g.growth.choice != null, 30.0); var c: Choose = g.growth.choice; ok(c != null and g.state == g.LAND and g.day == on and g.run.added() == 0, "time %d: new land is asked for" % (step - 1)); await until(func(): return not c.busy, 20.0); bad_ = bad
 	if step == 2: await wait(0.3); g.anew({"load": true}); return
 	await tap(KEY_2); await until(func(): return c.fresh == [null, null, null], 30.0); await wait(0.6); await hold_enter(c); await until(func(): return g.scenery.busy, 20.0); bad_ = bad
 	if step == 3: g.anew({"load": true}); return          # its thread is still at work
@@ -77,6 +78,7 @@ func dig(n: int) -> void:
 		var l: Array = g.w.h.keys().filter(func(v): return g.why_not(t, v) == ""); for i in n: if l: var v: Vector2i = l.pop_at(bot.rng.randi() % l.size()); if g.why_not(t, v) == "": g.workers += 1; g.use(t, v); await wait(0.15)
 	await until(func(): return g.crew.is_empty() and g.board.lift.is_empty(), 12.0); await wait(0.3)
 ## The edge of higher ground in front takes the look by a hair, between two of the wide steps covered() makes: the slow and certain answer names the same ground, and it is higher than what was looked at, so it lies before it.
+func flat(n: Node3D) -> float: return Vector2(n.position.x - g.cam.position.x, n.position.z - g.cam.position.z).length()          # how far before the eye, over the ground: a windmill that stands lower hides the foot of the tower behind it all the same
 func grazed(got: Vector2i, other: Node3D, high: float) -> bool: return other == null and g.w.h.has(got) and g.board.y_of(got) > high and first_ground(g.mouse) == got
 ## Every building is found where one points at it, their roads are shown, a place says what it is, and the eye stays over the land.
 func looks() -> void:
@@ -86,7 +88,8 @@ func looks() -> void:
 		for y in [0.1, 0.5, 0.9]:
 			if y > tall: continue
 			g.mouse = g.cam.unproject_position(t.position + Vector3(0, y, 0)); var got: Vector2i = g.under_mouse(); var other: Node3D = g.towers[got] if g.towers.has(got) else g.works[got].node if g.works.has(got) else null; n += 1
-			if got != v and not (other and other.position.distance_to(g.cam.position) < t.position.distance_to(g.cam.position) - 0.5) and not covered(t.position + Vector3(0, y, 0), v) and not grazed(got, other, t.position.y + y): missed.append([v, y, got])
+			if other == null and g.towers.has(v) and g.towers[v].hollow and not g.w.occ.has(got) and got == Hex.at(t.position.x, t.position.z): continue          # the yard of a bastion open towards the eye: there is only ground in its middle
+			if got != v and not (other and flat(other) < flat(t) - 0.5) and not covered(t.position + Vector3(0, y, 0), v) and not grazed(got, other, t.position.y + y): missed.append([v, g.towers[v].id if g.towers.has(v) else g.works[v].id, y, got, g.towers[got].id if g.towers.has(got) else g.works[got].id if g.works.has(got) else "land"])
 	ok(missed.is_empty(), "day %d: %d looks at %d buildings find them %s" % [g.day + 1, n, g.towers.size() + g.works.size(), missed]); ok(g.marks.routes.size() >= range(g.gates.size()).filter(func(i): return g.awake(i)).size(), "day %d: a road is shown for every gate that opens tonight" % (g.day + 1))
 	g.want = Vector3(900, 0, -900); await wait(0.1); ok(g.w.land.box.grow(0.5).has_point(Vector2(g.want.x, g.want.z)), "day %d: the eye stays over the land" % (g.day + 1)); g.want_zoom = Daylight.PLAY; g.want = g.home_view(); await wait(0.1)
 	var said := {}; for v: Vector2i in g.w.feat: var s: String = g.growth.about(v); if s: said[g.hud.place(v)] = s
@@ -154,7 +157,7 @@ func growth() -> void:
 	var old: Vector2i = g.w.land.spawn[0]; var size: int = g.w.h.size(); var held: int = g.towers.size(); var d := await chosen()
 	ok(g.w.h.size() == size + d.hexagons, "the valley has grown from %d to %d hexagons" % [size, g.w.h.size()]); ok(g.state == g.BUILD and g.growth.choice == null and g.day == 2, "day 3 begins"); ok(not old in g.w.land.spawn, "the old gate is gone"); ok(g.towers.size() == held, "every tower still stands"); whole("grown")
 	for i in g.gates.size(): ok(old in g.way(i), "the road of gate %d runs through the old gate" % (i + 1))
-	ok(g.why_not("archer", old) == "Enemy road: keep clear", "and that place stays free"); ok(g.hud.deck.visible and g.hud.horn.visible, "cards and horn are back")
+	ok(g.why_not("archer", old) == "Enemy road: keep clear", "and that place stays free"); ok(await until(func(): return g.hud.deck.visible and g.hud.horn.visible, 1.0), "cards and horn are back")          # one card a frame, the horn last
 func picture() -> Dictionary: return {"day": g.day, "rank": g.rank, "res": g.res.duplicate(), "hp": g.hp, "h": g.w.h.hash(), "gates": g.w.land.spawn.duplicate(), "towers": g.towers.keys().map(func(v): return [v, g.towers[v].id, g.towers[v].lvl, g.towers[v].side, g.towers[v].foot, g.towers[v].cells]), "works": g.works.keys().map(func(v): return [v, g.works[v].id]), "tonight": g.groups().duplicate(true), "roads": g.roads().duplicate(true), "workers": g.workers, "pieces": g.run.added(), "slain": g.stats.slain}
 func put_away() -> void:
 	bot._sees.clear(); g.workers = 4; bot.build("good"); turned_one(); g.workers = maxi(g.workers, 1); g.use("raise", g.w.h.keys().filter(func(v): return g.why_not("raise", v) == "")[0]); was = picture(); bad_ = bad; g.anew({"load": true})

@@ -1,0 +1,20 @@
+{
+	"row": {
+		"tier": 1, "name": "Swinging Log", "short": "Log", "shared": true, "job": "damage",
+		"text": "Knocks down all before it, then is slowly pulled back.",
+		"cost": {"gold": 85, "wood": 30},
+		"kind": "melee", "thrust": true, "sweep": 1.0, "arc": 120, "range": 1, "dmg": 47.0, "cd": 5.5, "wind": 0.6,
+		"own": {"pinned": 0.25, "down": 0.6, "back": 0.0}, "show": [["dmg", "Slam"], ["wait", "Every"], ["pinned", "When held", "+%"]],
+		"note": "Hits harder whom soldiers hold",
+		"worth": 51.0
+	},
+	"cells": [[0, 0], [1, 0], [2, 0]], "front": 1,
+	"ups": [
+		{"a": {"name": "Iron Bands", "text": "Hits 30% harder", "does": {"dmg": 1.3}, "look": "broad iron hoops with studs round the log"},
+		 "b": {"name": "Long Ropes", "text": "+1 reach, 15% weaker", "sign": "range", "does": {"reach": 1, "dmg": 0.85}, "look": "a second pair of slings, coils of rope on the trestles"}},
+		{"a": {"name": "Oak Spikes", "text": "Breaks armor for 3 s", "sign": "armor", "does": {"sunder": 3.0}, "look": "sharpened stakes along the front of the log"},
+		 "b": {"name": "Big Winch", "text": "Pulled back 20% sooner", "does": {"wait": 0.8}, "look": "a great wooden winch wheel behind the log"}},
+		{"a": {"name": "Second Swing", "text": "Hits on the way back: 35%", "sign": "twin", "does": {"own": {"back": 0.35}}, "look": "heavy stones roped on top of the log"},
+		 "b": {"name": "Ram's Head", "text": "Throws all 1 hexagon back", "does": {"knock": 1.0}, "look": "a carved ram's head with great curled horns on the front of the log"}}
+	]
+}

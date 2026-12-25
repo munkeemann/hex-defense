@@ -67,8 +67,8 @@ func unseen_() -> void:
 	# what it costs: a hundred of them and forty towers
 	fresh(); var l := []; for i in 100: l.append(one("sneak", 1 + i % (road.size() - 3), 0.5, 100.0))
 	var spots: Array = g.w.h.keys().filter(func(v): return g.w.why_here("archer", v) == "" and not v in road).slice(0, 40); for v in spots: raise("archer", [v, 0]).knows.sight = true
-	var t := Time.get_ticks_usec(); for i in 100: Traits.look(g)
-	t = (Time.get_ticks_usec() - t) / 100; ok(t < 400, "a hundred sneaks and %d towers that see: %d us a step" % [spots.size(), t])
+	var all_ := []; for i in 100: var t0 := Time.get_ticks_usec(); Traits.look(g); all_.append(Time.get_ticks_usec() - t0)
+	all_.sort(); var t: int = all_[50]; ok(t < 400, "a hundred sneaks and %d towers that see: %d us a step" % [spots.size(), t])
 func armor() -> void:
 	fresh(); var f := one("ironclad", 5, 0.5, 1000.0); var t := raise("archer", ground("archer")); g.strike(f, 100.0, t); ok(near_(lost(f), 35.0), "armor leaves %.0f of 100" % lost(f)); g.strike(f, 100.0, null); ok(near_(lost(f), 70.0), "the castle's bowmen do not break it")
 	g.strike(f, 100.0, null, true); ok(near_(lost(f), 170.0), "the angel does"); t.knows.armor = true; g.strike(f, 100.0, t); ok(near_(lost(f), 270.0), "Bodkin Points do"); t.knows.erase("armor"); f.bare_for = 1.0; g.strike(f, 100.0, t); ok(near_(lost(f), 370.0), "and while it hangs open everybody does"); idle(1.2); var was := lost(f); g.strike(f, 100.0, t); ok(near_(lost(f) - was, 35.0), "then it is closed again")

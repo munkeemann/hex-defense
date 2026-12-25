@@ -1,0 +1,2 @@
+{"row": {"tier": 1, "seat": "marshal", "name": "Marshal's Hall", "short": "Hall", "text": "House of your ally.", "stands": [-1.17, -0.33], "job": "support", "cost": {}, "kind": "deed", "arc": 360, "range": 0, "dmg": 0.0, "cd": 0.0, "lamp": ["ffd9a0", 0.6, 3.0, 1.4]},
+	"cells": [[0, 0], [1, -1]], "front": -1}

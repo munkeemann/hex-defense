@@ -1,0 +1,22 @@
+{
+	"row": {
+		"tier": 2, "name": "Salvage Yard", "short": "Salvage", "shared": true, "job": "resources",
+		"text": "Enemies that fall in reach become wood and stone by morning.",
+		"cost": {"gold": 140, "wood": 30, "stone": 10},
+		"kind": "deed", "arc": 360, "range": 2, "dmg": 0.0, "cd": 0.0, "wind": 0.95,
+		"own": {"find": 2.5, "great": 4, "holds": 32, "coins": 0, "hoist": 1},
+		"show": [["range", "Reach"], ["find", "Each find"], ["holds", "Finds a night"]],
+		"note": "Trolls and their size count as 4 finds",
+		"lamp": ["ffb868", 0.4, 2.4, 1.0],
+		"worth": 0.0
+	},
+	"cells": [[0, 0], [1, 0], [0, 1], [1, 1]], "front": 0,
+	"ups": [
+		{"a": {"name": "Long Sled", "text": "Gathers from 1 hexagon farther", "does": {"range": 1}, "look": "a long sled with iron runners by the fence"},
+		 "b": {"name": "Sorting Bins", "text": "Every find: +1 gold", "sign": "gold", "does": {"own": {"coins": 1}}, "look": "two oak bins, sorted: buckles and coins"}},
+		{"a": {"name": "Troll Hoist", "text": "Big enemies pay double", "sign": "big", "does": {"own": {"hoist": 1}}, "look": "a hoist with a troll's huge helmet on its hook"},
+		 "b": {"name": "Grindstone", "text": "Towers beside: +10% damage", "sign": "dmg", "does": {"lend": {"touch": {"dmg": 1.1}}}, "look": "a large grindstone in an oak frame"}},
+		{"a": {"name": "Smelter", "text": "All finds are worth 70% more", "sign": "hotter", "does": {"times": {"find": 1.7}}, "look": "a clay oven that glows, ingots beside it"},
+		 "b": {"name": "Good Scraps", "text": "Towers beside it fire 12% faster", "sign": "bless", "does": {"lend": {"touch": {"wait": 0.88}}}, "look": "a rack with whole, clean shields and swords"}}
+	]
+}

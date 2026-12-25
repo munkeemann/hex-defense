@@ -10,6 +10,8 @@ var hidden := false           ## stealthed, and nobody sees him now
 var bare_for := 0.0           ## seconds without his armor (sunder)
 var woes := {}                ## what the towers' picks have done to him: fire, marks and so on (Blows)
 var opened := false           ## and that one has seen it fly open
+var pulled := false           ## a flyer held low: every tower can strike him (Deed.pull_down)
+var sunk := 0.0               ## how far down he is by now, 0 to 1
 var casts := false            ## he heals or raises (Data.FOES): kill him first
 var chant := 0.0              ## seconds since he last did it,
 var raised := 0               ## and how many he has raised
@@ -105,9 +107,12 @@ func play(n: String) -> void:
 ## One who flies: how high above the land, where the ground is below him, and the dark spot he throws on it.
 var high := 0.0
 var low_at := 0.0
+var lows := 0.0               ## how high he flies while he is held low: over the ground under him, not over the ridge beside him
 var shade: MeshInstance3D
 func place_air(g: Node, dt := 0.0, r := -1.0) -> void:
-	var p := Flight.at(g, path, i, s, lane); at = Vector3(p.x, p.y + high + 0.10 * sin((i + s) * 2.3 + phase), p.z); position = at; if bare or not shade: return
+	var p := Flight.at(g, path, i, s, lane); var up := p.y + high
+	if pulled or sunk > 0.0: var l := maxf(Flight.low(g, path[mini(i, path.size() - 1)]), Flight.low(g, path[mini(i + 1, path.size() - 1)])) + 0.35; lows = move_toward(lows, l, dt * 4.0) if sunk > 0.0 else l
+	sunk = move_toward(sunk, float(pulled), dt * 2.5); at = Vector3(p.x, lerpf(up, lows, sunk) + 0.10 * sin((i + s) * 2.3 + phase), p.z); position = at; if bare or not shade: return
 	low_at = Flight.ground(g, Hex.at(p.x, p.z)); shade.position.y = low_at + 0.10 - at.y; if dt <= 0.0 or at_gate: face = Flight.yaw(path); model.rotation.y = face
 	if ap: var k := maxf(r if r >= 0.0 else rate(), 0.35) * (speed / gait if now == "walk" else 1.0); if k != pace: pace = k; ap.speed_scale = k          # his wings beat on in the frost, or he would hang there like a picture
 	if tint_changed() and not behind: wear(tint(_tint))
@@ -150,12 +155,14 @@ func step(dt: float, g: Node) -> void:
 	var r := 0.0 if frozen > 0.0 else quick if slow <= 0.0 and on == i else rate(); var last := path.size() - 1
 	var gate: bool = i == last and s >= stop and (g.state == g.OVER or not woes.has("push"))          # (thrown back he strikes nobody; once it is over nobody carries him back any more, Blows.step)
 	var met := duel != null and held(); if met: gate = false; r = minf(r, 1.0)
-	if gate or met:
+	var wall: Deed.Wall = Deed.stops(g, self) if g.walls and not met else null; if wall: gate = false; r = minf(r, 1.0)          # a gate or a beam across his road
+	if gate or met or wall:
 		at_gate = gate; hit_t -= dt * r
 		if hit_t <= 0 and frozen <= 0.0: hit_t = 1.3; swing = 0.4; now = ""; play("attack")
 		if swing > 0:
 			swing -= dt * r
 			if swing <= 0 and met: Drill.struck(g, self)
+			elif swing <= 0 and wall: Deed.batter(g, self, wall)
 			elif swing <= 0: g.foe_hits(self)
 	else:
 		at_gate = false
@@ -243,7 +250,7 @@ func hurt(n: float, g: Node) -> void:
 		if shield == 0 and board_: g.fx.chips(chest(), Color("8a5a2c"), 9); model.remove_child(board_); board_.queue_free(); board_ = null; skin.clear()
 		return
 	hp -= n; flash_t = 0.07
-	if hp <= 0 and rises > 0: rises -= 1; hp = full * Data.TWISTS.rise.health; frozen = 0.7; reels = true; g.fx.flash(chest(), Color(0.3, 1, 0.6), 1.8, 0.5); g.fx.ring(position, Color(0.35, 1, 0.65), 1.1, 0.6); return
+	if hp <= 0 and rises > 0 and not woes.has("shut"): rises -= 1; hp = full * Data.TWISTS.rise.health; frozen = 0.7; reels = true; g.fx.flash(chest(), Color(0.3, 1, 0.6), 1.8, 0.5); g.fx.ring(position, Color(0.35, 1, 0.65), 1.1, 0.6); return
 	if hp <= 0:
 		dead = true; g.foe_dies(self)
 ## Out of the air: one sees where he comes down.

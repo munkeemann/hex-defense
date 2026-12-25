@@ -1,0 +1,18 @@
+{
+	"row": {
+		"tier": 2, "name": "Roost Tree", "short": "Roost", "job": "damage", "text": "Its ravens peck flyers. Fed at dusk, twice as many.",
+		"cost": {"gold": 155, "stone": 20, "silver": 6}, "kind": "deed", "can": ["air"], "arc": 360, "range": 6,
+		"dmg": 70.0, "cd": 1.7, "own": {"toll": 3, "dusk": 3, "ground": 0.0, "clip": 0.0, "loot": 0.0}, "show": [["many", "Ravens"], ["dmg", "Each peck"], ["wait", "Every"], ["range", "Reach"]], "worth": 210.0,
+		"silver": true, "wind": 0.3, "over": true, "many": 3, "note": "Only strikes flyers\nHigh ground: more reach",
+		"for": "air"
+	},
+	"cells": [[0, 0], [1, 0], [-1, 1], [0, -1]], "front": 0,
+	"ups": [
+		{"a": {"name": "Sharp Beaks", "text": "Pecks flyers 50% harder", "does": {"vs": {"air": 1.5}}, "look": "silver caps on the ravens' beaks"},
+		 "b": {"name": "Full Branches", "text": "Two more ravens", "does": {"many": 2}, "look": "two more ravens in scarves on a low bough"}},
+		{"a": {"name": "Shiny Things", "text": "+1 silver for 2 flyers killed", "does": {"own": {"loot": 1}}, "look": "a nest full of stolen silver spoons", "sign": "gold"},
+		 "b": {"name": "Old Lookout", "text": "+2 reach", "does": {"range": 2}, "look": "a lookout tub with a spyglass on top"}},
+		{"a": {"name": "Wing Clippers", "text": "Pecked flyers land for 3 s", "does": {"own": {"clip": 3}}, "look": "huge silver shears hung on a limb", "sign": "stagger"},
+		 "b": {"name": "Boot Thieves", "text": "Peck walkers, too, at 45%", "does": {"own": {"ground": 0.45}}, "look": "stolen boots hung up by their laces", "sign": "through"}}
+	]
+}

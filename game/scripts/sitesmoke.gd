@@ -34,9 +34,10 @@ func claimed() -> void:
 	g.remove(v); await wait(0.1); ok(Sites.held.is_empty() and g.tool == "" and not flag(p) and not "volcano" in ids() and not g.hud.cards.has("volcano"), "undone the same moment: the flag, the card and what the hand held are gone ('%s')" % g.tool)
 	ok(not g.use("volcano", v), "and nobody builds it without the site")
 	g.use("archer", v); var at := spot("volcano", p); ok(at and g.use("volcano", at[0], at[1]), "held again: a Volcano Forge is built at %s" % [at]); var t: Tower = g.tower_at(at[0]); await wait(0.3)
-	g.remove(v); ok(Sites.held.is_empty() and g.towers.has(at[0]), "the archer goes, the forge stays"); var l: int = t.lvl; g.upgrade(t, "a"); ok(t.lvl == l + 1, "and can still be made better")
+	var purse: Dictionary = g.res.duplicate(); g.remove(v); ok(g.towers.has(v) and Sites.held == ["anvil"] and g.res == purse, "undoing the archer of today would leave the forge for nothing: first the forge"); t.day = -1
+	g.remove(v); ok(Sites.held.is_empty() and g.towers.has(at[0]), "a forge of yesterday stays when the archer goes"); var l: int = t.lvl; g.upgrade(t, "a"); ok(t.lvl == l + 1, "and can still be made better")
 	g.pick(at[0]); await wait(0.1); ok(g.hud.info_box.is_visible_in_tree(), "its panel opens"); g.pick(g.NOWHERE); kept_.volcano = at[0]
-	bot._sees.clear(); bot.build("good"); if not Sites.held: g.workers = 5; g.use("archer", beside(p)[0])
+	bot._sees.clear(); bot.build("good"); if not Sites.held: rich(); g.use("archer", beside(p)[0])          # the bot has spent it all
 	ok(Sites.held == ["anvil"], "claimed once more"); g.workers = maxi(g.workers, 1); kept_.now = picture(); kept_.sites = sites_(); kept_.held = Sites.held.duplicate(); g.anew({"load": true})
 ## Away from the site, where it strikes at most of their road.
 func spot(id: String, p: Grow.Piece) -> Array:

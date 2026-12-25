@@ -3,8 +3,14 @@ extends "res://scripts/blowcheck.gd"
 const ID := "drill_ring"
 func go() -> void:
 	g = get_parent(); await frames(3); g.hud.begin(); g.begin_day(false); await frames(5); g.set_process(false); loud(false)
-	places(); out_and_up(); holds(); falls(); picks_(); odd_ones(); mornings(); await same_blows(); await cost()
+	places(); new_land(); out_and_up(); holds(); falls(); picks_(); odd_ones(); mornings(); await same_blows(); await cost()
 	print("DRILL failures: ", bad); get_tree().quit(mini(bad, 1))
+## New land that leads their road past the ring says so in the morning, as an order does; who stood idle before is not told of again.
+func new_land() -> void:
+	clear(); var at := ground(ID, 0.62, true); g.state = g.BUILD; g.rank = 4; g.workers = 9; for k in g.res: g.res[k] = 9999
+	loud(true); g.use(ID, at[0], at[1]); g.catch_up(); var t_: Tower = g.towers[at[0]]; var p := Grow.Piece.new(); var side: int = t_.side; g.idle_was = g.for_nothing(); var calm: int = g.idle_was.size()
+	t_.side = (side + 3) % 6; t_.aim_cells(g.w); g.hud.big_sub.text = ""; g.land_told(p); g.catch_up(); var told: String = g.hud.big_sub.text; g.idle_was = g.for_nothing(); g.hud.big_sub.text = ""; g.land_told(p); g.catch_up(); var again: String = g.hud.big_sub.text
+	ok(calm == 0 and "no road at its front" in told and not "no road at its front" in again, "new land takes its road: '%s', and only once" % told); t_.side = side; loud(false); clear()
 func pass_(secs: float, each := Callable()) -> void:
 	for i in roundi(secs * 20): g.step(0.05); if each.is_valid(): each.call()
 func at_road() -> int: return road.find(Drill.front(t.cells))

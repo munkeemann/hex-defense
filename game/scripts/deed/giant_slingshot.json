@@ -1,0 +1,20 @@
+{
+	"row": {
+		"tier": 2, "name": "Giant Slingshot", "short": "Slingshot", "shared": true, "job": "damage",
+		"text": "One round stone jumps from enemy to enemy.",
+		"cost": {"gold": 165, "wood": 45, "stone": 15},
+		"kind": "deed", "arc": 0, "range": 5, "dmg": 95.0, "cd": 2.3, "wind": 0.17,
+		"own": {"hops": 4, "keeps": 0.85, "stones": 1, "lying": 1}, "show": [["dmg", "First hit"], ["hops", "Jumps"], ["keeps", "A jump", "%"], ["wait", "Every"]],
+		"note": "Jumps farther off who lies or is held",
+		"worth": 95.0, "alarm": 2.6
+	},
+	"cells": [[0, 0], [-1, 0], [1, -1], [0, 1]], "front": 0, "from": [0],
+	"ups": [
+		{"a": {"name": "Fifth Hop", "text": "Jumps to one more enemy", "sign": "chain", "does": {"own": {"hops": 1}, "dmg": 1.1}, "look": "a pile of smooth pale stones by the stem"},
+		 "b": {"name": "Iron Stone", "text": "Hits 35% harder", "does": {"dmg": 1.35}, "look": "iron bands round the stone in the pouch, two more at the stem"}},
+		{"a": {"name": "Long Bands", "text": "Reaches one hexagon farther", "does": {"range": 1, "dmg": 1.1}, "look": "cream cloth wraps and coiled rope on both prongs"},
+		 "b": {"name": "Great Winch", "text": "Loads 25% faster", "does": {"wait": 0.75}, "look": "a tall spoked wheel on either side of the winch"}},
+		{"a": {"name": "Wild Bounce", "text": "Each jump hits harder", "sign": "hotter", "does": {"own": {"keeps": 0.2}}, "look": "carved horn tips and tassels on the prongs"},
+		 "b": {"name": "Twin Shot", "text": "Two stones at once, each 75%", "sign": "twin", "does": {"own": {"stones": 1}, "dmg": 0.75}, "look": "a second stone beside the first in the pouch"}}
+	]
+}

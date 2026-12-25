@@ -30,7 +30,7 @@ static func open(h: Hud, first := "") -> void:
 	if most[1] > 0:
 		var hd := h.space(c, 0, 20); for q in 2: h.text(hd, ["Own", "Shared"][q], 16, [Commanders.ALL[g.commander].color.lerp(h.PALE, 0.4), Color("efe3c0")][q]).position = Vector2(at[q] + 6, -2)
 	for i in range(1, 5):
-		var shut: bool = i > g.rank; var r := h.space(c, inner, high * lines.call(i) + 4.0)
+		var shut: bool = i > h.reach_(); var r := h.space(c, inner, high * lines.call(i) + 4.0)
 		var bg := Panel.new(); bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(bg); bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); var bs := StyleBoxFlat.new(); bs.set_corner_radius_all(9); bs.bg_color = Color("101a3c") if not shut else Color("151a2c"); bs.border_color = Color("3a4c86") if not shut else Color("2f3650"); bs.set_border_width_all(1); bg.add_theme_stylebox_override("panel", bs)
 		var n := h.centred(h.text(r, Data.TIERS[i], 20, h.GOLD if not shut else Color("b9bfd2"), h.serif)); n.position = Vector2(0, high / 2 - (26 if shut else 14)); n.size.x = side
 		if shut: h.lock(r, Vector2(side / 2, high / 2 + 16), 15.0)
@@ -39,7 +39,7 @@ static func open(h: Hud, first := "") -> void:
 	# what the light stands on: its words may take two lines, the sheet never grows for them
 	var foot := h.row(c, 12); foot.custom_minimum_size.y = 46; h.space(foot, 0, 0); var f_name := h.text(foot, "", 22, h.PALE, h.serif); var f_marks := h.row(foot, 5); var f_says := h.para(foot, "", 18, h.DIM); f_says.size_flags_horizontal = Control.SIZE_EXPAND_FILL; f_says.size_flags_vertical = Control.SIZE_SHRINK_CENTER; f_says.max_lines_visible = 2; f_says.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; f_says.add_theme_constant_override("line_spacing", -4); var f_cost := h.row(foot, 10); h.space(foot, 0, 0)
 	var tell := func(id: String) -> void:
-		f_name.text = Data.TOWERS[id].name; var no := h.refusal(id); f_says.text = Data.TOWERS[id].text.replace("\n", " "); if no != "" and Data.tier(id) > g.rank: f_says.text += "   Needs %s" % Data.TIERS[Data.tier(id)]
+		f_name.text = Data.TOWERS[id].name; var no := h.refusal(id); f_says.text = Data.TOWERS[id].text.replace("\n", " "); if no != "" and Data.tier(id) > g.rank_for(id): f_says.text += "   Needs %s" % (Data.TIERS[Data.tier(id)] if Alliance.lender(id) == "" else no)
 		for o in f_cost.get_children() + f_marks.get_children(): o.free()
 		var what := there.filter(func(k): return Shelf.is_for(id, k)); for k: String in what: f_marks.add_child(Shelf.Mark.of(k, 24.0)); if what.size() < 3: h.text(f_marks, Shelf.name_of(k), 17, Shelf.color_of(k).lerp(h.PALE, 0.35))          # one with four signs keeps the room for its words: the signs stand above with theirs
 		var cost: Dictionary = g.cost_of(id); for k: String in cost: h.afford(h.price(f_cost, k, cost[k], 20, 24), g.res.get(k, 0) >= cost[k])
@@ -67,6 +67,7 @@ static func card(h: Hud, par: Control, id: String, at: Vector2, size: Vector2) -
 	var k := minf(size.x / 107.0, (size.y - 22.0) / 138.0); var im := h.sprite(b, "chip_" + (id if Nine.pic("chip_" + id) else "scaffold"), Vector2.ZERO, k); im.position = Vector2(size.x / 2 - im.size.x / 2, size.y - 22.0 - im.size.y)
 	if not can: var m := ShaderMaterial.new(); m.shader = h.card_shader; m.set_shader_parameter("grey", 1.0); m.set_shader_parameter("top", null); im.material = m; b.set_meta("grey", m)
 	var mark := Shelf.Mark.of(Shelf.sign_of(id), 22.0); b.add_child(mark); mark.position = Vector2(size.x - 25, 4); mark.off = not can
+	if Alliance.lender(id) != "": var fa := Alliance.Face.of(Alliance.lender(id), 22.0); b.add_child(fa); fa.position = Vector2(3, 4); fa.off = not can
 	var words: String = Data.short(id); var fs := Hud.px(15); while fs > 9 and h.bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > size.x - 4: fs -= 1
 	var l := h.centred(h.text(b, words, 15, h.PALE if can else Color("b9bfd2"))); l.add_theme_font_size_override("font_size", fs); l.position = Vector2(-10, size.y - 23); l.size = Vector2(size.x + 20, 20); return b
 static func choose(h: Hud, id: String) -> void:

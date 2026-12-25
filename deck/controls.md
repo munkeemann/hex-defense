@@ -36,7 +36,7 @@ The game must be **started without any word behind `--`** on the Deck: words the
 | A | takes, places, chooses, presses |
 | B | puts away what is in the hand, closes the panel, back |
 | X, something in the hand | turns it by one side (held: goes on turning) |
-| X, a building chosen | **held**: undo (built today) or take down |
+| X, a building chosen | **held**: undo (built today) or take down. The house of an ally: takes it in the hand to move it, once a day |
 | X, while a refusal says "X: 220 gold" | opens the trader at the row of what is missing, whatever is in the hand |
 | X, neither | the pointer goes to the castle's orders, one after the other: raise the castle, hire, trader, skills, the sheet of all towers. A gives the order, B goes back |
 | Y, a tower chosen | shows its two cards; if nothing can be bought, says why |

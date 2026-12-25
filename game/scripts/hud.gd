@@ -4,7 +4,7 @@ extends CanvasLayer
 ## The pictures come from art/ui.py, the frames are drawn by nine.gd. All sizes are in the 1600x900 layout; root.size is at least that.
 const PALE := Color("f6eed8"); const DIM := Color("aebbdc"); const GOLD := Color("ffd169"); const BAD := Color("ff8672"); const INK := Color("35200a"); const NAVY := Color("0a1024")
 ## Five sizes of type: 18 words, 20 numbers, 24 buttons, 28 names of things, 40 windows. (Round and big announcements stand above them.)
-const KIND := {"gold": Color("ffd169"), "wood": Color("eab27a"), "stone": Color("dde1ec"), "mana": Color("86cbff"), "worker": PALE}
+const KIND := {"gold": Color("ffd169"), "wood": Color("eab27a"), "stone": Color("dde1ec"), "mana": Color("86cbff"), "silver": Color("dfe3f4"), "worker": PALE}
 const SUN := Color(1.0, 0.78, 0.30)
 const ROMAN := ["", "I", "II", "III", "IV"]
 const Shelf := preload("res://scripts/shelf.gd")
@@ -14,6 +14,7 @@ var root := Control.new()
 var serif: Font
 var bold: Font
 var stores: Control
+var purse: Control               ## grave silver
 var nums := {}
 var worker_num: Label
 var hire_b: Button
@@ -204,8 +205,9 @@ func setup(game: Node3D) -> void:
 	# --- top left: the castle, its stores and workers, its health
 	stores = space(root, 560, 150); fix(stores, Control.PRESET_TOP_LEFT, Vector2.ZERO)
 	var sp := panel(stores, Nine.make("plaque", [52, 0, 16, 0])); sp.position = Vector2(52, 12); sp.custom_minimum_size.y = 52; framed.append(sp); var sr := row(sp, 0)
-	for k in Data.RES:
-		var r := row(sr, 6); r.custom_minimum_size.x = 80 if small else 87; r.alignment = BoxContainer.ALIGNMENT_CENTER; coin(r, k, 28); nums[k] = text(r, "0", 24, KIND[k]); shown[k] = g.res[k]; had[k] = g.res[k]; helps(r, k)
+	purse = panel(stores, Nine.make("plaque", [14, 0, 14, 0])); purse.position = Vector2(562, 74); purse.custom_minimum_size = Vector2(96, 44); framed.append(purse); purse.visible = Deed.silver(g)          # grave silver, only for whoever deals in it: a small plaque of its own beside the orders, in the row it would push the workers under the banner
+	for k in Data.RES + ["silver"]:
+		var r := row(purse if k == "silver" else sr, 6); r.custom_minimum_size.x = 80 if small else 87; r.alignment = BoxContainer.ALIGNMENT_CENTER; coin(r, k, 28); nums[k] = text(r, "0", 24, KIND[k]); shown[k] = g.res.get(k, 0); had[k] = g.res.get(k, 0); helps(r, k)
 	var sep := ColorRect.new(); sep.color = Color(GOLD, 0.45); sep.custom_minimum_size = Vector2(2, 26); sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER; sr.add_child(sep)
 	var wr := row(sr, 4); wr.custom_minimum_size.x = 92 if small else 98; wr.alignment = BoxContainer.ALIGNMENT_CENTER; coin(wr, "worker", 32); worker_num = text(wr, "4/4", 24, PALE); worker_num.set_meta("kind", "worker"); helps(wr, "worker")
 	hp_bar = bar(stores, "life", 262); hp_bar.position = Vector2(84, 74); hp_bar.max_value = Data.CASTLE_HP; helps(hp_bar, "castle")
@@ -218,7 +220,7 @@ func setup(game: Node3D) -> void:
 	rank_b = button(stores, "", 20, "blue"); rank_b.position = Vector2(106, 104); rank_b.custom_minimum_size = Vector2(292, 74); var ru := sprite(rank_b, "key", Vector2(14, 5), 0.92); var rl := centred(text(ru, "K", 18)); rl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); rl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; rl.offset_top = 3; sign_on(ru, rl, "K")
 	rank_b.gui_input.connect(func(e): asleep(e, rank_b, g.raise_rank))
 	rank_words = text(rank_b, "", 18, PALE, serif); rank_words.position = Vector2(58, 11); rank_row = row(rank_b, 4 if small else 9); rank_row.position = Vector2(14 if small else 22, 38); rank_row.size = Vector2(264 if small else 248, 26); rank_row.alignment = BoxContainer.ALIGNMENT_CENTER; helps(rank_b, "rank"); rank_b.pressed.connect(func(): unsay(); g.raise_rank()); rank_b.visible = false
-	var fort := space(stores, 100, 132); fort.position = Vector2(2, 14); framed.append(sprite(fort, castle_pic(), Vector2(-3, -35), 0.52)); helps(fort, "castle")
+	var fort := space(stores, 100, 132); fort.position = Vector2(2, 14); fort_pic = sprite(fort, castle_pic(), Vector2(-3, -35), 0.52); framed.append(fort_pic); helps(fort, "castle")
 	# --- top middle: which round it is, hanging from the edge of the screen
 	# flat and wide, so that the crowns of the two kings stand free below it
 	banner = space(root, 430, 66); fix(banner, Control.PRESET_CENTER_TOP, Vector2(38 if small else 0, 0)); helps(banner, "banner"); banner_pic = sprite(banner, "hang_day", Vector2(-24, 0)); framed.append(banner_pic)
@@ -286,6 +288,7 @@ func _input(e: InputEvent) -> void:
 		var over_: bool = g.state == g.OVER
 		if e.keycode == KEY_ESCAPE and not over_: resume()
 		elif e.keycode == KEY_B and window.has_meta("skills") or e.keycode == KEY_L and window.has_meta("towers"): resume()          # the key that opened it closes it
+		elif e.keycode == KEY_TAB and window.has_meta("skills"): SkillTree.turn(self)
 		elif is_instance_valid(main_b) and (e.keycode in [KEY_ENTER, KEY_KP_ENTER] or (e.keycode == KEY_SPACE and not over_)): main_b.pressed.emit()
 	elif e.pressed and not e.echo and g.state in [g.BUILD, g.NIGHT]:
 		if e.keycode == KEY_T and offered(): get_viewport().set_input_as_handled(); buy_offer(); return
@@ -301,11 +304,11 @@ func show_play(on: bool) -> void:
 func title() -> void:
 	show_play(false); open(); shade.color.a = 0.0; veil.modulate.a = 0.45; for c in window.get_children(): c.queue_free()
 	window.add_theme_stylebox_override("panel", Nine.make("window")); var s := space(window, 722, 620); fix(window, Control.PRESET_CENTER_RIGHT, Vector2(-26, 46))      # low and to the right: sun, castle and valley are the first thing one sees
-	var who: Dictionary = Commanders.ALL[g.commander]; sprite(s, "drape" if g.commander == "marshal" else "drape_" + g.commander, Vector2(14, 28), 0.90).modulate = Color(0.86, 0.88, 0.94); sprite(s, g.commander, Vector2(-154, 66), 0.84)
+	var who: Dictionary = Commanders.ALL[g.commander]; sprite(s, "drape_" + g.commander if Nine.pic("drape_" + g.commander) else "drape", Vector2(14, 28), 0.90).modulate = Color(0.86, 0.88, 0.94); sprite(s, g.commander if Nine.pic(g.commander) else "marshal", Vector2(-154, 66), 0.84)
 	var sill := panel(s, Nine.make("plaque", [40, 11, 40, 4])); sill.position = Vector2(-134 if small else -104, 462); sill.custom_minimum_size = Vector2(380 if small else 350, 86); var sl := centred(para(sill, who.say, 18, who.color.lerp(Color("f4f5fa"), 0.45))); sl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var best_ := Records.words(); if best_ != "": var two := col(sill, 0); two.alignment = BoxContainer.ALIGNMENT_CENTER; sl.reparent(two); centred(text(two, best_, 18, DIM, light_))          # the most nights a run was ever held; nothing before the first
 	sprite(s, "moss", Vector2(629, -21), 0.9).flip_h = true; face_b = null
-	for i in Commanders.ORDER.size(): face(s, Commanders.ORDER[i], Vector2((-98.0 if small else -68.0) if i == 0 else 208.0, 503.0))
+	var led_ := Commanders.led(); for i in led_.size(): face(s, led_[i], Vector2(lerpf(-98.0 if small else -68.0, 208.0, float(i) / (led_.size() - 1)), 503.0) if led_.size() < 3 else Vector2((56.0 if small else 71.0) + 96.0 * (i - (led_.size() - 1) / 2.0), 574.0))          # two at the ends of the sill; three or more hang in a row under it
 	var t := col(s, 3); t.position = Vector2(270, 34); t.custom_minimum_size.x = 418; text(t, who.name, 38, PALE, serif); var on_ := Run.kept(); var say := text(t, "Save too old: day %d" % Run.older if Run.older else "%s nights. Hold the valley." % ("Three" if on_.is_empty() else "Endless" if on_.get("won", false) or on_.get("endless", false) else "Twelve"), 24, GOLD); space(t, 0, 6); line_of_gold(t, 418); space(t, 0, 2)
 	for k in [["chip_farm", "A job takes a worker"], ["chip_ballista", "%s turns a tower" % by("R", "X")], ["chip_raise", "High ground: up to +3 reach"], ["chip_goblin", "Bend their road with your land"]]:
 		var q := row(t, 12); q.custom_minimum_size.y = 64; var h := space(q, 62, 64); sprite(h, k[0], Vector2(-31, -47) * 0.56 + Vector2(0, 1), 0.56); var l := para(q, k[1], 22, Color("e4e6ee")); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; l.add_theme_constant_override("line_spacing", 0)
@@ -319,7 +322,7 @@ func title() -> void:
 	var third: Dictionary = Run.kept_of(Roads3.LEVEL); var r3 := button(s, "Three Roads: on, without end" if third.get("won", false) else "Three Roads: go on, day %d" % (third.now.day + 1) if third else "Three Roads", 22 if third else 24, "slim"); r3.position = Vector2(314, 542); r3.custom_minimum_size = Vector2(330, 48)          # the third level keeps a run of its own; whoever wants a new one gives that one up in it
 	var was := say.text; r3.mouse_entered.connect(func(): say.text = "Lead three roads into one.")
 	r3.mouse_exited.connect(func(): say.text = was)
-	r3.pressed.connect(func(): g.anew({"load": true, "level": Roads3.LEVEL} if third else {"seed": randi() % 1000000 + 1, "level": Roads3.LEVEL}))
+	r3.pressed.connect(func(): g.anew({"load": true, "level": Roads3.LEVEL} if third else {"seed": Run.new_seed(Roads3.LEVEL), "level": Roads3.LEVEL}))
 	news = null; Updater.at_title(self); tell_news()
 ## Over the window, only when GitHub has a newer version (updater.gd): one line and one button.
 var news: Control; var news_l: Label; var news_b: Button
@@ -335,7 +338,8 @@ func tell_news() -> void:
 		news.visible = true; news_l.text = say_[0]; news_l.add_theme_color_override("font_color", BAD if Updater.me.state == "failed" else PALE); news_b.text = say_[1]; news_b.visible = say_[1] != ""
 static func portrait_of(id: String) -> String: return "portrait" if id == "marshal" or not Nine.pic("portrait_" + id) else "portrait_" + id
 ## His castle in small: in the corner and on the card at the end.
-func castle_pic() -> String: return "chip_castle_thane" if g.commander == "thane" else "chip_castle"
+func castle_pic() -> String: return Castle.pic(g.commander, g.rank)
+var fort_pic: TextureRect         ## the one in the corner: it changes with the rank
 var face_b: Button               ## on the title: the face of the one who leads
 ## One of the two faces at the ends of the sill: a press, and he leads. The one who does is larger and bright.
 func face(par: Control, id: String, at: Vector2) -> void:
@@ -499,7 +503,7 @@ func day_jobs(news: bool) -> Array:
 	, turn_banner.bind(false)] + deal_jobs() + [func() -> void: horn.visible = true; speed_b.visible = false; foes_panel(); big_sub.add_theme_color_override("font_color", PALE)
 	, func() -> void:
 		if news: announce("Day %d" % (g.day + 1), tonight_says(true), PALE); big_sub.add_theme_color_override("font_color", Color("ffc0a4")); slide(horn, Vector2(0, 140), 0.2)
-		changed()]
+		changed()] + (unseen + [changed] if unseen else [])
 ## What the horn changes on the screen. The game does these a frame each, or the horn would cost one long frame.
 func night_jobs() -> Array: return [turn_banner.bind(true), clear_deck, night_buttons, night_is_called, foes_panel]
 func night_begins() -> void: for j: Callable in night_jobs(): j.call()
@@ -625,12 +629,13 @@ func hurt() -> void: hurt_rect.modulate.a = 0.75; tw().tween_property(hurt_rect,
 func bump(k: String) -> void: pop(nums[k], 1.3)
 
 # ---------------------------------------------------------------- cards
-func deal() -> void: for j: Callable in deal_jobs(): j.call()
+func deal() -> void: for j: Callable in deal_jobs() + unseen: j.call()
+var unseen: Array = []           ## the cards of tiers and pages that are not open, one job each: they come last, after the words of the morning
 var dealt := 0
 ## Laying out the cards, one at a time: all at once they cost a frame of 30 ms (a run does one a frame, Game.later). By day the first sill holds the tier and its three towers; those of the other tiers are laid out last and wait unseen.
 const TAB := 118.0
 func deal_jobs() -> Array:
-	sorted.clear(); if tier > g.rank: tier = maxi(1, g.rank); page = 0          # a new day never begins with a closed tier
+	unseen = []; sorted.clear(); if tier > g.rank: tier = maxi(1, g.rank); page = 0          # a new day never begins with a closed tier
 	page = mini(page, pages(tier).size() - 1)
 	var d := {"x": 0.0, "n": 0, "x0": 0.0}; dealt += 1; var mine := dealt; var out: Array = []          # a newer deal (the horn in the first moment of a day) puts an older one off
 	var job := func(f: Callable) -> void: out.append(func() -> void: if mine == dealt: f.call())
@@ -657,7 +662,7 @@ func deal_jobs() -> Array:
 		var s := panel(d.back, Nine.make("soft_up", [0, 0, 0, 0], Color(NAVY, 0.62))); s.position = Vector2(-70, 0); s.custom_minimum_size = Vector2(d.x + 136, 210); s.mouse_filter = Control.MOUSE_FILTER_IGNORE; d.back.move_child(s, 0)          # one soft shade behind all of them, down to the edge of the screen
 		deck.custom_minimum_size = Vector2(d.x - 4, 200); deck.reset_size(); place_deck(); dark = -1.0)
 	var rest_: Array = []; for t in range(1, 5): for id: String in tower_ids(t): if not id in first: rest_.append(func() -> void: if mine == dealt: tower_card(id, d))
-	if g.growth: out += rest_          # those are spread over the frames anyway
+	if g.growth: unseen = rest_          # those are spread over the frames anyway
 	else: job.call(func() -> void: g.later(rest_ + [changed]))
 	return out
 ## At the horn: nothing on the bar is of use in a night, so it slides away (tick).
@@ -736,8 +741,8 @@ func paint_tabs() -> void:
 	if tabs.is_empty(): return
 	paint_pages()
 	tier_name.text = Data.TIERS[tier]; tier_name.add_theme_color_override("font_color", GOLD if tier <= g.rank else Color("b9bfd2"))
-	for i in tabs.size():
-		var t: Dictionary = tabs[i]; var on: bool = i + 1 == tier; var shut: bool = i + 1 > g.rank; var look := "%s%s" % [on, shut]; if t.look == look: continue
+	var up_to := reach_(); for i in tabs.size():
+		var t: Dictionary = tabs[i]; var on: bool = i + 1 == tier; var shut: bool = i + 1 > up_to; var look := "%s%s" % [on, shut]; if t.look == look: continue
 		t.look = look; t.p.texture = Nine.pic("key_on" if on else "key_off" if shut else "key"); t.l.visible = not shut; t.k.visible = shut; t.k.set_meta("ink", INK if on else Color("d5dbea")); t.k.queue_redraw(); t.l.add_theme_color_override("font_color", INK if on else PALE); t.l.add_theme_color_override("font_shadow_color", Color(1, 1, 1, 0.4) if on else Color(0.02, 0.03, 0.09, 0.45))
 ## A small padlock, its middle at `at`.
 func lock(par: Control, at: Vector2, px: float) -> Control:
@@ -746,9 +751,13 @@ func lock(par: Control, at: Vector2, px: float) -> Control:
 		if px > 16: c.draw_arc(Vector2(0, -1.6) * k, 3.6 * k, PI, TAU, 16, dark_, 4.6 * k, true); c.draw_rect(body.grow(1.3 * k), dark_)
 		c.draw_arc(Vector2(0, -1.6) * k, 3.6 * k, PI, TAU, 16, ink, 1.9 * k, true); c.draw_rect(body, ink); c.draw_circle(Vector2(0, 2.4) * k, 1.4 * k, dark_); c.draw_rect(Rect2(Vector2(-0.6, 2.4) * k, Vector2(1.2, 2.6) * k), dark_))
 	return c
+## The highest tier in which something can be built: the castle's, or that of a house beyond it.
+func reach_() -> int:
+	var o: int = g.rank; for id: String in Commanders.towers(): if Alliance.lender(id) != "" and Data.tier(id) <= g.rank_for(id): o = maxi(o, Data.tier(id))
+	return o
 ## Tab by day: from tier to tier, as far as the next one that is still closed, then from the first again.
 func next_tier(by := 1) -> void:
-	var n := mini(g.rank + 1, 4); show_tier(posmod(mini(tier, n) - 1 + by, n) + 1); g.sfx.play("click", -12, 1.1)
+	var n := mini(reach_() + 1, 4); show_tier(posmod(mini(tier, n) - 1 + by, n) + 1); g.sfx.play("click", -12, 1.1)
 func show_tier(t: int, p := 0) -> void:
 	if t == tier and p == page or tabs.is_empty(): return
 	var l: Array = pages(t)[clampi(p, 0, pages(t).size() - 1)].ids; while g.soon and not l.all(func(id): return cards.has(id)): g.soon.pop_front().call()          # in the first moment of a day its cards may still be on their way: only as far as them, all at once would be a jerk
@@ -763,8 +772,8 @@ func next_page(by := 1) -> void:
 	show_tier(tier, posmod(page + by, n)); g.sfx.play("click", -12, 1.25)
 ## The two sides of the pad's cross: page after page, through all the tiers Tab reaches.
 func turn_page(by: int) -> void:
-	var l := []; var n := 0; for t in range(1, mini(g.rank + 1, 4) + 1): for p in pages(t).size(): if t < tier or t == tier and p < page: n += 1
-	for t in range(1, mini(g.rank + 1, 4) + 1): for p in pages(t).size(): l.append([t, p])
+	var l := []; var n := 0; for t in range(1, mini(reach_() + 1, 4) + 1): for p in pages(t).size(): if t < tier or t == tier and p < page: n += 1
+	for t in range(1, mini(reach_() + 1, 4) + 1): for p in pages(t).size(): l.append([t, p])
 	var to: Array = l[posmod(mini(n, l.size() - 1) + by, l.size())]; show_tier(to[0], to[1]); g.sfx.play("click", -12, 1.1)
 ## The page on which this tower stands.
 func bring(id: String) -> void: var t := Data.tier(id); show_tier(t, pages(t).find_custom(func(q): return id in q.ids))
@@ -777,10 +786,11 @@ func holds(t: int) -> String:
 	if tower_ids(t).size() < 6: return "\n".join(tower_ids(t).map(func(k): return Data.TOWERS[k].name))
 	var o := PackedStringArray(); for s in [false, true]: var l := tower_ids(t).filter(func(k): return Shelf.shared(k) == s).map(func(k): return Data.short(k).replace(" ", "\u00a0")); if l: o.append(("Shared: " if s else "Own: ") + ", ".join(l))
 	return "\n".join(o)
-func new_ones() -> String: var l := tower_ids(g.rank); return "New towers: %s" % ", ".join(l.map(func(id): return Data.TOWERS[id].name)) if l.size() < 6 else "%d new towers" % l.size()
+func new_ones() -> String: var l := tower_ids(g.rank).filter(func(id): return Alliance.lender(id) == ""); return "New towers: %s" % ", ".join(l.map(func(id): return Data.TOWERS[id].name)) if l.size() < 6 else "%d new towers" % l.size()
 ## The castle has just been raised: the new tier shows itself.
 func risen() -> void:
 	g.catch_up()          # in the first moment of a day the bar is still being laid out
+	if g.rank > 1 and fort_pic: pop(fort_pic, 1.15)
 	announce("%s unlocked" % Data.TIERS[g.rank], new_ones(), Color("ffe2a0")); big_sub.add_theme_color_override("font_color", PALE)
 	if tier == g.rank: tier = 0
 	show_tier(g.rank); changed(); pop(tier_name, 1.4)
@@ -822,6 +832,7 @@ func card(id: String, key: String, x: float, w: float, n: int, back: Control, fr
 	var tower: bool = Data.TOWERS.has(id); var kc := sprite(cell, "key", Vector2(w / 2 - (47.5 * slim if tower else 20.5), -10)); var kl := centred(text(kc, key, 18)); kl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); kl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; kl.offset_top = 3; kl.add_theme_constant_override("shadow_offset_y", 1); sign_on(kc, kl, key); var gl: Glyph = null; var shut: Control = null; var mark: Control = null
 	if tower:          # its ground, beside its key, as it is turned now
 		gl = Glyph.of(id, side_now(-1), Vector2(56, 48) * slim); gl.plate = true; gl.still = still; gl.position = Vector2(w / 2 + 11 * slim, 19 - 48 * slim); cell.add_child(gl); glyphs.append([gl, -1]); shut = lock(im, im.size * Vector2(0.5, 0.40), 27.0); shut.visible = false; mark = Shelf.Mark.of(Shelf.sign_of(id), 23.0 if slim > 0.9 else 21.0); cell.add_child(mark); mark.position = gl.position + Vector2(-5.0, -3.0)
+		if Alliance.lender(id) != "": var fa := Alliance.Face.of(Alliance.lender(id), 23.0 if slim > 0.9 else 20.0); fa.name = "Lender"; cell.add_child(fa); fa.position = gl.position + Vector2(56.0 * slim - fa.size.x + 5.0, -3.0)          # whose tower it is
 	var l := centred(text(cell, Data.short(id), less(18, minf(1.0, (w - 13) / wide_of(Data.short(id), 18)) if tight < 1.0 else 1.0))); l.position = Vector2(-10, 25); l.size.x = w + 20; var chips := []; var cost: Dictionary = g.cost_of(id); var r: HBoxContainer = null; var none: HBoxContainer = null
 	r = row(cell, 2 if narrow else 4); none = row(cell, 4)
 	for q in [r, none]: q.alignment = BoxContainer.ALIGNMENT_CENTER; q.position = Vector2(-10, 49); q.size.x = w + 20
@@ -832,7 +843,8 @@ func card(id: String, key: String, x: float, w: float, n: int, back: Control, fr
 	b.mouse_entered.connect(func(): c.over = true; say(id)); b.mouse_exited.connect(func(): c.over = false; unsay()); b.pressed.connect(func(): if id != g.tool or Time.get_ticks_msec() - took_at > 350: take(id))          # a double click takes it once; a key pressed twice still puts it away
 func refusal(id: String) -> String:
 	## why this card cannot be taken in hand at all, or ""
-	if Data.tier(id) > g.rank: return "Raise the castle: %s\n%s" % [Data.TIERS[Data.tier(id)], key_k()] if Data.tier(id) == g.rank + 1 else opens(Data.tier(id))
+	if Alliance.lender(id) != "" and Data.tier(id) > g.rank_for(id): return Alliance.shut_says(id, Data.tier(id))
+	if Data.tier(id) > g.rank_for(id): return "Raise the castle: %s\n%s" % [Data.TIERS[Data.tier(id)], key_k()] if Data.tier(id) == g.rank + 1 else opens(Data.tier(id))
 	if g.state != g.BUILD: return ""
 	return "No workers left today" if g.workers <= 0 else g.short_of(g.cost_of(id))
 func take(id: String) -> void:
@@ -852,13 +864,14 @@ func afford(l: Label, ok: bool) -> void:
 func changed() -> void:
 	if not g: return
 	for id in cards:
-		var c: Dictionary = cards[id]; var shut: bool = c.tier > g.rank; c.ok = g.state != g.BUILD or (not shut and g.workers > 0 and g.short_of(g.cost_of(id)) == "")
+		var c: Dictionary = cards[id]; var shut: bool = c.tier > g.rank_for(id) if Data.TOWERS.has(id) else false; c.ok = g.state != g.BUILD or (not shut and g.workers > 0 and g.short_of(g.cost_of(id)) == "")
 		if g.run and Data.RUN.dearer.has(id): var now: Dictionary = g.cost_of(id); for x in c.chips: x[1] = now.get(x[0], x[1]); x[2].text = str(x[1])          # in a run every further farm or cannon costs more
-		for x in c.chips: afford(x[2], shut or (g.workers > 0 if x[0] == "worker" else g.res[x[0]] >= x[1]))
+		for x in c.chips: afford(x[2], shut or (g.workers > 0 if x[0] == "worker" else g.res.get(x[0], 0) >= x[1]))
 		if c.lock: c.lock.visible = shut; c.row.modulate.a = 0.62 if shut else 1.0          # a closed tier only shows what it will cost one day
 		if c.none: c.none.visible = g.workers <= 0 and g.state == g.BUILD and not shut; c.row.visible = not c.none.visible
-	for k in Data.RES:
-		if g.res[k] != had[k]: had[k] = g.res[k]; pop(nums[k], 1.18)
+	purse.visible = Deed.silver(g)
+	for k in nums:
+		if g.res.get(k, 0) != had[k]: had[k] = g.res.get(k, 0); pop(nums[k], 1.18)
 	var wt := "%d/%d" % [g.workers, maxi(g.workers, g.worker_total())]
 	if wt != worker_num.text: worker_num.text = wt; pop(worker_num, 1.18)
 	hire_b.visible = g.can_hire(); hire_b.text = "Hire: %d" % (Data.HIRE[0] + Data.HIRE[1] * g.hired); hire_b.disabled = g.res.gold < Data.HIRE[0] + Data.HIRE[1] * g.hired; trade_b.visible = g.can_trade(); paint_tabs(); paint_rank()
@@ -874,11 +887,14 @@ func changed() -> void:
 var horn_idle: PanelContainer
 var horn_free: Label
 func horn_tag() -> void:
-	horn_idle.visible = g.state == g.BUILD and g.workers > 0 and (Commanders.towers().any(func(id): return Data.tier(id) <= g.rank and g.short_of(g.cost_of(id)) == "") or g.towers.values().any(func(t): return t.lvl < g.best_level() and g.short_of(g.up_cost(t)) == ""))
+	horn_idle.visible = g.state == g.BUILD and g.workers > 0 and (Commanders.towers().any(func(id): return Data.tier(id) <= g.rank_for(id) and g.short_of(g.cost_of(id)) == "") or g.towers.values().any(func(t): return t.lvl < g.best_level() and g.short_of(g.up_cost(t)) == ""))
 	horn_free.text = str(g.workers); horn_idle.reset_size(); horn_idle.position = Vector2(-10, -46 if is_pad else -17)
+## What those bring who have nothing to do when the horn sounds.
+func idle_says() -> String: return "" if not g.run else "\nIdle at the horn: +%d stone each" % Data.RUN.idle.stone if g.workers <= 0 or g.state != g.BUILD else "\n%d idle: +%d stone at dawn" % [g.workers, Data.RUN.idle.stone * g.workers]
 func horn_pops() -> void: if tagged(): pop(horn_idle, 1.15)
 func tagged() -> bool: return horn_idle != null and horn_idle.visible and horn.visible
 func paint_rank() -> void:
+	if fort_pic and fort_pic.get_meta("rank", 0) != g.rank: fort_pic.set_meta("rank", g.rank); fort_pic.texture = Nine.pic(castle_pic())
 	var c: Dictionary = g.rank_cost(); rank_b.visible = g.state == g.BUILD and not c.is_empty(); if not rank_b.visible: return
 	rank_b.disabled = g.why_not_rank() != ""; rank_words.text = "Raise the castle: %s" % Data.TIERS[g.rank + 1]; rank_words.add_theme_color_override("font_color", PALE if not rank_b.disabled else Color("d3d8e6"))
 	if rank_row.get_meta("rank", 0) != g.rank:
@@ -924,26 +940,36 @@ func inspect() -> void:
 	for c in info_box.get_children(): info_box.remove_child(c); c.queue_free()      # out at once, so the panel measures only what is new
 	var open_ := info.visible; info.visible = false; down_b = null; dealt_num = null; g.marks.also({})
 	pick_b = {}; nexts = {}
-	var v: Vector2i = g.picked; var t: Tower = g.towers.get(v)
+	var v: Vector2i = g.picked; var t: Tower = g.towers.get(v); if t: v = t.cell
 	if not t and not g.works.has(v):
 		info_at = Vector2i(-999, -999); for id_ in cards: if cards[id_].code in [KEY_1, KEY_2]: cards[id_].key.modulate.a = 1.0
 		return
 	info.visible = true; info_box.custom_minimum_size.x = 268 if not t else 336 if small else 316; if not open_: appear(info, Vector2(60, 0), 0.25)
+	if t and t.d.has("seat"):          # the house of an ally: who lives there, and what its next level opens
+		Alliance.panel(self, t); if info_at != v: info_at = v; ask_t = 0.0; info_top = clampf((root.size.y - info.get_combined_minimum_size().y) / 2 - 20, says.position.y + says.size.y + 8 if says.visible else 96.0, 400)
+		settle_info(); settle_info.call_deferred(); return
 	var id: String = t.id if t else g.works[v].id; var d: Dictionary = t.d if t else Data.WORKS[id]
 	var r := row(info_box, 8); r.custom_minimum_size.y = 94; var h := space(r, 84, 94); sprite(h, "chip_" + (id if Nine.pic("chip_" + id) else "scaffold"), Vector2(-23, -58), 0.94); var c := col(r, 0); c.alignment = BoxContainer.ALIGNMENT_CENTER; c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var nm := para(c, d.name, 28); nm.add_theme_font_override("font", serif); nm.add_theme_constant_override("line_spacing", -6); para(c, "Level %d%s" % [t.lvl, height(v)] if t else "Working", 18, DIM)
 	if t: Choices.seals(self, c, t)
 	var made: int
 	if t:
-		made = t.day; var better := Choices.open(g, t); var f := field(info_box); var both := row(f, 8); var left := col(both, 1); left.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var is_ := {"dmg": t.dmg(), "wait": t.wait(), "range": t.base_range(), "many": t.many(), "hp": t.health(), "again": t.again()}
+		made = t.day; var better := Choices.open(g, t); var f := field(info_box); var both := row(f, 8); var left := col(both, 1); left.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var is_ := {"dmg": t.dmg(), "wait": t.wait(), "range": t.base_range(), "many": t.many(), "hp": t.health(), "again": t.again()}; is_.law = t.law
 		for q in Choices.numbers(t.d):
 			var l := stat(left, q[1], Choices.shown(t, is_, q[0]), "-" if better else ""); if better: nexts[q[0]] = l.get_parent().get_child(-1)          # what it becomes is written there by Choices.peek
+		if t.deed: Deed.panel(self, left, t)
 		var up_: int = t.cells.values().max() if t.cells else 0; if up_ > 0: stat(left, "Height", "+%d" % up_)
-		aim_picture(both, t.id, t.side, t.base_range(), Vector2(92, 100), t.law)
+		if t.base_range() > 0: aim_picture(both, t.id, t.side, t.base_range(), Vector2(92, 100), t.law)
 		Choices.signs(self, f, t.knows.keys())
-		Choices.helps(self, info_box, t.gifts.keys().map(func(k): return Growth.SAY[k]) + decree_says(t.id, g.w.h[v]))
+		var helps_: Array = t.gifts.keys().map(func(k): return Growth.SAY[k]) + decree_says(t.id, g.w.h[v]) + t.lent.map(func(r): return "%s: %s" % [r.name, r.get("text", "helps")])
+		var brief: bool = left.get_child_count() > 5 or left.get_child_count() > 4 and helps_.size() > 3 or t.deed != null and g.state == g.BUILD and not t.deed.options().is_empty()          # many numbers, or a switch, which needs the room of two lines: then the bonuses are only counted, and both sums of damage share a line
+		Choices.helps(self, info_box, helps_, brief)
 		if t.idle_says(g) != "": para(info_box, t.idle_says(g), 17, GOLD)
 		dealt_num = stat(f, "Damage dealt", "%d" % t.dealt) if t.dealt > 0 or g.state != g.BUILD else null          # by night it counts on (tick)
-		if g.state == g.BUILD and g.night_dealt.has(t.get_instance_id()): stat(f, "Last night", "%d" % g.night_dealt[t.get_instance_id()])
+		if g.state == g.BUILD and g.night_dealt.has(t.get_instance_id()):
+			var last: int = g.night_dealt[t.get_instance_id()]
+			if brief and dealt_num: dealt_num.text = "%d (%d)" % [t.dealt, last]; dealt_num.get_parent().get_child(0).text = "Dealt (last night)"; dealt_num = null
+			else: stat(f, "Last night", "%d" % last)
+		if t.deed: Deed.switch_(self, info_box, t)
 		if g.may_better():
 			var slot := col(info_box, 5); slot.custom_minimum_size.y = 150; slot.alignment = BoxContainer.ALIGNMENT_CENTER          # as high with the cards as without them: nothing below ever moves up under the pointer
 			if better: Choices.cards(self, slot, t); Choices.peek(self, t, "")
@@ -971,13 +997,15 @@ func take_down() -> void:
 	if not is_instance_valid(down_b) or not info.visible: return
 	if down_b.get_meta("sure") or ask_t > 0: ask_t = 0.0; g.remove(g.picked)
 	else: ask_t = 2.6; ask()
+## The house of an ally has just been raised.
+func house_risen(t: Tower) -> void: announce("%s: level %d" % [Alliance.short(t.d.seat), t.lvl], Alliance.opens(Alliance.of(t.d.seat), t.lvl).replace("\n", ", "), Commanders.ALL[t.d.seat].color.lerp(PALE, 0.35)); big_sub.add_theme_color_override("font_color", PALE); if t.lvl <= 4 and Alliance.lent_at(t.d.seat, t.lvl): show_tier(t.lvl); changed()
 func ask() -> void: down_b.text = "Really take it down?"; dress_down("slim_warn")
 func dress_down(n: String) -> void:
 	for s in ["normal", "hover", "pressed"]: var x := Nine.make(n if n == "slim_warn" else "slim_" + s, [66, 4 if s == "pressed" else 1, 12, 1 if s == "pressed" else 4]); down_b.add_theme_stylebox_override(s, x)
 ## Never over the horn, however much there is to say: rather over the words about tonight.
 func settle_info() -> void:
 	if not info.visible: return
-	var top := minf(info_top, maxf(root.size.y - 160.0 - info.get_combined_minimum_size().y, 62.0)); fix(info, Control.PRESET_TOP_RIGHT, Vector2(-14, top))
+	var top := minf(info_top, maxf(root.size.y - 162.0 - info.get_combined_minimum_size().y, 62.0)); fix(info, Control.PRESET_TOP_RIGHT, Vector2(-14, top))
 func stat(par: Node, a: String, b: String, next := "", unit := "") -> Label:
 	## a name and its number; next = what it would become, in gold
 	var r := row(par, 5); text(r, a, 18, DIM, light_).size_flags_horizontal = Control.SIZE_EXPAND_FILL; var n := text(r, b + (unit if next == "" else ""), 20)
@@ -1016,33 +1044,37 @@ func aim_picture(par: Node, id: String, own: int, far: int, size_: Vector2, more
 static func hexes(n: int) -> String: return "1 hexagon" if n == 1 else "%d hexagons" % n
 func unsay() -> void: tip.visible = false; tip_tail.visible = false; tip_for = ""
 func say(id: String, near: Control = null) -> void:
+	if tip_box == null: return          # the pointer lies on the portrait while the scene is still being made
 	tip_for = id
 	for c in tip_box.get_children(): c.free()
 	tip_box.custom_minimum_size.x = 296; var name_ := ""; var body := ""; var stats := []; var cost := {}; var more := ""; var takes := 0; var shut := ""
-	if Data.TOWERS.has(id): var d: Dictionary = Data.TOWERS[id]; var law := Tower.law_of(id); name_ = d.name; body = d.text; cost = g.cost_of(id); stats = [["Damage", "%d" % (d.dmg * law.get("dmg", 1.0))], ["Every", ("%.2f s" if d.cd < 0.5 else "%.1f s") % (d.cd * law.get("wait", 1.0))], ["Reach", str(Tower.reach_of(id))]]; if d.kind == "summon": stats = [["Soldiers", "%d" % (d.many + law.get("many", 0))], ["Health", "%d" % (d.hp * law.get("hp", 1.0))], ["Damage", "%d" % (d.dmg * law.get("dmg", 1.0))], ["Next squad", "%.0f s" % (d.again * law.get("again", 1.0) * law.get("wait", 1.0))]]
-	if Data.TOWERS.has(id): var d: Dictionary = Data.TOWERS[id]; more = "Front on their road" if d.kind == "summon" else ("Hits only these hexagons" if d.kind != "pour" else "Hits these if %d lower" % Tower.DROP) if d.has("sees") else "Needs its front %d lower" % Tower.DROP if d.kind == "pour" else ("Melee: road within %s" % ("1 level" if d.range < 2 else "2 levels")) if d.kind in Tower.CLOSE else ("Blind within %d\n" % (d.near - 1) if d.get("near", 0) > 1 else "") + "High ground: up to +3"; takes = Data.size(id); shut = opens(Data.tier(id)) if Data.tier(id) > g.rank else ""
+	if Data.TOWERS.has(id): var d: Dictionary = Data.TOWERS[id]; var law := Tower.law_of(id); name_ = d.name; body = d.text; cost = g.cost_of(id); stats = [["Damage", "%d" % (d.dmg * law.get("dmg", 1.0))], ["Every", ("%.2f s" if d.cd < 0.5 else "%.1f s") % (d.cd * law.get("wait", 1.0))], ["Reach", str(Tower.reach_of(id))]] if d.kind != "deed" and not d.has("show") else Choices.first(id, law); if d.kind == "summon": stats = [["Soldiers", "%d" % (d.many + law.get("many", 0))], ["Health", "%d" % (d.hp * law.get("hp", 1.0))], ["Damage", "%d" % (d.dmg * law.get("dmg", 1.0))], ["Next squad", "%.0f s" % (d.again * law.get("again", 1.0) * law.get("wait", 1.0))]]
+	if Data.TOWERS.has(id): var d: Dictionary = Data.TOWERS[id]; more = "Front on their road" if d.kind == "summon" else ("Hits only these hexagons" if d.kind != "pour" else "Hits these if %d lower" % Tower.DROP) if d.has("sees") else "Needs its front %d lower" % Tower.DROP if d.kind == "pour" else ("Melee: road within %s" % ("1 level" if d.range < 2 else "2 levels")) if d.kind in Tower.CLOSE else ("Blind within %d\n" % (d.near - 1) if d.get("near", 0) > 1 else "") + "High ground: up to +3"; more = d.get("note", more if d.range > 0 else ""); takes = Data.size(id); shut = refusal(id) if Data.tier(id) > g.rank_for(id) else ""
 	elif Data.WORKS.has(id): var d: Dictionary = Data.WORKS[id]; name_ = d.name; body = d.text + "\n" + d.need; cost = g.cost_of(id)
 	elif Data.TOOLS.has(id): name_ = Data.TOOLS[id].name; body = Data.TOOLS[id].text
 	elif Data.FOES.has(id): var d: Dictionary = Data.FOES[id]; name_ = d.name; body = (d.text if "pikes" in Commanders.towers() else d.text.replace(" Pikes throw him.", "")) + g.parts_say(id); stats = [["Castle", "%d" % (Data.RUN.hit[id] if g.run else d.hit)], ["Health", "%d" % roundi(d.hp * g.tough())], ["Speed", "%.1f" % d.speed]]; more = weak_to(d) if d.has("weak") else {"shields": "Tonight: shields, block 3 hits", "rise": "Tonight: rise once, 1/3 health"}.get(g.run.plan(g.day + 1).twist, "") if g.run and id == "orc" else answered_by(id)
 	elif id in ["boss", "purse"]: var q := lone(id); var d: Dictionary = Data.FOES[q[1]]; name_ = q[6]; body = "Boss\nFrost: half effect" if id == "boss" else "Comes last\nSlain: %d gold" % Data.TWISTS.purse.gold; stats = [["Castle", "%d" % g.run.hit(q[1], id)], ["Health", "%d" % roundi(d.hp * g.tough() * q[5])], ["Speed", "%.1f" % d.speed]]
 	elif id.begins_with("pick:"): name_ = id.get_slice(":", 1); body = id.split(":", true, 2)[2]
+	elif id.begins_with("ally_"): name_ = Commanders.ALL[id.trim_prefix("ally_")].name; var q: Tower = Alliance.house(g, id.trim_prefix("ally_")); body = "Your ally\nHouse: level %d of %d" % [q.lvl, Alliance.TOP] if q else "Your ally\nNo house yet: click to place it"
 	elif id.begins_with("page"): var q: Dictionary = pages(tier)[mini(int(id.right(1)), pages(tier).size() - 1)]; name_ = "Shared Towers" if q.shared else "Own Towers"; body = "\n".join(q.ids.map(func(k): return Data.TOWERS[k].name)); shut = opens(tier) if tier > g.rank else ""
 	elif id == "towers": name_ = "All Towers"; body = "What each is for\n" + by("Key: L", "Button: X")
 	elif id.begins_with("decree_"): var d: Dictionary = Data.DECREES[id.trim_prefix("decree_")]; name_ = d.name; body = d.text
 	elif id.begins_with("tier"): var t := int(id.right(1)); name_ = Data.TIERS[t]; body = "\n".join(tower_ids(t).map(func(k): return Data.TOWERS[k].name)); shut = opens(t) if t > g.rank else ""; cost = g.rank_cost() if t == g.rank + 1 else {}
 	elif id == "rank": name_ = "Raise the Castle"; body = "Unlocks %s:\n%s" % [Data.TIERS[g.rank + 1], "\n".join(tower_ids(g.rank + 1).map(func(k): return Data.TOWERS[k].name))]; more = "Permanent. 1 worker."; cost = g.rank_cost()
-	else: name_ = {"gold": "Gold", "wood": "Wood", "stone": "Stone", "mana": "Mana", "worker": "Workers", "hire": "Hire a Hand", "trader": "The Trader", "castle": "Your Castle", "banner": ("Night %s" if g.state in [g.DUSK, g.NIGHT] else "Day %s") % day_of(), "horn": "Sound the Horn", "speed": "Speed", "marshal": Commanders.ALL[g.commander].name}[id]; body = {"gold": "+%d a dawn\nMore: farms, mines, enemies" % g.dawn_gift().gold, "wood": "+%d a dawn\nMore: lumber camps" % g.dawn_gift().wood, "stone": "+%d a dawn\nMore: mines" % g.dawn_gift().stone, "mana": "From mana wells", "hire": "+1 worker, today only\n" + ("Price rises each time" if g.run else "Once a day, price rises"), "worker": "1 job a day each\nMore: farms",
-		"trader": "Sells wood, stone, mana\nNo worker needed\n+%d gold per deal today" % Data.RUN.trader.more, "castle": "Repairs %d a dawn\nFalls at 0%s" % [(Data.RUN.mend if g.run else 10) + int(Skills.number(g, "mend", 0.0)), "\nArchers: stronger each night" if g.run else ""], "banner": (still_to_come(true) if g.state in [g.DUSK, g.NIGHT] else "No time limit\n" + still_to_come(false)) + ("\n" + tonight_says() if g.run else ""), "horn": "Starts the night\n" + by("Key: Space", "Hold Y"), "speed": "1×, 2×, 3×\n" + by("Key: Tab", "Buttons: LB, RB"), "marshal": "You\n" + by("Key: B, skills", "X: skills")}[id]
+	else: name_ = {"gold": "Gold", "wood": "Wood", "stone": "Stone", "mana": "Mana", "silver": "Grave Silver", "worker": "Workers", "hire": "Hire a Hand", "trader": "The Trader", "castle": "Your Castle", "banner": ("Night %s" if g.state in [g.DUSK, g.NIGHT] else "Day %s") % day_of(), "horn": "Sound the Horn", "speed": "Speed", "marshal": Commanders.ALL[g.commander].name}[id]; body = {"gold": "+%d a dawn\nMore: farms, mines, enemies" % g.dawn_gift().gold, "wood": "+%d a dawn\nMore: lumber camps" % g.dawn_gift().wood, "stone": "+%d a dawn\nMore: mines" % g.dawn_gift().stone, "mana": "From mana wells", "silver": "From the fallen and the dead\nBuys black towers and skills", "hire": "+1 worker, today only\n" + ("Price rises each time" if g.run else "Once a day, price rises"), "worker": "1 job a day each\nMore: farms",
+		"trader": "Sells wood, stone, mana\nNo worker needed\n+%d gold per deal today" % Data.RUN.trader.more, "castle": "Repairs %d a dawn\nFalls at 0%s%s" % [(Data.RUN.mend if g.run else 10) + int(Skills.number(g, "mend", 0.0)), "\nArchers: stronger each night" if g.run else "", "\nTonight your towers take %d" % Deed.tolls(g) if g.state == g.BUILD and Deed.tolls(g) > 0 else ""], "banner": (still_to_come(true) if g.state in [g.DUSK, g.NIGHT] else "No time limit\n" + still_to_come(false)) + ("\n" + tonight_says() if g.run else ""), "horn": "Starts the night\n" + by("Key: Space", "Hold Y"), "speed": "1×, 2×, 3×\n" + by("Key: Tab", "Buttons: LB, RB"), "marshal": "You\n" + by("Key: B, skills", "X: skills")}[id]
 	if id == "boss": more = Data.hoard_says(name_)
 	if id == "castle" and g.state == g.BUILD and g.rank_cost(): more = "Raise the castle: %s\n%s" % [Data.TIERS[g.rank + 1], key_k()]; cost = g.rank_cost()
 	if g.run and Data.RUN.dearer.has(id): more = (more + " " if more else "") + "Next one: +%d gold" % Data.RUN.dearer[id]
 	if id.begins_with("tier"): body = holds(int(id.right(1)))
 	elif id == "rank": body = "Unlocks %s:\n%s" % [Data.TIERS[g.rank + 1], holds(g.rank + 1)]
+	if id in ["worker", "horn"]: body += idle_says()
+	elif id == "stone" and g.run: body += ", idle workers"
 	var top := col(tip_box, 0); text(top, name_, 28, PALE, serif); para(top, body, 18, Color("e4e6ee"))
 	if takes: tells_job(id)
 	if stats or takes and Tower.reach_of(id) > 0:
 		var f := field(tip_box); for x in stats: stat(f, x[0], x[1])
-		if takes: aim_picture(f, id, -1, Tower.reach_of(id), Vector2(276, 150))
+		if takes: if Tower.reach_of(id) > 0: aim_picture(f, id, -1, Tower.reach_of(id), Vector2(276, 150))
 	if more != "" or takes:
 		var notes := col(tip_box, 1); if more != "": para(notes, more, 18, DIM)
 		if takes: para(notes, hexes(takes) + (", level" if takes > 1 else ""), 18, DIM); if g.state == g.BUILD and shut == "": para(notes, "%s turn" % by("R", "X"), 18, GOLD)
@@ -1053,7 +1085,7 @@ func say(id: String, near: Control = null) -> void:
 		text(q, "  Dotted line" if Data.FOES[who(id)].climb == Flight.FLY else "  Road: %s" % ", ".join(faces[id].hues.map(func(h): return Marks.name_of(h))), 18, PALE, light_)
 	if cost and not (takes and shut != "") or Data.TOOLS.has(id):
 		var r := row(tip_box, 14); r.custom_minimum_size.y = 28
-		for k in cost: afford(price(r, k, cost[k], 20, 26), g.res[k] >= cost[k])
+		for k in cost: afford(price(r, k, cost[k], 20, 26), g.res.get(k, 0) >= cost[k])
 		afford(price(r, "worker", 1, 20, 28), g.workers > 0)
 	tip.modulate.a = 0; tip.visible = true; tip.reset_size(); await get_tree().process_frame
 	if tip_for != id: return
@@ -1161,9 +1193,10 @@ func line() -> Array:
 	if g.state == g.BUILD:
 		if dig_t > 0.0 and t == "" and g.workers > 0: return [by("F: raise land for more reach", "D-pad up: raise land for more reach"), GOLD, false]
 		if t != "":
+			if Alliance.is_seat(t): return [g.why if g.why != "" else "Place the house, free   %s turn" % by("R", "X"), BAD if g.why != "" else PALE, g.w.h.has(v)]
 			if t in Data.TOWER_IDS and g.hits >= 0 or g.w.h.has(v) or g.why != "":
 				if g.marks.is_fresh(v): return ["Building. %s left" % ("1 worker" if g.workers == 1 else "%d workers" % g.workers), GOLD, true]
-				if g.why != "": return [g.why + ("   %s turn" % by("R", "X") if g.why.begins_with("Front must") and g.turns_help(g.tool, [v]) else ""), BAD, true]
+				if g.why != "": return [g.why + ("   %s turn" % by("R", "X") if g.why.begins_with("Front must") and g.turns_help(g.tool, [v]) else fit_says()), BAD, true]
 				if t == "raise": return ["Raise to %s%s" % [land(v, 1).to_lower(), height(v, 1)], PALE, true]
 				if t == "lower": return ["Lower to %s%s" % [land(v, -1).to_lower(), height(v, -1)], PALE, true]
 				if Data.TOWERS.has(t): 
@@ -1178,18 +1211,21 @@ func line() -> Array:
 					var held: int = Drill.holds(g, t, Hex.stand(Data.shape(t), v, g.side), g.side) if Data.TOWERS[t].kind == "summon" else g.hits
 					return ["%s%s\n%s%s%s%s%s" % ["%s %d road hexagon%s" % ["Soldiers hold" if Data.TOWERS[t].kind == "summon" else "Hits", held, "" if held == 1 else "s"], "" if g.turned else turn, land(v), height(v), rock, tail, more], PALE, true]
 			return [by("R turn   Right-click cancel", "X turn   B cancel") if Data.TOWERS.has(t) else by("Right-click cancel", "B cancel"), PALE, false]
-		if tier > g.rank and tier_t > 0.0 and deck.get_meta("build", false): return [opens(tier), GOLD, false]
+		if Alliance.waits(g): return [by("Space: place the house of your ally", "Hold Y: place the house of your ally"), GOLD, false]
+		if tier > reach_() and tier_t > 0.0 and deck.get_meta("build", false): return [opens(tier), GOLD, false]
 		if g.w.h.has(v) and rest > 0.35 and not g.w.occ.has(v): var tells: String = g.growth.about(v) if g.growth else ""; return [place(v) + (height(v) if g.w.feat.get(v, "") != "site" else "") + (". " + tells if tells else ""), PALE, true]          # with empty hands the land keeps quiet until one looks at it
-		if tier > g.rank and deck.get_meta("build", false): return [opens(tier), GOLD, false]
+		if tier > reach_() and deck.get_meta("build", false): return [opens(tier), GOLD, false]
 		if g.workers <= 0 and not (g.towers.has(g.picked) or g.works.has(g.picked)): return ["No workers left today. " + by("Space: sound the horn", "Hold Y: sound the horn"), GOLD, false]
 		return [swing_says(), GOLD, false] if not g.swung and g.day < 2 else ["", PALE, false]
 	if g.state == g.NIGHT and t == "" and g.day == 0 and g.night_t < 12.0 and not g.swung: return [swing_says(), GOLD, false]
 	if g.state == g.NIGHT and not g.stats.has("nightly") and not g.towers.has(g.picked) and could_better(): return [by("Click a tower: upgrade", "A on a tower: upgrade"), GOLD, false]
 	return ["", PALE, false]
+## A large tower that does not lie right: which turn would, where the hand is now.
+func fit_says() -> String: var n: int = g.turns_to_fit() if g.red and not g.why.begins_with("Front must") else 0; return "\n%s%s: fits" % [by("R", "X"), "" if n == 1 else " %d times" % n] if n else ""
 ## By night: does the gold reach for a better tower somewhere? Looked at twice a second, and said until it was done once.
 var rich := [-1, false]
 func could_better() -> bool:
-	var now := floori(clock * 2.0); if rich[0] != now: rich = [now, g.towers.values().any(func(t): return t.lvl < g.best_level() and g.short_of(g.up_cost(t)) == "")]
+	var now := floori(clock * 2.0); if rich[0] != now: rich = [now, g.towers.values().any(func(t): return not t.d.has("seat") and t.lvl < g.best_level() and g.short_of(g.up_cost(t)) == "")]
 	return rich[1]
 ## The gold of the night comes in while the panel is open: its cards wake up as soon as they can be paid.
 func wake_picks() -> void:
@@ -1221,7 +1257,7 @@ func tick(dt: float) -> void:
 	if band.modulate.a > 0:          # it unrolls from the middle, then the words stand on it
 		var tall := (200.0 if big_low.text == "" else 236.0) if big.text != "" else 84.0; var full := maxf(maxf(big.size.x if big.text != "" else 0.0, maxf(big_sub.size.x, big_low.size.x if big_low.text != "" else 0.0)) + (300.0 if big.text != "" else 150.0), 640.0 if big.text != "" else 0.0); var w := full if still else lerpf(full * 0.62, full, 1.0 - pow(1.0 - clampf(band_age / 0.4, 0, 1), 3)); band.position = Vector2((root.size.x - w) / 2, 142 if big.text != "" else 240); band.size = Vector2(w, tall)
 	for k in nums:
-		shown[k] = move_toward(shown[k], g.res[k], dt * maxf(60, absf(shown[k] - g.res[k]) * 6)); if still: shown[k] = float(g.res[k])
+		var has_: int = g.res.get(k, 0); shown[k] = move_toward(shown[k], has_, dt * maxf(60, absf(shown[k] - has_) * 6)); if still: shown[k] = float(has_)
 		var whole := roundi(shown[k]); if whole == told.get(k, -1): continue
 		told[k] = whole; nums[k].text = str(whole)
 		if small and (whole >= 1000) != nums[k].get_meta("long", false): nums[k].set_meta("long", whole >= 1000); nums[k].add_theme_font_size_override("font_size", 20 if whole >= 1000 else 24)          # four figures would touch the next coin
@@ -1263,12 +1299,15 @@ func tick(dt: float) -> void:
 var asks := false                ## this morning one is to be picked: the window opens as soon as the words of the morning have faded
 var decree_w: Control            ## that window
 var seals: Control               ## what holds: small medals beside the marshal
-func ask_decree() -> void: asks = g.run != null and not g.run.asked.is_empty()
+func ask_decree() -> void: asks = g.run != null and (g.run.owes_pick() or Alliance.homeless(g) != "")
 func decree_soon() -> void:
-	if not g.run or g.run.asked.is_empty() or g.state != g.BUILD: asks = false; return
-	if not modal() and band.modulate.a < 0.01 and band_age > 0.6 and g.soon.is_empty() and not g.leaving: decree()
+	if not g.run or g.state != g.BUILD: asks = false; return
+	if modal() or band.modulate.a >= 0.01 or band_age <= 0.6 or not g.soon.is_empty() or g.leaving: return
+	if g.run.owes_pick(): decree(); return
+	asks = false; if g.tool == "": Alliance.housed(g)          # everything is picked: now his house
 ## Three of them, one under the other. There is no way round it: Esc leads to the pause menu, and from there back to it.
 func decree() -> void:
+	if g.run and g.run.calls: Alliance.open(self); return          # first who comes, then what holds
 	if not g.run or g.run.asked.is_empty(): return
 	unsay(); g.hold(""); asks = true; var c := open(700, false, "panel", 9); decree_w = window; window.add_theme_stylebox_override("panel", Nine.make("panel", [44, 22, 44, 40])); c.custom_minimum_size.x = 740 if small else 700
 	centred(text(c, "A decree", 40, PALE, serif)); golden(space(c, 0, 10), 1.3); centred(para(c, "Pick one. Permanent.", 18, DIM)); space(c, 0, 8); var since := Time.get_ticks_msec()
@@ -1280,7 +1319,7 @@ func decree() -> void:
 func emblem(par: Control, n: String, at: Vector2, k: float) -> TextureRect:
 	var s := sprite(par, n, Vector2.ZERO, k if n.begins_with("chip_") else k * 1.6); s.position = at - Vector2(s.size.x / 2, s.size.y if n.begins_with("chip_") else s.size.y * 1.06); return s
 func decreed(id: String) -> void:
-	g.run.enact(id); asks = false; close(); g.sfx.play("horn", -10); g.put_aside(); seat_decrees(); g.refresh_marks(); changed()
+	g.run.enact(id); asks = Alliance.homeless(g) != ""; close(); g.sfx.play("horn", -10); g.put_aside(); seat_decrees(); g.refresh_marks(); changed()
 	if seals.get_child_count(): pop(seals.get_child(-1), 1.6)
 	if torn_: g.start_night(); return          # he had left in this night and has used up his second try: it only waited for the pick (a run from before the decrees)
 	for t: Tower in g.towers.values(): if Tower.touches(Data.DECREES[id], t.id, g.w.h[t.cell]): g.fx.ring(t.position, Color(1, 0.85, 0.4), 1.8 * t.wide(), 0.9)          # one sees whom it helps
@@ -1297,11 +1336,13 @@ func gild() -> void:
 ## One above the other beside the marshal; on the Deck, where he makes room, above the signs of LB and RB. By day: that is when one builds by them; by night the place belongs to the signs of the enemies.
 func seat_decrees() -> void:
 	if not seals: seals = Control.new(); root.add_child(seals); root.move_child(seals, deck.get_index() + 1); seals.mouse_filter = Control.MOUSE_FILTER_IGNORE; fix(seals, Control.PRESET_BOTTOM_LEFT, Vector2.ZERO)
-	var l: Array = g.run.decrees if g.run else []
+	var l: Array = Commanders.allies.map(func(a): return "ally_" + a.who) + (g.run.decrees if g.run else [])
 	if l != seals.get_meta("of", []):
 		seals.set_meta("of", l.duplicate()); for c in seals.get_children(): seals.remove_child(c); c.queue_free()
 		for id: String in l:
-			var m := space(seals, 64, 60); framed.append(sprite(m, "medal", Vector2(-31.7, -29), 1.18)); var e := emblem(m, Data.DECREES[id].icon, Vector2(32, 50), 0.52); helps(m, "decree_" + id)
+			var m := space(seals, 64, 60); framed.append(sprite(m, "medal", Vector2(-31.7, -29), 1.18))
+			if id.begins_with("ally_"): Alliance.medal(self, m, id.trim_prefix("ally_")); continue
+			var e := emblem(m, Data.DECREES[id].icon, Vector2(32, 50), 0.52); helps(m, "decree_" + id)
 			if Data.DECREES[id].icon.begins_with("chip_"): var a := AtlasTexture.new(); a.atlas = e.texture; a.region = Rect2(Vector2.ZERO, e.texture.get_size() * Vector2(1, 0.84)); e.texture = a; e.size.y *= 0.84; e.position.y = 53 - e.size.y          # its tower and the grass; the earth below would fill the medal
 			else: e.position = Vector2(32, 36.5) - e.size * Vector2(0.5, 0.53)
 	seals.visible = deck.get_meta("build", false)

@@ -13,7 +13,7 @@ at = lambda c, r: (1.5 * c, S3 * (r + .5 * (c & 1)))
 im = Image.new("RGB", (COLS * W, -(-len(D) // COLS) * H), "#20242e"); d = ImageDraw.Draw(im); n = -1
 for p in D:
     n += 1
-    if p["name"].startswith("seed") and n % COLS: n += COLS - n % COLS
+    if p["name"].startswith("seed") and len(D) > sum(q["name"].startswith("seed") for q in D) and n % COLS: n += COLS - n % COLS
     if n // COLS * H + H > im.size[1]: old = im; im = Image.new("RGB", (COLS * W, n // COLS * H + H), "#20242e"); im.paste(old); d = ImageDraw.Draw(im)
     xy = [at(c[0], c[1]) for c in p["cells"]]; x0 = min(x for x, _ in xy); x1 = max(x for x, _ in xy); z0 = min(z for _, z in xy); z1 = max(z for _, z in xy); q = min(6.0, (W - 20) / (x1 - x0), (H - 40) / (z1 - z0)); ox = n % COLS * W + W / 2 - (x0 + x1) / 2 * q; oz = n // COLS * H + H / 2 + 10 - (z0 + z1) / 2 * q
     pt = lambda x, z: (ox + x * q, oz + z * q)

@@ -68,6 +68,6 @@ func effect(k: String, v: Vector2i) -> Variant:
 		"watch":
 			var far := v; for q: Array in Hex.near(v.x & 1, 5): var u: Vector2i = v + q[1]; if g.w.h.has(u) and Hex.dist(u, g.w.land.castle) > 6 and g.run.pieces[0].site.cells.any(func(c): return Hex.dist(c, u) == 5): far = u
 			var f := foe("sneak", far); Traits.look(g); var h := f.hidden; f.queue_free(); g.foes.clear(); return h
-	var l: Array = Commanders.towers().filter(func(id): return not id in Commanders.ALL.marshal.towers); return l[0] if l else ""
+	var l: Array = Commanders.towers().filter(func(id): return id in Commanders.lent); return l[0] if l else ""
 func foe(kind: String, v: Vector2i) -> Foe:
 	var f := Foe.new(); g.add_child(f); var way: Array[Vector2i] = [v, v]; f.setup(kind, way, 1.0); f.hp = 1000.0; f.full = 1000.0; f.reels = true; f.place(g); g.foes.append(f); return f

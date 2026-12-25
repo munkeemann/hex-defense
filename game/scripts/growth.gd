@@ -32,7 +32,10 @@ func tidy() -> void: wonders.built(g.w)
 
 # ------------------------------------------------------------------ night and morning
 func _process(dt: float) -> void:
-	if run.later and cards.is_empty() and run.later.done(): cards = run.cards(); if g.state != g.LAND: early = Choose.early(g, run.grow, cards)
+	if run.later and cards.is_empty() and run.later.done():
+		cards = run.cards()
+		if cards.is_empty() and waiting: waiting = false; g.hud.announce("No new land", "Nothing fits here now", Color("ffe2a0")); g.begin_day(); return          # should no card ever find room, the day begins without one
+		if cards and g.state != g.LAND: early = Choose.early(g, run.grow, cards)
 	if waiting and cards and not g.hud.modal(): waiting = false; open()          # not over a menu: time stands still behind it
 	if down and next.done(): down = false; landed()
 	if g.state == g.NIGHT: splash(dt)
@@ -123,7 +126,10 @@ func about(v: Vector2i) -> String:
 static func foresee() -> void: Grown.prepare(); Run.foresee(); warm(); Painting.fetch("arrival")
 ## The shaders and models of the small blocks, once for the whole program: read in the night they made the horn stutter.
 static var _warm := -1
-static func warm() -> void: if _warm == -1: _warm = WorkerThreadPool.add_task(LandBlock.warm)
+static func warm() -> void:
+	if _warm != -1: return
+	if DisplayServer.get_name() == "headless": _warm = -2; LandBlock.warm(); return          # without a picture on this thread: two of them break the lists of that drawer (Grown.prepare)
+	_warm = WorkerThreadPool.add_task(LandBlock.warm)
 ## Are they still being read? Then the game has to go on drawing: whoever only waits for such a thread waits for ever (Game.leave).
 static func reading() -> bool: return _warm >= 0 and not WorkerThreadPool.is_task_completed(_warm)
 static func hush() -> void: if _warm >= 0: WorkerThreadPool.wait_for_task_completion(_warm); _warm = -2

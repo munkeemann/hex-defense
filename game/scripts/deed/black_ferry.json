@@ -1,0 +1,17 @@
+{
+	"row": {
+		"tier": 3, "name": "Black Ferry", "short": "Ferry", "job": "control", "text": "Ferries the strongest enemy off. Back late, half drowned.",
+		"cost": {"gold": 300, "stone": 60, "silver": 10}, "kind": "deed", "arc": 360, "range": 3, "dmg": 0.0,
+		"cd": 6.0, "own": {"seats": 1, "away": 9, "soaks": 0.55, "tired": 0.6, "tired_for": 6, "leaks": 0.0, "fare": 0, "fog": 0.0}, "show": [["soaks", "He loses", "%"], ["away", "Gone for", "s"], ["wait", "Every"], ["range", "Reach"]], "worth": 190.0, "silver": true,
+		"wind": 0.8, "note": "Everyone rides only once\nNo kings, no flyers", "lamp": ["a98cff", 0.6, 2.8, 1.2]
+	},
+	"cells": [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [1, 1]], "front": 0,
+	"ups": [
+		{"a": {"name": "Second Bench", "text": "Two at once, 25% slower", "does": {"own": {"seats": 1}, "wait": 1.25}, "look": "A second bench with a violet cushion", "sign": "many"},
+		 "b": {"name": "Long Detour", "text": "Gone 5 s longer, loses 15% more", "does": {"own": {"away": 5, "soaks": 0.15}}, "look": "A pole with far too many crooked signposts at the stern", "sign": "wait"}},
+		{"a": {"name": "Leaky Hull", "text": "Then takes +30%, 6 s", "does": {"own": {"leaks": 0.3}}, "look": "Water in the hull and a bucket with a hole", "sign": "mark"},
+		 "b": {"name": "Toll Chest", "text": "Each passenger pays 5 gold", "does": {"own": {"fare": 5}}, "look": "An open silver chest full of coins", "sign": "gold"}},
+		{"a": {"name": "Thick Fog", "text": "In reach: 20% slower", "does": {"own": {"fog": 0.2}}, "look": "Two censers on the sides that pour out fog", "sign": "slow"},
+		 "b": {"name": "Great Lantern", "text": "+2 reach, 15% more often", "does": {"range": 2, "wait": 0.85}, "look": "A second, tall lantern mast amidships", "sign": "range"}}
+	]
+}

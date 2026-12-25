@@ -53,15 +53,23 @@ class Man extends Node3D:
 # ------------------------------------------------------------------ where it may stand
 ## The road hexagon before its arch, or NOWHERE.
 static func front(cells: Dictionary) -> Vector2i: return cells.keys()[0] if cells else Vector2i(-999, -999)
+## The hexagon of road its soldiers run out to. The Drill Ring has only the one before its arch; a house that sees all round (arc above 30) sends them to the piece of road nearest to it.
+static func before(g: Node3D, id: String, on: Array[Vector2i], cells: Dictionary) -> Vector2i:
+	if Data.TOWERS[id].arc <= 30: return front(cells)
+	var r := roads(g); var m := Hex.middle(on); var o := Vector2i(-999, -999); var far := INF
+	var most := 0; if Data.TOWERS[id].get("joins", false): for v: Vector2i in cells: most = maxi(most, r.get(v, 0))          # "joins" in its row: not simply the nearest piece, but where the usual ways of most gates run together, or they would wait on a detour, or on the road of a gate that sleeps tonight
+	for v: Vector2i in cells: if r.has(v) and r[v] >= most: var n := Hex.centre(v).distance_squared_to(m); if n < far - 0.001 or n < far + 0.001 and v < o: far = n; o = v
+	return o
+static func goes(g: Node3D, id: String, on: Array[Vector2i], turn: int) -> Vector2i: return before(g, id, on, Tower.cells_for(g.w, id, on, turn, Data.TOWERS[id].range))
 ## Every hexagon somebody may ever walk on as the land lies now: who climbs, and the long way round too.
 static func roads(g: Node3D) -> Dictionary:
 	var kept: bool = g.w._if.is_empty(); if kept and g.w._ways.has("drill"): return g.w._ways.drill
-	var o := {}; for i: int in g.w.land.spawn.size(): for k: Array in [[1, 0], [1, 1], [2, 0]]: for v: Vector2i in g.way(i, k[0], false, k[1]): o[v] = true
+	var o := {}; for i: int in g.w.land.spawn.size(): for k: Array in [[1, 0], [1, 1], [2, 0]]: for v: Vector2i in g.way(i, k[0], false, k[1]): o[v] = o.get(v, 0) + int(k == [1, 0])          # how many gates send their usual way over it, 0 = only a detour
 	if kept: g.w._ways.drill = o
 	return o
 ## Does their road come by its front? on: its ground.
 static func fits(g: Node3D, id: String, on: Array[Vector2i], turn: int) -> bool:
-	var v := front(Tower.cells_for(g.w, id, on, turn, 1)); return roads(g).has(v)
+	return roads(g).has(goes(g, id, on, turn))
 ## The same once it stands there: a tower on their road sends them another way.
 static func still_fits(g: Node3D, id: String, on: Array[Vector2i], turn: int) -> bool:
 	var r := roads(g); if not on.any(func(u): return r.has(u)): return true
@@ -70,7 +78,7 @@ static func still_fits(g: Node3D, id: String, on: Array[Vector2i], turn: int) ->
 	var was: Array = [g.w._if.duplicate(), g.w._if_dig]; g.w.suppose(on); var ok := (by + others).any(func(q): return g.way.callv(q).has(v)); g.w.suppose(was[0], was[1]); return ok          # one new road past its front is enough: those that come by now are asked first, and mostly the first of them still does
 ## The road its soldiers hold tonight, front first: for the alarm at the gate (Game.fire_tonight).
 static func post(g: Node3D, t: Tower) -> Array:
-	var v := front(t.cells); var o := [v]
+	var v := before(g, t.id, t.foot, t.cells); var o := [v]
 	for p: Array[Vector2i] in g.roads().slice(0, -1): var k: int = p.find(v); for i in range(furthest(g, p, k), k): if not p[i] in o: o.append(p[i])
 	return o
 ## How far up this road they go from step k: not beyond the leash, not to the enemies' gate, and through a ford, but not into deep water after a lich.
@@ -79,7 +87,7 @@ static func furthest(g: Node3D, path: Array[Vector2i], k: int) -> int:
 	return end
 ## How many hexagons of road they would hold from here, for the words under the hand.
 static func holds(g: Node3D, id: String, on: Array[Vector2i], turn: int) -> int:
-	var was: Array = [g.w._if.duplicate(), g.w._if_dig]; g.w.suppose(on); var v := front(Tower.cells_for(g.w, id, on, turn, 1)); var n := 0
+	var was: Array = [g.w._if.duplicate(), g.w._if_dig]; g.w.suppose(on); var v := goes(g, id, on, turn); var n := 0
 	for i: int in g.w.land.spawn.size(): for q: Array in [[1, 0], [1, 1], [2, 0]]: var p: Array[Vector2i] = g.way(i, q[0], false, q[1]); var k := p.find(v); if k >= 0: n = maxi(n, k - furthest(g, p, k) + 1)
 	g.w.suppose(was[0], was[1]); return n
 
@@ -89,7 +97,7 @@ static func men_of(g: Node3D, t: Tower) -> int:
 	return n
 ## Once a step for every such tower, in the place of taking aim.
 static func drum(g: Node3D, t: Tower, dt: float) -> void:
-	t.cool -= dt
+	t.cool -= dt; if t.deed and not t.deed.musters(): return          # nobody has paid them
 	if t.wind >= 0.0:
 		t.wind -= dt; if t.wind < 0.0: g.tower_fires(t)
 	elif t.cool <= 0.0 and men_of(g, t) < t.many():
@@ -99,7 +107,7 @@ static func drum(g: Node3D, t: Tower, dt: float) -> void:
 		if not g.quiet: g.fx.ring(t.position, Color(1.0, 0.86, 0.45, 0.7), 1.0 * t.wide(), 0.5)
 ## Who walks towards its front and is closest to it: [enemy, how far along his road the front lies].
 static func comes(g: Node3D, t: Tower) -> Array:
-	var v := front(t.cells); var best := []; var least := 1 << 30
+	var v := before(g, t.id, t.foot, t.cells); var best := []; var least := 1 << 30
 	for f: Foe in g.foes:
 		if f.air or f.dead: continue
 		var k := f.path.find(v, f.i); if k >= 0 and k - f.i < least: least = k - f.i; best = [f, k]
@@ -109,13 +117,13 @@ static func call_out(g: Node3D, t: Tower) -> void:
 	var c := comes(g, t); if c.is_empty(): t.cool = LOOKS; return          # he fell while the drum still beat: they are ready for the next one
 	var taken := {}; for m: Man in g.men: if m.t == t: taken[m.nr] = true
 	var squad := Squad.new(); var n := 0; var path: Array[Vector2i] = c[0].path; var k: int = c[1]; var end := furthest(g, path, k)
-	var a: Vector2i = t.foot[t.d.get("door", 0)]; var b := t.cells.keys()[0] as Vector2i; var q := Hex.centre(a).lerp(Hex.centre(b), 0.42); var door := Vector3(q.x, g.w.pos(a).y, q.y)
+	var a: Vector2i = t.foot[t.d.get("door", 0)]; var b := before(g, t.id, t.foot, t.cells); var q := Hex.centre(a).lerp(Hex.centre(b), 0.42); var door := Vector3(q.x, g.w.pos(a).y, q.y)
 	for nr in t.many():
 		if taken.has(nr): continue
 		var m := Man.new(); m.t = t; m.squad = squad; m.nr = nr; m.path = path; m.from = k + 0.5; m.x = m.from; m.stop = minf(m.from, end + 0.5 + FILE * (nr / 2)); m.lane = 0.24 if nr % 2 else -0.24; m.cell = path[k]; m.full = t.health(); m.hp = m.full; m.late = 0.2 * n; m.door = door; n += 1
 		g.add_child(m); g.men.append(m); m.position = door; m.at = door
 		if Foe.bare: continue
-		m.model = figure(); m.add_child(m.model); m.ap = Models.anim(m.model); m.visible = false; m.face = Hex.yaw(Hex.centre(b) - Hex.centre(a)); m.model.rotation.y = m.face
+		m.model = figure(t.d.get("man", "drill_soldier")); m.add_child(m.model); m.ap = Models.anim(m.model); m.visible = false; m.face = Hex.yaw(Hex.centre(b) - Hex.centre(a)); m.model.rotation.y = m.face
 	if n and not g.quiet: g.sfx.play("drum", -14, 2.2); g.fx.dust(door, 9, 0.30)
 
 # ------------------------------------------------------------------ on the road
@@ -212,8 +220,9 @@ static func clear(g: Node3D, t: Tower = null) -> void:
 # ------------------------------------------------------------------ the figure
 static var _plain: Array = []
 ## Its model (assets/towers/drill_soldier.glb); until that is there a plain one: blue coat, helmet, round shield, spear.
-static func figure() -> Node3D:
-	if ResourceLoader.exists("res://assets/towers/drill_soldier.glb"): return Models.make("towers", "drill_soldier")
+static func figure(who := "drill_soldier") -> Node3D:          # "man" in the row of the house: assets/towers/<man>.glb, clips idle, walk, hit
+	if Toll.is_there("towers", who): return Models.make("towers", who)
+	if Toll.is_there("towers", "drill_soldier"): return Models.make("towers", "drill_soldier")
 	if _plain.is_empty():
 		var body := CylinderMesh.new(); body.top_radius = 0.12; body.bottom_radius = 0.19; body.height = 0.55; body.radial_segments = 8; body.rings = 1
 		var head := SphereMesh.new(); head.radius = 0.13; head.height = 0.27; head.radial_segments = 8; head.rings = 4

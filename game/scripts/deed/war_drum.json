@@ -1,0 +1,21 @@
+{
+	"row": {
+		"tier": 2, "name": "War Drum", "short": "Drum", "shared": true, "job": "support",
+		"text": "With every beat all towers in reach strike at once.",
+		"cost": {"gold": 130, "wood": 30, "stone": 10},
+		"kind": "deed", "arc": 360, "range": 2, "dmg": 0.0, "cd": 8.0, "wind": 0.23, "steep": true,
+		"own": {"secs": 2.0, "slows": 0, "third": 0, "gong": 0},
+		"show": [["wait", "Every"], ["secs", "Faster for", "s"], ["range", "Reach"]],
+		"note": "An extra blow; their own fire goes on",
+		"worth": 30.0
+	},
+	"cells": [[0, 0]], "front": 0,
+	"ups": [
+		{"a": {"name": "War Horn", "text": "Beat reaches 1 farther", "does": {"range": 1}, "look": "a long curved horn on the rim of the frame"},
+		 "b": {"name": "Small Drums", "text": "Beats 15% more often", "does": {"wait": 0.85}, "look": "two small kettledrums on the front posts"}},
+		{"a": {"name": "Painted Skin", "text": "The joint blow hits 20% harder", "sign": "dmg", "does": {"times": {"secs": 1.2}}, "look": "a great ochre sun painted on the skin"},
+		 "b": {"name": "Iron Beaters", "text": "Beats slow enemies, 3 s", "sign": "slow", "does": {"own": {"slows": 3}}, "look": "iron bands and studs on both beaters"}},
+		{"a": {"name": "Third Beater", "text": "Every third beat: double", "sign": "twin", "does": {"own": {"third": 1}}, "look": "a third, taller beater between the two"},
+		 "b": {"name": "Bronze Gong", "text": "Every fourth beat: stun, 2 s", "sign": "stagger", "does": {"own": {"gong": 1}}, "look": "a bronze gong in an oak frame at the back"}}
+	]
+}

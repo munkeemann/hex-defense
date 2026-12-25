@@ -1,0 +1,23 @@
+{
+	"row": {
+		"tier": 2, "name": "Long Parapet", "short": "Parapet", "shared": true, "job": "support",
+		"text": "Towers touching the wall aim across a wider fan.",
+		"cost": {"gold": 90, "wood": 10, "stone": 35},
+		"kind": "deed", "arc": 360, "range": 0, "dmg": 0.0, "cd": 0.0, "wind": 0.0,
+		"own": {"fan": 60, "stakes": 0.0, "lamps": 0},
+		"show": [["fan", "Wider fan", "degrees"]],
+		"lends": {"touch": {"arc": 60, "dmg": 1.15, "text": "60\u00b0 wider fan, +15% damage"}},
+		"note": "Resting on the wall they also hit 15% harder",
+		"lamp": ["ffb868", 0.3, 2.4, 1.0],
+		"worth": 25.0
+	},
+	"cells": [[0, 0], [1, 0], [2, 0], [3, 0]], "front": 1,
+	"ups": [
+		{"a": {"name": "Soft Rests", "text": "Towers beside: 10% faster", "sign": "bless", "does": {"lend": {"touch": {"wait": 0.9}}}, "look": "rolled cream blankets on the sills"},
+		 "b": {"name": "Foot Planks", "text": "Shooters beside: +1 reach", "sign": "range", "does": {"lend": {"touch": {"range": 1}}}, "look": "a raised step of oak planks behind the wall"}},
+		{"a": {"name": "Spare Quivers", "text": "Towers beside: +15% damage", "sign": "dmg", "does": {"lend": {"touch": {"dmg": 1.15}}}, "look": "barrels full of arrows and spears"},
+		 "b": {"name": "Range Stakes", "text": "Foes within 2 take +15%", "sign": "mark", "does": {"own": {"stakes": 0.15}}, "look": "striped stakes before the wall"}},
+		{"a": {"name": "Turning Forks", "text": "60\u00b0 wider still, +10% damage", "sign": "arc", "does": {"own": {"fan": 60}, "lend": {"touch": {"arc": 60, "dmg": 1.1}}}, "look": "large oak forks that turn, on iron pins"},
+		 "b": {"name": "Wall Lamps", "text": "Sees hidden within 3", "sign": "sight", "does": {"own": {"lamps": 1}}, "look": "four lanterns on the wall"}}
+	]
+}

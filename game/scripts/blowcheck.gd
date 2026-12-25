@@ -271,13 +271,14 @@ func wise() -> void:
 ## The same seconds of every tower with every pick, once with everything one sees and once without: the damage is the same.
 func same() -> void:
 	var wrong := []; var none := []
-	for id: String in Ups.STEPS: for p: String in Ups.PICKS:
+	for id: String in Ups.STEPS.keys().filter(func(k): return not Data.TOWERS[k].get("draft", false)): for p: String in Ups.PICKS:
 		var sums := []
 		for show in [false, true]:
-			seed(7); loud(show); stand(id, [p, p, p]); g.hp = 90.0; g.castle_cd = 0.0; crowd(t, 10, 6.0); seed(3); for i in 160: g.step(0.05)
+			seed(7); loud(show); stand(id, [p, p, p]); g.hp = 90.0; g.castle_cd = 0.0; if t.deed and t.d.kind == "summon": g.res.silver = 99; t.deed.pick = 1; t.deed.dusk()          # who fights for silver is paid first
+			seed(5); crowd(t, 10, 6.0); seed(3); for i in 160: g.step(0.05)          # (the effects of dusk throw dice too: the same crowd again)
 			sums.append(snappedf(t.dealt, 0.01)); if not show: loud(false)
 		loud(false); if sums[0] != sums[1]: wrong.append([id, p, sums])
-		if sums[0] <= 0.0: none.append([id, p])
+		if sums[0] <= 0.0 and Data.TOWERS[id].kind != "deed": none.append([id, p])
 	ok(wrong.is_empty() and none.is_empty(), "8 s of %d towers with every pick: the same damage with and without effects %s %s" % [Ups.STEPS.size(), wrong, none])
 ## Flames and shards lie where they should, and nothing is left behind.
 func seen() -> void:

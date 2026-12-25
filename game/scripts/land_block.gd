@@ -171,7 +171,7 @@ func think(piece_, roads: Array) -> void:
 	middle = Vector3((a.x + z.x) / 2, a.y, (a.z + z.z) / 2); wide = maxf(z.x - a.x, (z.z - a.z) * 1.25) / 2.0 + 1.0; tall = (z.z - a.z + 2.0) * 0.656 + (z.y - a.y + 3.0) * 0.755
 	for v: Vector2i in w.land.tarn: sunk[v] = w.land.tarn_level[v] - 1; wet[v] = w.land.tarn_level[v]
 	for v: Vector2i in piece_.extra.get("brook", []): if bh.has(v): wet[v] = bh[v]
-	trace(); lay(GROUND, chunks.keys()); lay(PAVING, inner()); lay(NATURE, inner()); brink(); strip(roads)
+	trace(); lay(GROUND, chunks.keys()); lay(PAVING, inner()); lay(NATURE, inner()); brink(); strip(roads + piece_.led)
 	var falls := wet or own.falls or own.kings or own.ice; if falls: marks_.start(self); marks_.carve(); made.append(marks_)
 	jobs.assign([])
 	for k in range(0, packs.size(), 5): jobs.append(func(): for q in packs.slice(k, k + 5): upload(q))

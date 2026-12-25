@@ -27,13 +27,15 @@ Three promises hold in every run:
 
 | | |
 |---|---|
-| Home valley | one of six, each also mirrored: 12 ways to start |
+| Home valley | put together by the seed: eight characters over six proven roads, each also mirrored |
 | A new piece | after every second night, later after every third |
 | Offer | three cards whose roads do three different things, nearly always with three different purposes |
 | Open ends | one at first, never more than four |
 | End of a run | 20 pieces |
 
-The six homes: **The King's Meadow** (castle and knoll on one side, broad river on the other), **Lake Home** (a wooded isle in a lake), **Falls Home** (a waterfall opposite the castle), **Table Home** (a table mountain watches the way in), **Castle Rock** (the castle high on a rock, the river bends round it), **Twin Shores** (meadow on both sides of the river).
+**Since 24 Dec the seed puts the home together** (`VALLEYS`, `_any_card`, `_valley_forms` in `grow.gd`): King's, Lake, Falls, Table, Rock, Ridge, Forest or Gorge Valley. The roads are those of the six homes below; the landforms, woods, crystal and stone round them are the seed's. `Run.new_seed` never takes one of the last three kinds again. The names of the six old homes are kept: a save names its home, so a run from before gets exactly its old land, and `RULES` stays 4. **Never change what the old names give.**
+
+The six old homes: **The King's Meadow** (castle and knoll on one side, broad river on the other), **Lake Home** (a wooded isle in a lake), **Falls Home** (a waterfall opposite the castle), **Table Home** (a table mountain watches the way in), **Castle Rock** (the castle high on a rock, the river bends round it), **Twin Shores** (meadow on both sides of the river).
 
 ## 3. The cards
 
@@ -426,14 +428,16 @@ Other brushes: `table, step, spur, gorge, shelf, fall, hang, bowl, fan, ledge, l
 
 ## 8b. Three Roads (24 Dec 2026)
 `scripts/roads3.gd`, class `Roads3`, is `Grow` with another home and other rules of where a card fits; `Grow.begin(save)` makes the right one of the two. Everything else (run, choice, drawing) asks the same questions as before.
-- **The home** has three mouths. The road at 12 o'clock is the middle one, the roads at 4 and 8 leave to the south and look for a way up. Its three rivers run together in the south.
+- **The home** has three mouths: 12 o'clock is the middle road, 4 and 8 are the side roads. **The seed puts it together** (`KINDS`, `MIDDLE`, `SIDE`, `_any_forms`): The Great Lake, The High Ridge, The Castle Rock, The Wide Meadow, The Old Forest, The Deep Gorge, The Table Rocks, The High Falls, over six courses of the middle road and three of each side road. The home with the old name `Three Roads` is the one land of before; only old saves ask for it. `--home=The Great Lake` forces a kind in the bots and tests.
+- **In sight**: `_low` cuts down what stands south of a road, `_clear_gates` what stands before a gate (it lies far up in the first view, where one looks flatter).
 - **A bend** (role `bend`) fits only at a side road and turns it north.
 - **A join** (role `join`) goes on at the middle road and leads one side road (or both, Three Kings' Meet) into it, `NEAR` units before its end. The way of the side road is searched among seven curves; it may be 84 units long at most. Land that the roads close in is filled with rock, so that nothing lies open that nobody owns.
 - **After a join** the enemies of the new gate walk only the middle road. The side roads keep their stones (`old_roads`, `stones`), their gates are `idle`. `fronts_added` is negative.
 - **The offer**: the first card is Three Kings' Meet if it fits, else a join of two, else a bend. While all three gates are open and a join of two is offered, the second card is a bend: one may join now, or bend the third road first and join all at once. No forks here, no pieces that change the level.
 - **The market** (`Market`, `assets/wonders/market.glb`) stands on a free hexagon where a side road comes in; it makes way for a tower like all that grows. Two of them for Three Kings' Meet, unless both roads come in at the same place.
 - **The nights** (`ROADS3` in `data.gd`): what comes in the growing valley with one gate, times `share`, over all gates together. While the roads are apart it is about half and less (least of all in nights 4 to 6), for every tower there watches only one of them; then it rises to four fifths. It never comes to all of it: fewer enemies in the first half also leave less gold. Measured on seeds 31 to 46: the bot of middling skill (`fair`) loses about as much of the castle in nights 1 to 7 as in the growing valley and wins 8 of 16 runs (there 11 of 16), the good one wins all.
-- **Check**: `tools/roads3.sh runs --seeds=12 --grow=6`; `tools/runtest.sh whole3 4` plays all twelve nights with real clicks and joins roads as soon as that is offered.
+- **It never runs dry.** The middle gate has to end within 14 of the middle, so that both side roads can reach it. Where it stood near that edge and leaned outward no card fitted any more, by the sixth or seventh piece in about one run of six. If fewer than two cards fit, it may now go out to `STRAY`, on a card that turns back or goes straight on. All other offers and places are as before, so kept runs are too. `tools/roads3.sh dry --seeds=10` proves it.
+- **Check**: `tools/roads3.sh starts --seeds=30` (every home: gates and roads in sight, room, wood, stone and crystal, no short cut, the same land from its save, how alike two homes are; `--level=valley` for the growing valley); `tools/roads3.sh runs --seeds=12 --grow=6`; `tools/runtest.sh whole3 4` plays all twelve nights with real clicks and joins roads as soon as that is offered.
 
 ## 9. Where the reviews disagreed
 

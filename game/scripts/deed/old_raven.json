@@ -1,0 +1,17 @@
+{
+	"row": {
+		"tier": 4, "name": "The Old Raven", "short": "Old Raven", "job": "damage", "text": "Once a night it wakes and flies the whole road.",
+		"cost": {"gold": 640, "stone": 150, "silver": 20}, "kind": "deed", "can": ["air"], "arc": 0, "range": 6,
+		"dmg": 420.0, "cd": 1.0, "own": {"toll": 6, "flights": 1, "again": 0.0, "shadow": 0.0, "beak": 0.0, "second": 0.0}, "show": [["dmg", "Damage"], ["toll", "A flight", "health"], ["range", "Its line"]], "worth": 480.0,
+		"silver": true, "wind": 1.1, "over": true, "note": "Iron feathers for all on the road\nTwice for all in its line"
+	},
+	"cells": [[0, 0], [1, 0], [-1, 0], [0, -1], [0, -2], [-1, 1], [-2, 2]], "front": 4, "from": [1],
+	"ups": [
+		{"a": {"name": "Sharp Quills", "text": "Its feathers hurt 35% more", "does": {"dmg": 1.35}, "look": "silver blades on the ends of the wings"},
+		 "b": {"name": "Loose Quills", "text": "Strikes home, too, at half", "does": {"own": {"again": 0.5}}, "look": "sheaves of spare iron feathers on its back", "sign": "many"}},
+		{"a": {"name": "Oiled Joints", "text": "Flights cost 3 health less", "does": {"own": {"toll": -3}}, "look": "a dripping oil jug and shining brass joints", "sign": "mend"},
+		 "b": {"name": "Long Shadow", "text": "Slows all it strikes, 5 s", "does": {"own": {"shadow": 0.4}}, "look": "long torn violet cloths that hang from the tail", "sign": "slow"}},
+		{"a": {"name": "Early Bird", "text": "Flies twice, the second at 65%", "does": {"own": {"flights": 1, "second": 0.65}}, "look": "a big alarm bell on a crooked post beside its ear", "sign": "twin"},
+		 "b": {"name": "Iron Beak", "text": "Breaks armor, seeks strongest", "does": {"own": {"beak": 12.0}}, "look": "a heavy silver beak over the old one", "sign": "armor"}}
+	]
+}

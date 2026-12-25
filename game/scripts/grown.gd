@@ -63,6 +63,7 @@ static func prepare() -> void:
 	for k in ResourceLoader.list_directory("res://assets/terrain"): if k.ends_with(".glb"): _early.append("res://assets/terrain/" + k)
 	for k in SHAPES: _early.append("res://assets/landmarks/%s.glb" % k)
 	for k in ResourceLoader.list_directory("res://assets/wonders"): if k.ends_with(".glb"): _early.append("res://assets/wonders/" + k)
+	if DisplayServer.get_name() == "headless": return          # the drawer without a picture keeps its meshes in a list that two threads break: a check crashed there now and then
 	for p in _early: if ResourceLoader.exists(p): ResourceLoader.load_threaded_request(p, "", true)
 static func model(k: String) -> Mesh:
 	if not _mesh.has(k): _mesh[k] = Board.form(k)
@@ -275,7 +276,7 @@ class Draft extends Ground:
 # ==================================================================== a run from its beginning
 ## Everything a run needs to be shown: {grow, world, extra}. from: a new Grow, or what Grow.save() gave (then all pieces are laid again).
 static func open(from: Variant) -> Dictionary:
-	var g: Grow = from if from is Grow else Grow.new(int(from.seed), from.home, int(from.mirror)); var w := World.new(g.first.land); var x := {}; note(x, g.first)
+	var g: Grow = from if from is Grow else Grow.begin(from); var w := World.new(g.first.land); var x := {}; note(x, g.first)
 	if not from is Grow:
 		for c: Array in from.log:
 			var p := g.add(c[0], int(c[1]), int(c[2]), int(c[3])); if p == null: return {}

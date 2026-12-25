@@ -1,0 +1,20 @@
+{
+	"row": {
+		"tier": 4, "name": "Nine Black Bells", "short": "Bells", "job": "control",
+		"text": "Rings every flyer out of the sky, for health.",
+		"cost": {"gold": 580, "stone": 160, "silver": 15}, "silver": true,
+		"kind": "deed", "can": ["air"], "arc": 360, "range": 5, "over": true, "dmg": 0.0, "cd": 12.0, "wind": 0.4,
+		"own": {"fare": 2, "stun": 3, "stays": 7, "gong": 0.0, "rims": 0.0, "fall": 0}, "show": [["wait", "Every", "s"], ["range", "Reach"], ["stun", "Stunned for", "s"], ["stays", "Low for", "s"], ["fare", "A ring", "health"]],
+		"note": "Heard over every cliff",
+		"worth": 330.0, "for": "air"
+	},
+	"cells": [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [0, 2], [0, 3], [1, 2], [2, 1]], "front": 0,
+	"ups": [
+		{"a": {"name": "Heavy Clappers", "text": "Stuns a second longer", "sign": "stagger", "does": {"own": {"stun": 1, "stays": 1}}, "look": "fat silver clappers hang out of all nine bells"},
+		 "b": {"name": "Bell Wheels", "text": "Rings a fifth more often", "does": {"wait": 0.8}, "look": "a big spoked wheel beside the middle bell of each side"}},
+		{"a": {"name": "Deep Gong", "text": "Slows walkers in reach", "sign": "slow", "does": {"own": {"gong": 0.2}}, "look": "a round bronze gong in a frame at one corner"},
+		 "b": {"name": "Silver Rims", "text": "Stunned: more damage", "sign": "mark", "does": {"own": {"rims": 0.3}}, "look": "broad bright silver rims on all nine bells"}},
+		{"a": {"name": "Alms Box", "text": "The castle pays half", "sign": "mend", "does": {"times": {"fare": 0.5}}, "look": "an iron-bound box full of silver coins at one post"},
+		 "b": {"name": "Hard Fall", "text": "The fall hurts flyers", "sign": "dmg", "does": {"own": {"fall": 45}}, "look": "black iron weights on chains from the three corner posts"}}
+	]
+}

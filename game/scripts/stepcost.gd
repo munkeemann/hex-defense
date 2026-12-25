@@ -15,7 +15,7 @@ func arm(n: int, many: int) -> void:
 	g.quiet = false; g.begin_day(); await frames(3)
 func build_one(id: String) -> void:
 	for i in 12:
-		g.workers = 99; for r in Data.RES: g.res[r] = 99999
+		g.workers = 99; for r in Data.RES + ["silver"]: g.res[r] = 99999
 		bot.look("plain", [id]); var x: Variant = bot.best("plain", [id]); if x == null or not bot.do(x) or not x is Tower: return
 func horn() -> void: g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.state = g.NIGHT; g.hud.big.visible = false; g.hud.big_sub.visible = false
 func measure_step(n: int) -> void:
@@ -50,7 +50,14 @@ func split(dt: float) -> void:
 		for x: Tower in g.towers.values(): var v := Time.get_ticks_usec(); x.step(dt, g); kinds[x.id] = kinds.get(x.id, 0) + Time.get_ticks_usec() - v
 		u = Time.get_ticks_usec(); b += u - t; t = u; g.guard(dt); u = Time.get_ticks_usec(); c += u - t; t = u; g.fly_shots(dt); u = Time.get_ticks_usec(); d += u - t
 	print("   of the step: walking %d, towers %d, castle %d, shots %d   by tower: %s" % [a / N, b / N, c / N, d / N, kinds.keys().map(func(k): return "%s %d" % [k, kinds[k] / N])])
-	print("   how many of each: ", g.towers.values().map(func(x): return x.id).reduce(func(o, id): o[id] = o.get(id, 0) + 1; return o, {}))
+	var rest := {"traits": func(): Traits.step(g, dt), "blows": func(): Blows.step(g, dt), "skills": func(): g.deeds.step(g, dt), "deeds": func(): Deed.night(g, dt), "soldiers": func(): Drill.step(g, dt)}; var says := []
+	for k in rest:
+		var t := Time.get_ticks_usec(); for i in 100: rest[k].call()
+		says.append("%s %d" % [k, (Time.get_ticks_usec() - t) / 100])
+	var deeds_ := {}; for x: Tower in Deed.all(g):
+		var t := Time.get_ticks_usec(); for i in 50: x.deed.step(dt)
+		deeds_[x.id] = deeds_.get(x.id, 0) + (Time.get_ticks_usec() - t) / 50
+	print("   of the step, for all: %s, the deeds: %s" % [", ".join(says), deeds_]); print("   how many of each: ", g.towers.values().map(func(x): return x.id).reduce(func(o, id): o[id] = o.get(id, 0) + 1; return o, {}))
 	for x: Tower in g.towers.values():          # one blow of each kind, five times: what the frame of a blow costs
 		if kinds.get(x.id, -1) == -2: continue
 		var blow := 0; var look_ := 0; var play_ := 0

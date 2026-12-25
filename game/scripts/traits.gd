@@ -1,9 +1,9 @@
 class_name Traits
 ## Flying, stealthed, armored (Data.TRAITS): who may aim at whom, and what is left of a blow. A tower's answers: Tower.can (its row, its picks, its commander's skills). And those who help the others: they heal, they raise the fallen (Data.FOES).
 ## May this tower aim at him? Asked for everybody in reach at every shot, so the common case comes first.
-static func may(t: Tower, f: Foe) -> bool: return f.plain or (not f.air or t.knows.has("air")) and not f.hidden
+static func may(t: Tower, f: Foe) -> bool: return f.plain or (not f.air or f.pulled or t.knows.has("air")) and not f.hidden
 ## May a blow of this tower touch him at all? A blow that strikes a whole place finds the hidden too, but nobody in the air.
-static func meets(t: Tower, f: Foe) -> bool: return t == null or not f.air or t.knows.has("air")
+static func meets(t: Tower, f: Foe) -> bool: return t == null or not f.air or f.pulled or t.knows.has("air")
 ## What is left of a blow on his armor. t = null: the castle's bowmen (they do not break it) and the angel and the wyrm (whole = true).
 static func through(t: Tower, f: Foe, n: float, whole := false) -> float: return n if whole or not f.armored or f.bare_for > 0.0 or t and t.knows.has("armor") else n * Data.ARMOR
 ## Does this tower, as it is built today, have the answer to that trait?
@@ -29,12 +29,12 @@ static func step(g: Node3D, dt: float) -> void:
 static func look(g: Node3D) -> void:
 	var any := false; for f: Foe in g.foes: if f.sneaks: any = true; break
 	if not any: return
-	var seen := {}; for t: Tower in g.towers.values(): if t.knows.has("sight"): seen.merge(t.cells)
+	var seen := {}; for t: Tower in g.towers.values(): if t.knows.has("sight") and (t.deed == null or t.deed.sees()): seen.merge(t.cells)
 	if Sites.held: seen.merge(Sites.eyes(g))
 	var home: Vector2i = g.w.land.castle; var far: int = maxi(LAST, int(Skills.number(g, "vigil", 0)))
 	for f: Foe in g.foes:
 		if not f.sneaks: continue
-		var h := not seen.has(f.cell) and Hex.dist(f.cell, home) > far and f.duel == null; if h == f.hidden: continue
+		var h := not seen.has(f.cell) and Hex.dist(f.cell, home) > far and f.duel == null and not f.woes.has("shown"); if h == f.hidden: continue
 		f.hidden = h
 		if not h: g.entered.append(f.cell)          # towers that sleep because nobody they see came near look again
 		if g.quiet or not f.model: continue
@@ -43,7 +43,7 @@ const GREEN := Color(0.32, 1.0, 0.50)
 ## The shaman: everybody round him who bleeds gets a share of his health back.
 static func heal(g: Node3D, f: Foe, d: Dictionary) -> void:
 	if f.chant < d.every: return
-	var l: Array = g.foes.filter(func(o): return o != f and not o.dead and o.hp < o.full and Hex.dist(o.cell, f.cell) <= d.near); if l.is_empty(): return          # he waits until there is somebody
+	var l: Array = g.foes.filter(func(o): return o != f and not o.dead and o.hp < o.full and not o.woes.has("shut") and Hex.dist(o.cell, f.cell) <= d.near); if l.is_empty(): return          # he waits until there is somebody
 	f.chant = 0.0; for o: Foe in l: o.hp = minf(o.full, o.hp + o.full * d.share)
 	if g.quiet or f.hidden: return
 	g.fx.ring(f.position, Color(GREEN, 0.75), 0.9 + d.near * 1.3, 0.55); l.sort_custom(func(a, b): return a.at.distance_squared_to(f.at) < b.at.distance_squared_to(f.at))
@@ -54,7 +54,7 @@ static func thread(g: Node3D, f: Foe, to: Vector3) -> void:
 ## Who fell on the ground lies there for a while: [seconds, hexagon, his road, how far on it, his side of it, his gate, his pace on it].
 const LIES := 9.0
 static func fell(g: Node3D, f: Foe) -> void:
-	if f.air or f.kind == "skeleton" or f.d.has("raises") or g.w.h.get(f.cell, -9) < -1 or f.at_gate or f.tag == "boss" or not g.foes.any(func(o): return o.casts and o != f): return
+	if f.woes.has("shut") or f.air or f.kind == "skeleton" or f.d.has("raises") or g.w.h.get(f.cell, -9) < -1 or f.at_gate or f.tag == "boss" or not g.foes.any(func(o): return o.casts and o != f): return
 	if f.d.get("float", false) and range(f.i, f.path.size()).any(func(k): return g.w.level_on(f.path, k) < -1): return          # he floated: his bones would have to walk through deep water
 	g.fallen.append([LIES, f.cell, f.path, f.i, f.s, f.lane, f.from, f.haste])
 ## The necromancer: the last who fell near him stands up where he fell, as a skeleton, and walks on.

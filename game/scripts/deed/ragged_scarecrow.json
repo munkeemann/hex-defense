@@ -1,0 +1,20 @@
+{
+	"row": {
+		"tier": 1, "name": "Ragged Scarecrow", "short": "Scarecrow", "job": "control",
+		"text": "Flyers dive at it. All towers can hit them.",
+		"cost": {"gold": 50, "wood": 10, "silver": 2}, "silver": true,
+		"kind": "deed", "can": ["air"], "arc": 360, "range": 3, "many": 3, "dmg": 0.0, "cd": 1.5, "wind": 0.3, "steep": true,
+		"own": {"stays": 5, "slows": 0.0, "nails": 0, "mark": 0.0}, "show": [["range", "Reach"], ["many", "Flyers held"], ["stays", "Each for", "s"]],
+		"note": "Strikes nobody itself\nHigh ground: up to +3",
+		"worth": 60.0, "for": "air"
+	},
+	"cells": [[0, 0]], "front": 0,
+	"ups": [
+		{"a": {"name": "Shiny Buttons", "text": "+1 reach", "does": {"range": 1}, "look": "big silver buttons and spoons that swing from the sleeves"},
+		 "b": {"name": "Loud Rags", "text": "Flyers stay low 2 s longer", "sign": "wait", "does": {"own": {"stays": 2}}, "look": "long violet rags tied to both sleeves, a torn scarf"}},
+		{"a": {"name": "Itchy Straw", "text": "Low flyers are 25% slower", "sign": "slow", "does": {"own": {"slows": 0.25}}, "look": "a heap of straw round the pole, straw out of collar and cuffs"},
+		 "b": {"name": "Hidden Nails", "text": "Each dive hurts the flyer", "sign": "dmg", "does": {"own": {"nails": 30}}, "look": "iron spikes on the shoulders and the hat"}},
+		{"a": {"name": "Small Cousin", "text": "Holds twice as many flyers", "does": {"many": 3}, "look": "a second, small scarecrow with a bucket for a hat"},
+		 "b": {"name": "Grudge List", "text": "Low flyers take +25% damage", "sign": "mark", "does": {"own": {"mark": 0.25}}, "look": "a long list nailed to the pole, all crossed-out names, a pale lantern"}}
+	]
+}

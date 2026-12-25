@@ -1,0 +1,22 @@
+{
+	"row": {
+		"tier": 2, "name": "Grudge Urn", "short": "Urn", "job": "damage",
+		"text": "Remembers what the castle loses. Full, it bursts.",
+		"cost": {"gold": 150, "stone": 20, "silver": 5}, "silver": true,
+		"kind": "deed", "arc": 360, "range": 3, "dmg": 300.0, "cd": 1.0, "wind": 0.4,
+		"own": {"full": 8, "keeps": 0.0, "slows": 0.0},
+		"show": [["dmg", "Burst"], ["full", "Full at", "health"], ["range", "Reach"]],
+		"note": "New urns are full: the first burst is free",
+		"lamp": ["b48cff", 0.4, 2.0, 0.8],
+		"worth": 25.0
+	},
+	"cells": [[0, 0]], "front": 0,
+	"ups": [
+		{"a": {"name": "Bitter Ash", "text": "The burst hurts 40% more", "does": {"dmg": 1.4}, "look": "a heap of black ash with live embers"},
+		 "b": {"name": "Whisperer", "text": "Full with a third less lost health", "sign": "wait", "does": {"times": {"full": 0.67}}, "look": "a small raven who whispers to the urn"}},
+		{"a": {"name": "Choking Dust", "text": "The ash slows for 4 s", "sign": "slow", "does": {"own": {"slows": 4}}, "look": "silver bellows at its side"},
+		 "b": {"name": "Wide Mouths", "text": "Ash flies 1 hexagon farther", "does": {"range": 1}, "look": "three silver spouts on its shoulder"}},
+		{"a": {"name": "Old Grudges", "text": "Keeps a third of its ash", "sign": "hotter", "does": {"own": {"keeps": 0.34}}, "look": "two small sealed jars with tags"},
+		 "b": {"name": "Last Word", "text": "Castle under half: 2 bursts", "sign": "twin", "does": {"own": {"twice": 1}}, "look": "a silver bell on the lid"}}
+	]
+}

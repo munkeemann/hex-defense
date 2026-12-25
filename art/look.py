@@ -6,8 +6,20 @@ from kit import *
 import shapes
 A = {a[2:].split("=", 1)[0]: a.split("=", 1)[1] if "=" in a else "1" for a in sys.argv if a.startswith("--")}
 SHAPE = dict(archer="dot", pikes="pair", mangonel="triangle", ballista="row", frost="chevron", knight="rhombus", trebuchet="hook", spire="propeller", cannon="zigzag", bastion="crescent", cathedral="cross", colossus="flower", boiling_oil="dot", drill_ring="ring", spear_thrower="dot", little_trebuchet="little_trebuchet")
+SHAPE.update(nine_black_bells="nine_black_bells", raven_parliament="raven_parliament")
 SHAPE.update(axes="dot", kettle="pair", hammer="chevron", rockets="triangle")
 SHAPE.update(magma="propeller", volcano="flower", dragon="crescent")
+SHAPE.update(grave_lantern="dot", burial_cart="burial_cart", coffin_nailer="coffin_nailer")
+SHAPE.update(ragged_scarecrow="dot", quill_fan="chevron", offering_bowl="dot")
+SHAPE.update(roost_tree="propeller", ledger_house="ledger_house", grudge_urn="dot")          # sw4
+SHAPE.update(gargoyle_ledge="gargoyle_ledge", black_ferry="black_ferry", locked_mausoleum="locked_mausoleum")
+SHAPE.update(toll_house="toll_house", hiring_hall="hiring_hall", old_raven="old_raven")          # sw6.py
+SHAPE.update(caltrop_barrow="caltrop_barrow", watch_post="dot", swinging_log="swinging_log")          # art/sw8.py
+SHAPE.update(foragers_hut="dot", barrel_ramp="barrel_ramp", long_parapet="long_parapet")          # sw9.py
+SHAPE.update(giant_slingshot="giant_slingshot", war_drum="dot", hound_kennels="hound_kennels")          # art/sw10.py
+SHAPE.update({n: n for n in ("salvage_yard", "great_storehouse", "stone_terrace")})          # art/sw11.py
+SHAPE.update({n: n for n in ("chain_carousel", "mast_nets", "falling_wall")})          # art/sw12.py
+SHAPE.update({n: n for n in ("council_ring", "great_turntable", "great_portcullis")})          # art/sw13.py
 S3 = 3**.5
 def cells(shape, at, turn):
     out = []
@@ -28,7 +40,7 @@ def bring(name, clip_=None, t=0.0, lvl=1, keep=()):
             o.animation_data.action = None
             for tr in o.animation_data.nla_tracks: tr.mute = tr.name.split(".")[0] != "fire"
     bpy.context.scene.frame_set(0); bpy.context.view_layer.update()
-    for o in new: o["rest_"] = [list(r) for r in o.matrix_world]          # rest: what "fire" begins with; whatever has no part in the wanted clip stays like this
+    for o in new: o["rest_"] = [list(r) for r in (Matrix.Translation(o.matrix_world.translation) if name == "chain_carousel" else o.matrix_world)]          # rest: what "fire" begins with; whatever has no part in the wanted clip stays like this
     for o in new:
         if o.animation_data:
             for tr in o.animation_data.nla_tracks: tr.mute = tr.name.split(".")[0] != (clip_ or "idle")

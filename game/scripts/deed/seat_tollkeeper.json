@@ -1,0 +1,2 @@
+{"row": {"tier": 1, "seat": "tollkeeper", "name": "Counting House", "short": "Counting", "text": "House of your ally.", "stands": [-1.08, -1.02], "job": "support", "cost": {}, "kind": "deed", "arc": 360, "range": 0, "dmg": 0.0, "cd": 0.0, "lamp": ["b9a0ff", 0.7, 3.0, 1.4]},
+	"cells": [[0, 0], [1, -1], [-1, 0]], "front": 0}

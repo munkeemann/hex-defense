@@ -1,0 +1,17 @@
+{
+	"row": {
+		"tier": 3, "name": "Locked Mausoleum", "short": "Mausoleum", "job": "control", "text": "Nobody heals or rises again near it. Its chains snap taut.",
+		"cost": {"gold": 300, "stone": 60, "silver": 10}, "kind": "deed", "arc": 360, "range": 3, "dmg": 48.0,
+		"cd": 5.0, "own": {"holds": 0.8, "drag": 0.0, "chill": 0.0, "wreath": 0, "mute": 0.0}, "show": [["dmg", "Chains"], ["holds", "Hold for", "s"], ["wait", "Every"], ["range", "Reach"]], "worth": 150.0, "silver": true,
+		"wind": 0.5, "note": "Stops healers and necromancers\nEach hold on the same enemy is shorter", "lamp": ["9fd0ff", 0.5, 2.6, 0.9]
+	},
+	"cells": [[0, 0], [1, 0], [0, 1], [1, 1], [1, -1]], "front": 6,
+	"ups": [
+		{"a": {"name": "Heavy Chains", "text": "In reach: 20% slower", "does": {"own": {"drag": 0.2}}, "look": "Iron balls on the ground chains", "sign": "slow"},
+		 "b": {"name": "Long Chains", "text": "+1 reach", "does": {"range": 1}, "look": "Silver stakes far out at the corners, chained to the tomb"}},
+		{"a": {"name": "Cold Candles", "text": "The cold hurts all in reach", "does": {"own": {"chill": 7}}, "look": "Rows of pale blue candles along the walls", "sign": "burn"},
+		 "b": {"name": "Grave Wreath", "text": "+2 gold for each fallen in reach", "does": {"own": {"wreath": 2}}, "look": "A big black feather wreath with a silver bow on the roof", "sign": "gold"}},
+		{"a": {"name": "Master Lock", "text": "Healers near it fail. 30% faster", "does": {"own": {"mute": 1}, "wait": 0.7}, "look": "One gigantic silver lock over the whole porch roof", "sign": "wait"},
+		 "b": {"name": "Night Watch", "text": "Sees stealthed, +40% damage", "does": {"can": ["sight"], "dmg": 1.4}, "look": "A second raven on the roof ridge with a lantern"}}
+	]
+}

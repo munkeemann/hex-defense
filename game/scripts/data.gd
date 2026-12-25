@@ -11,7 +11,7 @@ const SIZES := {
 	1: {"footing": 15, "scale": 1.0, "ring": 1.0, "body": 0.5}, 2: {"footing": 15, "scale": 1.1, "ring": 1.35, "body": 0.8},
 	3: {"footing": 20, "scale": 1.45, "ring": 1.65, "body": 1.1}, 4: {"footing": 25, "scale": 1.6, "ring": 1.9, "body": 1.2},
 	5: {"footing": 35, "scale": 1.8, "ring": 2.2, "body": 1.3}, 6: {"footing": 40, "scale": 2.1, "ring": 2.4, "body": 1.4},
-	7: {"footing": 45, "scale": 2.4, "ring": 2.5, "body": 1.9}}
+	7: {"footing": 45, "scale": 2.4, "ring": 2.5, "body": 1.9}, 8: {"footing": 45, "scale": 2.4, "ring": 2.7, "body": 1.6}, 9: {"footing": 45, "scale": 2.4, "ring": 2.9, "body": 1.6}}
 ## THE HUMANS (art/HUMANS.md). tier = the rank the castle needs. shape = the ground it takes (Hex.SHAPES), which turns together with its reach.
 ## arc = how wide it sees, in degrees round its front: 360 = all round, 0 = one straight row of hexagons. range = how far, near = how close is too close.
 ## sees = a range painted by hand instead: the steps to exactly the hexagons it hits, at turn 0 (Tower.painted). Height adds nothing to it; arc is then only a word, range the furthest of them.
@@ -22,12 +22,12 @@ const SIZES := {
 ## summon = soldiers who walk up their road and hold them (Drill): many = how many, hp = health of each, dmg and cd = the blows of one, again = seconds until the fallen are replaced, door = which of its hexagons they come out of (counted from 0).
 ## Of the Thane: axe = a thrown axe, spit = burning oil over all in the fan, rocket = many at once with a small splash each, vent = fire out of the ground at all in reach, lava = many lobbed bombs, flame = a stream of fire along the way to one enemy, through all on it. burn = [share of the blow each second, seconds].
 const ARMOR := 0.35
-const TOWERS := {
+static var TOWERS := {
 	"archer": {"tier": 1, "can": ["air"], "name": "Archer Tower", "text": "Shoots all round.", "cost": {"gold": 60, "wood": 15}, "shape": "dot", "arc": 360, "range": 2, "dmg": 22.0, "cd": 0.8, "kind": "arrow", "crew": 0.3, "short": "Archer", "steep": true, "lamp": ["ffb868", 0.35, 2.0, 1.2]},
 	"pikes": {"tier": 1, "can": ["sight"], "name": "Pike Wall", "text": "Stabs all who pass.\nThrows wolf riders.", "cost": {"gold": 75, "wood": 20}, "shape": "pair", "arc": 170, "range": 1, "dmg": 10.0, "cd": 1.7, "kind": "melee", "sweep": 1.0, "short": "Pikes", "thrust": true, "throws": {"wolf_rider": 0.9}, "wind": 0.18},
 	"mangonel": {"tier": 1, "can": ["armor"], "name": "Mangonel", "text": "Lobs over hills. Small splash.", "cost": {"gold": 120, "wood": 30, "stone": 10}, "shape": "triangle", "arc": 60, "near": 2, "range": 5, "dmg": 45.0, "cd": 2.6, "kind": "ball", "splash": 1.45, "short": "Mangonel"},
 	"axes": {"tier": 1, "can": ["air", "armor"], "name": "Axe Throwers", "text": "Heavy axes. Short reach.", "cost": {"gold": 65, "wood": 15}, "shape": "dot", "arc": 180, "range": 2, "dmg": 38.0, "cd": 1.2, "kind": "axe", "short": "Axes", "steep": true, "lamp": ["ff9a50", 0.4, 2.0, 1.0]},
-	"kettle": {"tier": 1, "can": ["sight"], "name": "Fire Kettle", "text": "Boiling oil. Burns 3 s.", "cost": {"gold": 85, "wood": 20}, "shape": "pair", "arc": 120, "range": 2, "dmg": 7.5, "cd": 1.6, "kind": "spit", "burn": [0.35, 3.0], "short": "Kettle", "lamp": ["ff7a30", 0.6, 2.6, 0.9]},
+	"kettle": {"tier": 1, "can": ["sight"], "name": "Fire Kettle", "text": "Boiling oil. Burns 3 s.", "cost": {"gold": 85, "wood": 15}, "shape": "pair", "arc": 120, "range": 2, "dmg": 7.5, "cd": 1.6, "kind": "spit", "burn": [0.35, 3.0], "short": "Kettle", "lamp": ["ff7a30", 0.6, 2.6, 0.9]},
 	"spear_thrower": {"tier": 1, "name": "Spear Thrower", "text": "Squire throws spears from a platform", "cost": {"gold": 85, "wood": 15, "stone": 5}, "shape": "dot", "arc": 30, "range": 3, "dmg": 112.0, "cd": 2.4, "kind": "arrow", "short": "Spears", "wind": 0.18, "shell": "spear", "steep": true},
 	"little_trebuchet": {"tier": 1, "name": "Little Trebuchet", "text": "Small trebuchet", "cost": {"gold": 110, "wood": 20, "stone": 15}, "shape": "little_trebuchet", "arc": 30, "near": 2, "range": 5, "dmg": 23.0, "cd": 2.6, "kind": "ball", "splash": 2.35, "short": "Small Treb", "shell": "animal"},
 	"ballista": {"tier": 2, "can": ["armor"], "name": "Ballista", "text": "Pierces a whole row.", "cost": {"gold": 160, "wood": 40, "stone": 15}, "shape": "row", "arc": 0, "range": 7, "dmg": 27.0, "cd": 2.6, "kind": "pierce", "short": "Ballista"},
@@ -36,7 +36,7 @@ const TOWERS := {
 	"hammer": {"tier": 2, "can": ["armor"], "name": "Forge Hammer", "text": "One huge blow. Staggers.", "cost": {"gold": 185, "stone": 50}, "shape": "chevron", "arc": 120, "range": 1, "dmg": 68.0, "cd": 2.4, "kind": "quake", "anvil": true, "stagger": 0.35, "short": "Hammer", "lamp": ["ff8a40", 0.7, 2.6, 1.0]},
 	"boiling_oil": {"tier": 2, "name": "Boiling Oil", "text": "Pours red-hot oil.", "cost": {"gold": 170, "wood": 30, "stone": 20}, "shape": "dot", "arc": 30, "range": 1, "dmg": 130.0, "cd": 4.0, "kind": "pour", "blaze": [0.243, 4.0], "short": "Hot Pot", "steep": true, "lamp": ["ff8a40", 0.5, 2.4, 1.1]},
 	"drill_ring": {"tier": 2, "name": "Drill Ring", "text": "Stone military barracks drums up men", "cost": {"gold": 175, "wood": 20, "stone": 25}, "shape": "ring", "arc": 30, "range": 1, "dmg": 55.0, "cd": 1.1, "kind": "summon", "many": 4, "hp": 125.0, "again": 9.0, "door": 3, "short": "Barracks"},
-	"rockets": {"tier": 2, "can": ["air"], "name": "Rocket Battery", "text": "Three rockets at a time.", "cost": {"gold": 170, "wood": 45}, "shape": "triangle", "arc": 180, "range": 4, "dmg": 34.0, "cd": 1.9, "kind": "rocket", "many": 3, "splash": 0.7, "short": "Rockets"},
+	"rockets": {"tier": 2, "can": ["air"], "name": "Rocket Battery", "text": "Three rockets at a time.", "cost": {"gold": 170, "wood": 30}, "shape": "triangle", "arc": 180, "range": 4, "dmg": 34.0, "cd": 1.9, "kind": "rocket", "many": 3, "splash": 0.7, "short": "Rockets"},
 	"trebuchet": {"tier": 3, "can": ["armor"], "name": "Trebuchet", "text": "Huge boulders. Blind up close.", "cost": {"gold": 330, "wood": 75, "stone": 65}, "shape": "hook", "arc": 60, "near": 4, "range": 9, "dmg": 160.0, "cd": 4.4, "kind": "ball", "splash": 2.3, "short": "Trebuchet"},
 	"spire": {"tier": 3, "can": ["air", "sight"], "name": "Wizard Spire", "text": "Lightning leaps to 5.", "cost": {"gold": 300, "mana": 80}, "shape": "propeller", "arc": 360, "range": 3, "dmg": 105.0, "cd": 1.5, "kind": "bolt", "chain": 5, "short": "Spire", "lamp": ["5aa8ff", 1.0, 3.8, 1.5]},
 	"cannon": {"tier": 3, "name": "Bear Cannon", "text": "A fan of fire.", "cost": {"gold": 340, "stone": 80, "wood": 30}, "shape": "zigzag", "arc": 120, "range": 3, "dmg": 48.0, "cd": 3.5, "kind": "blast", "short": "Cannon", "lamp": ["ff8a40", 0.7, 2.6, 0.9]},
@@ -46,7 +46,11 @@ const TOWERS := {
 	"colossus": {"tier": 4, "can": ["armor"], "name": "King's Colossus", "text": "Its quake staggers all.", "cost": {"gold": 780, "stone": 300}, "shape": "flower", "arc": 180, "range": 2, "dmg": 126.0, "cd": 3.0, "kind": "quake", "stagger": 0.6, "short": "Colossus"},
 	"volcano": {"tier": 4, "can": ["armor"], "name": "Volcano Forge", "text": "Lava bombs. Three at once.", "cost": {"gold": 760, "stone": 260, "mana": 60}, "shape": "flower", "arc": 360, "near": 2, "range": 7, "dmg": 150.0, "cd": 3.4, "kind": "lava", "many": 3, "splash": 1.9, "short": "Volcano", "lamp": ["ff5a20", 1.2, 5.0, 2.2]},
 	"dragon": {"tier": 4, "can": ["air", "sight"], "name": "Iron Dragon", "text": "A row of dragon fire.", "cost": {"gold": 700, "stone": 160, "wood": 60, "mana": 60}, "shape": "crescent", "arc": 60, "range": 6, "dmg": 74.0, "cd": 0.5, "kind": "flame", "burn": [0.2, 2.0], "short": "Dragon", "lamp": ["ff7a30", 0.9, 4.0, 1.6]}}
-const TOWER_IDS := ["archer", "pikes", "mangonel", "axes", "kettle", "spear_thrower", "little_trebuchet", "ballista", "frost", "knight", "hammer", "boiling_oil", "drill_ring", "rockets", "trebuchet", "spire", "cannon", "magma", "bastion", "cathedral", "colossus", "volcano", "dragon"]
+static var TOWER_IDS := ["archer", "pikes", "mangonel", "axes", "kettle", "spear_thrower", "little_trebuchet", "ballista", "frost", "knight", "hammer", "boiling_oil", "drill_ring", "rockets", "trebuchet", "spire", "cannon", "magma", "bastion", "cathedral", "colossus", "volcano", "dragon"]
+## Towers with a file of their own (Rows) join the tables: those above first, then these, tier by tier.
+static func _static_init() -> void:
+	for id: String in Rows.all(): TOWERS[id] = Rows.all()[id].row; if not TOWERS[id].has("seat"): TOWER_IDS.append(id)          # (the house of an ally is no tower one buys: Alliance)
+	var was := TOWER_IDS.duplicate(); TOWER_IDS.sort_custom(func(a, b): return TOWERS[a].tier < TOWERS[b].tier or TOWERS[a].tier == TOWERS[b].tier and was.find(a) < was.find(b))
 const TIERS := ["", "Militia", "Guard", "Crown", "Legends"]
 ## What it costs to raise the castle to that rank (a worker for the day as well): it opens the towers of that tier at once. In the first valley, which has only three days, so much of it.
 const RANKS := [{}, {}, {"gold": 100, "wood": 30, "stone": 40}, {"gold": 280, "wood": 60, "stone": 110, "mana": 30}, {"gold": 480, "wood": 90, "stone": 200, "mana": 50}]
@@ -92,6 +96,7 @@ const TOUGH := [1.0, 1.1, 1.1]          ## enemy health, night by night
 # ------------------------------------------------------------------ a run: the valley that grows (run.gd)
 ## Everything one may want to turn. Lists have one number for each night; after the last one, in a run without end, budget and tough go on by "endless".
 const RUN := {
+	"allies": [6],          # after so many nights somebody offers an alliance (Alliance); with a second number a second one comes
 	"nights": 12,
 	"grow_every": 2,          ## new land in the morning after every so many nights
 	"start": {"gold": 230, "wood": 60, "stone": 60, "mana": 30},
@@ -99,6 +104,7 @@ const RUN := {
 	"workers": [4, 4, 5, 5, 5, 6, 6, 6, 7, 7, 7, 8],
 	"hit": {"goblin": 1, "wolf_rider": 2, "orc": 2, "troll": 7, "lich": 12, "harpy": 2, "wyvern": 8, "sneak": 2, "shade": 4, "ironclad": 3, "juggernaut": 10, "shaman": 2, "necromancer": 5, "skeleton": 1},          ## whoever reaches the gate strikes once, takes so much of the castle's 100, and is gone (the two kings: BOSSES)
 	"mend": 4,                ## of the castle, each dawn
+	"idle": {"stone": 3},     ## what each worker who is still free at the horn has broken by dawn
 	"trader": {"gold": 100, "more": 20, "gives": {"wood": 30, "stone": 30, "mana": 25}},          ## what a deal costs, how much more every further one of the same day, and what one gets
 	"levels": 4,              ## how far a tower can be made better,
 	"goods": [0.0, 0.0, 0.5, 1.0, 1.5],          ## and how much of its own wood, stone or mana the step to that level costs again
@@ -188,7 +194,7 @@ static func count(day: int) -> Dictionary:
 	return n
 
 ## The decrees of a run: on these mornings the seed lays three of them before the player, he picks one, and it holds until the run ends. None comes twice in a run (Run.dealt).
-## who = the towers or works it speaks of; high = it holds for every tower that stands on this height or above instead. What it does: dmg, wait (the pause between two blows): so many times as much; range, splash: so much more; colder: so much less of their pace the frost leaves them. gains = each dawn, for every work in who if there is one; up_stone = so much of the stone for making a tower better.
+## who = the towers or works it speaks of; high = it holds for every tower that stands on this height or above instead. What it does: dmg, wait (the pause between two blows): so many times as much; range, splash: so much more; colder: so much less of their pace the frost leaves them. gains = each dawn, for every work in who if there is one; up_stone = so much of the stone for making a tower better; whose = only these commanders have any use for it.
 ## from, until = the days it may lie there: what pays by the dawn is worth nothing at the end, and a tower of the later tiers is no help at the beginning.
 const DECREE_DAYS := [2, 6, 10]          ## never a morning with new land
 const DECREES := {
@@ -209,4 +215,15 @@ const DECREES := {
 	"coals": {"name": "White Coals", "text": "Fire Kettle, Magma Vent: +30% damage", "icon": "chip_kettle", "who": ["kettle", "magma"], "dmg": 1.3},
 	"smiths": {"name": "Master Smiths", "text": "Forge Hammer: +40% damage", "icon": "chip_hammer", "who": ["hammer"], "dmg": 1.4},
 	"powder": {"name": "Black Powder", "text": "Rocket Battery: wider splash, 15% faster", "icon": "chip_rockets", "who": ["rockets"], "splash": 0.4, "wait": 0.85},
-	"deepfire": {"name": "Deep Fire", "text": "Volcano Forge, Iron Dragon: +30% damage", "icon": "chip_volcano", "who": ["volcano", "dragon"], "dmg": 1.3, "from": 6}}
+	"deepfire": {"name": "Deep Fire", "text": "Volcano Forge, Iron Dragon: +30% damage", "icon": "chip_volcano", "who": ["volcano", "dragon"], "dmg": 1.3, "from": 6},
+	# of the Toll Keeper alone. own = so much more of a number of the deed itself (Deed.num), only of those who have one of that name; times = so many times as much
+	"nails": {"name": "Long Nails", "text": "Coffin Nailer: +1 reach, 20% faster", "icon": "chip_coffin_nailer", "who": ["coffin_nailer"], "range": 1, "wait": 0.8},
+	"plumage": {"name": "Thick Plumage", "text": "Quill Fan: +20% damage, balds half as fast", "icon": "chip_quill_fan", "who": ["quill_fan"], "dmg": 1.2, "times": {"sheds": 0.5}},
+	"diggers": {"name": "Gravediggers", "text": "Burial Cart, Offering Bowl: +30% silver", "icon": "chip_burial_cart", "who": ["burial_cart", "offering_bowl"], "own": {"per": -1, "most": 3, "silver": 3}},
+	"brood": {"name": "Big Brood", "text": "Roost Tree: +1 raven, +10% damage", "icon": "chip_roost_tree", "who": ["roost_tree"], "many": 1, "dmg": 1.1},
+	"clerks": {"name": "Keen Clerks", "text": "Ledger House: +1 reach, debtors take +15%", "icon": "chip_ledger_house", "who": ["ledger_house"], "range": 1, "own": {"more": 0.15}},
+	"memory": {"name": "Long Memory", "text": "Grudge Urn: full a third sooner", "icon": "chip_grudge_urn", "who": ["grudge_urn"], "own": {"full": -4}},
+	"wages": {"name": "Full Wages", "text": "Hiring Hall: duelists +30% damage, health", "icon": "chip_hiring_hall", "who": ["hiring_hall"], "dmg": 1.3, "hp": 1.3, "from": 6},
+	"wings": {"name": "Stone Wings", "text": "Gargoyle Ledge, Black Bells: cost 1 health less", "icon": "chip_gargoyle_ledge", "who": ["gargoyle_ledge", "nine_black_bells"], "own": {"fare": -1}, "from": 6},
+	"irons": {"name": "Cold Iron", "text": "Black Ferry, Mausoleum: +1 reach, 15% faster", "icon": "chip_locked_mausoleum", "who": ["black_ferry", "locked_mausoleum"], "range": 1, "wait": 0.85, "from": 6},
+	"dues": {"name": "Grave Tax", "text": "+5 silver a dawn", "icon": "mini_silver", "gains": {"silver": 5}, "until": 6, "whose": ["tollkeeper"]}}

@@ -1,0 +1,22 @@
+{
+	"row": {
+		"tier": 3, "name": "Great Storehouse", "short": "Storehouse", "shared": true, "job": "resources",
+		"text": "What you leave unspent at dusk grows by a share overnight.",
+		"cost": {"gold": 290, "wood": 60, "stone": 40},
+		"kind": "deed", "arc": 360, "range": 0, "dmg": 0.0, "cd": 0.0, "wind": 0.7,
+		"own": {"share": 0.25, "holds": 250, "least": 0, "mana": 0, "hoist": 0, "calm": 1.0},
+		"show": [["share", "Grows by", "+%"], ["holds", "Up to", "of each"]],
+		"note": "Gold, wood and stone\nForagers' Huts beside it bring 50% more",
+		"lamp": ["ffb868", 0.5, 3.0, 1.2],
+		"worth": 0.0
+	},
+	"cells": [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]], "front": 0,
+	"ups": [
+		{"a": {"name": "Dry Floors", "text": "33% instead of 25%", "sign": "hotter", "does": {"own": {"share": 0.08}}, "look": "sacks and crates raised on oak pallets"},
+		 "b": {"name": "Bigger Bays", "text": "Room for 400 of each", "sign": "many", "does": {"own": {"holds": 150}}, "look": "lean-to stacks of barrels at the ends"}},
+		{"a": {"name": "Store Cats", "text": "Mana grows, too", "sign": "twin", "does": {"own": {"mana": 1}}, "look": "a ginger cat on the roof, one on a sack"},
+		 "b": {"name": "Corn Hoist", "text": "Works beside it bring 15 more", "sign": "many", "does": {"own": {"hoist": 15}}, "look": "a hoist with a full net above the middle bay"}},
+		{"a": {"name": "Clerk's Desk", "text": "Never less than 40 of each", "sign": "gold", "does": {"own": {"least": 40}}, "look": "a desk with a great open book and scales"},
+		 "b": {"name": "Winter Stock", "text": "Nobody strikes the castle: 1.5x", "sign": "mend", "does": {"own": {"calm": 0.5}}, "look": "hams, onions and herbs hung under the eaves"}}
+	]
+}

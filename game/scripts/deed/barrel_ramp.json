@@ -1,0 +1,20 @@
+{
+	"row": {
+		"tier": 1, "name": "Barrel Ramp", "short": "Barrels", "shared": true, "job": "damage",
+		"text": "Rolls a barrel down the road. It bursts on the last one.",
+		"cost": {"gold": 85, "wood": 35},
+		"kind": "deed", "arc": 0, "range": 4, "dmg": 28.0, "cd": 4.4, "wind": 0.5,
+		"own": {"burst": 0.6, "round": 1.0, "down": 0.4, "pitch": 0.0}, "show": [["dmg", "Hits each"], ["burst", "Burst", "%"], ["wait", "Every"], ["range", "Reach"]],
+		"note": "Best along a straight road",
+		"worth": 50.0, "alarm": 1.8
+	},
+	"cells": [[0, 0], [1, 0]], "front": 10, "from": [0],
+	"ups": [
+		{"a": {"name": "Iron Barrels", "text": "Hits 30% harder", "does": {"dmg": 1.3}, "look": "iron caps and hoops on every barrel"},
+		 "b": {"name": "Long Lip", "text": "Barrels roll 1 hexagon farther", "does": {"range": 1}, "look": "a longer tongue of planks at the lip"}},
+		{"a": {"name": "Pitch Filling", "text": "The burst sets the road on fire", "sign": "blaze", "does": {"own": {"pitch": 0.2}}, "look": "tar buckets and a burning torch"},
+		 "b": {"name": "Stone Filling", "text": "Burst reaches 1 hexagon", "sign": "splash", "does": {"own": {"round": 1.0}}, "look": "a crate full of round stones"}},
+		{"a": {"name": "Side Rack", "text": "Every third shot: 2 barrels", "does": {"twin": 3}, "look": "a second rack of barrels on the side"},
+		 "b": {"name": "Greased Planks", "text": "Rolls 20% faster", "does": {"wait": 0.8}, "look": "a grease pot with a brush, shining planks"}}
+	]
+}

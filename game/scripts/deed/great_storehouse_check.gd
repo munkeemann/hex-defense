@@ -1,0 +1,14 @@
+extends RefCounted
+static func run(c: Node) -> void:
+	c.clear(); c.g.w.put_back(c.bare); c.g.state = c.g.BUILD; c.g.hp = 100.0; var g: Node = c.g; var t: Tower = c.put(); var set_ := func(a: int, b: int, d: int) -> void: g.res.gold = a; g.res.wood = b; g.res.stone = d; g.res.mana = 100
+	set_.call(200, 100, 900); t.deed.dusk(); g.res.gold += 77; t.deed.dawn(); c.ok(t.deed.brings() == {"gold": 50, "wood": 25, "stone": 63}, "200 gold, 100 wood, 900 stone at dusk bring %s: a quarter, of 250 at most, nothing for what the night brought" % t.deed.brings())
+	set_.call(200, 100, 0); t.deed.dusk(); g.res.gold = 40; t.deed.dawn(); c.ok(t.deed.brings().gold == 10, "what is spent in the night does not grow: %s" % t.deed.brings()); g.res.gold = 999; c.ok(t.deed.brings().gold == 10, "asked again it says the same")
+	set_.call(400, 400, 400); var v: Vector2i = c.g.NOWHERE; for q: Array in Hex.near(t.cell.x & 1, 9): var u: Vector2i = t.cell + q[1]; if v == c.g.NOWHERE and Hex.stand(Data.shape(c.id), u, 0).all(func(z): return g.w.h.has(z) and not g.w.blocked(z)): v = u
+	if v != c.g.NOWHERE: g.put_tower(c.id, v, true, 0); var o: Tower = g.towers[v]; c.ok(o.deed.share_of_store().gold == 150 and t.deed.share_of_store().gold == 250, "a second one holds only what the first has no room for: %s" % o.deed.share_of_store()); g.remove(v); c.ok(not g.towers.has(v), "and it is taken down again")
+	c.learn(t, ["a", "a", "a"]); set_.call(200, 0, 0); t.deed.dusk(); t.deed.dawn(); c.ok(t.deed.brings() == {"gold": 66, "wood": 40, "stone": 40, "mana": 33}, "Dry Floors, Store Cats, Clerk's Desk: %s" % t.deed.brings())
+	c.learn(t, ["b", "b", "b"]); set_.call(900, 0, 0); t.deed.dusk(); Deed.bleeds(g, 3.0, null); t.deed.dawn(); c.ok(t.deed.brings().gold == roundi(400 * 0.25 * 1.5), "Bigger Bays, Winter Stock: %d gold; what towers take does not count" % t.deed.brings().gold); t.deed.dusk(); c.fight(); Deed.bleeds(g, 3.0, c.one("orc", 2, 0.5, 10.0)); t.deed.dawn(); c.ok(t.deed.brings().gold == roundi(400 * 0.25), "somebody came through: %d" % t.deed.brings().gold)
+	c.g.state = c.g.BUILD; var w: Vector2i = c.g.NOWHERE; for u: Vector2i in t.deed.beside(): if w == c.g.NOWHERE and not g.w.blocked(u): w = u
+	if w != c.g.NOWHERE: g.put_work("farm", w, true); set_.call(0, 0, 0); t.deed.dusk(); t.deed.dawn(); c.ok(t.deed.brings().gold == 15, "Corn Hoist: the farm beside it brings 15 more"); g.remove(w)
+	var hut: Tower = null; for u: Vector2i in t.deed.beside(): if hut == null and g.w.why_here("foragers_hut", u) == "": g.put_tower("foragers_hut", u, true, 0); hut = g.towers[u]
+	if hut: var near_it: Dictionary = hut.deed.harvest(); g.remove(t.key()); var alone: Dictionary = hut.deed.harvest(); c.ok(near_it.keys().all(func(k): return near_it[k] > alone.get(k, 0)) and near_it.keys().any(func(k): return absf(near_it[k] - alone.get(k, 0) * 1.5) <= 1.0), "a hut beside it: %s, without it %s" % [near_it, alone])
+	load("res://scripts/deed/hands_check.gd").run_for(c)

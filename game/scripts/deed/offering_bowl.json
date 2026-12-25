@@ -1,0 +1,12 @@
+{
+	"row": {"tier": 1, "name": "Offering Bowl", "short": "Bowl", "job": "resources", "text": "Takes castle health at dusk, is full of silver at dawn.", "cost": {"gold": 50, "silver": 4}, "kind": "deed", "arc": 360, "range": 0, "dmg": 0.0, "cd": 0.0, "own": {"toll": 5, "silver": 10, "clerk": 0, "second": 0, "back": 0}, "rise": {"silver": 3}, "show": [["toll", "Takes", "health"], ["silver", "By morning", "silver"]], "worth": 12.0, "silver": true, "steep": true, "note": "Each level: +3 silver"},
+	"cells": [[0, 0]], "front": 0,
+	"ups": [
+		{"a": {"name": "Deeper Bowl", "text": "+4 silver in the morning", "does": {"own": {"silver": 4}}, "sign": "gold", "look": "a tall silver collar on the rim, cut like feathers"},
+		 "b": {"name": "Soft Bargain", "text": "Takes 2 castle health less", "does": {"own": {"toll": -2}}, "sign": "mend", "look": "a violet velvet cloth with tassels over the rim"}},
+		{"a": {"name": "Raven Clerk", "text": "+1 silver for every 10 slain", "does": {"own": {"clerk": 1}}, "sign": "gold", "look": "a raven in a waistcoat on the rim, counting into a ledger"},
+		 "b": {"name": "Black Candles", "text": "Towers beside it: 10% faster", "does": {"lend": {"touch": {"wait": 0.9, "text": "10% faster"}}}, "sign": "bless", "look": "eight black candles with pale flames on the rim"}},
+		{"a": {"name": "Second Bowl", "text": "You may offer twice as much", "does": {"own": {"second": 1}}, "sign": "twin", "look": "a second, smaller bowl of silver on a stalk above the first"},
+		 "b": {"name": "Money Back", "text": "No losses: half the health back", "does": {"own": {"back": 0.5}}, "sign": "mend", "look": "a contract with a violet wax seal hanging from the rim"}}
+	]
+}

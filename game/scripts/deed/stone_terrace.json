@@ -1,0 +1,21 @@
+{
+	"row": {
+		"tier": 3, "name": "Stone Terrace", "short": "Terrace", "shared": true, "job": "land",
+		"text": "Small towers on its steps strike harder, the top one most.",
+		"cost": {"gold": 260, "wood": 30, "stone": 110},
+		"kind": "deed", "arc": 360, "range": 0, "dmg": 0.0, "cd": 0.0, "wind": 0.9, "base": 0.0,
+		"own": {"low": 0.25, "middle": 0.5, "top": 0.75, "back": 0.0, "far": 0, "gold": 0, "wet": 0.0},
+		"show": [["low", "Low step", "+%"], ["middle", "Middle", "+%"], ["top", "Top step", "+%"]],
+		"note": "More damage, and 1 farther for each step\nThe back row sees over the front row",
+		"worth": 30.0
+	},
+	"cells": [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [0, 2]], "front": 1,
+	"ups": [
+		{"a": {"name": "Rope Lift", "text": "New towers on it: 25% back at dusk", "sign": "gold", "does": {"own": {"back": 0.25}}, "look": "a rope lift with a basket beside the stair"},
+		 "b": {"name": "Low Walls", "text": "Towers on the low step reach +1", "sign": "range", "does": {"own": {"far": 1}}, "look": "a knee-high fieldstone wall on the low step"}},
+		{"a": {"name": "Spare Racks", "text": "Towers on it are 15% faster", "sign": "wait", "does": {"lend": {"on": {"wait": 0.85}}}, "look": "racks of arrows and spears by the walls"},
+		 "b": {"name": "Berry Vines", "text": "Brings 70 gold each morning", "sign": "gold", "does": {"own": {"gold": 70}}, "look": "vines with red berries down the walls"}},
+		{"a": {"name": "Range Flags", "text": "The top step: +100% damage", "sign": "dmg", "does": {"own": {"top": 1.0}}, "look": "three tall cream flags behind the top step"},
+		 "b": {"name": "Drain Spouts", "text": "Slows enemies at its foot by 30%", "sign": "slow", "does": {"own": {"wet": 0.3}}, "look": "stone spouts that pour water down the walls"}}
+	]
+}

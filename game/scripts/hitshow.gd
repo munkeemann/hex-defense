@@ -34,6 +34,8 @@ func ground(id: String, about := 0.62, lawful := false, more := 0) -> Array:    
 			var see := Tower.cells_for(g.w, id, on, c, d.range); var n := 0.0; for i in road.size(): if see.has(road[i]) and see[road[i]] == 0: n += 1.0
 			n += 0.02 * Hex.front(d.shape, c).dot(Vector2(0.6, -0.4) if d.kind != "pour" else Vector2(2.0, 6.0)); if n > most and (not lawful or g.w.open_if(on)): most = n; best = [v, c]          # rather away from the eye than towards it
 	return best if most > 0.5 or more else ground(id, about, lawful, Data.size(id))
+## What it reaches; for a store or a wall, which reach nobody, the two rings around it.
+func sight(w: World, id: String, on: Array[Vector2i], turn: int) -> Dictionary: var see := Tower.cells_for(w, id, on, turn, Data.TOWERS[id].range); return see if see else w.beside(on, 2, Hex.front(Data.TOWERS[id].shape, turn), 360)
 ## For the pictures: the most level piece of open land, and the tower on it so that its reach lies free and points away from the eye. The road is a line of hexagons right through that reach.
 func meadow(id: String) -> Array:
 	var d: Dictionary = Data.TOWERS[id]; var w: World = g.w; var best := []; var most := -1.0
@@ -46,9 +48,9 @@ func meadow(id: String) -> Array:
 	for q: Array in Hex.near(heart.x & 1, 6):
 		var v: Vector2i = heart + q[1]; if not w.h.has(v) or w.h[v] != w.h[heart]: continue
 		var on := Hex.stand(d.shape, v, turn); if not w.misfits(id, on).is_empty(): continue
-		var n := 0.0; for u in Tower.cells_for(w, id, on, turn, d.range): n += float(plain.call(u, w.h[heart])) - 0.6 * float(absi(w.h[u] - w.h[heart]) > 1)
+		var n := 0.0; for u in sight(w, id, on, turn): n += float(plain.call(u, w.h[heart])) - 0.6 * float(absi(w.h[u] - w.h[heart]) > 1)
 		if n > most: most = n; best = [v, turn]
-	var on := Hex.stand(d.shape, best[0], turn); var see := Tower.cells_for(w, id, on, turn, d.range).keys(); w.build(on); var look_ := Hex.front(d.shape, turn); var mid := Hex.middle(on); var far := 0.0; for u in see: far = maxf(far, (Hex.centre(u) - mid).dot(look_))
+	var on := Hex.stand(d.shape, best[0], turn); var see := sight(w, id, on, turn).keys(); w.build(on); var look_ := Hex.front(d.shape, turn); var mid := Hex.middle(on); var far := 0.0; for u in see: far = maxf(far, (Hex.centre(u) - mid).dot(look_))
 	var row: bool = d.arc <= 30 and d.range > 1          # one straight line: they come along it
 	var goal: float = far * (0.62 if d.range > 1 else 0.8); var a: Vector2i = see[0]; var b: Vector2i = see[0]; var side := Vector2(-look_.y, look_.x)
 	var worth := func(u: Vector2i, s: float) -> float: var p := Hex.centre(u) - mid; return s * p.dot(side) - 1.5 * absf(p.dot(look_) - goal) - 9.0 * float(not plain.call(u, w.h[heart]))
@@ -60,7 +62,7 @@ func meadow(id: String) -> Array:
 	var b2 := Hex.at(Hex.centre(b).x - out_.x, Hex.centre(b).y - out_.y); road.assign(way.call(a2, a) + way.call(a, b).slice(1) + way.call(b, b2).slice(1) if way.call(a2, a) else way.call(a, b) + way.call(b, b2).slice(1)); w.clear(on); printerr("  ", id, " at ", best, " sees ", see.size(), " hexagons, ", int(most), " of them level, the way: ", road.size()); return best
 var heart := Vector2i(-9, -9)
 func raise(id: String, at: Array, lvl := 1) -> Tower:
-	g.put_tower(id, at[0], true, at[1]); var t: Tower = g.towers[at[0]]; t.lvl = lvl; t.show_level(); t.aim_cells(g.w); return t
+	g.put_tower(id, at[0], true, at[1]); var t: Tower = g.towers.get(at[0], g.towers.values()[-1]); t.lvl = lvl; t.show_level(); t.aim_cells(g.w); return t
 func clear() -> void:
 	Drill.clear(g)
 	for f in g.foes: f.queue_free()
@@ -70,10 +72,12 @@ func clear() -> void:
 ## A crowd on that part of the road the tower reaches, a few before and behind it.
 func crowd(t: Tower, n: int, hp := 30.0) -> void:
 	var in_ := []; for i in range(1, maxi(road.size() - 2, 2)): if t.cells.has(road[i]): in_.append(i)
-	if t.d.kind == "summon" and in_: in_ = range(maxi(1, in_[0] - 6), maxi(2, in_[0] - 3))          # whom its soldiers walk towards
+	if t.d.kind == "summon" and in_: var post_: int = maxi(road.find(Drill.before(g, t.id, t.foot, t.cells)), in_[0]); in_ = range(maxi(1, post_ - 6), maxi(2, post_ - 3))          # whom its soldiers walk towards, wherever on the road they stand
 	if in_.is_empty(): return          # nobody comes by here
 	for k in n:
 		var kind: String = ["goblin", "orc", "goblin", "orc", "goblin", "wolf_rider"][k % 6] if k != 3 else "troll"; var f := Foe.new(); g.add_child(f); f.setup(kind, road, hp); f.i = clampi(in_[(k * 7) % in_.size()] - (1 if k % 4 == 1 else 0), 0, road.size() - 2); f.s = fmod(k * 0.37, 1.0); f.cell = road[f.i]; f.place(g); g.foes.append(f)
+## Whoever fights for silver is paid first (Hiring Hall).
+func hire(t: Tower) -> void: if t.deed and t.d.kind == "summon": g.res.silver = 99; t.deed.pick = 1; t.deed.dusk()
 func fight() -> void: g.queue = [[INF, "orc", 0]]; g.night_t = 0.0; g.state = g.NIGHT
 func shot() -> Image:
 	if DisplayServer.get_name() == "headless": await frames(2); return Image.create(8, 8, false, Image.FORMAT_RGB8)          # a dry run: nothing is ever drawn
@@ -93,6 +97,8 @@ func row(id: String) -> void:
 			all.blit_rect(p, Rect2i(Vector2i((p.get_width() - a.x) / 2, 0), a), Vector2i(i % wide_ * a.x, i / wide_ * a.y))
 		all.save_png("%s/hex_hits_row_%s.png" % [out, what])
 func strip(id: String) -> void:          # (hits_little_trebuchet@2a the cow, @2b two goats, @3ba goats and sick)
+	if id.begins_with("deed@"): await load("res://scripts/deedshow.gd").strip(self, Array(id.split("@")).slice(1)); return          # a tower with a file of its own
+	if id.begins_with("trio@"): await load("res://scripts/trioshow.gd").strip(self, Array(id.split("@")).slice(1)); return
 	if id.begins_with("row@"): await row(id.get_slice("@", 1)); return
 	var scene := id; var how := id.get_slice("@", 1) if "@" in id else ""; id = id.get_slice("@", 0); id = {"throw": "pikes", "mage": "boiling_oil"}.get(id, id)          # mage: the blue fire of its picks
 	var words := Array(id.split("_")) if id.begins_with("archer") else []; if words: id = "archer"
@@ -155,13 +161,15 @@ func answers() -> void:
 		ok(not t.cells.has(a.cell) and absf(b.full - b.hp - full) < 0.01, "%s: his man rode on, the orc behind him takes the whole blow: %.1f of %.1f" % [id, b.full - b.hp, full])
 	# whoever is made better in the middle of the night goes on striking, and no worker is asked for
 	for id: String in Data.TOWER_IDS:
-		clear(); var t := raise(id, ground(id)); fight(); var in_ := reach(t); for i in 4: one("troll", in_[in_.size() / 2], 0.2 * i, 50.0)
+		clear(); var t := raise(id, ground(id)); fight(); hire(t); var in_ := reach(t); if in_.is_empty(): in_ = [road.size() / 2]          # (a store reaches nobody)
+		var mid_: int = in_[in_.size() / 2]; if t.d.kind == "summon": mid_ = maxi(1, road.find(Drill.before(g, t.id, t.foot, t.cells)) - 3)          # they come towards its soldiers
+		for i in 4: one("troll", mid_, 0.2 * i, 50.0)
 		for i in 60: g.step(0.05)
 		var had: float = t.dealt; g.rank = 4; g.workers = 0; for k in Data.RES: g.res[k] = 5000
 		g.upgrade(t, "b"); for i in 200:
-			if i % 60 == 0: one("troll", in_[in_.size() / 2], 0.1, 50.0)          # one is always there to be struck
+			if i % 60 == 0: one("troll", mid_, 0.1, 50.0)          # one is always there to be struck
 			g.step(0.05)
-		ok(t.lvl == 2 and t.picks.size() == 1 and g.workers == 0 and g.res.gold < 5000 and (t.dealt > had or t.d.dmg <= 0.0), "%s, better in the middle of the night: %d damage before, %d after" % [id, had, t.dealt - had])
+		ok(t.lvl == 2 and t.picks.size() == 1 and g.workers == 0 and g.res.gold < 5000 and (t.dealt > had or t.d.dmg <= 0.0 or t.d.kind == "deed"), "%s, better in the middle of the night: %d damage before, %d after" % [id, had, t.dealt - had])
 	# ice after an earthquake is ice again
 	clear(); fight(); var q := one("orc", road.size() / 3, 0.2, 50.0); q.reels = true; q.frozen = 0.6; g.step(0.05); var shaken := q._tint; for i in 20: g.step(0.05)
 	q.frozen = 1.0; g.step(0.05); ok(shaken == 0 and q._tint == 2, "who has been shaken off his feet wears a crust of ice when he is frozen later")
@@ -249,8 +257,8 @@ func check() -> void:
 	for id: String in Data.TOWER_IDS:
 		var got := []; var at := ground(id)
 		for mute in [false, true]:
-			clear(); await frames(1); seed(11); var t := raise(id, at); crowd(t, 24, 200.0); fight(); await play(9.0, mute); got.append(t.dealt)
-		ok(got[0] > 0.0 and absf(got[0] - got[1]) <= got[0] * 0.02, "%s: %d damage in nine seconds with effects, %d without" % [id, got[0], got[1]])
+			clear(); await frames(1); var t := raise(id, at); hire(t); seed(11); crowd(t, 24, 200.0); fight(); await play(9.0, mute); got.append(t.dealt)
+		ok((got[0] > 0.0 or Data.TOWERS[id].kind == "deed") and absf(got[0] - got[1]) <= got[0] * 0.02, "%s: %d damage in nine seconds with effects, %d without" % [id, got[0], got[1]])
 	clear(); g.state = g.BUILD; await frames(260); var left: Array = rest_(); ok(left.is_empty() and g.fx.live.is_empty(), "nothing is left of all these blows: %s" % [left.map(func(n): return n.get_class())])
 	# do the stones fall where the enemy is by then?
 	for id in ["mangonel", "little_trebuchet", "trebuchet"]:

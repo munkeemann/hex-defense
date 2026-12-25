@@ -1,0 +1,20 @@
+{
+	"row": {
+		"tier": 1, "name": "Grave Lantern", "short": "Lantern", "job": "support",
+		"text": "Shows hidden enemies. Burns castle health.",
+		"cost": {"gold": 45, "wood": 5, "silver": 2}, "silver": true,
+		"kind": "deed", "can": ["sight"], "arc": 360, "range": 4, "dmg": 0.0, "cd": 1.6, "wind": 0.45, "steep": true,
+		"own": {"toll": 2, "after": 0.6, "mark": 0.0, "slows": 0.0}, "show": [["range", "Reach"], ["toll", "A night", "health"]],
+		"note": "Dark tonight, if you pay nothing\nHigh ground: up to +3",
+		"worth": 70.0, "for": "stealth"
+	},
+	"cells": [[0, 0]], "front": 0,
+	"ups": [
+		{"a": {"name": "Silver Mirror", "text": "Its light reaches farther", "does": {"range": 1}, "look": "a round silver mirror behind the lantern"},
+		 "b": {"name": "Cheap Oil", "text": "Costs the castle less each night", "sign": "mend", "does": {"own": {"toll": -1}}, "look": "a dented oil can and a funnel at the raven's feet"}},
+		{"a": {"name": "Pale Moths", "text": "Lit enemies 15% slower", "sign": "slow", "does": {"own": {"slows": 0.15}}, "look": "five pale moths round the lantern"},
+		 "b": {"name": "Long List", "text": "Lit enemies take +10%", "sign": "mark", "does": {"own": {"mark": 0.1}}, "look": "a long paper list nailed to the pole"}},
+		{"a": {"name": "Second Lamp", "text": "Towers beside it reach farther", "sign": "range", "does": {"lend": {"touch": {"range": 1, "text": "+1 reach"}}}, "look": "a second lantern on the other arm of the pole"},
+		 "b": {"name": "Tea Break", "text": "Costs nothing if nobody hides", "sign": "mend", "does": {"own": {"tea": 1}}, "look": "a stool with a teapot and a steaming cup"}}
+	]
+}

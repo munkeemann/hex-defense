@@ -53,21 +53,30 @@ func run() -> void:
 	step += 1
 	match step:
 		1: await title(); return
-		2: await first_day(); await first_night(); await second_day(); await new_land(); await lost(); return
+		2:
+			await first_day(); await first_night(); if g.run.three(): await new_land()          # there it comes after the first night
+			await second_day(); if not g.run.three(): await new_land()
+			await lost(); return
 		3: await afterwards(); await tap(JOY_BUTTON_B); await tap(JOY_BUTTON_START); await frames(3); ok(await go_to("Save and leave"), "in the pause: %s" % lit()); await tap(JOY_BUTTON_A); return
 		4: await given_up(); return
-		5: ok(await until(func(): return g.state == g.BUILD, 6.0) and g.day == 0 and g.towers.is_empty(), "a fresh valley")
+		5:
+			if left_ >= 0: ok(await until(func(): return g.state == g.BUILD, 6.0) and g.run.three() and g.day == left_ and not g.towers.is_empty(), "back on the three roads, day %d" % (g.day + 1))
+			else: ok(await until(func(): return g.state == g.BUILD, 6.0) and g.day == 0 and g.towers.is_empty(), "a fresh valley")
 	Run.forget(); print("PADCHECK failures: ", bad); get_tree().quit(mini(bad, 1))
 func title() -> void:
 	print("     the screen: %s, laid out on %s" % [get_window().size, g.hud.root.size]); ok(pad != null and not Gamepad.on, "nobody has touched the pad yet"); var words_: Label = g.hud.spoken[0][0]; ok("R turns" in words_.text, "the title speaks of the keyboard"); await tap(JOY_BUTTON_LEFT_SHOULDER); await frames(3)
 	ok(Gamepad.on and "X turns" in words_.text, "a pressed button and it speaks of the pad"); ok(pad.lit == g.hud.main_b, "the light stands on the golden button: %s" % lit()); await tap(JOY_BUTTON_BACK); ok(g.hud.helping, "View opens the help, also here"); await tap(JOY_BUTTON_B); await frames(3)
 	ok(not g.hud.helping and g.hud.modal() and g.state == g.TITLE, "B closes it, the title is back"); await leaders(); await push(JOY_AXIS_LEFT_Y, 1.0, 0.1); await frames(2); ok(lit() == "A Growing Valley", "the stick goes down to: %s" % lit()); await joy(JOY_BUTTON_A, true); Run.coming = {"seed": 4}          # always the same land here
-## Left of the golden button the two faces: A, and the other one leads; the light stays on him. At the end the Marshal leads again.
+## Left of the golden button hang the faces of all who can lead: A on each, and he leads; the light stays on him. At the end the Marshal leads again.
 func leaders() -> void:
-	await push(JOY_AXIS_LEFT_X, -1.0, 0.1); await frames(3); ok(pad.lit.name == "Face_thane", "the stick goes left to the Thane: %s" % pad.lit.name); await tap(JOY_BUTTON_A); await frames(4); ok(g.commander == "thane" and pad.lit == g.hud.face_b and pad.hud == g.hud, "A, and he leads, the light on his face")
-	await push(JOY_AXIS_LEFT_X, -1.0, 0.1); await frames(3); ok(pad.lit.name == "Face_marshal", "left again the Marshal"); await tap(JOY_BUTTON_A); await frames(4); ok(g.commander == "marshal" and pad.lit == g.hud.face_b, "and he leads again")
-	for i in 2: await push(JOY_AXIS_LEFT_X, 1.0, 0.1); await frames(3)
-	var level := lit(); await push(JOY_AXIS_LEFT_Y, -1.0, 0.1); await frames(3); ok(level == "A Growing Valley" and pad.lit == g.hud.main_b, "to the right %s, and up to the golden button" % level)
+	var led_ := Commanders.led(); for i in range(led_.size() - 1, -1, -1):
+		var id: String = led_[i]; await push(JOY_AXIS_LEFT_X, -1.0, 0.1); await frames(3); ok(pad.lit.name == "Face_" + id, "the stick goes left to %s: %s" % [id, pad.lit.name]); if id == g.commander: continue
+		await tap(JOY_BUTTON_A); await frames(4); ok(g.commander == id and pad.lit == g.hud.face_b and pad.hud == g.hud, "A, and he leads, the light on his face")
+	if g.commander != "marshal": await tap(JOY_BUTTON_A); await frames(4)
+	ok(g.commander == "marshal" and pad.lit == g.hud.face_b, "the Marshal leads again")
+	for i in led_.size(): await push(JOY_AXIS_LEFT_X, 1.0, 0.1); await frames(3)
+	var level := lit(); for i in 3: if pad.lit != g.hud.main_b: await push(JOY_AXIS_LEFT_Y, -1.0, 0.1); await frames(3)
+	ok(level in ["A Growing Valley", "Three Roads"] and pad.lit == g.hud.main_b, "to the right %s, and up to the golden button" % level)
 func first_day() -> void:
 	ok(await until(func(): return g.state == g.BUILD, 5.0) and g.run != null and Gamepad.on, "A begins a growing valley, the pad stays in the hand"); await wait(0.5); rich()
 	var at: Vector3 = g.want; await push(JOY_AXIS_LEFT_X, 1.0, 0.3); ok(g.want.x > at.x + 1.0, "the left stick moves the view: %.1f" % (g.want.x - at.x)); var z: float = g.want_zoom; await push(JOY_AXIS_TRIGGER_RIGHT, 1.0, 0.3); ok(g.want_zoom < z * 0.85, "RT comes closer"); z = g.want_zoom; await push(JOY_AXIS_TRIGGER_LEFT, 1.0, 0.3); ok(g.want_zoom > z * 1.15, "LT goes away")
@@ -153,7 +162,7 @@ func new_land() -> void:
 	await tap(JOY_BUTTON_START); await frames(3); ok(g.hud.modal(), "Menu pauses here too"); await tap(JOY_BUTTON_B); await frames(2); ok(not g.hud.modal() and c.pick == 1, "and B keeps the card"); await tap(JOY_BUTTON_RIGHT_SHOULDER); await until(func(): return c.fresh == [null, null, null], 20.0); await wait(0.6)
 	var had: int = g.w.h.size(); await held(JOY_BUTTON_A, 0.9); ok(await until(func(): return g.growth.choice == null and g.state == g.BUILD, 40.0) and g.w.h.size() > had and g.run.added() == 1, "A held adds the land: %d hexagons more" % (g.w.h.size() - had))
 func lost() -> void:
-	await wait(0.6); await tap(JOY_BUTTON_LEFT_STICK); await held(JOY_BUTTON_Y, 1.2); await until(func(): return g.state == g.NIGHT, 6.0); await until(func(): return g.foes.size() > 0, 8.0); g.hp = 1.0; g.foe_hits(g.foes[0]); ok(g.state == g.OVER, "the castle falls"); ok(await until(func(): return g.hud.modal(), 6.0), "the end card"); await frames(4)
+	await until(func(): return g.state == g.BUILD, 12.0); await wait(0.6); await tap(JOY_BUTTON_LEFT_STICK); await held(JOY_BUTTON_Y, 1.2); await until(func(): return g.state == g.NIGHT, 6.0); await until(func(): return g.foes.size() > 0, 8.0); g.hp = 1.0; g.foe_hits(g.foes[0]); ok(g.state == g.OVER, "the castle falls"); ok(await until(func(): return g.hud.modal(), 6.0), "the end card"); await frames(4)
 	ok(pad.lit == g.hud.main_b, "the light is on: %s" % lit()); await tap(JOY_BUTTON_B); ok(g.hud.modal(), "B does not close the end"); await tap(JOY_BUTTON_A)
 func mouse(p: Vector2) -> void: var e := InputEventMouseMotion.new(); e.position = get_viewport().get_final_transform() * p; e.global_position = e.position; e.relative = get_viewport().get_final_transform().basis_xform(Vector2(9, 0)); Input.parse_input_event(e); await frames(2)
 func press(p: Vector2, b := MOUSE_BUTTON_LEFT) -> void: for d in [true, false]: var e := InputEventMouseButton.new(); e.position = get_viewport().get_final_transform() * p; e.global_position = e.position; e.button_index = b; e.pressed = d; Input.parse_input_event(e); await frames(2)
@@ -183,7 +192,10 @@ func beside() -> void:
 	await push(JOY_AXIS_RIGHT_X, 0.7, 0.1); await wait(0.5); p = pad.pos; await tap(JOY_BUTTON_START); await frames(3); lean(JOY_AXIS_RIGHT_Y, 1.0); await wait(0.1); await tap(JOY_BUTTON_B); await frames(4); lean(JOY_AXIS_RIGHT_Y, 0.0); await frames(3); ok(not g.hud.modal() and pad.gesture.is_empty(), "a stick still pushed when its window closes"); await wait(0.5); await tap(JOY_BUTTON_BACK); await frames(3); p = pad.before; await tap(JOY_BUTTON_B); await frames(1); await frames(2); ok(pad.pos.distance_to(p) < 40.0, "after a window the pointer is where it was: %s, %s" % [p, pad.pos])
 	pad.move_to(g.hud.horn.get_global_rect().get_center()); await frames(2); await tap(JOY_BUTTON_A); await wait(0.2); ok(pad.over() == g.hud.horn and g.state == g.BUILD and pad.note_t > 0.0, "one press on the horn ends no day either: %s" % pad.note)
 func given_up() -> void:
-	ok(g.state == g.TITLE and Gamepad.on, "back at the title"); await frames(3); ok(lit().begins_with("Go on"), "the light on: %s" % lit()); await tap(JOY_BUTTON_DPAD_DOWN); await frames(2); ok(await go_to("New valley", JOY_BUTTON_DPAD_RIGHT), "down, right: %s" % lit())
+	ok(g.state == g.TITLE and Gamepad.on, "back at the title"); await frames(3)
+	if "--three" in OS.get_cmdline_user_args():          # the third level keeps a run of its own, behind the lowest button
+		left_ = Run.kept_of(Roads3.LEVEL).get("now", {}).get("day", -1); ok(await go_to("Three Roads"), "down to: %s" % lit()); ok(lit() == "Three Roads: go on, day %d" % (left_ + 1), "it says where he was: %s" % lit()); await tap(JOY_BUTTON_A); return
+	ok(lit().begins_with("Go on"), "the light on: %s" % lit()); await tap(JOY_BUTTON_DPAD_DOWN); await frames(2); ok(await go_to("New valley", JOY_BUTTON_DPAD_RIGHT), "down, right: %s" % lit())
 	await tap(JOY_BUTTON_A); ok(lit().begins_with("Give up day") and g.state == g.TITLE, "one press only asks: %s" % lit()); await tap(JOY_BUTTON_A)
 
 # ------------------------------------------------------------------ hands that plan nothing
@@ -205,6 +217,7 @@ static var dice: RandomNumberGenerator
 static var ends := 0
 static var seen_ := {}
 static var last_ := []
+static var left_ := -1          ## the day on which the third level was left
 func lost_it(what: String) -> void:
 	bad += 1; if bad < 12: print("FAIL ", what, "   state ", g.state, " day ", g.day, " hand '", g.tool, "' after ", last_)
 func monkey(first: int) -> void:

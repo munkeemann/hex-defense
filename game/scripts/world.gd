@@ -6,6 +6,7 @@ var land: Land
 var h := {}                 ## cell -> level now, -2..20 (land.h is how it was made)
 var feat := {}              ## cell -> one of WALLS, "portal" or "bridge"
 var occ := {}               ## cell -> the first hexagon of the building that stands on it
+var base := {}              ## cell -> key of the tower on whose floor others may stand (Tower.key): nobody walks there, but it is free to build on
 
 func _init(l: Land = null) -> void:
 	land = l if l else Land.from(Valley); _settle(land.h, land)
@@ -43,6 +44,9 @@ func _dig(v: Vector2i, l: int) -> void:
 func build(cells: Array[Vector2i]) -> void:
 	for v in cells: occ[v] = cells[0]; _shut[_id[v]] = -1
 	_stale()
+func floor_(cells: Array[Vector2i], key: Vector2i) -> void:
+	for v in cells: base[v] = key; _shut[_id[v]] = -1
+	_stale()
 func clear(cells: Array[Vector2i]) -> void:
 	for v in cells: occ.erase(v); _shut[_id[v]] = -1 if blocked(v) else FAR
 	_stale()
@@ -51,7 +55,7 @@ func paved(v: Vector2i) -> bool: return occ.has(v) and (occ[v] != v or range(6).
 func _stale() -> void: _ways = {}; _guesses = {}; _roads = {}; age += 1
 var age := 0          ## goes up whenever the land or a building has changed: what somebody has worked out from them holds as long as it stays
 ## A day starts again: heights as they were, nothing built. Land that came later stays.
-func put_back(heights: Dictionary) -> void: h.merge(heights, true); occ.clear(); _index()
+func put_back(heights: Dictionary) -> void: h.merge(heights, true); occ.clear(); base.clear(); _index()
 ## Asks something as if these cells were built on, or (dig) as if the first one lay that much higher.
 func what_if(cells: Array[Vector2i], dig: int, ask: Callable) -> Variant:
 	var was: int = h[cells[0]]; var free := cells.map(func(v): return _shut[_id[v]])
@@ -105,7 +109,7 @@ func footing(v: Vector2i) -> bool: return skin(v) in [3, 4, 5]
 ## Rock a mine on v can be driven into: bare rock, or the wall of a table mountain that rises beside it.
 func is_face(u: Vector2i, v: Vector2i) -> bool: return h.has(u) and (footing(u) or moor.has(u) and h[u] > h[v] or loose and feat.get(u, "") in ["rocks", "pier", "ruin", "cutstone", "ore"])
 func faces(v: Vector2i) -> int: return near(v, is_face.bind(v))
-func blocked(v: Vector2i) -> bool: return occ.has(v) or feat.get(v, "") in WALLS
+func blocked(v: Vector2i) -> bool: return occ.has(v) or base.has(v) or feat.get(v, "") in WALLS
 
 ## Height feet stand at on a level. In water people use the stepping stones; floaters glide over it.
 static func foot(l: int) -> float: return l * Hex.LEVEL if l >= 0 else Hex.WATER + 0.05
@@ -307,7 +311,7 @@ func below(on: Array[Vector2i], far: int, front: Vector2, arc: int, drop: int) -
 var plain := false          ## level ground without end, only for the little pictures (Glyph.flat)
 
 # ------------------------------------------------------------------ room for buildings
-const HOW_MANY := {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven"}
+const HOW_MANY := {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine"}
 const WET := "Not in water"
 const STEEP := "Too steep: small towers only"
 ## What stands or lies here and never makes way, in plain words; "" on free ground.
@@ -320,7 +324,7 @@ func taken(v: Vector2i) -> String:
 func why_here(id: String, v: Vector2i) -> String:
 	var s := taken(v); var f: String = feat.get(v, "")
 	if s != "": return s
-	if occ.has(v): return "Already built on"
+	if occ.has(v) or base.has(v) and (not Data.TOWERS.has(id) or Data.TOWERS[id].has("base")): return "Already built on"
 	if id == "mana_well":
 		if f != "crystal": return Data.WORKS.mana_well.need
 	elif f != "": return {"forest": "Forest: lumber camp beside it", "rocks": "Boulders in the way", "crystal": "Crystal spring: mana well only"}.get(f, "Taken")
