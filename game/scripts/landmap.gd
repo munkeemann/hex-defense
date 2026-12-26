@@ -5,7 +5,7 @@ extends SubViewport
 var first := Vector2i.ZERO               ## the cell in the corner of the picture; it follows the land when that grows
 var area := Rect2()                      ## what the picture shows (x, z)
 var dots := 14.0                         ## picture dots per unit: fewer only when the land is so large that the picture would not fit
-const NOT_STONES := ["top", "side", "core", "water", "road", "bed", "deep", "slope", "shore", "beach", "fringe", "bank", "lip", "wall", "turf", "rock_", "crag", "snow", "floor", "scree", "foot", "sand", "moss", "dune", "cliff", "moor", "ice", "rust", "mass", "slab", "slabearth", "snag", "tip"]   ## pieces that ARE the land
+const NOT_STONES := ["top", "side", "core", "water", "road", "bed", "deep", "slope", "shore", "beach", "fringe", "bank", "lip", "wall", "turf", "rock_", "crag", "snow", "floor", "scree", "foot", "sand", "moss", "dune", "cliff", "moor", "ice", "rust", "mass", "slab", "slabearth", "snag", "tip", "blossom", "hedge", "log", "thorn"]   ## pieces that ARE the land
 var b: Board
 var mats: Array[ShaderMaterial] = []     ## everything that reads the map
 var stones: Array = []                   ## [centre, half length, half width, turn, wake]

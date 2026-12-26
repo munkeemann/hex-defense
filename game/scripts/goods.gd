@@ -7,6 +7,12 @@ const LANDS := {
 	"Crystal Gorge": [0, 5], "Glacier Bowl": [0, 3], "Hanging Valley": [0, 2], "High Side Valley": [0, 3], "Fortress Rock": [0, 2], "Ford of the Islands": [0, 1], "Broken Bridge": [0, 1],
 	"The Long Bend": [10, 0], "Blue Bend": [0, 3], "Meeting Waters": [7, 0], "Three Kings' Meet": [10, 0]}          ## (these four: Three Roads)
 const HOME := [7, 2]
+## The run of fifty nights has new land after every fifth night only (Long.RULES.land), nine pieces instead of fifteen: so its home and each of its lands carry more (Grow.lush). A land that has none stays without: that is the choice.
+const HOME_LUSH := [14, 3]
+const LUSH := [7, 1]                      ## so much more wheat, one field, and so many more springs
+static func want(g: Grow, card: String, home := false) -> Array:
+	var o: Array = (HOME_LUSH if g.lush else HOME) if home else LANDS.get(card, [0, 0]); if not g.lush or home: return o
+	return [o[0] + LUSH[0] if o[0] else 0, o[1] + LUSH[1] if o[1] else 0]
 const MOST := 19                          ## one middle and two rings: three farms
 const PATCH := 7                          ## one field: a farm in its middle and six round it
 ## Which lands are clearly the stronger ones, and which the richer: one of each lies among the three (Grow.offers).
@@ -15,6 +21,7 @@ static func rich(k: String) -> bool: return Grow.card_of(k).role == "riches" or 
 static func gives(k: String, what: String) -> int: return LANDS.get(k, [0, 0])[0 if what == "wheat" else 1]
 ## Of which of the two this run has got few so far, "" if of neither: what one who takes any land has by then.
 const USUAL := {"wheat": [6.0, 4.0], "crystal": [2.0, 1.0]}          ## from the home, and with every land
+const USUAL_LUSH := {"wheat": [12.0, 7.0], "crystal": [3.0, 1.5]}
 static func short(g: Grow) -> String:
 	var n := {"wheat": 0, "crystal": 0}
 	for i in g.kind.size():
@@ -22,12 +29,12 @@ static func short(g: Grow) -> String:
 		if g.kind[i] == Grow.FIELD: n.wheat += 1
 		elif g.kind[i] == Grow.CRYSTAL: n.crystal += 1
 	var o := ""; var least := 0.999
-	for k: String in n: var part: float = n[k] / (USUAL[k][0] + USUAL[k][1] * g.log.size()); if part < least: least = part; o = k
+	for k: String in n: var usual: Array = (USUAL_LUSH if g.lush else USUAL)[k]; var part: float = n[k] / (usual[0] + usual[1] * g.log.size()); if part < least: least = part; o = k
 	return o
 
 ## The new land gets its goods. Never beside a road, a gate or the castle: what is free there is for towers.
 static func lay(g: Grow, p: Grow.Piece) -> void:
-	var want: Array = HOME if p.index == 0 else LANDS.get(p.card, [0, 0]); var r := Grow.Dice.new([g.seed_, p.index, 91]); var road := Sites._road(g, p); var x := p.extra
+	var want: Array = want(g, p.card, p.index == 0); var r := Grow.Dice.new([g.seed_, p.index, 91]); var road := Sites._road(g, p); var x := p.extra
 	var gates: Array = p.gates.map(func(m): return Grow.cell_of(g.gates[m].cell)) + ([p.closed] if p.index else []) + p.also; if p.index == 0: gates.append(Grow.cell_of(g.castle))
 	var free := {}
 	for i in p.cells:

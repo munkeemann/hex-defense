@@ -8,20 +8,22 @@ const LOW := 27.0             ## the picture's camera, also the title's and nigh
 const UP := 4.6               ## looking this far above the valley floor
 const WIDE := 40.0
 const STAND := Valley.STAND      ## what it looks at then, and from how far
-const PLAY := 38.0            ## how far away the game is played
+const PLAY := 32.0            ## how far away the game is played,
+const HORN := 28.0            ## and how near the eye goes when the horn has sounded
+const REAL := 8               ## real lamps at a time
 const EVE := 0.42             ## the hour of the picture
 const MOON_FROM := 0.57
 const DIP := 12.5             ## the horizon is drawn this many degrees low: the valley stands high above the mist (the same number as in sky.gdshader)
 ## hour, light, strength | shade from above, from the side, from below, strength | mist, sky, high sky, ridges, clouds | exposure, contrast, saturation, glow
 const DUSK := [
-	[0.00, "ffcf84", 1.95, "86a2ee", "8a86d2", "8c7a60", 0.37, "8fbce4", "8fc4f0", "3f7ccc", "6f90ba", "fff6e6", 1.00, 1.06, 1.03, 0.45],
-	[0.20, "ffce82", 2.20, "8098e6", "7c7ad0", "8c7058", 0.34, "bfb2b0", "a4c2e0", "3f7ccc", "7484b8", "fff2dc", 1.00, 1.05, 1.08, 0.50],
-	[0.32, "ffc484", 2.15, "7688dc", "7a74c0", "66566a", 0.38, "cc9a90", "f0bea0", "a89cc8", "80709c", "f4bca4", 1.00, 1.05, 1.06, 0.55],
-	[0.42, "ffba7c", 1.85, "6e7cd4", "8478b0", "584c68", 0.40, "cc868c", "eea8a0", "f0b2b0", "8a628e", "dc7f92", 1.00, 1.05, 1.04, 0.60],
+	[0.00, "ffd088", 2.50, "7a9cde", "6a84bc", "6c645c", 0.28, "8fbce4", "8fc4f0", "3f7ccc", "6f90ba", "fff6e6", 1.00, 1.07, 1.10, 0.45],
+	[0.20, "ffc974", 2.55, "7690d8", "6a7cba", "72625c", 0.28, "bfb2b0", "a4c2e0", "3f7ccc", "7484b8", "fff2dc", 1.00, 1.05, 1.08, 0.50],
+	[0.32, "ffb964", 2.45, "7688dc", "7a74c0", "66566a", 0.38, "d6a07c", "f4c294", "a89cc8", "80709c", "f8c49c", 1.00, 1.05, 1.10, 0.55],
+	[0.42, "ffb060", 2.35, "6a7cd0", "7c76b0", "5c5064", 0.37, "cc868c", "eea8a0", "f0b2b0", "8a628e", "dc7f92", 1.00, 1.05, 1.09, 0.60],
 	[0.50, "ff9a68", 1.40, "6e7ccc", "7a70b4", "584c68", 0.42, "9c6684", "cc7878", "54529c", "71528a", "e88a90", 1.00, 1.05, 1.00, 0.65],
 	[0.57, "ff6040", 0.00, "5270c4", "5a68ac", "3e4a70", 0.48, "66689c", "6a5c9c", "2a3278", "3c3a72", "9a78a8", 1.00, 1.05, 1.08, 0.60],
-	[0.72, "a4c0ff", 1.1, "4a68b8", "44588f", "2c3a60", 0.48, "3c4f86", "33457f", "111a4c", "26376a", "5f74ac", 1.00, 1.05, 1.08, 0.60],
-	[1.00, "98b8ff", 1.12, "3a5ca4", "4c6ca8", "4a6494", 0.52, "1a2a58", "1c3068", "0a1236", "1a2a56", "4a6096", 1.00, 1.05, 0.98, 0.60]]
+	[0.72, "a4c4ff", 1.1, "3c6aa4", "3a5a88", "2c4260", 0.45, "2c4a6c", "2a4a74", "0f1f44", "22405f", "5476a0", 1.00, 1.05, 1.08, 0.60],
+	[1.00, "a0ccff", 1.05, "2a6690", "285474", "26465a", 0.36, "12303e", "163c54", "081a2e", "12303f", "3c6076", 1.00, 1.05, 1.06, 0.70]]
 ## the same hours seen in the morning: rose and gold instead of red
 const DAWN := {0.32: ["ffc480", 2.0, "8ca8e8", "a498c4", "8a7460", 0.46, "e0b094", "f4c8a0", "8296d4", "9890ba", "ffe4cc"], 0.20: ["ffd08c", 1.8, "8cb0ee", "a8a4c8", "8c7c60", 0.46, "ccb8b0", "b4c8e0", "4a86d0", "9498bc", "fff0dc"], 0.42: ["ffb878", 2.2, "8c9cde", "a08cb8", "806458", 0.46, "f4c49c", "f7c2a0", "a08cc0", "9a80a8", "ffd2b8"], 0.50: ["ff9070", 1.3, "7886d0", "a884ac", "6c5a68", 0.48, "d69aa4", "d6869c", "5e68b0", "745f98", "f0a8b0"]}
 ## hour, across (0 = in the notch), up. The disc in the sky, and the lamp that lights the land: it always stands higher, so the shadows stay short enough to play in.
@@ -29,8 +31,8 @@ const SUN_WAY := [[0.0, -58.0, 46.0], [0.20, -36.0, 26.0], [0.42, 0.0, 2.8], [0.
 const SUN_LAMP := [[0.0, -52.0, 36.0], [0.20, -34.0, 30.0], [0.42, 8.0, 22.0], [0.50, 6.0, 14.0], [0.57, 5.0, 11.0]]
 const MOON_WAY := [[0.50, 0.0, -6.0], [0.58, 0.0, -1.5], [0.74, 0.0, 3.0], [1.0, 0.0, 4.0]]
 const MOON_LAMP := [[0.57, 4.0, 18.0], [0.74, 12.0, 30.0], [1.0, 22.0, 44.0]]
-## what shines beside each workplace: colour, power, reach, height. For a tower: "lamp" in its row (Data.TOWERS)
-const HEARTHS := {"farm": ["ffb05a", 0.7, 3.0, 0.8], "lumber_camp": ["ffa850", 0.9, 2.8, 0.8], "mine": ["ffb050", 0.7, 2.1, 0.6], "mana_well": ["4aa0ff", 0.9, 3.4, 0.9]}
+## what shines beside a workplace of its own: colour, power, reach, height. For a tower: "lamp" in its row (Data.TOWERS). All others have torches (torches.gd)
+const HEARTHS := {"mana_well": ["3a8cff", 0.35, 2.8, 0.9]}
 
 var g: Node3D
 var sky := ShaderMaterial.new()
@@ -48,11 +50,14 @@ var keep := 1.0               ## falls to 0 when the player takes the camera dur
 var from := []
 var clock := 0.0
 var clouds: Array[Decal] = []
-var hearths: Array[OmniLight3D] = []
+var torches: Torches
+var hall: Glow.Spot
 var glint := MultiMeshInstance3D.new()
 var haze := MeshInstance3D.new()       ## the air between us and the ridges: one sheet over the whole picture (haze.gdshader)
 var disc := [Vector2.ZERO, Vector2.ZERO]      ## where sun and moon are drawn (across from the notch, up)
 var lift := 0.0
+var glow := Glow.new()          ## the light of lanterns, windows and fires on the land
+var fog := 0.0                ## 1 = tonight there is fog (Run.weather)
 var still := false            ## taking pictures: nothing drifts, nothing eases
 
 func setup(game: Node3D) -> void:
@@ -67,9 +72,10 @@ func setup(game: Node3D) -> void:
 	env.glow_enabled = true; env.glow_bloom = 0.0; env.glow_hdr_threshold = 1.15; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN; env.set_glow_level(1, 0.6); env.set_glow_level(2, 1.0); env.set_glow_level(4, 0.6)
 	env.adjustment_enabled = true
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/glint.gdshader"); m.render_priority = 2; glint.material_override = m; glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(glint); find_water()
-	var q := QuadMesh.new(); q.size = Vector2(2, 2); haze.mesh = q; var hm := ShaderMaterial.new(); hm.shader = load("res://shaders/haze.gdshader"); hm.render_priority = -1; haze.material_override = hm; haze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; haze.custom_aabb = AABB(Vector3(-500, -500, -500), Vector3(1000, 1000, 1000)); add_child(haze)
+	var q := QuadMesh.new(); q.size = Vector2(2, 2); haze.mesh = q; var hm := ShaderMaterial.new(); hm.shader = load("res://shaders/haze.gdshader"); hm.render_priority = -8; haze.material_override = hm; haze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; haze.custom_aabb = AABB(Vector3(-500, -500, -500), Vector3(1000, 1000, 1000)); add_child(haze)
 	notch = g.w.land.notch; sky.set_shader_parameter("front", 0.0)
 	if g.quiet: return
+	add_child(glow); glow.setup(self); torches = Torches.new(); add_child(torches); torches.setup(g)
 	var t := cloud_picture()
 	for i in 2: var d := Decal.new(); d.texture_albedo = t; d.size = Vector3(46, 24, 34); d.modulate = Color(0.05, 0.08, 0.20); d.upper_fade = 0.01; d.lower_fade = 0.01; d.rotation.y = 0.5 + i * 2.6; add_child(d); clouds.append(d)
 	drift(0.0)
@@ -135,8 +141,9 @@ func set_night(x: float) -> void:
 	sky.set_shader_parameter("moon_on", smoothstep(0.48, 0.60, r)); sky.set_shader_parameter("stars", smoothstep(0.55, 0.85, r))
 	var hm := haze.material_override as ShaderMaterial; var full := smoothstep(0.56, 0.8, r)
 	hm.set_shader_parameter("far_tint", lin(c.call(7)).lerp(lin(Color("c67e80")), low * 0.9)); hm.set_shader_parameter("glow_tint", (tint * Vector3(1.02, 0.70, 0.74)).lerp(Vector3(0.30, 0.44, 0.78), smoothstep(0.52, 0.62, r))); hm.set_shader_parameter("veil_tint", (tint * Vector3(1.12, 0.77, 0.81)).lerp(Vector3(0.78, 0.31, 0.22), low).lerp(Vector3(0.33, 0.48, 0.86), smoothstep(0.52, 0.62, r)))
-	hm.set_shader_parameter("thick", lerpf(lerpf(0.0030, 0.0085, low), 0.0050, full)); hm.set_shader_parameter("begin", lerpf(30.0, 52.0, low)); hm.set_shader_parameter("eve", low); hm.set_shader_parameter("bloom", lerpf(low * 0.30, 0.12, full))
+	hm.set_shader_parameter("thick", lerpf(lerpf(0.0034, 0.0085, low), 0.0060, full)); hm.set_shader_parameter("begin", lerpf(30.0, 52.0, low)); hm.set_shader_parameter("eve", low); hm.set_shader_parameter("moon", smoothstep(0.52, 0.72, r)); hm.set_shader_parameter("depths", smoothstep(0.55, 0.45, r)); hm.set_shader_parameter("bloom", lerpf(low * 0.30, 0.12, full))
 	stand_discs()
+	var fc: Color = (c.call(7) as Color).lerp(Color("9fb4c8"), 0.55 * (1.0 - full)); fc.a = fog; RenderingServer.global_shader_parameter_set("air_fog", fc); var fa: Color = (c.call(7) as Color).lerp(Color("c67e80"), low * 0.9); fa.a = lerpf(lerpf(0.0034, 0.0085, low), 0.0060, full); RenderingServer.global_shader_parameter_set("air_far", fa)
 	var R := RenderingServer; R.global_shader_parameter_set("mist_color", c.call(7)); R.global_shader_parameter_set("mist_light", 1.0)
 	var k: float = sun.light_energy; R.global_shader_parameter_set("sun_color", Color(sun.light_color.r * k, sun.light_color.g * k, sun.light_color.b * k)); R.global_shader_parameter_set("moon_amount", smoothstep(0.50, 0.62, r)); R.global_shader_parameter_set("night_amount", r)
 	var gm := glint.material_override as ShaderMaterial; gm.set_shader_parameter("power", lerpf(0.30, 0.75, low) * smoothstep(0.0, 0.25, absf(r - MOON_FROM))); gm.set_shader_parameter("low", low); gm.set_shader_parameter("sky_shine", lin(c.call(8)))
@@ -166,25 +173,23 @@ func settle() -> void:
 ## ------------------------------------------------------------------ lamps
 func lamp(at: Vector3, c: Color, power: float, r: float, owner_: Node3D = null) -> OmniLight3D:
 	var l := OmniLight3D.new(); l.light_color = c; l.omni_range = r; l.omni_attenuation = 1.3; l.light_specular = 0.3; l.light_cull_mask = 0xFFFFF & ~2; l.set_meta("p", power); l.set_meta("o", owner_ if owner_ else self); l.visible = false
-	add_child(l); l.position = at; g.glow_lights.append(l); return l
-## One small light beside every building.
+	add_child(l); l.position = at; g.glow_lights.append(l); if g.quiet: return l
+	var s := Glow.spot(at, c, r * 1.35, clampf(power * 0.6, 0.3, 1.5), l); s.shy = false; l.set_meta("spot", s); return l
+## A wide warm pool before the castle; every building has its own from its torches.
 func tend_hearths() -> void:
-	var i := 0
-	for pair in [[g.towers, true], [g.works, false]]:
-		for cell: Vector2i in pair[0]:
-			var x: Variant = pair[0][cell]; var h: Array = Data.TOWERS[x.id].get("lamp", []) if pair[1] else HEARTHS.get(x.id, [])
-			if h.is_empty(): continue
-			if i >= hearths.size(): hearths.append(lamp(Vector3.ZERO, Color.WHITE, 1.0, 3.0))
-			var l := hearths[i]; i += 1; var c := g.board.spot(cell) as Vector3; var front := Vector3(0.45, 0, 0.75)
-			l.light_color = Color(h[0]); l.set_meta("p", h[1]); l.omni_range = h[2]; l.position = c + Vector3(0, h[3], 0) + front; l.set_meta("on", true)
-	for k in range(i, hearths.size()): hearths[k].set_meta("on", false)
+	if g.quiet: return
+	var home: Vector3 = g.w.pos(g.w.land.castle) if "castle" in g.w.land else Vector3.ZERO
+	if not hall: hall = Glow.spot(home, Color("ffb35e"), 8.0, 0.55); hall.from = 0.24
+	hall.at = home + Vector3(0, 1.6, 1.2)
 ## They come on one after another, the castle's own first, each with a small flare.
 func lamps(_dt: float) -> void:
-	var home: Vector3 = g.w.pos(g.w.land.castle)
+	var home: Vector3 = g.w.pos(g.w.land.castle); var near := {}
+	if g.glow_lights.size() > REAL: var by: Array = g.glow_lights.duplicate(); var eye: Vector3 = g.look if "look" in g else home; by.sort_custom(func(a, b): return a.position.distance_squared_to(eye) < b.position.distance_squared_to(eye)); for l in by.slice(0, REAL): near[l] = true
 	for l: OmniLight3D in g.glow_lights:
 		var o: Node3D = l.get_meta("o"); var at := 0.24 + 0.12 * clampf(l.position.distance_to(home) / 40.0, 0, 1) + 0.03 * sin(l.position.x * 9.0)
 		var on := smoothstep(at, at + 0.06, hour) if l.get_meta("on", true) and (o == null or not is_instance_valid(o) or o.visible) else 0.0
-		l.visible = on > 0.0
+		var s: Glow.Spot = l.get_meta("spot") if l.has_meta("spot") else null; if s: s.on = on > 0.0; s.at = l.position; s.from = at
+		l.visible = on > 0.0 and (near.is_empty() or near.has(l))          # real lamps only where the player looks; the pool on the ground (Glow) is everywhere
 		if l.visible: l.light_energy = l.get_meta("p") * lerpf(l.get_meta("eve", 0.30 if l.light_color.b > l.light_color.r else 0.75), 1.0, smoothstep(0.46, 0.64, hour)) * on * (1.0 + 0.4 * smoothstep(at + 0.2, at + 0.06, hour) * smoothstep(0.44, 0.52, hour)) * (1.0 + 0.05 * sin(clock * 7.0 + l.position.x * 5.0) + 0.04 * sin(clock * 12.7 + l.position.z * 3.0))
 
 ## ------------------------------------------------------------------ every frame
@@ -197,6 +202,7 @@ func _process(dt: float) -> void:
 	if g.quiet: return
 	var real := minf(dt / maxf(Engine.time_scale, 0.001), 0.1)
 	if not still: drift(real)
+	glow.paint(g.cam.global_position, g.look if "look" in g else Vector3.ZERO, dt)
 	if not glint.multimesh: find_water()
 	if vista > 0.0 and g.state != g.TITLE:
 		if still: settle()

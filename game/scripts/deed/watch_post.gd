@@ -20,4 +20,4 @@ func ready() -> bool:
 func fires(f: Foe) -> void:
 	if f == null: return
 	told[f.get_instance_id()] = true; if not seen(): return
-	g.fx.ring(f.position, Color(1.0, 0.9, 0.55), 1.2, 0.5); g.fx.label(t.position + Vector3(0, t.tall + 0.4, 0), "There!", Color("ffe9a8"), 34); g.sfx.play("rune", -12, 1.4)
+	g.fx.ring(f.position, Color(1.0, 0.9, 0.55), 1.2, 0.5); g.fx.label(t.position + Vector3(0, t.top + 0.4, 0), "There!", Color("ffe9a8"), 34); g.sfx.play("rune", -12, 1.4)

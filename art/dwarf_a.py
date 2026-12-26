@@ -68,8 +68,8 @@ def kettle():
         b += tower_block(.98, .90, TOP-.03, KT-.07, 2, (s*KX, -.04), .15, .03, .36, 3+s, .075)
         for x in (-.27, .27): b.append(place(hewn(.30, .20, .20, c="a3978a", ch=.03, rough=.05, seed=int(9+x*9+s), taper=.94), (s*KX+x, .30, KT-.01)))          # two teeth to the enemy
         b.append(place(slit(.12, .26), (s*KX+.04*s, -.485, .36), (0, 0, 180)))
-        # the yoke: an oak post shod with iron on the inner edge, the axle lies in its fork
-        x = s*.70; b += [beam((x, -.04, KT-.02), (x, -.04, KP-.05), .20, .34, OAK, (0, 1, 0), 1, False, s), beam((x, -.17, KP-.10), (x, -.17, KP+.13), .18, .09, OAK, (0, 1, 0), 0, False, s+2), beam((x, .09, KP-.10), (x, .09, KP+.13), .18, .09, OAK, (0, 1, 0), 0, False, s+4), place(cbox((.23, .38, .06), color=IRON, ch=.015, kind="metal"), (x, -.04, KP-.17)), place(cbox((.22, .40, .05), color=BR, ch=.015, kind="metal"), (x, -.04, KP+.115))]
+        # the yoke: an oak post painted red, shod with iron on the inner edge, the axle lies in its fork
+        x = s*.70; b += [beam((x, -.04, KT-.02), (x, -.04, KP-.05), .20, .34, REDS[2], (0, 1, 0), 1, False, s), beam((x, -.17, KP-.10), (x, -.17, KP+.13), .18, .09, REDS[2], (0, 1, 0), 0, False, s+2), beam((x, .09, KP-.10), (x, .09, KP+.13), .18, .09, REDS[2], (0, 1, 0), 0, False, s+4), place(cbox((.23, .38, .06), color=IRON, ch=.015, kind="metal"), (x, -.04, KP-.17)), place(cbox((.22, .40, .05), color=BR, ch=.015, kind="metal"), (x, -.04, KP+.115))]
     b += [ring_wall([(-.70, -.36), (.70, -.36), (.70, .36), (-.70, .36)], None, TOP-.03, .36, 1, .34, 6, depth=.035, bevel=.02, **DARK), slab([(-.66, -.38), (.66, -.38), (.66, .38), (-.66, .38)], .35, .05, "332e31")]
     b += coals(.46, .385, 2, 16, .34, .72)
     for x in (-.45, -.27, -.09, .09, .27, .45): b.append(tube([(x, -.40, .40), (x*1.04, -.44, .56)], [.020, .016], IRON, 5, "metal"))          # a low iron grate keeps them in
@@ -137,6 +137,8 @@ def hammer():
     for s in (-1, 1):
         b += tower_block(.86, 1.06, TOP-.03, .50, 1, (s*1.26, HP.y-.02), .16, .02, .40, 3+s, .06)+tower_block(.70, .84, .54, 1.24, 2, (s*1.22, HP.y-.02), .14, .05, .36, 6+s, .09, over=.05)
         b += [place(slit(.13, .34), (s*1.22, HP.y-.455, .68), (0, 0, 180)), place(slit(.13, .34), (s*1.585, HP.y, .68), (0, 0, -90*s))]
+        # a low roof of the Thane's red tiles on each shoulder, cut off flat for the fire of level 3: from above it is most of what one sees of him
+        b.append(tiled_roof(.60, 1.22, .26, 8, 3, .19, 1.0, top=.27, seed=6+s, colors=REDS, rw=.03, at=(s*1.22, HP.y-.02))); b.append(slab(octo(.44, .44, .12, (s*1.22, HP.y-.02)), 1.47, .05))
         # the bearing: an iron plate with brass studs on the inner face
         X = s*.845; b += [place(cbox((.08, .46, .46), color=IRON, ch=.03, kind="metal"), (X, HP.y, HP.z-.23)), aim(lathe([(.17, 0), (.17, .05), (.12, .08), (0, .085)], color=BR, sides=12, bevel=0, kind="metal"), (X-s*.03, HP.y, HP.z), (-s, 0, 0))]; mt = MB(); [nail(mt, V((X-s*.04, HP.y+y, HP.z+z)), (-s, 0, 0), .03, BRASS) for y in (-.18, .18) for z in (-.18, .18)]; b.append(mt.obj("metal"))
     # the anvil on its block of basalt
@@ -156,9 +158,9 @@ def hammer():
     fire[m] = {"rot": [(0, (0, 0, 0)), (.14, (0, 5, 0)), (.40, (0, 0, 0)), (.55, (0, 9, -14)), (.80, (0, 9, -14)), (1.05, (0, -6, 0)), (1.35, (0, 6, 0)), (T, (0, 0, 0))], "loc": [(0, V()), (.42, V()), (.55, V((.02, 0, -.05))), (.80, V((.02, 0, -.05))), (1.05, V()), (T, V())]}; idle[m] = {"rot": [(2.4*k/8, (1.5*math.sin(2*math.pi*k/8), 0, 4*math.sin(2*math.pi*k/8+.6))) for k in range(9)]}
     # ---- level 2: brass slabs on the shoulders, red banners behind. Level 3: fires on both shoulders, brass teeth along the beam
     L = []; F = []
-    for s in (-1, 1): L += [slab(octo(.66, .80, .14, (s*1.22, HP.y-.02)), 1.32, .045, BRASS, .018, "metal"), place(banner(.40, .62, 5+s, .10), (s*1.24, HP.y-.52, 1.22), (0, 0, 180))]
+    for s in (-1, 1): L += [slab(octo(.50, .50, .13, (s*1.22, HP.y-.02)), 1.50, .05, BRASS, .018, "metal"), place(banner(.40, .62, 5+s, .10), (s*1.24, HP.y-.60, 1.22), (0, 0, 180))]
     lv = join_at(L, "Lv2", (0, 0, 0), base); L = []
-    for s in (-1, 1): o, f = bowl(.24, .22, s+3, True, .46); at = (s*1.22, HP.y-.02, 1.35); L += grp(o, at); F.append(grp(f, at))
+    for s in (-1, 1): o, f = bowl(.24, .22, s+3, True, .46); at = (s*1.22, HP.y-.02, 1.53); L += grp(o, at); F.append(grp(f, at))
     l3 = join_at(L, "Lv3", (0, 0, 0), lv); [flicker(f, "Fire%d" % i, l3, idle) for i, f in enumerate(F)]
     clip("idle", 2.4, idle, loop=True); clip("fire", T, fire); done("hammer")
 def hammer_trim():

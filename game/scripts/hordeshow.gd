@@ -30,7 +30,7 @@ func go() -> void:
 				var f := stand(ROWS[r][k], [heart, heart + Vector2i(0, 1)] as Array[Vector2i]); var p := c + Vector2((k - (ROWS[r].size() - 1) / 2.0) * [2.9, 1.9, 1.8][r], [-2.6, 0.0, 2.0][r]); f.position = Vector3(p.x, top + 0.02, p.y); f.model.rotation.y = PI - 0.35; made.append(f)
 		for f in made:
 			if f.d.has("fly"): f.model.position.y = f.d.fly * (0.0 if clip == "death" else 1.0 if s.contains("walk") else 0.6)
-			f.ap.play(clip); f.ap.seek({"attack": 0.42, "death": 0.88}.get(clip, randf() * 0.4), true); f.ap.pause()
+			f.still(clip, {"attack": 0.42, "death": 0.88}.get(clip, randf() * 0.4))
 		g.light.pass_day(1.0 if s.contains("night") else 0.25); g.set_night(1.0 if s.contains("night") else 0.0); g.want = Vector3(c.x, top if table.visible else 0.5, c.y); g.want_zoom = 13.0 if close else Daylight.PLAY if s.contains("play") else 22.0 if s.contains("walk") else 17.0; g.want_yaw = 0.0; g.aim_camera(1.0); g.aim_camera(1.0); await frames(5)
 		RenderingServer.render_loop_enabled = true; for i in 3: await RenderingServer.frame_post_draw
 		RenderingServer.render_loop_enabled = false; get_viewport().get_texture().get_image().save_png("%s/hex_%s.png" % [out, s]); print("posed ", s)
@@ -42,9 +42,10 @@ func film(s: String, heart: Vector2i, top: float, table: Node3D) -> void:
 	var kind := s.get_slice("_", 2) if not s.contains("wolf_rider") else "wolf_rider"; var o := Hex.centre(heart); var turn := s.contains("turn"); var size: float = Data.FOES[kind].size * (1.7 if Data.FOES[kind].has("fly") else 1.25 if not turn else 1.0); var made: Array[Foe] = []; table.visible = true
 	for x in g.get_children(): if x is Node3D and not x is Camera3D and x != g.light: x.visible = false
 	var clips := ["walk", "attack", "death"]; var times := {"attack": [0.0, 0.2, 0.3, 0.4, 0.55, 0.7], "death": [0.1, 0.25, 0.4, 0.55, 0.7, 0.9]}
+	var one_ := Models.make("units", kind); var round_ := Models.anim(one_).get_animation("walk").length; one_.free()
 	for r in (2 if turn else 3): for k in (4 if turn else 6):
 		var f := stand(kind, [heart, heart + Vector2i(0, 1)] as Array[Vector2i]); made.append(f); f.position = Vector3(o.x + (k - (1.5 if turn else 2.5)) * size * 1.5, top + 0.02, o.y + (r - (0.5 if turn else 1.0)) * size * 1.7); f.model.rotation.y = PI - 0.35 if not turn else PI + (k + r * 4) * TAU / 8.0
-		var clip: String = "walk" if turn else clips[r]; f.ap.play(clip); f.ap.seek(f.ap.get_animation("walk").length * k / 6.0 if r == 0 and not turn else 0.1 if turn else times[clip][k], true); f.ap.pause()
+		var clip: String = "walk" if turn else clips[r]; f.still(clip, round_ * k / 6.0 if r == 0 and not turn else 0.1 if turn else times[clip][k])
 	g.light.pass_day(1.0 if s.contains("night") else 0.25); g.set_night(1.0 if s.contains("night") else 0.0); g.want = Vector3(o.x, top, o.y); g.want_zoom = size * (8.0 if turn else 11.0); g.want_yaw = 0.0; g.aim_camera(1.0); g.aim_camera(1.0)
 	g.cam.position = Vector3(o.x, top + size * 0.3, o.y) + Vector3(0, sin(deg_to_rad(52.0)), cos(deg_to_rad(52.0))) * size * (7.5 if turn else 6.6 if s.contains("near") else 11.0); g.cam.look_at(Vector3(o.x, top + size * 0.3, o.y)); g.cam.fov = 38.0 if turn else 40.0; await frames(5)
 	RenderingServer.render_loop_enabled = true; for i in 3: await RenderingServer.frame_post_draw

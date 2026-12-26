@@ -26,7 +26,7 @@ func dusk() -> void:
 	beat = 0.0; if num("back") <= 0.0: return
 	for x: Tower in aboard():
 		var n := int(x.spent.get("gold", 0) * num("back")); if x.day != g.day or n <= 0: continue
-		x.spent.gold -= n; give("gold", n, x.position + Vector3(0, x.tall + 0.4, 0))
+		x.spent.gold -= n; give("gold", n, x.position + Vector3(0, x.top + 0.4, 0))
 func step(dt: float) -> void:
 	if num("wet") <= 0.0: return
 	beat -= dt; if beat > 0.0: return

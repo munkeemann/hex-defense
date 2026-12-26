@@ -448,9 +448,9 @@ def fir(m, x, y, h, r, seed, tint=0.0, tiers=5, n=7, far=False):
         a, b, c = ring_(r*.24, -.01), ring_(r*.15, h*.07), ring_(r*.10, h*.34); m.strip(b, a, "7a5236", "5b3d28"); m.strip(c, b, "4d3322", "7a5236")
         for i in range(4):
             t = 1.57*i+R.uniform(-.4, .4); L = r*R.uniform(.42, .62); u = Vector((math.cos(t), math.sin(t))); s = Vector((-u.y, u.x))*r*.075; p0, p1 = u*r*.12, u*L; q = [m.v(at(p0+s, 0)), m.v(at(p0-s, 0)), m.v(at(p0, h*.055)), m.v(at(p1, -.005))]; m.f((q[2], q[0], q[3])[::-1], ["8a6040", "5b3d28", "6d4a30"]); m.f((q[2], q[3], q[1])[::-1], ["8a6040", "6d4a30", "5b3d28"])
-    dark = mix("23502f", "2f5c2c", tint); mid = mix("38763c", "4c8338", tint); tip = mix("79ad52", "9cbb54", tint)
+    DARK_ = mix("1d4a34", "2b5a2c", tint); MID_ = mix("2f7242", "4c8a38", tint); TIP_ = mix("74b058", "a6c556", tint)
     for k in range(tiers):
-        t = k/(tiers-1); zb = h*(.17+.60*t); rr = r*(1-.70*t)*(1.04 if k else .96); zt = min(h, zb+h*(.30-.07*t)); ph = R.random()*6; nn = n if t < .75 else max(4, n-2); zt = h if k == tiers-1 else zt
+        t = k/(tiers-1); q_ = .42*(1-t)**1.3; dark, mid, tip = dim(DARK_, q_), mix(dim(MID_, q_*.8), TIP_, .22*t), mix(dim(TIP_, q_*.55), "e2ec9c", .42*t); zb = h*(.17+.60*t); rr = r*(1-.70*t)*(1.04 if k else .96); zt = min(h, zb+h*(.30-.07*t)); ph = R.random()*6; nn = n if t < .75 else max(4, n-2); zt = h if k == tiers-1 else zt
         for i in range(nn):
             a = ph+2*math.pi*(i+R.uniform(-.12, .12))/nn; q = rr*R.uniform(.90, 1.14); d = Vector((math.cos(a), math.sin(a))); s = Vector((-d.y, d.x)); hw = q*math.tan(math.pi/nn)*.80; dz = R.uniform(-.02, .02)*h
             zz = zb+dz; A = m.v(at(d*q*.02, zt)); L_, R_ = m.v(at(d*q*.62+s*hw, zz+(zt-zb)*.22)), m.v(at(d*q*.62-s*hw, zz+(zt-zb)*.22)); C = m.v(at(d*q*.60, zz+(zt-zb)*.46)); Tp = m.v(at(d*q, zz-h*.028)); tc = mix(tip, "d3e68a", .16+.3*t) if i % 2 else tip; w0, w1 = sw(zt), sw(zb)+.12*r

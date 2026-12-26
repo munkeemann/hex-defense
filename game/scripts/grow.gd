@@ -218,6 +218,7 @@ var seed_ := 0; var home := ""; var mirror := 1
 var names: PackedStringArray = []; var log: Array = []          ## [card, mouth, turn, mirror] of every step
 var shown: PackedStringArray = []         ## the three cards of the last choice: what was left lying comes back seldom. Set by whoever lets the player choose (Run), not by offers(), which is also asked in the night on a copy
 var far := 0                             ## a mouth further than so many steps of road from the castle takes no more land, as long as there is another (the long run: Long.RULES.road); 0 = any
+var lush := false                         ## more wheat and springs on every piece: the run of fifty nights, whose land comes seldom (Goods.want)
 var goods := false                        ## do wheat and crystals come with new land (Goods.lay), and are the three cards dealt by what each is worth
 var sites := false; var sited: Array = []          ## do neutral sites come with new land (Sites.seat), and which have come
 var gates: Array[Gate] = []; var castle := 0; var door := 0; var post := 0; var first: Piece; var last: Piece
@@ -243,7 +244,7 @@ func _init(seed := 1, with_home := "", with_mirror := 0, empty := false) -> void
 func clone() -> Grow:
 	var g := _blank()
 	for k: String in ["seed_", "home", "mirror", "castle", "door", "post", "first", "last", "lev", "own", "arm", "kind", "rule", "flo", "sight", "out", "outk", "_south", "_sway", "_stamp", "_minz", "_wa", "_wb", "_wc", "_wd", "_P", "_plast", "_pline"]: var v: Variant = get(k); g.set(k, v.duplicate() if typeof(v) >= TYPE_PACKED_BYTE_ARRAY else v)          # duplicate() is what makes them its own; the copying itself waits
-	g.goods = goods; g.sites = sites; g.sited = sited.duplicate()
+	g.goods = goods; g.lush = lush; g.one = one; g.sites = sites; g.sited = sited.duplicate()
 	g.passed = passed.duplicate(); g.shown = shown.duplicate(); g.names = names.duplicate(); g.log = log.duplicate(); g._lines = _lines.duplicate(); g._par = _par.duplicate(); g._up = _up.duplicate(); g._bends = _bends.duplicate(); g._cache = _cache.duplicate()
 	for q in gates: g.gates.append(q.clone())
 	return g
@@ -251,12 +252,12 @@ func _blank() -> Grow: return Grow.new(0, "", 0, true)
 ## A new run of the level that is asked for, or of the kept one (its land is still to be laid piece by piece, as in log).
 static func begin(d: Dictionary) -> Grow: return Roads3.new(int(d.get("seed", 1)), d.get("home", ""), int(d.get("mirror", 0))) if d.get("level", "") == Roads3.LEVEL else Grow.new(int(d.get("seed", 1)), d.get("home", ""), int(d.get("mirror", 0)))
 ## All that has to be kept of a run. Grow.from() plays it again.
-func save() -> Dictionary: return {"rules": RULES, "seed": seed_, "home": home, "mirror": mirror, "log": log.duplicate(true), "shown": Array(shown), "sites": sites, "goods": goods, "passed": Array(passed)}
+func save() -> Dictionary: return {"rules": RULES, "seed": seed_, "home": home, "mirror": mirror, "log": log.duplicate(true), "shown": Array(shown), "sites": sites, "goods": goods, "lush": lush, "one": one, "passed": Array(passed)}
 static func from(d: Dictionary) -> Grow:
 	if d.get("rules") != RULES: return null
-	var g := begin(d); g.sites = d.get("sites", false); if d.get("goods", false): g.enrich()
+	var g := begin(d); g.sites = d.get("sites", false); g.lush = d.get("lush", false); if d.get("goods", false): g.enrich()
 	for c: Array in d.log: if g.add(c[0], int(c[1]), int(c[2]), int(c[3])) == null: return null
-	g.shown = PackedStringArray(d.get("shown", [])); g.passed = PackedStringArray(d.get("passed", [])); return g
+	g.one = d.get("one", false); g.shown = PackedStringArray(d.get("shown", [])); g.passed = PackedStringArray(d.get("passed", [])); return g
 
 ## From the first day on: the home gets its goods too. To be called once, before the world is made of it.
 func enrich() -> void: goods = true; Goods.lay(self, first)
@@ -1450,10 +1451,8 @@ func front_of(mouth: int) -> int:
 		var w: int = gates[i].was; if led.has(w): of[i] = next; next += 1
 		else: of[i] = of.get(w, 0); led[w] = true
 	return of.get(mouth, 0)
-## In the long run every chapter opens a front of its own: from fronts[i] pieces on all three cards are forks (as far as three find room) until there are i + 2 gates, and before that there are never more. [] = only the seed says when a road forks.
-var fronts: Array = []
-func new_front(n: int, ends: int) -> bool: var k := fronts.filter(func(x): return n >= x).size(); return k > 0 and ends < k + 1
-func most_now(n: int) -> int: return MOUTHS if fronts.is_empty() else mini(MOUTHS, 1 + fronts.filter(func(x): return n >= x).size())          # one gate until the first king has fallen
+## The run of fifty nights keeps to one enemy gate (the owner, 26 December 2026: for more there is Three Roads). So no land is dealt that would open another. Only the cards know it: a run that was begun before and has more keeps them, and add() still lays them again.
+var one := false
 func near_mouths() -> Array[int]:
 	var l := mouths(); if far == 0 or l.size() < 2: return l
 	var o: Array[int] = []; var least := l[0]; for i in l: if steps(i) < steps(least): least = i
@@ -1483,7 +1482,7 @@ func offers() -> PackedStringArray:
 	if goods or passed: _cache.offers = _deal(); return _cache.offers
 	var rng := Dice.new([seed_, log.size(), 7]); var n := log.size(); var may := []; var w := {}; var o := []; var ends := mouths().size(); var forks := 0; var late := names.slice(-3); var room := false
 	for k: String in CARDS:
-		if not allowed(k) or CARDS[k].fork and most_now(n) <= ends: continue
+		if not allowed(k) or one and CARDS[k].fork: continue
 		var q: int = CARDS[k].often
 		for _i in names.count(k): q = q * 45 / 100
 		if k in shown: q = q / 4          # it lay there last time and was left: something else first
@@ -1492,9 +1491,7 @@ func offers() -> PackedStringArray:
 	for k in late: if CARDS.has(k) and (CARDS[k].role == "room" or k == "Wide Basin"): room = true
 	for k in shown: if CARDS.has(k) and CARDS[k].role == "room": room = true          # refused: he knows what he does, it is not laid before him every time
 	var want := []          # what must be among the three
-	if new_front(n, ends): room = true; _draw(may.filter(func(k): return CARDS[k].fork), w, o, rng); _draw(may.filter(func(k): return CARDS[k].fork), w, o, rng); _draw(may.filter(func(k): return CARDS[k].fork), w, o, rng)
-	elif most_now(n) <= ends: pass
-	elif ends < MOUTHS and ((n >= 1 and forks == 0) or (n > 5 * forks + 2 and ends < 3)): want.append("fork")
+	if ends < MOUTHS and ((n >= 1 and forks == 0) or (n > 5 * forks + 2 and ends < 3)): want.append("fork")
 	if not room:
 		want.append("room"); for k in may: if CARDS[k].role == "room": w[k] = maxi(1, w[k] * 100 / (CARDS[k].often / 1000))          # there are only two of them: when one has to be there, they take turns
 	for r: String in want: _draw(may.filter(func(k): return CARDS[k].role == r), w, o, rng)
@@ -1510,7 +1507,7 @@ func pass_over(three: PackedStringArray) -> void: passed = three.duplicate(); _s
 func _deal() -> PackedStringArray:
 	var rng := Dice.new([seed_, log.size(), 7 if passed.is_empty() else 8]); var n := log.size(); var may := []; var w := {}; var o := []; var forks := 0; var late := names.slice(-3); var few := Goods.short(self); var luck := rng.integers(10)
 	for k: String in CARDS:
-		if not allowed(k) or k in passed: continue
+		if not allowed(k) or one and CARDS[k].fork or k in passed: continue
 		var q: int = CARDS[k].often
 		for _i in names.count(k): q = q * 45 / 100
 		if k in shown: q = q / 4

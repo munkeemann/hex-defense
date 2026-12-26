@@ -81,7 +81,7 @@ def chain_carousel():
         b.append(beam(d*1.12+UP*(Z+.17), d*.40+UP*.74, .15, .15, OAKD, cuts=0, rings=False, seed=i+8))
     base = strip_down(join(b, "Base"), -.8)
     # ---- what turns
-    A = V((0, 0, .84)); h = [lathe([(.40, .85), (.40, .93), (.34, .96), (.33, 1.42), (.37, 1.45), (.37, 1.53), (.30, 1.56), (0, 1.56)], color=lambda p, n: mul(OAKL if n.z > .7 else OAK, 1.12 if n.z > .3 else .92+.1*(p.x > 0)), sides=10, bevel=0, spin=.5)]
+    A = V((0, 0, .84)); h = [lathe([(.40, .85), (.40, .93), (.34, .96), (.33, 1.42), (.37, 1.45), (.37, 1.53), (.30, 1.56), (0, 1.56)], color=lambda p, n: mul(OAKL, 1.12) if n.z > .7 else mul(SAND if int((math.degrees(math.atan2(n.y, n.x))+360)//36) % 2 else CREAM, 1.0 if n.z > .3 else .92+.1*(p.x > 0)), sides=10, bevel=0, spin=.5)]
     h += [hoop(.335, .99, .06, 10, 0, "iron", .02, spin=.5), hoop(.345, 1.36, .07, 10, 0, "iron", .02, spin=.5), hoop(.37, 1.455, .07, 10, 10, "iron", .014, spin=.5)]
     for i, a in enumerate(ARMS):
         d, s = hx(1, a), hx(1, a+90); h += [beam(d*.26+UP*AZ, d*AR+UP*AZ, .20, .23, OAKL, cuts=1, rings=False, seed=i+13), strap(d*(AR-.07)+UP*AZ, d, .20, .23, .13, "iron"), strap(d*.45+UP*AZ, d, .20, .23, .10, "iron", nails=False)]
@@ -221,6 +221,12 @@ def falling_wall():
     for i, (x0, x1) in enumerate(zip(STILES, STILES[1:])): p, q = (x0+.12, x1-.12) if i % 2 == 0 else (x1-.12, x0+.12); g.append(beam((p, .015, HZ+.26), (q, .015, WT-.26), .13, .06, OAKD, (0, 1, 0), 0, False, i+5))
     g += [place(cbox((.42, .27, .40), (0, 0, 0), (lambda c: lambda p, n: mul(c, 1.18 if n.z > .7 else .98 if n.z > -.3 else .7))(tone(FIELD, .10, .6, R)), ch=.045), (x, .165, WT-.01)) for x in TEETH]
     for s in (-1, 1): g += [place(torus(.10, .028, color=IRONL, rot=(0, 90, 0), seg=9, sides=4), RING+V((s*.16, .03, 0))), cbox((.16, .05, .22), (s*.16, -.015, RING.z-.11), IRON, ch=.012, kind="metal")]
+    # a barrier: stripes in the colour of whoever leads and cream along its crest, before, above and behind, so that everybody sees what will come down
+    mb = MB(); n = 22; w_ = 2*WX/n; cl = lambda x: max(-WX+.01, min(WX-.01, x))
+    for i in range(-1, n):
+        x0, c = -WX+w_*i, mul(SAND if i % 2 else CREAM, .95+.07*(i % 3)); q = [cl(x0), cl(x0+w_), cl(x0+2*w_), cl(x0+w_)]
+        mb.face([V((q[0], .356, WT-.235)), V((q[1], .356, WT-.235)), V((q[2], .356, WT+.005)), V((q[3], .356, WT+.005))], mul(c, .92), (0, 1, 0)); mb.face([V((q[1], -.022, WT-.235)), V((q[0], -.022, WT-.235)), V((q[3], -.022, WT+.005)), V((q[2], -.022, WT+.005))], mul(c, .85), (0, -1, 0)); mb.face([V((q[3], .356, WT+.006)), V((q[2], .356, WT+.006)), V((q[2], -.022, WT+.006)), V((q[3], -.022, WT+.006))], c, UP)
+    g.append(mb.obj()); g += [place(cbox((.45, .30, .07), (0, 0, 0), SAND if i % 2 else CREAM, ch=.02), (x, .165, WT+.355)) for i, x in enumerate(TEETH)]
     wall = part(g, "Wall", A, base); wall_ = strip_down(wall, -.95)
     # ---- the ropes from the drum to its back. They hang on a joint turned the way they run, so that they can grow longer
     P0 = AXLE+V((0, .10, DR-.02)); v0 = RING-P0; L0 = v0.length; phi = lambda v: math.degrees(math.atan2(v.z, v.y)); hold = empty("Hold", P0, base); hold.rotation_euler.x = math.radians(phi(v0)); mb = MB()

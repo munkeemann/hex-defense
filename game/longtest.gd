@@ -8,6 +8,8 @@ func run() -> void:
 		"calendar": calendar()
 		"rules": rules()
 		"land": land()
+		"kept": kept_nights()
+		"sets": sets()
 		"great": g.add_child(load("res://greattest.gd").new()); queue_free(); return          # the three great foes: tools/great.sh
 	print("LONG failures: ", bad); get_tree().quit(mini(bad, 1))
 const WAS := {"": 3007773680, "three": 4177602124}          ## of the release of 25 December, 5 pm (RUN.late), measured there too
@@ -21,6 +23,20 @@ func plans() -> void:
 		print("PLANS %s %d" % [l if l else "valley", all.hash()])
 		ok(all.hash() == WAS[l], "the nights of %s are what they were" % [l if l else "the valley"])
 
+## --part=kept: the fifty nights of a run from before 26 December 2026, on lands with one to four gates, as one number: what it was in that version (aaf91c1), measured there with these very lines.
+const WAS_KEPT := 2706586096
+func kept_nights() -> void:
+	var all := []; var gates := {}
+	for sd in range(1, 13):
+		var gr := Grow.new(sd); gr.enrich(); gr.sites = true
+		for k in 6:
+			var may: Array = Grow.CARDS.keys().filter(func(c): return Grow.CARDS[c].fork.is_empty() == (k >= sd % 4) and gr.places(c)); if may.is_empty(): continue
+			var q: Array = gr.places(may[sd % may.size()])[0]; gr.add(may[sd % may.size()], q[0], q[1], q[2])
+		g.day = 0; g.run = Run.new(); g.w = g.run.open(g, {"kind": Long.LEVEL, "grow": gr.save()}); g.board.w = g.w; gates[g.w.land.spawn.size()] = gates.get(g.w.land.spawn.size(), 0) + 1
+		for n in range(1, 51): g.day = n - 1; var p: Dictionary = g.run.plan(n); all.append([p, g.run.hit("orc", ""), g.dawn_gift(), g.run.R.farms, g.run.muster(n)]); g.run.past.append(p.mood)
+	print("KEPT ", all.hash(), " gates ", gates)
+	if "--each" in OS.get_cmdline_user_args(): for i in all.size(): print("KEPT %d/%d %d %s" % [i / 50 + 1, i % 50 + 1, all[i].hash(), JSON.stringify(all[i][0]).left(300)])
+	ok(all.hash() == WAS_KEPT, "a run from before keeps its nights, its gifts and its farms")
 func seeds() -> Array: return range(int(arg("seed", "1")), int(arg("seed", "1")) + int(arg("runs", "1")))
 ## --part=calendar [--seed=n]: the fifty nights of one seed, one line each, on land taken at random.
 func calendar() -> void:
@@ -52,7 +68,98 @@ func rules() -> void:
 		for k in met: ever[k] = ever.get(k, 0) + 1
 		var missing: Array = Data.RUN.first.keys().filter(func(k): return not met.has(k)); if missing: print("seed %d never met %s" % [sd, missing])
 	ok(orders.size() > 3, "%d orders of hosts" % orders.size()); ok(faces <= 6, "at most six faces in the panel: %d" % faces); ok(worst <= 190, "never more than the crowd holds: %d" % worst); ok(same.is_empty(), "never the same night twice in a row: %s" % [same]); print("TWISTS ", twists)
-	bosses()
+	bosses(); ally_house(); one_gate(); sets(); known(); hurried()
+## A level of an ally's house costs more in the long run (RULES.ranks), and what is asked before has to be what is taken after. With what the twelve nights would ask, or one short in any store, the button is off and nothing is paid.
+func ally_house() -> void:
+	var was: Array = Commanders.allies; var calm: bool = g.quiet; g.quiet = true; open(3, Long.LEVEL); g.rank = 4; g.workers = 9; g.run.allies = [{"who": "thane", "branch": Alliance.LOAN.thane.lend[0], "day": 0}]; Commanders.allies = g.run.allies
+	var id := Alliance.seat("thane"); var at := Alliance.place_for(g, id); Alliance.place(g, id, at[0], at[1]); var t := Alliance.house(g, "thane"); ok(t != null, "an ally's house stands in the long run")
+	for to: int in [3, 4]:
+		t.lvl = to - 1; var c := Alliance.price(to, g.run.R.ranks); var few := Alliance.price(to); ok(c.gold > few.gold, "level %d costs %s here, %s in twelve nights" % [to, c, few]); var tries := [few]; for k: String in c: tries.append(c.merged({k: c[k] - 1}, true))
+		for s: Dictionary in tries:
+			g.res = {"gold": 0, "wood": 0, "stone": 0, "mana": 0, "silver": 0}.merged(s, true); for x in g.hud.info_box.get_children(): g.hud.info_box.remove_child(x); x.queue_free()
+			Alliance.panel(g.hud, t); var b: Button = g.hud.info_box.find_child("Raise", true, false); var off: bool = b != null and b.disabled; var paid := Alliance.raise(g, t)
+			if not off or paid or t.lvl != to - 1 or g.res.values().min() < 0: ok(false, "level %d with %s: button off %s, raised %s, left %s" % [to, s, off, paid, g.res]); t.lvl = to - 1
+		g.res = {"gold": 0, "wood": 0, "stone": 0, "mana": 0, "silver": 0}.merged(c, true); ok(Alliance.why_not_raise(g, t) == "" and Alliance.raise(g, t) and t.lvl == to and g.res.values().max() == 0, "with exactly its price it goes up, and nothing is left: %s" % g.res)
+	Commanders.allies = was; g.quiet = calm
+## No land of the long run opens a second enemy gate: 20 valleys, nine pieces each, whatever is taken, and all three that lie there every time. One of them is a strong one and one a rich one. A run from before that has more gates keeps them and goes on.
+func one_gate() -> void:
+	var bad_ := []; var few := []; var poor := []; var n := 0
+	for sd in range(1, 21):
+		var gr := Grow.new(sd); gr.one = true; gr.lush = true; gr.enrich(); gr.sites = true; var r := RandomNumberGenerator.new(); r.seed = sd
+		for k in 9:
+			var off := Array(gr.offers()); if off.size() != 3 or Array(gr.clone().offers()) != off: few.append([sd, k, off])
+			if not off.any(Goods.strong) or not off.any(Goods.rich): poor.append([sd, k, off])
+			for c: String in off: n += 1; var q: Array = gr.places(c)[0]; if gr.preview(c, q[0], q[1], q[2]).gates.size() != 1: bad_.append([sd, k, c])
+			if off: var c: String = off[r.randi() % off.size()]; var q: Array = gr.places(c)[0]; gr.add(c, q[0], q[1], q[2])
+		if gr.mouths().size() != 1: bad_.append([sd, "in the end", gr.mouths().size()])
+	ok(bad_.is_empty() and few.is_empty(), "one gate after nine pieces, three lands every time (%d looked at): %s %s" % [n, bad_, few]); ok(poor.is_empty(), "a strong and a rich one among them: %s" % [poor])
+	var old := Grow.new(7); old.enrich(); old.sites = true
+	for k in 6:
+		if old.mouths().size() >= 3: break
+		var forks: Array = Grow.CARDS.keys().filter(func(c): return not Grow.CARDS[c].fork.is_empty() and old.places(c, true)); if forks.is_empty(): break
+		var q: Array = old.places(forks[0])[0]; old.add(forks[0], q[0], q[1], q[2])
+	var kept := old.save(); kept.erase("one"); kept.erase("lush"); g.run = Run.new(); g.w = g.run.open(g, {"kind": Long.LEVEL, "grow": kept}); g.day = 24
+	var ends := old.mouths().size(); ok(ends > 1 and g.w != null and g.w.land.spawn.size() == ends and not g.run.grow.lush, "a run that has %d gates already is taken up with them" % ends); if g.w == null: return
+	var off := Array(g.run.grow.offers()); ok(off.size() == 3 and off.all(func(c): return Grow.CARDS[c].fork.is_empty()), "and gets no other: %s" % [off]); while g.run.past.size() < 24: g.run.past.append("horde")
+	var p: Dictionary = g.run.plan(25); ok(p.groups.any(func(q): return q[4] > 0) and p.groups.all(func(q): return q[4] < ends) and g.run.muster(25).size() > 20, "its night comes by all of them")
+## The sets of numbers (Long.SETS): a run is begun with one and keeps it, one from before has none, and with none everything is as it always was.
+func sets() -> void:
+	ok(Long.SETS.has(Long.NEW) and Long.NEW != "" and not ["sums", "steps", "swing", "banner"].any(func(k): return Long.SETS[Long.NEW].has(k) or Long.SETS[""].has(k)), "new runs begin with a set that has a name, and it leaves the towers alone"); var twelve := hash(plan_of(5, "", 9))
+	open(5, Long.LEVEL); ok(g.run.numbers == Long.NEW, "a new run takes \"%s\"" % Long.NEW); for n in range(1, 26): grow_to(n)
+	var fresh: int = hash(g.run.plan(25)); var kept: Dictionary = {"kind": Long.LEVEL, "grow": g.run.grow.save(), "luck": g.run.luck.duplicate(true), "past": g.run.past.duplicate(), "boss": g.run.boss.duplicate(true)}
+	var again := func(more: Dictionary) -> int:
+		g.run = Run.new(); g.w = g.run.open(g, kept.merged(more).duplicate(true)); g.day = 24; g.run.past = kept.past.duplicate(); return hash(g.run.plan(25))
+	ok(again.call({"numbers": Long.NEW}) == fresh, "it goes on with it"); var bare: int = again.call({"numbers": ""}); ok(bare != fresh and again.call({}) == bare and g.run.numbers == "" and not Tower.sums and Tower.force(6) == Data.LEVELS[6].dmg, "a run that names no set has the nights from before"); ok(again.call({"numbers": "fair"}) != bare and g.run.numbers == "fair" and Tower.sums and Tower.force(6) == 3.4 and Tower.force(4) == Data.LEVELS[4].dmg, "one that names a set goes on with it")
+	var id: String = Data.TOWERS.keys().filter(func(k): return Data.TOWERS[k].kind == "arrow" and not Data.TOWERS[k].has("seat"))[0]; var laws := Tower.laws
+	Tower.laws = [{"all": true, "dmg": 1.3, "wait": 0.8}, {"all": true, "dmg": 1.2, "wait": 0.8}, {"all": true, "dmg": 0.5}]; var l := Tower.law_of(id); ok(is_equal_approx(l.dmg, 0.75) and is_equal_approx(l.wait, 1.0 / 1.5), "+30%% and +20%% are half as much again, a loss counts whole: %.3f, pause %.3f" % [l.dmg, l.wait])
+	Long.use(""); l = Tower.law_of(id); ok(is_equal_approx(l.dmg, 0.78) and is_equal_approx(l.wait, 0.64), "and without a set they are multiplied: %.3f, %.3f" % [l.dmg, l.wait]); Tower.laws = laws
+	var lead: Array = [g.commander, g.skills, Commanders.now]; g.commander = "marshal"; Commanders.now = "marshal"; g.skills = ["banner"]
+	for v: Vector2i in g.w.h.keys(): if g.towers.size() < 24 and g.w.why_here(id, v) == "": g.put_tower(id, v, true, 0)
+	var one: Tower = g.towers.values()[0]; var n: int = g.towers.size(); Deeds.stand(g); ok(n == 24 and is_equal_approx(one.aid, 1.3), "One Banner with %d towers: x%.2f" % [n, one.aid]); ok(Commanders.words(Commanders.skill("marshal", "banner")) == Commanders.skill("marshal", "banner").text, "and says so")
+	Long.use("fair"); Deeds.stand(g); ok(is_equal_approx(one.aid, 1.2) and "20% at most" in Commanders.words(Commanders.skill("marshal", "banner")), "with the limit x%.2f, and its card says that: %s" % [one.aid, Commanders.words(Commanders.skill("marshal", "banner"))])
+	one.gifts = {"oak": true}; one.law = {}; one.aid = 1.0; one.blessed = 0.8; ok(is_equal_approx(one.wait(), one.d.cd / (1.0 / 0.8 + 1.0 / Data.GIFTS.oak.cd - 1.0)), "an oak and a neighbour that makes it quicker add up too")
+	g.commander = lead[0]; g.skills = lead[1]; Commanders.now = lead[2]; for t: Tower in g.towers.values(): g.w.clear(t.foot); t.free()
+	g.towers.clear(); ok(hash(plan_of(5, "", 9)) == twelve and not Tower.sums and not Long.now.has("troop"), "twelve nights after it know nothing of all that")
+func plan_of(sd: int, l: String, n: int) -> Dictionary:
+	open(sd, l); g.day = n - 1; while g.run.past.size() < n - 1: g.run.past.append(g.run.plan(g.run.past.size() + 1).mood)
+	return g.run.plan(n)
+## One tower that does the whole night alone is known from then on, in a set with "troop".
+func known() -> void:
+	open(3, Long.LEVEL); for n in range(1, 26): grow_to(n)
+	g.run.luck.erase("sent"); var id := "mangonel"; var at: Array = g.w.h.keys().filter(func(v): return g.w.why_here(id, v) == ""); var l: Array = []
+	for k: String in [id, "archer", "archer"]: var v: Vector2i = at.filter(func(u): return l.all(func(t): return Hex.dist(t.cell, u) > 4))[0]; g.put_tower(k, v, true, 0); l.append(g.towers[Tower.key_of(k, v)])
+	for t: Tower in l: t.set_meta("horn", t.dealt); t.dealt += 40.0
+	g.stats.met = ["goblin", "orc"]; g.rank = 3
+	g.run.learn(); ok(not g.run.luck.has("sent"), "where nobody does more than half of a night nobody is known"); var was: Dictionary = g.run.plan(26).duplicate(true); var next := hash(g.run.plan(25))
+	l[0].dealt += 1000.0; g.run.learn(); ok(not g.run.luck.has("sent"), "a kind he has never met is not sent"); g.stats.met = ["goblin", "orc", "harpy", "shade", "ironclad"]; g.run.learn(); var k: String = g.run.troop(26); ok(k in ["harpy", "shade"] and not l[0].knows.has("air") and not l[0].knows.has("sight"), "a mangonel did it all: two nights later somebody comes whom it cannot strike (%s)" % k)
+	var n := 0; for q in g.run.plan(26).groups: if q[1] == k: n += q[2]
+	ok(hash(g.run.plan(25)) == next and (n >= Long.TROOP[1] or was.groups.any(func(q): return q[1] == k)), "%d of them, the forecast says so, and the next night stays what it was" % n); ok(bytes_to_var(var_to_bytes(g.run.luck)).sent[26] == k, "it is kept with the run")
+	g.day += 1; g.run.learn(); g.day += 1; g.run.learn(); ok(g.run.luck.sent.keys() == [26], "no second one within three nights: %s" % [g.run.luck.sent.keys()]); g.day += 1; g.run.learn(); ok(g.run.luck.sent.keys() == [26, 29], "after that there may be one again: %s" % [g.run.luck.sent.keys()])
+	var both := range(21, 41).filter(func(n): return Long.guest(g.run.hosts, n) != ""); var n_: int = both[0]; var other: String = Long.TROOPS.values().filter(func(x): return x != Long.guest(g.run.hosts, n_) and g.run.R.first[x] <= n_)[0]; g.run.luck.sent = {n_: other}; g.run._plans.clear()
+	ok(g.run.troop(n_) == other and g.run.troop(both[1]) == Long.guest(g.run.hosts, both[1]), "never two troops in one night: the one against the tower goes first, the beaten host sends his the next time (%d nights may have one)" % both.size())
+	for t: Tower in l: g.w.clear(t.foot); t.free()
+	g.towers.clear()
+## The hosts march from the second chapter on, kings, champions and the troll with the purse keep their own pace, and all still come when the plan says. One archer beside the road: looked at is a hexagon he sees (where nobody sees them they have always run).
+func hurried() -> void:
+	ok(Long.march(10) == 1.0 and is_equal_approx(Long.march(25), Long.MARCH) and Long.march(50) == Long.march(25), "they march from night 11 on, and from night 25 no faster")
+	open(3, Long.LEVEL); for n in range(1, 30): grow_to(n)
+	var road: Array = g.way(0); var v: Vector2i = g.w.h.keys().filter(func(u): return g.w.why_here("archer", u) == "" and road.slice(2, 9).any(func(x): return Hex.dist(x, u) <= 2))[0]; g.put_tower("archer", v, true, 0); var cells: Dictionary = g.towers.values()[0].cells
+	var at: Array = range(1, 14).filter(func(i): return cells.has(road[i])); ok(not at.is_empty(), "an archer sees the road near the gate"); if at.is_empty(): g.towers.clear(); return
+	var calm := 0
+	for n: int in [27, 30]:
+		g.day = n - 1; var q_: Array = g.run.muster(n); var i: int = at[0]; var marched := 0; var wrong := []; var quick: float = Data.TWISTS.haste.pace if g.run.plan(n).twist == "haste" else 1.0
+		for q in q_:
+			var d: Dictionary = Data.FOES[q[1]]; if d.climb == Flight.FLY or d.climb == Swim.SWIM or g.way(q[2], d.climb, d.get("float", false), q[6]).slice(0, i + 4) != road.slice(0, i + 4): continue          # (who climbs takes a road of his own)
+			var h: PackedFloat32Array = g.run.haste[g.run.his(q[1], q[2], q[6], q[5])]; var by: float = h[i] / g.run.pace_on(road[i], d.get("float", false)) / quick
+			if Long.calm(q[1], q[5]):
+				calm += 1
+				if by > Data.RUN.pace * 1.001: wrong.append([q[1], by])
+			else:
+				marched += 1
+				if by < Long.MARCH * 0.999: wrong.append([q[1], by])
+		ok(marched > 20 and wrong.is_empty(), "night %d: %d march, kings and champions keep their pace %s" % [n, marched, wrong])
+		ok(q_.all(func(q): return q[0] >= -0.01), "and nobody starts before the horn")
+	ok(calm > 0, "%d kings and champions were among them" % calm); g.towers.clear()
 ## Who is drawn, and what becomes of one who got through.
 func bosses() -> void:
 	var small := {}; var great := {}; for sd in 400: var l := Long.draw(sd); great[l[4]] = great.get(l[4], 0) + 1; for i in 4: small[l[i]] = small.get(l[i], 0) + 1

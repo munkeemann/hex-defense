@@ -43,7 +43,7 @@ static func after(g: Node3D, t: Tower, f: Foe, n: float) -> void:
 	var l := t.law; var raw: float = n / Traits.through(t, f, 1.0) / f.woes.get("mark", [1.0])[0]          # what the fire is reckoned from: armor and marks count at every bite, as they are then
 	if t.bite() > 0.0: bite(g, t, f, t.bite()); if f.dead: return
 	if t.gnaw()[0] > 0.0: gnaw(f, t, t.gnaw())
-	if l.has("finish") and f.hp < f.full * l.finish * (l.get("kings", 0.0) if f.tag == "boss" else 1.0): t.dealt += f.hp; f.hurt(f.hp, g); g.fx.sparks(f.chest(), Color(1, 0.3, 0.2), 8, 3.4, 0.2); if f.dead: felled(g, t, f); return
+	if l.has("finish") and f.hp < f.full * l.finish * (l.get("kings", 0.0) if f.tag == "boss" else 1.0): t.dealt += f.hp; f.hurt(f.hp, g); g.fx.sparks(f.breast(), Color(1, 0.3, 0.2), 8, 3.4, 0.2); if f.dead: felled(g, t, f); return
 	if l.has("first"): f.woes.get_or_add("first", {})[t.get_instance_id()] = true
 	if l.has("sunder"): f.bare_for = maxf(f.bare_for, l.sunder)
 	if l.has("mark") and l.mark[0] >= f.woes.get("mark", [1.0])[0]: f.woes.mark = [l.mark[0], l.mark[1]]
@@ -106,14 +106,13 @@ static func felled(g: Node3D, t: Tower, f: Foe) -> void:
 	# fire that leaps from the fallen (the skill Wildfire) belongs here
 	if t == null: return
 	var gold: int = t.law.get("gold", 0)
-	if gold: g.res.gold += gold; g.stats.gold += gold; if not g.quiet: g.fx.coin(f.position + Vector3(0, f.d.size * 0.5 + 0.2, 0) + g.cam.global_basis.x * 1.1, gold, false, g.zoom > 28); g.fx.sparks(f.chest(), Color(1, 0.82, 0.35), 6, 2.6, 0.18)
+	if gold: g.res.gold += gold; g.stats.gold += gold; if not g.quiet: g.fx.coin(f.position + Vector3(0, f.d.size * 0.5 + 0.2, 0) + g.cam.global_basis.x * 1.1, gold, false, g.zoom > 28); g.fx.sparks(f.breast(), Color(1, 0.82, 0.35), 6, 2.6, 0.18)
 	if t.law.has("mend") and g.state == g.NIGHT:          # a castle that has fallen stays down
 		t.felled += 1; if t.felled % int(t.law.mend[0]): return
 		g.hp = minf(Data.CASTLE_HP, g.hp + t.law.mend[1]); if g.quiet: return
-		var c: Vector3 = g.castle.position; g.hud.changed(); g.fx.light(c + Vector3(0, 2.2, 1.0), Color(1, 0.92, 0.7), 2.5, 5.0, 0.9); g.fx.flash(t.position + Vector3(0, t.tall * 0.8, 0), Color(1, 0.94, 0.72), 1.4, 0.5)
-## One bite of the fire. A shield keeps it out, armor weakens it.
+		var c: Vector3 = g.castle.position; g.hud.changed(); g.fx.light(c + Vector3(0, 2.2, 1.0), Color(1, 0.92, 0.7), 2.5, 5.0, 0.9); g.fx.flash(t.position + Vector3(0, t.top * 0.8, 0), Color(1, 0.94, 0.72), 1.4, 0.5)
+## One bite of the fire. A shield keeps it out, armor weakens it. n: with what the commander's Tinder adds.
 static func sear(g: Node3D, t: Variant, f: Foe, n: float) -> void:
-	n *= Deeds.hot(g)          # Tinder
 	if f.dead or f.shield > 0 or not is_instance_valid(t): return
 	n = Traits.through(t, f, n) * f.woes.get("mark", [1.0])[0]; t.dealt += minf(n, maxf(f.hp, 0)); var blink := f.flash_t; g.by = t; f.hurt(n, g); g.by = null          # he does not blink white at every bite
 	if f.dead: felled(g, t, f)
@@ -123,20 +122,25 @@ static func step(g: Node3D, dt: float) -> void:
 		x[1] -= dt; if x[1] > 0.0: continue
 		waiting.erase(x); if is_instance_valid(x[0]): echo = x[0]; g.tower_fires(x[0]); echo = null
 	beat += dt; var bites := int((beat + 0.001) / TICK); beat -= bites * TICK
+	var ended := []; var hot := Deeds.hot(g) if bites else 1.0          # (Tinder: asked once, not for everybody who burns)
 	for f: Foe in (g.foes.duplicate() if bites else g.foes):
-		var w := f.woes; if bites and pools and not f.wet and (not f.air or f.pulled) and pools.has(f.cell): for p: Array in pools[f.cell].values(): sear(g, p[2], f, p[0] * TICK * mini(bites, p[1]))
+		var w := f.woes; if bites and pools and not f.wet and (not f.air or f.pulled) and pools.has(f.cell): for p: Array in pools[f.cell].values(): sear(g, p[2], f, p[0] * TICK * mini(bites, p[1]) * hot)
 		if f.frozen > 0.0 and w.get("free", 0.0) < FREE: w.free = FREE          # whatever holds him, a star or a fall from the saddle too
 		if w.is_empty(): continue
+		var more := w.size()          # how many of them are not simply counted down
+		for k: String in w: if LASTS.has(k): more -= 1; var left: float = w[k] - dt; w[k] = left; if left <= 0.0: ended.append(k)          # what he has, not what he could have: with 120 of them each question counts
+		if ended: for k in ended: w.erase(k); if k == "low": f.pulled = false
+		if ended: ended.clear()
+		if more == 0: continue
 		if w.has("mark"): w.mark[1] -= dt; if w.mark[1] <= 0.0: w.erase("mark")
-		var ended := []; for k: String in w: if LASTS.has(k): w[k] -= dt; if w[k] <= 0.0: ended.append(k)          # what he has, not what he could have: with 120 of them each question counts
-		for k: String in ended: w.erase(k); if k == "low": f.pulled = false
 		if w.has("bitten"): w.bitten -= BITE_PACE * dt; if w.bitten <= 0.0: w.erase("bitten")
 		if w.has("push"): fly_back(g, f, dt)
 		if w.has("tar") and f.slow <= 0.0: w.erase("tar")
-		if bites and w.has("burn"):
-			for k: int in w.burn.keys(): var b: Array = w.burn[k]; sear(g, b[2], f, b[0] * TICK * mini(bites, b[1])); b[1] -= bites; if b[1] <= 0: w.burn.erase(k)
+		if not bites: continue
+		if w.has("burn"):
+			for k: int in w.burn.keys(): var b: Array = w.burn[k]; sear(g, b[2], f, b[0] * TICK * mini(bites, b[1]) * hot); b[1] -= bites; if b[1] <= 0: w.burn.erase(k)
 			if w.burn.is_empty(): w.erase("burn"); w.erase("sick")
-		if bites and w.has("gnaw") and not f.dead: gnawed(g, f, bites)
+		if w.has("gnaw") and not f.dead: gnawed(g, f, bites)
 	if bites: for v: Vector2i in pools.keys():
 		for k: int in pools[v].keys(): pools[v][k][1] -= bites; if pools[v][k][1] <= 0: pools[v].erase(k)
 		if pools[v].is_empty(): pools.erase(v)

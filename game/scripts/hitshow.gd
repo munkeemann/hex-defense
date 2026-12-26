@@ -5,6 +5,8 @@ extends Node
 ## Needs --fixed-fps 60, so that a picture that takes long to draw does not eat the moment after it.
 var g: Node3D
 var out := "/tmp"
+var when := []          ## --when=0,0.05,0.1: moments of one's own instead of WHEN
+var part := 1.0            ## --part=0.5 in a window of 640x400: the middle of what a screen of 1280x800 shows, dot for dot, for a quarter of the work
 ## Seconds after the blow has left the tower.
 const WHEN := {"archer": [0.0, 0.10, 0.22, 0.32], "pikes": [-0.08, 0.02, 0.08, 0.16], "mangonel": [0.05, 0.45, -1.0, -2.0], "ballista": [0.0, 0.07, 0.16, 0.36], "frost": [0.05, 0.18, 0.32, 0.46], "knight": [-0.10, 0.04, 0.14, 0.28],
 	"trebuchet": [0.10, 0.90, -1.0, -2.0], "spire": [0.0, 0.05, 0.12, 0.22], "cannon": [0.05, 0.16, 0.28, 0.46], "bastion": [0.0, 0.08, 0.16, 0.26], "cathedral": [0.15, 1.2, 2.8, 4.6], "colossus": [0.03, 0.14, 0.28, 0.42],
@@ -16,6 +18,8 @@ func go() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="): list = Array(a.substr(7).split(","))
 		if a.begins_with("--out="): out = a.substr(6)
+		if a.begins_with("--when="): when = Array(a.substr(7).split(",")).map(func(x): return float(x))
+		if a.begins_with("--part="): part = float(a.substr(7)); RenderingServer.frame_pre_draw.connect(func(): var c := get_viewport().get_camera_3d(); if c: RenderingServer.camera_set_perspective(c.get_camera_rid(), rad_to_deg(2.0 * atan(tan(deg_to_rad(c.fov) * 0.5) * part)), c.near, c.far))
 	RenderingServer.render_loop_enabled = false; await frames(3); printerr("begun ", Time.get_ticks_msec()); g.hud.begin(); g.begin_day(false); g.hud.visible = false; g.marks.visible = false; await frames(20)
 	if "hits_check" in list: await check(); get_tree().quit(); return
 	if "hits_warm" in list:          # is really nothing to be seen of what is drawn once behind the title?
@@ -106,7 +110,7 @@ func strip(id: String) -> void:          # (hits_little_trebuchet@2a the cow, @2
 	if at.is_empty(): print("no ground for ", id); return
 	var t := raise(id, at)
 	if scene == "mage": t.lvl = 3; t.picks = ["a", "b"]; t.show_level(); t.aim_cells(g.w)
-	if how: t.lvl = int(how[0]); t.picks = Array(how.substr(1).replace("n", "").replace("f", "").replace("c", "").split("", false)); t.show_level(); t.aim_cells(g.w)          # spear_thrower@4baa: its level and picks; n behind it: from near by, f: as the game shows it at first, c: close to those who are hit
+	if how: t.lvl = int(how[0]); t.picks = Array(how.substr(1).replace("n", "").replace("f", "").replace("c", "").replace("h", "").split("", false)); t.show_level(); t.aim_cells(g.w)          # spear_thrower@4baa: its level and picks; n behind it: from near by, f: as the game shows it at first, c: close to those who are hit
 	for x: String in words.slice(1): if x not in ["near", "far", "day", "back"]: t.lvl = x.length() + 1; t.picks = Array(x.split("")); t.show_level(); t.aim_cells(g.w)
 	if words: var by := 0.0 if "day" in words else 1.0; g.set_night(by); g.light.pass_day(by)
 	crowd(t, 16, 400.0 if id == "cathedral" else 30.0); if id == "cathedral": for f in g.foes: f.frozen = 99.0; f.reels = true          # they stand still, so one sees the ray grow hot
@@ -120,11 +124,14 @@ func strip(id: String) -> void:          # (hits_little_trebuchet@2a the cow, @2
 	g.look = g.want; g.zoom = g.want_zoom; g.yaw = g.want_yaw; g.aim_camera(1.0); g.set_process(true); await frames(30); fight()
 	if how.ends_with("n"): g.want = t.position; g.want_zoom = 6.0; g.look = g.want; g.zoom = 6.0; g.aim_camera(1.0)
 	if how.ends_with("f") or id == "little_trebuchet" and not how.ends_with("n"): g.want_zoom = Daylight.PLAY if how.ends_with("f") else 19.0; g.zoom = g.want_zoom; g.aim_camera(1.0)          # (its animals fly high)
+	if how.ends_with("h"):          # h: where it strikes, as far away as the game is played
+		var hub := t.target.position if is_instance_valid(t.target) else t.position; for f in g.foes: if t.cells.has(f.cell): hub = f.position
+		g.want = hub; g.look = hub; g.want_zoom = Daylight.PLAY; g.zoom = g.want_zoom; g.aim_camera(1.0)
 	if how.ends_with("c"):
 		var hub := Vector3.ZERO; for f in g.foes: hub += f.position / g.foes.size()
 		g.want = hub; g.look = hub; g.want_zoom = 8.5; g.zoom = 8.5; g.aim_camera(1.0)
 	if t.law.has("twin"): t.blows = int(t.law.twin) - 1          # the double blow is the one to see
-	var moments: Array = WHEN.get(scene, WHEN[id] if WHEN.has(id) else WHEN[WHEN.keys().filter(func(k): return Data.TOWERS.has(k) and Data.TOWERS[k].kind == t.d.kind)[0]] if not WHEN.has(scene) else [])          # a new tower: when its elder with the same weapon is looked at
+	var moments: Array = when if when else WHEN.get(scene, WHEN[id] if WHEN.has(id) else WHEN[WHEN.keys().filter(func(k): return Data.TOWERS.has(k) and Data.TOWERS[k].kind == t.d.kind)[0]] if not WHEN.has(scene) else [])          # a new tower: when its elder with the same weapon is looked at
 	printerr("posed ", id, " ", Time.get_ticks_msec()); var pics: Array[Image] = []; var since := -9.0; var was := -1.0; var k := 0; var took := Time.get_ticks_msec(); var last := 0
 	for i in 30000:          # (a fast card draws thousands of empty frames a second)
 		await frames(1)

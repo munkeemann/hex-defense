@@ -1,12 +1,14 @@
 extends Deed
-## Grudge Urn: every point of health the castle loses, to enemies or to its own towers, lands in the urn and stays there over the days. Full, it waits until enough stand round it and bursts over all of them.
+## Grudge Urn: the ash of everybody who falls in its reach lands in the urn, and every point of health the castle loses, to enemies or to its own towers. It stays there over the days. Full, it waits until enough stand round it and bursts over all of them.
 const ENOUGH := 3             ## so many in reach, or one who has more health than the burst takes
 var echo := -1.0              ## Last Word: seconds until the second burst
 func placed(new: bool) -> void:
 	if new: memory.grudge = num("full")          # nobody buys an urn without old grudges in it
 	dress()
 func dusk() -> void: echo = -1.0
-func bled(n: float, _f: Foe) -> void: memory.grudge = minf(memory.get("grudge", 0.0) + n, num("full") * 2.0); dress()
+func bled(n: float, _f: Foe) -> void: add(n)
+func fell(f: Foe, _by: Tower) -> void: if f.kind != "skeleton" and t.cells.has(f.cell): add(2.0 if f.size >= 1.5 else 1.0)          # who was ash before leaves none
+func add(n: float) -> void: memory.grudge = minf(memory.get("grudge", 0.0) + n, num("full") * 2.0); dress()
 func full() -> bool: return memory.get("grudge", 0.0) >= num("full") - 0.01
 func ready() -> bool:
 	t.target = null; if not full(): return false

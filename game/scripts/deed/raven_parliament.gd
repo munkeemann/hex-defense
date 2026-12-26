@@ -42,7 +42,7 @@ func step(dt: float) -> void:
 ## The ravens have quarrelled, the gavel falls.
 func speaks() -> void:
 	if not seen(): return
-	var at := t.eye(); g.fx.flash(at, Color(0.78, 0.68, 1.0), 2.2, 0.3); g.fx.wave(t, t.position, Color(0.72, 0.62, 1.0, 0.28), 12.0, 1.75 * (t.base_range() + 1.0), 2.2, 0.15, 0.6); g.fx.label(t.position + Vector3(0, t.tall + 0.4, 0), "No %s tonight!" % " or ".join(words()), Color("d8c4ff"), 38); g.sfx.play("clank", -7, 0.5); g.sfx.play("volley", -15, 0.7)
+	var at := t.eye(); g.fx.flash(at, Color(0.78, 0.68, 1.0), 2.2, 0.3); g.fx.wave(t, t.position, Color(0.72, 0.62, 1.0, 0.28), 12.0, 1.75 * (t.base_range() + 1.0), 2.2, 0.15, 0.6); g.fx.label(t.position + Vector3(0, t.top + 0.4, 0), "No %s tonight!" % " or ".join(words()), Color("d8c4ff"), 38); g.sfx.play("clank", -7, 0.5); g.sfx.play("volley", -15, 0.7)
 func words() -> Array: return (banned if g.state == g.NIGHT else named()).map(func(x): return {"air": "flight", "armor": "armor", "stealth": "hiding"}[x])
 func fell(f: Foe, _by: Tower) -> void: if num("fine") > 0.0 and falls_under(f): var n := int(num("fine")); fines += n; give("gold", n, f.chest() + Vector3(0, 0.7, 0))
 func says() -> Array: dress(); return [["Forbidden", " and ".join(words())]] + ([["Fines tonight", "%d gold" % fines]] if g.state == g.NIGHT and num("fine") > 0.0 else [])

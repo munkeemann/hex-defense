@@ -40,7 +40,7 @@ func still() -> float:
 	for f: Foe in g.foes: if not f.dead and not f.air: for k in range(f.i, f.path.size()): if f.path[k] in on: n += f.hp; break
 	return n
 func drop(l: Array) -> void:
-	fell_ += 1; quarter = 4; var iron: float = num("iron") * Drill.fierce(g) * (1.0 + (Data.LEVELS[t.lvl].dmg - 1.0) * 0.5); x = stand_wall(arch(), iron, num("most")); was = iron; play("fire")
+	fell_ += 1; quarter = 4; var iron: float = num("iron") * Drill.fierce(g) * (1.0 + (Tower.force(t.lvl) - 1.0) * 0.5); x = stand_wall(arch(), iron, num("most")); was = iron; play("fire")
 	for q: Array in l: if q[1] == 0: strike(q[0])
 	if num("drums") > 0.0: Deed.lend(g)
 	if not seen(): return
@@ -55,7 +55,7 @@ func holds(dt: float) -> void:
 		Deed.mark(q[0], 1.0 + num("easy"), 0.7)          # a standing crowd cannot step out of the way
 		if q[1] > 1: continue
 		if num("sand") > 0.0: Deed.crack(q[0], num("sand"))
-		if num("holes") > 0.0: strike(q[0], num("holes") * 0.5 * Data.LEVELS[t.lvl].dmg)
+		if num("holes") > 0.0: strike(q[0], num("holes") * 0.5 * Tower.force(t.lvl))
 	if seen() and num("holes") + num("sand") > 0.0: g.fx.sparks(under() + Vector3(0, 1.8, 0), Color("ffb060") if num("sand") > 0.0 else Color("e0d8c8"), 8, 2.4, 0.18)
 func broken(w_: Wall) -> void:
 	if w_ != x: return

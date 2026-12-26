@@ -796,7 +796,7 @@ func card(id: String, key: String, x: float, w: float, n: int, back: Control, fr
 	## the land stands behind the marble sill and is slid up and down there; the words lie on the sill's calm face
 	var narrow: bool = w < cell_width(id) + maxi(0, 4 * g.cost_of(id).size() - 12); var tight := squeeze(id, w) if narrow else 1.0; var slim := clampf(w / 122.0, 0.75, 1.0) if Data.TOWERS.has(id) else 1.0; var pic := id if Nine.pic("card_" + id) else "scaffold"          # in a tier of four: how much smaller its price is, and its key and its ground
 	var u := 43.0; var mid := x + w / 2 - (27.0 * slim if Data.TOWERS.has(id) else 0.0); var ground := 97.0      # pixels per hexagon unit; height of the grass's middle
-	var im := sprite(back, "card_" + pic, Vector2(mid - 1.22 * u, ground - 2.40 * u)); var m := ShaderMaterial.new(); m.shader = card_shader; m.set_shader_parameter("top", Nine.pic("top_" + pic)); m.set_shader_parameter("rim", Nine.pic("rim")); im.material = m
+	var im := sprite(back, "card_" + pic, Vector2(mid - 1.22 * u, ground - 2.40 * u)); var m := ShaderMaterial.new(); m.shader = card_shader; m.set_shader_parameter("top", Nine.pic("top_" + pic)); m.set_shader_parameter("rim", Nine.pic("rim")); House.card(m, pic); im.material = m
 	var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; front.add_child(b); for s in ["normal", "hover", "pressed", "disabled"]: b.add_theme_stylebox_override(s, StyleBoxEmpty.new())
 	if not _highs.has(id): _highs[id] = im.texture.get_image().get_used_rect().position.y / 2.0
 	var high: float = im.position.y + _highs[id]; b.position = Vector2(x, high); b.size = Vector2(w, 200 - high)
@@ -837,6 +837,7 @@ func afford(l: Label, ok: bool) -> void:
 func changed() -> void:
 	if not g: return
 	g.think_again()
+	if seals and seals.get_meta("loose", false) and Alliance.homeless(g) == "": seat_decrees()          # his house stands: the medals may lie on one another again
 	for id in cards:
 		var c: Dictionary = cards[id]; var shut: bool = c.tier > g.rank_for(id) if Data.TOWERS.has(id) else false; c.ok = g.state != g.BUILD or (not shut and g.workers > 0 and g.short_of(g.cost_of(id)) == "")
 		if g.dearer(id): var now: Dictionary = g.cost_of(id); for x in c.chips: x[1] = now.get(x[0], x[1]); x[2].text = str(x[1])          # in a run every further farm or cannon costs more
@@ -1027,13 +1028,35 @@ func way(gate: int, d: Dictionary) -> Array: return g.way(gate, d.climb, d.get("
 func aim_picture(par: Node, id: String, own: int, far: int, size_: Vector2, more := {}) -> void:
 	space(par, 0, 2); var gl := Glyph.of(id, side_now(own), size_, far, more); gl.still = still; gl.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; par.add_child(gl); glyphs = glyphs.filter(func(q): return is_instance_valid(q[0])); glyphs.append([gl, own]); space(par, 0, 1)
 static func hexes(n: int) -> String: return "1 hexagon" if n == 1 else "%d hexagons" % n
+## The numbers in the help of a card, with what decrees and skills bring.
+func numbers_of(id: String, law: Dictionary) -> Array:
+	var d: Dictionary = Data.TOWERS[id]; if d.kind == "summon": return [["Soldiers", "%d" % (d.many + law.get("many", 0))], ["Health", "%d" % (d.hp * law.get("hp", 1.0))], ["Damage", "%d" % (d.dmg * law.get("dmg", 1.0))], ["Next squad", "%.0f s" % (d.again * law.get("again", 1.0) * law.get("wait", 1.0))]]
+	return [["Damage", "%d" % (d.dmg * law.get("dmg", 1.0))], ["Every", ("%.2f s" if d.cd < 0.5 else "%.1f s") % (d.cd * law.get("wait", 1.0))], ["Reach", str(Tower.reach_of(id))]] if d.kind != "deed" and not d.has("show") else Choices.first(id, law)
+## What decrees and skills do for a tower beyond those numbers: all of it in one line, or its help would grow by a line with every skill.
+const AGAINST := {"air": "flyers", "armor": "armored", "stealth": "stealthed", "big": "giants"}
+static func against(vs: Dictionary) -> String:
+	var alike := {}; for k: String in vs: var n := roundi((vs[k] - 1.0) * 100.0); if n: alike[n] = alike.get(n, []) + [AGAINST.get(k, k)]
+	var l := alike.keys(); l.sort(); l.reverse(); var o := []; for n: int in l: o.append("%+d%%%s to %s" % [n, "" if o else " damage", " and ".join(alike[n]) if alike[n].size() < 3 else ", ".join(alike[n])])
+	return ", ".join(o)
+func gifts_say(id: String) -> String:
+	var d: Dictionary = Data.TOWERS[id]; var law := Tower.law_of(id); var o := []; var here: Array = ["many", "hp", "dmg", "again", "wait"] if d.kind == "summon" else ["dmg", "wait", "range"] if d.kind != "deed" and not d.has("show") else d.get("show", []).map(func(q): return q[0])
+	var hurts: bool = d.get("dmg", 0.0) > 0.0; if hurts and law.get("dmg", 1.0) != 1.0 and not "dmg" in here: o.append("%+d%% damage" % roundi((law.dmg - 1.0) * 100.0))
+	if hurts and law.get("wait", 1.0) < 1.0 and not "wait" in here: o.append("%d%% faster" % roundi((1.0 - law.wait) * 100.0))
+	var vs: Dictionary = law.get("vs", {}).duplicate() if hurts else {}; if not "air" in d.get("can", []) + law.get("can", []): vs.erase("air")          # what it cannot hit takes no more from it
+	var a := against(vs); if a: o.append(a)
+	if law.get("splash", 0.0) > 0.0: o.append("wider splash")
+	for r: Dictionary in Tower.laws: if Tower.touches(r, id):
+		var left := r.keys().filter(func(k): return not k in Tower.ELSE + ["dmg", "wait", "range", "reach", "splash", "vs"] + here and not (k in ["own", "times"] and r[k].keys().all(func(q): return q in here)))
+		if left: for q: String in r.text.get_slice(": ", 1).split(", "): if not IN_NUMBERS.search(q) and not q in o: o.append(q)
+	return ", ".join(o)
+static var IN_NUMBERS := RegEx.create_from_string("^[+]?\\d+% (damage|faster)$|^[+]\\d+ reach$")
 func unsay() -> void: tip.visible = false; tip_tail.visible = false; tip_for = ""
 func say(id: String, near: Control = null) -> void:
 	if tip_box == null: return          # the pointer lies on the portrait while the scene is still being made
 	tip_for = id
 	for c in tip_box.get_children(): c.free()
 	tip_box.custom_minimum_size.x = 296; var name_ := ""; var body := ""; var stats := []; var cost := {}; var more := ""; var takes := 0; var shut := ""
-	if Data.TOWERS.has(id): var d: Dictionary = Data.TOWERS[id]; var law := Tower.law_of(id); name_ = d.name; body = d.text; cost = g.cost_of(id); stats = [["Damage", "%d" % (d.dmg * law.get("dmg", 1.0))], ["Every", ("%.2f s" if d.cd < 0.5 else "%.1f s") % (d.cd * law.get("wait", 1.0))], ["Reach", str(Tower.reach_of(id))]] if d.kind != "deed" and not d.has("show") else Choices.first(id, law); if d.kind == "summon": stats = [["Soldiers", "%d" % (d.many + law.get("many", 0))], ["Health", "%d" % (d.hp * law.get("hp", 1.0))], ["Damage", "%d" % (d.dmg * law.get("dmg", 1.0))], ["Next squad", "%.0f s" % (d.again * law.get("again", 1.0) * law.get("wait", 1.0))]]
+	if Data.TOWERS.has(id): var d: Dictionary = Data.TOWERS[id]; var law := Tower.law_of(id); name_ = d.name; body = d.text; cost = g.cost_of(id); stats = numbers_of(id, law)
 	if Data.TOWERS.has(id): var d: Dictionary = Data.TOWERS[id]; more = "Front on their road" if d.kind == "summon" else ("Hits only these hexagons" if d.kind != "pour" else "Hits these if %d lower" % Tower.DROP) if d.has("sees") else "Needs its front %d lower" % Tower.DROP if d.kind == "pour" else ("Melee: road within %s" % ("1 level" if d.range < 2 else "2 levels")) if d.kind in Tower.CLOSE else ("Blind within %d\n" % (d.near - 1) if d.get("near", 0) > 1 else "") + "High ground: up to +3"; more = d.get("note", more if d.range > 0 else ""); takes = Data.size(id); shut = refusal(id) if Data.tier(id) > g.rank_for(id) else ""; var law := Tower.law_of(id); var bites := Choices.shares(d, law); stats += bites.map(func(q): return [q[1], Choices.share_says(d, law, q[0])]); more += "\nKings lose half as much" if bites else ""
 	elif Data.WORKS.has(id): var d: Dictionary = Data.WORKS[id]; name_ = d.name; body = work_says(id) + "\n" + (d.need if g.w.wheat or id != "farm" else "Valley floor only"); cost = g.cost_of(id)
 	elif Data.TOOLS.has(id): name_ = Data.TOOLS[id].name; body = Data.TOOLS[id].text
@@ -1042,6 +1065,7 @@ func say(id: String, near: Control = null) -> void:
 	elif id.begins_with("pick:"): name_ = id.get_slice(":", 1); body = id.split(":", true, 2)[2]
 	elif id.begins_with("ally_"): name_ = Commanders.ALL[id.trim_prefix("ally_")].name; var q: Tower = Alliance.house(g, id.trim_prefix("ally_")); body = "Your ally\nHouse: level %d of %d" % [q.lvl, Alliance.TOP] if q else "Your ally\nNo house yet: click to place it"
 	elif id.begins_with("page"): var q: Dictionary = pages(tier)[mini(int(id.right(1)), pages(tier).size() - 1)]; name_ = "Shared Towers" if q.shared else "Own Towers"; body = "\n".join(q.ids.map(func(k): return Data.TOWERS[k].name)); shut = opens(tier) if tier > g.rank else ""
+	elif id == "heap": var l: Array = Commanders.allies.map(func(a): return Alliance.short(a.who)) + g.run.decrees.map(func(k): return Data.DECREES[k].name); name_ = "In Force"; body = "" if spread else "\n".join(l); more = "%s: %s" % [by("Click", "Button: A"), "stack them" if spread else "show all"]
 	elif id == "towers": name_ = "All Towers"; body = "What each is for\n" + by("Key: L", "Button: X")
 	elif id.begins_with("decree_"): var d: Dictionary = Data.DECREES[id.trim_prefix("decree_")]; name_ = d.name; body = d.text
 	elif id.begins_with("tier"): var t := int(id.right(1)); name_ = Data.TIERS[t]; body = "\n".join(tower_ids(t).map(func(k): return Data.TOWERS[k].name)); shut = opens(t) if t > g.rank else ""; cost = g.rank_cost() if t == g.rank + 1 else {}
@@ -1055,16 +1079,19 @@ func say(id: String, near: Control = null) -> void:
 	elif id == "rank": body = "Unlocks %s:\n%s" % [Data.TIERS[g.rank + 1], holds(g.rank + 1)]
 	if id in ["worker", "horn"]: body += idle_says()
 	elif id == "stone" and g.run: body += ", idle workers"
-	var top := col(tip_box, 0); text(top, name_, 28, PALE, serif); para(top, body, 18, Color("e4e6ee"))
+	var top := col(tip_box, 0); text(top, name_, 25, PALE, serif); para(top, body, 17, Color("e4e6ee"))
 	if takes: tells_job(id)
 	if stats or takes and Tower.reach_of(id) > 0:
-		var f := field(tip_box); for x in stats: stat(f, x[0], x[1])
-		if takes: if Tower.reach_of(id) > 0: aim_picture(f, id, -1, Tower.reach_of(id), Vector2(276, 150))
+		var f := field(tip_box); var far: int = Tower.reach_of(id) if takes else 0; var beside: HBoxContainer = row(f, 8) if far > 0 and stats else null; var l: VBoxContainer = col(beside, 1) if beside else f
+		var bare: Array = numbers_of(id, {}) if takes else stats; var law := Tower.law_of(id) if takes else {}; var w := 0.0
+		for i in stats.size(): var n := stat(l, stats[i][0], stats[i][1]); w = maxf(w, wide_of(stats[i][0], 18, light_) + 5 + wide_of(stats[i][1], 20)); if i < bare.size() and stats[i][1] != bare[i][1] or stats[i][0] == "Reach" and law.get("range", 0) + law.get("reach", 0) > 0: n.add_theme_color_override("font_color", GOLD)          # raised by decrees and skills
+		if far > 0: aim_picture(col(beside, 0) if beside else f, id, -1, far, Vector2(clampf(268.0 - w, 112.0, 160.0), 104) if beside else Vector2(276, 104)); if beside: l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.alignment = BoxContainer.ALIGNMENT_CENTER          # beside the numbers, not under them
 	if more != "" or takes:
-		var notes := col(tip_box, 1); if more != "": para(notes, more, 18, DIM)
-		if takes: para(notes, hexes(takes) + (", level" if takes > 1 else ""), 18, DIM); if g.state == g.BUILD and shut == "": para(notes, "%s turn" % by("R", "X"), 18, GOLD)
+		var notes := col(tip_box, 1); if more != "": para(notes, more, 17, DIM)
+		if takes: var q := row(notes, 12); text(q, hexes(takes) + (", level" if takes > 1 else ""), 17, DIM, light_); if g.state == g.BUILD and shut == "": text(q, "%s turn" % by("R", "X"), 17, GOLD, light_)
 	if shut != "": para(tip_box, shut, 18, GOLD)
-	for k: String in decree_says(id): para(tip_box, k, 18, GOLD)
+	if takes: var s_ := gifts_say(id); if s_: para(tip_box, s_, 17, GOLD)
+	if not takes: for k: String in decree_says(id): para(tip_box, k, 17, GOLD)
 	if faces.has(id) and faces[id].hues and (g.state != g.BUILD or not g.tactic_of(id)):          # (whoever has the choice: his road shines in the colour of his sign while one reads this)
 		var q := row(tip_box, 3); for h in faces[id].hues: pic(q, "chevron", 24).modulate = Color(h, 1)
 		text(q, "  Dotted line" if Data.FOES[who(id)].climb == Flight.FLY else "  By water" if Data.FOES[who(id)].climb == Swim.SWIM else "  Road: %s" % ", ".join(faces[id].hues.map(func(h): return Marks.name_of(h))), 18, PALE, light_)
@@ -1084,8 +1111,9 @@ func say(id: String, near: Control = null) -> void:
 	tip_tail.visible = tail and tip_tail.position.x > x + 14 and tip_tail.position.x < x + tip.size.x - 44; appear(tip, Vector2(0, 8), 0.14); appear(tip_tail, Vector2(0, 8), 0.14)
 ## In its help: what it is there for, and the traits it answers, each sign with its word.
 func tells_job(id: String) -> void:
-	var can: Array = Data.TOWERS[id].get("can", []) + Tower.law_of(id).get("can", []); var j: String = Shelf.job(id); var q := row(tip_box, 5); q.custom_minimum_size.y = 26; q.add_child(Shelf.Mark.of(j, 24.0)); text(q, Shelf.name_of(j), 17, Shelf.color_of(j).lerp(PALE, 0.35))
-	Choices.signs(self, tip_box, can + (["bite"] if Choices.shares(Data.TOWERS[id], Tower.law_of(id)) else []))
+	var can: Array = Data.TOWERS[id].get("can", []) + Tower.law_of(id).get("can", []); var j: String = Shelf.job(id); var both := row(tip_box, 14); var q := row(both, 5); q.custom_minimum_size.y = 26; q.add_child(Shelf.Mark.of(j, 24.0)); text(q, Shelf.name_of(j), 17, Shelf.color_of(j).lerp(PALE, 0.35))
+	Choices.signs(self, both, can + (["bite"] if Choices.shares(Data.TOWERS[id], Tower.law_of(id)) else []))
+	if both.get_combined_minimum_size().x > tip_box.custom_minimum_size.x: var s := both.get_child(1); both.remove_child(s); tip_box.add_child(s)          # both in one line where there is room
 func nudge(t: String, id := "") -> void:
 	## a refusal: in red, for two seconds, beside the hexagon or the card it is about
 	if g.marks.fresh.x > -900: g.marks.fresh = Vector2i(-999, -999); g.refresh_marks()
@@ -1150,13 +1178,13 @@ func beside(w: Vector2) -> Vector2:
 	for v: Vector2i in road: var p := eye.unproject_position(g.board.over(v)); if near_.has_point(p): keep.append([p, float(road[v])])          # (what is not in the picture cannot be hidden)
 	if g.marks.beam.visible: for k in 5: keep.append([eye.unproject_position(g.marks.beam_at + g.marks.beam_way * (k * 0.9 - 0.4)), 4.0])          # what the tower in the hand looks at stays in sight
 	for n: Node3D in g.gates: for y in [0.2, 1.5]: keep.append([eye.unproject_position(n.position + Vector3(0, y, 0)), 5.0])
-	for t: Tower in g.towers.values(): for y in [0.1, 0.85]: keep.append([eye.unproject_position(t.position + Vector3(0, t.tall * y, 0)), 3.0])
+	for t: Tower in g.towers.values(): for y in [0.1, 0.85]: keep.append([eye.unproject_position(t.position + Vector3(0, t.top * y, 0)), 3.0])
 	for v: Vector2i in g.works: keep.append([eye.unproject_position(g.board.over(v) + Vector3(0, 0.5, 0)), 2.0])
 	for q in [Vector3(0, 0.5, 0), Vector3(-1.6, 1.5, 0), Vector3(1.6, 1.5, 0), Vector3(0, 2.6, 0), Vector3(0, 4.2, 0), Vector3(1.2, 0.5, 2.4)]: keep.append([eye.unproject_position(g.castle.position + q), 5.0])
 	var taken: Array[Rect2] = [Rect2(0, 0, 575, 186 if rank_b.visible else 166 if g.run else 118), says.get_global_rect() if says.visible else Rect2(), tonight.get_global_rect(), banner.get_global_rect().grow(24), Rect2(0, s.y - 215, 196, 215), Rect2(s.x - 190, s.y - 160, 190, 160), Rect2(0, s.y - (98 if low else 190), s.x, 200)]
 	if info.visible: taken.append(info.get_global_rect())
 	taken.append(tally.box())
-	if seals.visible: for c: Control in seals.get_children(): taken.append(c.get_global_rect())
+	if seals.visible: for c: Control in seals.get_children(): if c.visible: taken.append(c.get_global_rect())
 	var least := INF
 	for far in 3: for i in AROUND.size():
 		var d: Vector2 = AROUND[i]; var gap: float = [24.0, 80.0, 150.0][far] * (1.0 if d.x * d.y == 0 else 0.75); var c := body.get_center() + d * (body.size / 2 + w / 2 + Vector2(gap, gap)); if d.y == 0: c.y = foot.get_center().y - w.y * 0.35
@@ -1294,7 +1322,9 @@ func tick(dt: float) -> void:
 # ---------------------------------------------------------------- the decrees of a run (Data.DECREES, Run.dealt)
 var asks := false                ## this morning one is to be picked: the window opens as soon as the words of the morning have faded
 var decree_w: Control            ## that window
-var seals: Control               ## what holds: small medals beside the marshal
+var seals: Control               ## what holds: small medals beside the marshal, two and more of them in a stack
+var heap: Button                 ## lies over the stack, or stands where it was: a click spreads the medals out or gathers them again
+static var spread := false       ## (kept with the view)
 func ask_decree() -> void: asks = g.run != null and (g.run.owes_pick() or Alliance.homeless(g) != "")
 func decree_soon() -> void:
 	if not g.run or g.state != g.BUILD: asks = false; return
@@ -1321,13 +1351,14 @@ func emblem(par: Control, n: String, at: Vector2, k: float) -> TextureRect:
 	var s := sprite(par, n, Vector2.ZERO, k if n.begins_with("chip_") else k * 1.6); s.position = at - Vector2(s.size.x / 2, s.size.y if n.begins_with("chip_") else s.size.y * 1.06); return s
 func decreed(id: String) -> void:
 	g.run.enact(id); asks = Alliance.homeless(g) != ""; close(); g.sfx.play("horn", -10); g.put_aside(); seat_decrees(); g.refresh_marks(); changed()
-	if seals.get_child_count(): pop(seals.get_child(-1), 1.6)
+	if medals(): pop(medals()[-1], 1.6)
 	if torn_: g.start_night(); return          # he had left in this night and has used up his second try: it only waited for the pick (a run from before the decrees)
 	for t: Tower in g.towers.values(): if Tower.touches(Data.DECREES[id], t.id, g.w.h[t.cell]): g.fx.ring(t.position, Color(1, 0.85, 0.4), 1.8 * t.wide(), 0.9)          # one sees whom it helps
 ## What is decreed for a tower or a work, in words; height = of the ground it stands on.
+static func law_says(d: Dictionary) -> String: return against(d.vs) if d.has("vs") else d.text.get_slice(": ", 1)          # ("Flyers: +40% damage" must not become "+40% damage")
 func decree_says(id: String, height_ := 0) -> Array:
-	var o := []; for d: Dictionary in Tower.laws: if d.has("who") and Tower.touches(d, id): o.append("%s: %s" % [d.name, d.text.get_slice(": ", 1)])
-	for d: Dictionary in Tower.laws: if not d.has("who") and Tower.touches(d, id, height_): o.append("%s: %s" % [d.name, d.text.get_slice(": ", 1)])
+	var o := []; for d: Dictionary in Tower.laws: if d.has("who") and Tower.touches(d, id): o.append("%s: %s" % [d.name, law_says(d)])
+	for d: Dictionary in Tower.laws: if not d.has("who") and Tower.touches(d, id, height_): o.append("%s: %s" % [d.name, law_says(d)])
 	return o
 ## Whom a decree helps has his name in gold on his card.
 func gild() -> void:
@@ -1340,14 +1371,34 @@ func seat_decrees() -> void:
 	if not seals: seals = Control.new(); root.add_child(seals); root.move_child(seals, deck.get_index() + 1); seals.mouse_filter = Control.MOUSE_FILTER_IGNORE; fix(seals, Control.PRESET_BOTTOM_LEFT, Vector2.ZERO)
 	var l: Array = Commanders.allies.map(func(a): return "ally_" + a.who) + (g.run.decrees if g.run else [])
 	if l != seals.get_meta("of", []):
-		seals.set_meta("of", l.duplicate()); for c in seals.get_children(): seals.remove_child(c); c.queue_free()
+		seals.set_meta("of", l.duplicate()); heap = null; for c in seals.get_children(): seals.remove_child(c); c.queue_free()
 		for id: String in l:
 			var m := space(seals, 64, 60); framed.append(sprite(m, "medal", Vector2(-31.7, -29), 1.18))
 			if id.begins_with("ally_"): Alliance.medal(self, m, id.trim_prefix("ally_")); continue
 			var e := emblem(m, Data.DECREES[id].icon, Vector2(32, 50), 0.52); helps(m, "decree_" + id)
 			if Data.DECREES[id].icon.begins_with("chip_"): var a := AtlasTexture.new(); a.atlas = e.texture; a.region = Rect2(Vector2.ZERO, e.texture.get_size() * Vector2(1, 0.84)); e.texture = a; e.size.y *= 0.84; e.position.y = 53 - e.size.y          # its tower and the grass; the earth below would fill the medal
 			else: e.position = Vector2(32, 36.5) - e.size * Vector2(0.5, 0.53)
+		if l.size() > 1: make_heap(l.size())
 	seals.visible = deck.get_meta("build", false)
 	var up := ROW; if tally and tally.visible and tally.out < 1.0: up = mini(up, maxi(1, floori((root.size.y - (200 if small else 156) - tally.position.y - tally.back.size.y - 6) / 66.0) + 1))          # so many fit under the board of damage, the others stand beside them
 	if tally and small and tally.back.size.x < 200 or not small and tally and tally.back.size.x < 174: up = ROW          # folded: it hides nothing
-	for i in seals.get_child_count(): seals.get_child(i).position = Vector2(20 + 66 * (i / up), -200 - 66 * (i % up)) if small else Vector2(188 + 66 * (i / up), -156 - 66 * (i % up))
+	var at := func(i: int) -> Vector2: return Vector2(20 + 66 * (i / up), -200 - 66 * (i % up)) if small else Vector2(188 + 66 * (i / up), -156 - 66 * (i % up))
+	var all := medals(); var loose := Alliance.homeless(g) != ""; seals.set_meta("loose", loose)          # an ally without a house waits for a click on his own medal: then none lies under another
+	var flat := heap != null and not spread and not loose; if heap: heap.visible = not loose; heap.position = at.call(0) + Vector2(0, -10); heap.get_node("Gather").visible = not flat; heap.get_node("Count").visible = flat
+	for i in all.size():
+		var c: Control = all[i]; var under := all.size() - 1 - i if flat else 0; c.visible = under < 3; c.modulate = Color.WHITE.darkened(0.24 * under)
+		c.position = at.call(0) + Vector2(5, -5) * under if flat else at.call(i + int(heap != null and not loose))
+func medals() -> Array: return seals.get_children().filter(func(c): return c != heap) if seals else []
+## The newest medal lies on top, the edges of two more look out behind it, and a number says how many there are. Spread out, the place of the stack has an arrow that gathers them.
+func make_heap(n: int) -> void:
+	heap = Button.new(); heap.name = "Heap"; heap.flat = true; heap.focus_mode = Control.FOCUS_NONE; heap.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; seals.add_child(heap); heap.size = Vector2(74, 70)
+	for s: String in ["normal", "hover", "pressed", "focus"]: heap.add_theme_stylebox_override(s, StyleBoxEmpty.new())
+	var to := space(heap, 64, 60); to.name = "Gather"; to.position = Vector2(0, 10); framed.append(sprite(to, "medal", Vector2(-31.7, -29), 1.18)); var a := space(to, 64, 60)
+	a.draw.connect(func(): for q: Array in [[2.0, Color(0.02, 0.03, 0.09, 0.55)], [0.0, GOLD]]: a.draw_polyline(PackedVector2Array([Vector2(20, 25 + q[0]), Vector2(32, 38 + q[0]), Vector2(44, 25 + q[0])]), q[1], 6.0, true))
+	var c := Panel.new(); c.name = "Count"; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; heap.add_child(c); c.position = Vector2(41, 44); c.size = Vector2(27, 27); var b := StyleBoxFlat.new(); b.bg_color = NAVY; b.border_color = GOLD; b.set_border_width_all(2); b.set_corner_radius_all(14); c.add_theme_stylebox_override("panel", b)
+	var l := centred(text(c, str(n), 17)); l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.offset_top = 1
+	helps(heap, "heap"); heap.pressed.connect(heap_up)
+func heap_up() -> void:
+	spread = not spread; g.sfx.play("click", -12, 1.1 if spread else 0.9); unsay(); seat_decrees(); g.keep_view(); var all := medals()
+	if spread: for i in all.size(): slide(all[i], heap.position + Vector2(0, 10) - all[i].position, 0.012 * i, 0.26)
+	else: pop(all[-1], 1.12)

@@ -27,6 +27,7 @@ void fragment(){
 	vec2 hq = abs(lp.xz); float rim = max(hq.y, hq.x * 0.8660254 + hq.y * 0.5) / 0.8660254, px = clamp(fwidth(rim), 0.0005, 0.3);
 	if (top) {
 		if (turf) c *= mix(vec3(0.78, 0.86, 0.88), vec3(0.98, 0.98, 0.82), smoothstep(0.36, 0.64, big)) * mix(mix(vec3(1.06, 0.88, 0.96), vec3(1.00, 0.91, 1.14), eve), vec3(0.86, 0.60, 1.00), night);
+		if (turf) c = meadow(c, wp.xz, alone > 0.5 ? 0.0 : textureLod(land_map, vec2((wp.x - land_area.x) / land_area.z, (wp.z - land_area.y) / land_area.w * 0.5), 0.0).g);
 		if (turf) { float tuft = (texture(gravel, wp.xz * 0.3125).a - 0.5) * 2.0 * smoothstep(0.30, 0.62, rim + (small - 0.5) * 0.35) * (1.0 - smoothstep(0.93, 0.96, rim)) * (1.0 - smoothstep(60.0, 110.0, -VERTEX.z)); c *= tuft > 0.0 ? mix(vec3(1.0), vec3(1.55, 1.35, 1.12), tuft) : mix(vec3(1.0), vec3(0.52, 0.66, 0.62), -tuft); }
 		else if (what.x < 2.5 || what.x > 3.5 && what.x < 4.5) c = stone_top(c, wp.xz, what.x > 1.5 && what.x < 2.5 ? 0.0 : 1.0, smoothstep(0.25, 0.75, big), 0.0);          // the same sheet as near by
 		if (what.x < 2.5 || what.x > 3.5) c *= mix(1.0, 0.70, smoothstep(max(0.10, px * 1.4), 0.0, 1.0 - rim));
@@ -35,8 +36,8 @@ void fragment(){
 			float pw = clamp(fwidth(off), 0.001, 0.4); c = mix(c, vec3(0.150, 0.100, 0.050), smoothstep(0.42 + pw, 0.40 - pw, off) * 0.7); c = mix(c, vec3(0.50, 0.375, 0.245) * (0.86 + 0.28 * small), smoothstep(0.335 + pw, 0.335 - pw, off));
 		}
 	} else {
-		if (rock || what.x > 2.5 && what.x < 3.5) { if (deep < 0.42 && what.x > 2.5 && what.x < 3.5) c = vec3(0.72, 0.76, 0.86); else { float row = fract(wp.y / 0.7 + 0.35), corner = abs(fract(atan(lp.z, lp.x) * 0.95492966) - 0.5) * 2.0, soft = clamp(fwidth(wp.y) * 1.4, 0.0, 1.0); c = cliff_wall(c * 1.12, wp, 1.0); c *= mix(mix(0.74, 1.0, smoothstep(0.0, 0.14, row) * smoothstep(1.0, 0.90, row)), 0.94, soft) * mix(1.0, 0.72, smoothstep(0.90, 0.99, corner)); }          // courses of blocks and the joints between columns, as the carved ones have them
-		 if (wp.y < what.y) c = sides[1]; }
+		if (rock || what.x > 2.5 && what.x < 3.5) { if (deep < 0.42 && what.x > 2.5 && what.x < 3.5) c = vec3(0.72, 0.76, 0.86); else { float corner = abs(fract(atan(lp.z, lp.x) * 0.95492966) - 0.5) * 2.0; c = crag_wall(vec3(1.0), wp, 0.0, big) * mix(1.0, 0.86, smoothstep(0.92, 0.99, corner)); }          // courses of blocks and the joints between columns, as the carved ones have them
+		}
 		else if (turf && deep < 0.16) c = COLOR.rgb * 0.8;
 		c *= mix(0.80, 1.0, smoothstep(-1.4, 0.6, wp.y));
 	}
@@ -50,5 +51,6 @@ void fragment(){
 void light(){
 	vec3 l = LIGHT_COLOR / PI * ATTENUATION; l = mix(l, vec3(dot(l, vec3(0.3, 0.5, 0.2))), clamp((l.b - l.r) / max(l.b, 1e-4), 0.0, 1.0) * 0.45);
 	float low = smoothstep(0.62, 0.36, sun_dir.y) * step(l.b, l.r) * float(LIGHT_IS_DIRECTIONAL), soft = mix(0.06, 0.24, low); l *= mix(vec3(1.0), vec3(0.62, 0.58, 0.80), low * smoothstep(1.2, 5.0, wp.y));
+	if (what.x > 0.5 && what.x < 4.5) l *= mix(vec3(1.0), vec3(1.08, 0.89, 0.66), float(LIGHT_IS_DIRECTIONAL) * step(l.b, l.r));
 	DIFFUSE_LIGHT += l * clamp((dot(NORMAL, LIGHT) + soft) / (1.0 + soft), 0.0, 1.0);
 }

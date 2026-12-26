@@ -7,6 +7,7 @@ const SCENES := ["day", "far", "near", "brown", "grey", "snow", "eve", "night", 
 var vp: RID
 var chip := 9.0
 var _begun := 0
+var warm := false
 var _script := 0.0          ## ms from the start of a frame until it is drawn: all scripts, tweens and animations
 func _ready() -> void: process_priority = 1 << 30
 func _process(_dt: float) -> void: _script = (Time.get_ticks_usec() - _begun) / 1000.0          # without a screen nothing is drawn: then this is all there is
@@ -18,7 +19,9 @@ func cost(n: int) -> void:
 	await day(n, false); g.hud.root.visible = true
 	for s in SCENES:
 		if not s in only: continue
-		await scene(s); await one(s)
+		await scene(s)
+		if not warm: warm = true; await sleep(float(arg("warm", "12")))          # the card still makes its materials ready: whatever came first looked ten times too dear
+		await one(s)
 		if "--parts" in OS.get_cmdline_user_args(): await parts(s)
 		if "--scripts" in OS.get_cmdline_user_args(): scripts()
 	RenderingServer.render_loop_enabled = false

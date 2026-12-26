@@ -34,7 +34,7 @@ static func claim(w: World, p: Grow.Piece) -> void:
 	for k: String in ["oak", "pier", "ruin"]: for v: Vector2i in x.get(k, []): w.feat[v] = k
 	for k: String in ["cutstone", "ore"]: for v in loose(p, k): w.feat[v] = k
 	var coat: Dictionary = w.get_meta("coat", {}); for v in fields(w, p) + x.get("brook", []): coat[v] = true          # wheat and fords: the board plants no grass of its own there
-	w.set_meta("coat", coat); Sites.mark(w, p)
+	w.set_meta("coat", coat); Regions.claim(w, p); Sites.mark(w, p)
 ## Is this hexagon under wheat or high water? Board.nature_in() leaves it bare.
 static func coated(w: World, v: Vector2i) -> bool: return w.has_meta("coat") and w.get_meta("coat").has(v)
 ## The wheat of a piece: a little wider than the cells the map names, for it is only a coat; anybody may walk and build in it.

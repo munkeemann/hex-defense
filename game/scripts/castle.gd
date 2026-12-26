@@ -1,5 +1,6 @@
 class_name Castle
 ## The seat of each commander, and the house of an ally: both grow. A model that grows has its parts under nodes named R<from>_<to>: such a part stands while from <= rank <= to (night/CASTLES: R1_4 always, R1_1 only at first, R3_4 from the third on). A model without such parts looks the same at every rank.
+const DRAWN := Vector3(1.06, 1.15, 1.06)          ## the commander's own is drawn so much larger than it was made (Tower.drawn: the same strip at its rim)
 const RISE := 0.55            ## seconds a new part takes to come up,
 const APART := 0.09           ## and so long after the one before it: all of them stand within about a second
 static func is_there(n: String) -> bool: return ResourceLoader.exists("res://assets/towers/%s.glb" % n)

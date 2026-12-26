@@ -163,7 +163,7 @@ static func crew(g: Node3D, f: Foe) -> void:
 	var many: int = g.run.forks(f.kind, f.from).size() if g.run else 0; var luck := RandomNumberGenerator.new(); luck.seed = hash([g.run.seed_ if g.run else 0, g.day, g.landed])          # each of them has his own mind, by the seed
 	for k in CREW:
 		var road: Array[Vector2i] = f.path; var pace_: PackedFloat32Array = f.haste
-		if many: var c: Variant = g.run.pick(f.kind, f.from, luck.randi() % (1 << many)); road = g.way(f.from, SWIM, false, c); pace_ = g.run.haste.get([f.kind, f.from, c], f.haste)
+		if many: var c: Variant = g.run.pick(f.kind, f.from, luck.randi() % (1 << many)); road = g.way(f.from, SWIM, false, c); pace_ = g.run.haste.get(g.run.his(f.kind, f.from, c, f.tag), f.haste)
 		var o := Foe.new(); g.add_child(o); o.setup(f.d.crew, road, g.tough()); o.from = f.from; if g.run: g.run.arm(o, [0.0, f.d.crew, f.from, 1.0, "", ""])
 		o.haste = pace_; o.i = f.i; o.shore = f.shore; o.s = 0.05 + 0.12 * (k / 2); o.cell = f.cell; o.lane = (0.24 if k % 2 else -0.24) if k < CREW - 1 else 0.0; o.frozen = 0.5 + 0.35 * (CREW / 2 - k / 2); o.reels = true; o.place(g); g.foes.append(o)
 		if not g.quiet: o.model.position.y = 0.35; o.create_tween().tween_property(o.model, "position:y", 0.0, 0.3).set_ease(Tween.EASE_IN)

@@ -1,7 +1,7 @@
 class_name High
 ## Lays high rock, snow, table tops and ice (models: art/high.py). Every hexagon is its own pillar: a top, a cap under the rim, three-level pieces below it, brown rock at the foot.
 ## What the ground shader makes of a piece (INSTANCE_CUSTOM.w): -1 hewn granite, -2 snow, -3 ice.
-const KIND := {"slab": -1.0, "slabearth": -0.25, "wall": -0.25, "rust": -0.25, "foot": -0.25, "cliff3": -1.0, "cliffcap": -1.0, "moor": -1.0, "scree": -1.0, "snowflat": -2.0, "snowlip": -2.0, "ice": -3.0, "icewall": -3.0}
+const KIND := {"slab": -1.0, "slabearth": -0.25, "wall": -0.25, "rust": -0.25, "foot": -0.25, "cliff3": -1.2, "cliffcap": -1.2, "cliffmoor": -1.3, "moor": -1.0, "scree": -1.0, "snowflat": -2.0, "snowlip": -2.0, "ice": -3.0, "icewall": -3.0}
 const SEAM := [Color(5.5, 7.0, 6.5), Color(6.6, 12.8, 24.0), Color(17, 40, 84), Color(7.4, 8.8, 6.6), Color(2.5, 14.0, 34.0), Color(6.2, 20.0, 6.6)]        ## what shows between the pillars, by sort (times the core's brown): half as light as the slab, never black
 const GREY := Color(0.98, 0.97, 1.0)
 ## 0 = not high land, 1 grey rock, 2 snow, 3 table top, 4 ice, 5 a lawn up on the rock
@@ -11,7 +11,7 @@ static func sort(b: Board, v: Vector2i) -> int:
 	if s > 5: return s - 3
 	var f := World.look(b.level(v)); return 0 if f < 4 else 5 if v in b.w.land.lawn else 2 if f == 5 else 1
 ## Tints that set each pillar apart from its neighbours, all the way down.
-static func tone(b: Board, v: Vector2i) -> Color: return b.shade(v, 5, 0.09)
+static func tone(b: Board, v: Vector2i) -> Color: var k := 1.0 + 0.16 * b.noise.get_noise_2d(v.x * 1.1 + 40.0, v.y * 1.3 + v.x * 0.65); return b.shade(v, 5, 0.025) * Color(k, k, k)
 
 static func lay(b: Board, v: Vector2i, l: int, what: int, out: bool) -> void:
 	var t := b.turn(v); var yaw := t % 6 * PI / 3.0; var tint := tone(b, v); var top := maxi(l, b.was.get(v, l)); var drops := []; var walls := []
@@ -103,15 +103,17 @@ static func stands(b: Board, what: int, u: Vector2i, n: int) -> bool: return wha
 ## One side of a pillar, n levels down from its rim.
 static func side(b: Board, v: Vector2i, d: int, u: Vector2i, n: int, what: int, tint: Color, out: bool, plinth := -9) -> void:
 	var yaw := Hex.dir_yaw(d); var h := b.turn(v, 40 + d); var p := b.turn(v, 41)
-	var piece := func(name: String, deep: float, c := Color.WHITE, high := 1.0) -> void: b.put(name, v, yaw, c, NAN, Vector3(0, -deep, 0), Vector2i(-99, -99), 0.0, high)
+	var piece := func(name: String, deep: float, c := Color.WHITE, high := 1.0, code := 0.0) -> void: b.put(name, v, yaw, c, NAN, Vector3(0, -deep, 0), Vector2i(-99, -99), code, high)
 	if what == 4: piece.call("icewall_a", 0.0)
 	elif what == 2: piece.call("snowlip_" + ("a" if out else "ab"[h % 2]), 0.0)
 	elif what == 5: piece.call("lip_" + ("a" if out else "abc"[h % 3]), 0.0, b.tints[0] * b.shade(v, 3, 0.035))
-	elif what == 3: piece.call("moorlip_a", 0.0)
-	var brown := clampi(plinth + 1 - b.level(u), 1, mini(3, n - 1)) if stands(b, what, u, n) else 0
-	var end := (n - brown) * Hex.LEVEL; var at := 2.1 if what == 4 else Hex.LEVEL * (1.0 + p % 4 * 0.12)          # the courses run round a pillar, but at another height on the next one; the last blocks reach into the ground
-	if what != 4: piece.call("cliffcap_" + ("b" if not out and h % 5 == 0 else "a"), 0.0, tint, at / Hex.LEVEL)
-	var k := 0
-	while at < end - 0.05:
-		piece.call("cliff3_" + "abcd"[(p / 4 + k) % 2 + (2 if not out and (h / 5 + k) % 4 == 0 else 0)], at, tint); at += 2.1; k += 1
-	for i in brown: piece.call("rust_a", end + i * Hex.LEVEL, b.shade(v, 6 + i, 0.05))
+	if what == 4:          # the glacier's broken front, granite below it
+		var k_ := 2.1; while k_ < n * Hex.LEVEL - 0.05: piece.call("cliff3_a", k_, tint, 1.0, beside(b, v, d)); k_ += 2.1
+		return
+	var by := beside(b, v, d); piece.call("cliffmoor_a" if what == 3 else "cliffcap_a", 0.0, tint, 1.0, by); var at := Hex.LEVEL
+	while at < n * Hex.LEVEL - 0.05: piece.call("cliff3_a", at, tint, 1.0, by); at += 2.1
+## How high the two cells stand that this side meets at its ends, if they are grey rock too: there the corner between two pillars is filled up (tile.gdshader).
+static func beside(b: Board, v: Vector2i, d: int) -> float:
+	var code := 0
+	for i in 2: var x := Hex.next(v, (d + (5 if i == 0 else 1)) % 6); if b.known(x) and sort(b, x) in [1, 2, 3]: code |= clampi(b.level(x) + 3, 0, 31) << (5 * i)
+	return float(code)

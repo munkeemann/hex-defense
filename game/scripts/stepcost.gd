@@ -1,7 +1,7 @@
 extends "res://scripts/runshow.gd"
 ## What the scripts of a night cost, part by part, and whether a night still goes as it did. No picture, no window: tools/stepcost.sh
 ##   --shot=run7_step11            seed 7 on day 11: 130 of all kinds who do not fall, 24 towers of all kinds at work        --foes=130  --towers=24  --n=600 frames
-##   --shot=run7_trace11           the night of day 11 as it is played, frame by frame (start it with --fixed-fps 60): who fell, where and when, what each tower did, castle and gold. --jitter=1: frames of uneven length, --fast=3: and as the button for speed makes them, --hard=9: so many times their health, so that some get through, --into=file: every line of it
+##   --shot=run7_trace11           the night of day 11 as it is played, frame by frame (start it with --fixed-fps 60): who fell, where and when, what each tower did, castle and gold. --jitter=1: frames of uneven length, --fast=3: and as the button for speed makes them, --hard=9: so many times their health, so that some get through, --into=file: every line of it, --peek=1: and what the dice show after every frame (it throws one itself), to find who throws one too many, --until=2700: only so many frames, --sounds=1: with sounds (each throws the dice for its pitch, and which of them are left out hangs on the real clock: then the same night never runs quite the same twice)
 ##   --shot=run7_hand7             day 7, the hand moves along their roads: what each new hexagon costs with some towers in it, with empty hands and with a tower picked; the arrows, the hint while the view moves, the horn. "seen" is a sum over all one sees and reads there: the same number before and after a change = nothing looks different
 const KINDS := ["goblin", "goblin", "orc", "goblin", "wolf_rider", "orc", "troll", "orc", "goblin", "lich"]
 func _ready() -> void: Engine.max_fps = 0
@@ -25,8 +25,10 @@ func measure_step(n: int) -> void:
 	g.hp = 1e9; for i in 40: g.step(0.05)
 	g.want = g.home_view(); g.want_zoom = Daylight.PLAY; g.aim_camera(1.0); g.aim_camera(1.0); await frames(5); g.set_process(false); var dt := 1.0 / 60; var sum := {}; var worst := {}; var each := {}
 	var took := func(k: String, since: int) -> void: var u := Time.get_ticks_usec() - since; sum[k] = sum.get(k, 0) + u; worst[k] = maxi(worst.get(k, 0), u); each.get_or_add(k, []).append(u)
+	var crowd: Node = g.get_meta("antics") if g.has_meta("antics") else null; if crowd: crowd.set_process(false)
+	await get_tree().process_frame; var before := Time.get_ticks_usec()
 	for i in N:
-		await get_tree().process_frame; g.hp = 1e9
+		await get_tree().process_frame; var now := Time.get_ticks_usec(); sum["(whole)"] = sum.get("(whole)", 0) + now - before; worst["(whole)"] = maxi(worst.get("(whole)", 0), now - before); each.get_or_add("(whole)", []).append(now - before); before = now; g.hp = 1e9          # (whole) = from one frame to the next: with what the engine does for all these nodes, their clips and their places, but without the picture
 		for f: Foe in g.foes: if f.i >= f.path.size() - 3: f.i = int(f.path.size() * 0.3); f.s = 0.0; f.cell = f.path[f.i]; f.at_gate = false          # round and round
 		if arg("pan", "") == "1": g.want.x += 0.1 * (1.0 if i / 60 % 2 else -1.0)
 		var t := Time.get_ticks_usec(); g.fly(dt); took.call("fly", t); var all := t
@@ -37,10 +39,11 @@ func measure_step(n: int) -> void:
 		t = Time.get_ticks_usec(); g.point(); g.glide(dt); took.call("point", t)
 		t = Time.get_ticks_usec(); g.hud.tick(dt); took.call("hud", t); took.call("ALL", all)
 		t = Time.get_ticks_usec(); g.fx._process(0.0); took.call("(fx)", t)
-	print("STEP day %d, %d foes, %d towers of %d kinds, %d shots in the air, us a frame: average / middle / 95 of 100 / worst" % [n, g.foes.size(), g.towers.size(), g.towers.values().map(func(t): return t.id).reduce(func(a, b): a[b] = true; return a, {}).size(), g.shots.size()])
-	for k in each: var l: Array = each[k]; l.sort(); print("   %-8s %6d %6d %6d %6d" % [k, sum[k] / N, l[N / 2], l[N * 95 / 100], worst[k]])
+		if crowd: t = Time.get_ticks_usec(); crowd.tick(dt); took.call("(antics)", t)
+	print("STEP day %d, %d foes, %d towers of %d kinds, %d shots in the air, us a frame: average / middle / 95 of 100 / worst / 10 of 100 (the calmest: least disturbed by what else this computer does)" % [n, g.foes.size(), g.towers.size(), g.towers.values().map(func(t): return t.id).reduce(func(a, b): a[b] = true; return a, {}).size(), g.shots.size()])
+	for k in each: var l: Array = each[k]; l.sort(); print("   %-8s %6d %6d %6d %6d %6d" % [k, sum[k] / N, l[N / 2], l[N * 95 / 100], worst[k], l[N / 10]])
 	if arg("split", "") == "1": await split(dt)
-	g.set_process(true)
+	g.set_process(true); if crowd: crowd.set_process(true)
 ## Inside the step: the same calls once more, one kind after the other.
 func split(dt: float) -> void:
 	var a := 0; var b := 0; var c := 0; var d := 0; var N := 300; var kinds := {}; var flown := {}
@@ -78,17 +81,17 @@ func split(dt: float) -> void:
 	var all: Node = load("res://scripts/cost.gd").new(); all.g = g; add_child(all); all.scripts(); all.queue_free()
 ## A night to its end, written down.
 func trace(n: int) -> void:
-	await arm(n, int(arg("towers", "14"))); var r := int(arg("dice", "1")); seed(r); horn(); var log_ := PackedStringArray(); var was := {}; var k := 0; var way := 0; var hard := float(arg("hard", "1"))
+	await arm(n, int(arg("towers", "14"))); var r := int(arg("dice", "1")); g.sfx.quiet = arg("sounds", "") != "1"; seed(r); horn(); var log_ := PackedStringArray(); var was := {}; var k := 0; var way := 0; var hard := float(arg("hard", "1"))
 	if arg("jitter", "") == "1": g.set_process(false)
 	var rng := RandomNumberGenerator.new(); rng.seed = r
-	while g.state == g.NIGHT and k < 60 * 200:
+	while g.state == g.NIGHT and k < int(arg("until", "12000")):
 		if arg("jitter", "") == "1": g._process(rng.randf_range(0.008, 0.045) * float(arg("fast", "1")))
 		else: await get_tree().process_frame
 		if hard != 1.0: for f: Foe in g.foes: if not was.has(f): f.hp *= hard; f.full *= hard
 		k += 1; var now := {}
 		for f: Foe in g.foes: now[f] = [f.kind, f.cell, snappedf(f.hp, 0.001)]; way = hash([way, f.position, f.hp, f.slow > 0.0, f.frozen > 0.0, f.now])
 		for f in was: if not now.has(f): log_.append("%d %s %s" % [k, was[f], "through" if is_instance_valid(f) and f.at_gate else "slain"])
-		was = now
+		was = now; if arg("peek", "") == "1": log_.append("%d dice %d: %d foes, %d shots, shaking %.3f, %d bursts, eye %s" % [k, randi() % 1000, g.foes.size(), g.shots.size(), g.fx.shake, g.fx.live.size(), g.cam.position])
 		if k % 60 == 0: log_.append("%d hash %d shots %d gold %d castle %.3f" % [k, way, g.shots.size(), g.res.gold, g.hp])
 	for t: Tower in g.towers.values(): log_.append("%s %s level %d: %.4f" % [t.id, t.cell, t.lvl, t.dealt])
 	print("TRACE seed %d day %d dice %d%s: %d frames, slain %d of %d, through %d, castle %.2f, gold %d, damage %.3f, sum %d" % [g.run.seed_, n, r, " uneven" if arg("jitter", "") == "1" else "", k, g.slain, g.total, g.through, g.hp, g.res.gold, g.towers.values().reduce(func(a, t): return a + t.dealt, 0.0), hash("\n".join(log_))])

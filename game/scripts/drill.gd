@@ -4,7 +4,7 @@ class_name Drill
 const LEASH := 5             ## hexagons of road they go from their tower at most,
 const SHY := 4               ## and so many they stay away from the enemies' gate
 const PACE := 1.5            ## units a second; a goblin has 1.45
-const GAIT := 1.2            ## the ground speed their walk is made for
+const GAIT := 1.2 * Horde.OURS          ## the ground speed their walk is made for, at the size they are drawn in
 const CONTACT := 0.30        ## seconds from the order to the thrust that lands
 const CROWD := 3             ## so many fight one enemy, twice as many a troll
 const SHOVE := 0.6           ## steps the charge of a squad throws the first ordinary enemy back
@@ -116,7 +116,7 @@ static func call_out(g: Node3D, t: Tower) -> void:
 		var m := Man.new(); m.t = t; m.squad = squad; m.nr = nr; m.path = path; m.from = k + 0.5; m.x = m.from; m.stop = minf(m.from, end + 0.5 + FILE * (nr / 2)); m.lane = 0.24 if nr % 2 else -0.24; m.cell = path[k]; m.full = t.health(); m.hp = m.full; m.late = 0.2 * n; m.door = door; n += 1
 		g.add_child(m); g.men.append(m); m.position = door; m.at = door
 		if Foe.bare: continue
-		m.model = figure(t.d.get("man", "drill_soldier")); m.add_child(m.model); m.ap = Models.anim(m.model); m.visible = false; m.face = Hex.yaw(Hex.centre(b) - Hex.centre(a)); m.model.rotation.y = m.face
+		m.model = figure(t.d.get("man", "drill_soldier")); m.model.scale = Vector3.ONE * Horde.OURS; m.add_child(m.model); m.ap = Models.anim(m.model); m.visible = false; m.face = Hex.yaw(Hex.centre(b) - Hex.centre(a)); m.model.rotation.y = m.face
 	if n and not g.quiet: g.sfx.play("drum", -14, 2.2); g.fx.dust(door, 9, 0.30)
 
 # ------------------------------------------------------------------ on the road
@@ -182,7 +182,7 @@ static func struck(g: Node3D, f: Foe) -> void:
 	var m := f.duel as Man; if m == null: return
 	var n: float = f.d.get("blow", 10.0) * fierce(g) * (1.5 if f.tag == "boss" else 1.0)
 	if f.size >= 1.5: for o: Man in g.men.duplicate(): if o != m and o.foe == f: hurt(g, o, n * 0.5)
-	hurt(g, m, n)
+	hurt(g, m, n); if not g.quiet: Voices.say(g, f, "strike")
 ## Their arms grow stronger from night to night, half as fast as their health.
 static func fierce(g: Node3D) -> float:
 	if g.run and g.run.long: return 1.0 + (g.run.tough(g.day + 1) - 1.0) * 0.5

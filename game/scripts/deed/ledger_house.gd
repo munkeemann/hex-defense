@@ -41,7 +41,7 @@ func point(f: Foe) -> void:
 func owes_(f: Variant) -> bool: return is_instance_valid(f) and owes(f)
 ## He is dead, not at the castle: that pays, and Heirs Pay finds the nearest one. An heir's debt brings no silver and takes nobody's place in the book.
 func settle(x: Array) -> void:
-	var at: Vector3 = g.w.pos(x[4]) + Vector3(0, 1.4, 0); if x[2]: give("silver", roundi(num("pays")), at); if seen(): g.sfx.play("gold", -11, 1.25)
+	var at: Vector3 = (g.w.pos(x[4]) if g.w.h.has(x[4]) else Vector3(Hex.centre(x[4]).x, 0.0, Hex.centre(x[4]).y)) + Vector3(0, 1.4, 0); if x[2]: give("silver", roundi(num("pays")), at); if seen(): g.sfx.play("gold", -11, 1.25)
 	if num("heirs") <= 0.0: return
 	var o: Foe = null; for f: Foe in g.foes: if new_name(f) and Hex.dist(f.cell, x[4]) <= 3 and (o == null or Hex.dist(f.cell, x[4]) < Hex.dist(o.cell, x[4])): o = f
 	if o: write(o, false)

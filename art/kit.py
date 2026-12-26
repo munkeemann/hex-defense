@@ -219,6 +219,7 @@ def export(folder, name):
             for tr in o.animation_data.nla_tracks: tr.mute = False
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_apply=True, export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True,
         export_animations=True, export_animation_mode="NLA_TRACKS", export_force_sampling=True, export_optimize_animation_size=True, export_cameras=False, export_lights=False)
+    if folder in ("towers", "upgrades") or name in ("farm", "lumber_camp", "mine", "mana_well"): from finish import finish; finish(path)          # how high each point stands: built.gdshader
     pose(None); print("OK %s/%s tris=%d %dKB" % (folder, name, tris(), os.path.getsize(path)//1024), flush=True)
 # ---- pictures (background Eevee)
 def _studio(res, transparent, night=False):

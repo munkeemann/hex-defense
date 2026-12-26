@@ -115,7 +115,7 @@ func peck(f: Foe) -> void:
 func land() -> void:
 	flying = false; memory.last = had.size(); if not seen(): return
 	if is_instance_valid(bird): bird.queue_free()
-	shows(true); clip("land"); g.fx.dust(t.position, 14, 0.5); g.sfx.play("clank", -12, 0.6); g.fx.label(t.position + Vector3(0, t.tall + 0.6, 0), "%d struck" % had.size(), Color("dccbff"), 40)
+	shows(true); clip("land"); g.fx.dust(t.position, 14, 0.5); g.sfx.play("clank", -12, 0.6); g.fx.label(t.position + Vector3(0, t.top + 0.6, 0), "%d struck" % had.size(), Color("dccbff"), 40)
 func rest_() -> void:
 	flying = false; rain.clear(); if is_instance_valid(bird): bird.queue_free()
 	shows(true)
@@ -136,7 +136,7 @@ var dropped := 0.0            ## the way since the last loose feather
 var shadow: MeshInstance3D
 var wake := []
 func lift_off() -> void:
-	clip("leave", t.d.get("wind", 0.0)); g.sfx.play("roar", -7, 1.55); g.sfx.play("whirl", -8, 0.5); g.fx.dust(t.position, 20, 0.6); g.fx.shake = maxf(g.fx.shake, 0.08); g.fx.label(t.position + Vector3(0, t.tall + 0.7, 0), "It wakes!", Color("dccbff"), 44)
+	clip("leave", t.d.get("wind", 0.0)); g.sfx.play("roar", -7, 1.55); g.sfx.play("whirl", -8, 0.5); g.fx.dust(t.position, 20, 0.6); g.fx.shake = maxf(g.fx.shake, 0.08); g.fx.label(t.position + Vector3(0, t.top + 0.7, 0), "It wakes!", Color("dccbff"), 44)
 	if is_instance_valid(bird): bird.queue_free()
 	bird = model("old_raven"); if bird:
 		for a: AnimationPlayer in bird.find_children("*", "AnimationPlayer", true, false): if a.has_animation("idle"): a.play("idle")

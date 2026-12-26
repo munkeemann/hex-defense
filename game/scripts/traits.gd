@@ -12,8 +12,8 @@ static func answers(id: String, trait_: String) -> bool: return Data.TOWERS.has(
 static func clang(g: Node3D, f: Foe, off: bool) -> void:
 	var now := Time.get_ticks_msec(); if now - f.rang < 170: return
 	f.rang = now
-	if off: g.fx.sparks(f.chest(), Color(0.50, 0.55, 0.64), 4, 2.0, 0.14); g.sfx.play("clank", -17, 0.85)
-	else: g.fx.sparks(f.chest(), Color(1.0, 0.96, 0.80), 9, 4.6, 0.26); g.sfx.play("clank", -14, 1.45)
+	if off: g.fx.sparks(f.chest(), Color(0.50, 0.55, 0.64), 4, 2.0, 0.14); g.sfx.play("hit_iron", -16, 0.85)
+	else: g.fx.sparks(f.chest(), Color(1.0, 0.96, 0.80), 9, 4.6, 0.26); g.sfx.play("hit_iron", -12.5, 1.3)
 const LAST := 4               ## so near the castle everybody sees everybody
 ## Once a step of the night, after they have walked.
 static func step(g: Node3D, dt: float) -> void:
@@ -46,6 +46,7 @@ static func heal(g: Node3D, f: Foe, d: Dictionary) -> void:
 	var l: Array = g.foes.filter(func(o): return o != f and not o.dead and o.hp < o.full and not o.woes.has("shut") and Hex.dist(o.cell, f.cell) <= d.near); if l.is_empty(): return          # he waits until there is somebody
 	f.chant = 0.0; for o: Foe in l: o.hp = minf(o.full, o.hp + o.full * d.share)
 	if g.quiet or f.hidden: return
+	Voices.say(g, f, "taunt")
 	g.fx.ring(f.position, Color(GREEN, 0.75), 0.9 + d.near * 1.3, 0.55); l.sort_custom(func(a, b): return a.at.distance_squared_to(f.at) < b.at.distance_squared_to(f.at))
 	for o: Foe in l.slice(0, 5): thread(g, f, o.chest()); if not o.hidden: g.fx.sparks(o.chest(), GREEN, 4, 1.4, 0.16)
 ## A thin green line from him who does it to him for whom it is done: whoever sees it knows whom to strike first.
@@ -67,4 +68,4 @@ static func stand_up(g: Node3D, kind: String, x: Array, by: Foe) -> void:
 	var f := Foe.new(); g.add_child(f); f.setup(kind, x[2], g.tough()); f.from = x[6]; if g.run: g.run.arm(f, [0.0, kind, x[6], 1.0, "", ""])
 	f.haste = x[7]; f.i = x[3]; f.s = x[4]; f.lane = x[5]; f.cell = x[1]; f.frozen = 0.7; f.reels = true; f.place(g); g.foes.append(f); g.total += 1; g.risen += 1
 	if g.quiet: return
-	thread(g, by, f.position + Vector3(0, 0.3, 0)); g.fx.ring(f.position, GREEN, 1.0, 0.5); g.fx.dust(f.position, 6, 0.22, Color("6c6a58")); f.model.position.y = -f.size; f.create_tween().tween_property(f.model, "position:y", 0.0, 0.6).set_ease(Tween.EASE_OUT)
+	Voices.say(g, by, "taunt"); Voices.say(g, f, "enter"); thread(g, by, f.position + Vector3(0, 0.3, 0)); g.fx.ring(f.position, GREEN, 1.0, 0.5); g.fx.dust(f.position, 6, 0.22, Color("6c6a58")); f.model.position.y = -f.size; f.create_tween().tween_property(f.model, "position:y", 0.0, 0.6).set_ease(Tween.EASE_OUT)

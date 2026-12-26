@@ -395,6 +395,7 @@ def swinging_log():
     g = put(trunk(LH, LR+.015, LR-.035), (0, 0, -LL))
     for x in (-1.18, 1.18):
         for e in (-.045, .045): g.append(tube([(x+e, 0, 0)]+[(x+e*1.4, math.sin(math.radians(a))*(LR+.03), -LL-math.cos(math.radians(a))*(LR+.03)) for a in (112, 75, 30, -30, -75, -112)]+[(x+e, 0, 0)], .030, lambda p, n: mul(ROPE[0] if int(p.z*14+9) % 2 else ROPE[1], 1.08 if n.z > 0 or n.y < 0 else .9), 5))
+    g += [aim(cyl(LR+.022, w_, (0, 0, 0), c_, sides=14, bevel=0), (x-w_/2, 0, -LL), (1, 0, 0)) for x, w_, c_ in ((0, .34, "eaddb9"), (-.62, .20, "eaddb9"), (.62, .20, "eaddb9"), (-.31, .12, "f3ead4"), (.31, .12, "f3ead4"))]          # painted rings, in the colour of whoever leads
     g += [torus(.055, .017, (0, -LR-.045, -LL), IRON, (0, 90, 0), 8, 4)]
     sw = part(at_log(g), "Swing", LB, base); eye_ = lambda a: LB+R3(a, "X") @ V((0, -LR-.09, -LL)); A = WY+V((0, -.085, .06)); E0 = eye_(RESTA)
     line = part([tube([A, A.lerp(E0, .5), E0], [.0085]*3, ROPE[0], 5)], "Line", A, base); D0 = E0-A

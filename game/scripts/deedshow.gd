@@ -25,7 +25,7 @@ static func strip(c: Node, words: Array) -> void:
 		await c.frames(1); var dt: float = c.get_process_delta_time(); gone += dt
 		if since < -5.0: since = 0.0 if was >= 0.0 and t.wind < 0.0 else since; was = t.wind
 		else: since += dt
-		if since >= ([0.2, 0.55, 2.4, 4.6] if giants else WHEN.get(id, WHEN[""]))[pics.size()]: pics.append(await c.shot())
+		if since >= (c.when if c.when.size() == 4 else [0.2, 0.55, 2.4, 4.6] if giants else WHEN.get(id, WHEN[""]))[pics.size()]: pics.append(await c.shot())
 	if pics.size() < 4: print("only ", pics.size(), " moments of ", id, ": it met nobody"); if pics.is_empty(): return
 	var a := pics[0].get_width(); var b := pics[0].get_height(); var all := Image.create(a * 2 + 6, b * 2 + 6, false, pics[0].get_format()); all.fill(Color.WHITE)
 	for i in pics.size(): all.blit_rect(pics[i], Rect2i(0, 0, a, b), Vector2i((i % 2) * (a + 6), (i / 2) * (b + 6)))

@@ -1,0 +1,1822 @@
+{
+ "axe_throw.1": {
+  "asked": "A heavy axe is thrown, spinning blade whooshing through the air. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "axe_throw.2": {
+  "asked": "A heavy axe is thrown, spinning blade whooshing through the air. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "axe_throw.3": {
+  "asked": "A heavy axe is thrown, spinning blade whooshing through the air. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "axe_throw.4": {
+  "asked": "A heavy axe is thrown, spinning blade whooshing through the air. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "axe_throw.5": {
+  "asked": "A heavy throwing axe spins through the air, three quick deep whooshes. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "axe_throw.6": {
+  "asked": "A heavy throwing axe spins through the air, three quick deep whooshes. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "axe_throw.7": {
+  "asked": "A heavy throwing axe spins through the air, three quick deep whooshes. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "axe_throw.8": {
+  "asked": "A heavy throwing axe spins through the air, three quick deep whooshes. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "bear_fire.1": {
+  "asked": "A bear-shaped bronze cannon fires, a beastly roar bursting into a blast of flame. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "bear_fire.2": {
+  "asked": "A bear-shaped bronze cannon fires, a beastly roar bursting into a blast of flame. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "bear_fire.3": {
+  "asked": "A bear-shaped bronze cannon fires, a beastly roar bursting into a blast of flame. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "bear_fire.4": {
+  "asked": "A cannon shoots a blast of fire, a bear growls inside the boom, then a short whoosh of flames. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "bear_fire.5": {
+  "asked": "A cannon shoots a blast of fire, a bear growls inside the boom, then a short whoosh of flames. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "bear_fire.6": {
+  "asked": "A cannon shoots a blast of fire, a bear growls inside the boom, then a short whoosh of flames. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "bones_die.1": {
+  "asked": "A skeleton falls apart, loose dry bones clatter and scatter on the ground. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "bones_die.2": {
+  "asked": "A skeleton falls apart, loose dry bones clatter and scatter on the ground. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "bones_die.3": {
+  "asked": "A skeleton falls apart, loose dry bones clatter and scatter on the ground. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "bones_die.4": {
+  "asked": "A skeleton falls apart, loose dry bones clatter and scatter on the ground. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "bones_die.5": {
+  "asked": "A skeleton falls apart, loose dry bones clatter and scatter on the ground. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "bones_enter.1": {
+  "asked": "A skeleton pulls itself together, dry bones rattling and clicking into place. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 1.0
+ },
+ "bones_enter.2": {
+  "asked": "A skeleton pulls itself together, dry bones rattling and clicking into place. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 1.0
+ },
+ "bones_enter.3": {
+  "asked": "A skeleton pulls itself together, dry bones rattling and clicking into place. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 1.0
+ },
+ "bones_strike.1": {
+  "asked": "A skeleton arm swings a rusty sword, bone clicks and a blade swish. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "bones_strike.2": {
+  "asked": "A skeleton arm swings a rusty sword, bone clicks and a blade swish. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "bones_strike.3": {
+  "asked": "A skeleton arm swings a rusty sword, bone clicks and a blade swish. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "bones_taunt.1": {
+  "asked": "Dry bones rattle while a skeleton walks, teeth clacking. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "bones_taunt.2": {
+  "asked": "Dry bones rattle while a skeleton walks, teeth clacking. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "bones_taunt.3": {
+  "asked": "Dry bones rattle while a skeleton walks, teeth clacking. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "bones_taunt.4": {
+  "asked": "Dry bones rattle while a skeleton walks, teeth clacking. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "bow.1": {
+  "asked": "A longbow is released, a taut string snap and the arrow whips away. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "bow.10": {
+  "asked": "A hunting bow shoots an arrow, loud twang of the string and a quick whoosh. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "bow.2": {
+  "asked": "A longbow is released, a taut string snap and the arrow whips away. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "bow.3": {
+  "asked": "A longbow is released, a taut string snap and the arrow whips away. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "bow.4": {
+  "asked": "A longbow is released, a taut string snap and the arrow whips away. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "bow.5": {
+  "asked": "A longbow is released, a taut string snap and the arrow whips away. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "bow.6": {
+  "asked": "A hunting bow shoots an arrow, loud twang of the string and a quick whoosh. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "bow.7": {
+  "asked": "A hunting bow shoots an arrow, loud twang of the string and a quick whoosh. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "bow.8": {
+  "asked": "A hunting bow shoots an arrow, loud twang of the string and a quick whoosh. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "bow.9": {
+  "asked": "A hunting bow shoots an arrow, loud twang of the string and a quick whoosh. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "crash_earth.1": {
+  "asked": "A head-sized catapult stone smashes into the ground, a hard thud with gravel and dirt spraying. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "crash_earth.2": {
+  "asked": "A head-sized catapult stone smashes into the ground, a hard thud with gravel and dirt spraying. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "crash_earth.3": {
+  "asked": "A head-sized catapult stone smashes into the ground, a hard thud with gravel and dirt spraying. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "crash_earth.4": {
+  "asked": "A head-sized catapult stone smashes into the ground, a hard thud with gravel and dirt spraying. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "crash_water.1": {
+  "asked": "A big catapult stone plunges into a river, a deep heavy splash and falling drops. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "crash_water.2": {
+  "asked": "A big catapult stone plunges into a river, a deep heavy splash and falling drops. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "crash_water.3": {
+  "asked": "A big catapult stone plunges into a river, a deep heavy splash and falling drops. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "frost_wave.1": {
+  "asked": "Ice crystals burst outward, a crisp freezing crackle with a glassy shimmer. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "frost_wave.2": {
+  "asked": "Ice crystals burst outward, a crisp freezing crackle with a glassy shimmer. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "frost_wave.3": {
+  "asked": "Ice crystals burst outward, a crisp freezing crackle with a glassy shimmer. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "frost_wave.4": {
+  "asked": "Ice crystals burst outward, a crisp freezing crackle with a glassy shimmer. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "frost_wave.5": {
+  "asked": "A sheet of ice cracks and freezes over, crunchy crackle with a glassy chime. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "frost_wave.6": {
+  "asked": "A sheet of ice cracks and freezes over, crunchy crackle with a glassy chime. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "frost_wave.7": {
+  "asked": "A sheet of ice cracks and freezes over, crunchy crackle with a glassy chime. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "frost_wave.8": {
+  "asked": "A sheet of ice cracks and freezes over, crunchy crackle with a glassy chime. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "goblin_die.1": {
+  "asked": "A small goblin creature with a raspy, high, nasal voice dies with a shrill squeal that breaks off, a small body drops on dirt. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "goblin_die.2": {
+  "asked": "A small goblin creature with a raspy, high, nasal voice dies with a shrill squeal that breaks off, a small body drops on dirt. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "goblin_die.3": {
+  "asked": "A small goblin creature with a raspy, high, nasal voice dies with a shrill squeal that breaks off, a small body drops on dirt. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "goblin_die.4": {
+  "asked": "A small goblin creature with a raspy, high, nasal voice dies with a shrill squeal that breaks off, a small body drops on dirt. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "goblin_die.5": {
+  "asked": "A small goblin creature with a raspy, high, nasal voice dies with a shrill squeal that breaks off, a small body drops on dirt. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "goblin_enter.1": {
+  "asked": "A small goblin creature with a raspy, high, nasal voice shrieks one excited shrill battle yelp. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 1.0
+ },
+ "goblin_enter.2": {
+  "asked": "A small goblin creature with a raspy, high, nasal voice shrieks one excited shrill battle yelp. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 1.0
+ },
+ "goblin_enter.3": {
+  "asked": "A small goblin creature with a raspy, high, nasal voice shrieks one excited shrill battle yelp. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 1.0
+ },
+ "goblin_enter.4": {
+  "asked": "A small goblin creature with a raspy, high, nasal voice shrieks one excited shrill battle yelp. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 1.0
+ },
+ "goblin_hurt.1": {
+  "asked": "A small goblin creature with a raspy, high, nasal voice squeals in pain, one short high yelp. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "goblin_hurt.2": {
+  "asked": "A small goblin creature with a raspy, high, nasal voice squeals in pain, one short high yelp. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "goblin_hurt.3": {
+  "asked": "A small goblin creature with a raspy, high, nasal voice squeals in pain, one short high yelp. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "goblin_hurt.4": {
+  "asked": "A small goblin creature with a raspy, high, nasal voice squeals in pain, one short high yelp. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "goblin_strike.1": {
+  "asked": "A small goblin creature with a raspy, high, nasal voice snarls with effort while slashing with a small rusty blade. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "goblin_strike.2": {
+  "asked": "A small goblin creature with a raspy, high, nasal voice snarls with effort while slashing with a small rusty blade. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "goblin_strike.3": {
+  "asked": "A small goblin creature with a raspy, high, nasal voice snarls with effort while slashing with a small rusty blade. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "goblin_taunt.1": {
+  "asked": "A small goblin creature with a raspy, high, nasal voice chatters and snickers nastily, short creature gibberish. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "goblin_taunt.10": {
+  "asked": "A small goblin cackles in quick separate bursts, raspy, nasal and nasty, heh heh heh. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "goblin_taunt.2": {
+  "asked": "A small goblin creature with a raspy, high, nasal voice chatters and snickers nastily, short creature gibberish. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "goblin_taunt.3": {
+  "asked": "A small goblin creature with a raspy, high, nasal voice chatters and snickers nastily, short creature gibberish. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "goblin_taunt.4": {
+  "asked": "A small goblin creature with a raspy, high, nasal voice chatters and snickers nastily, short creature gibberish. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "goblin_taunt.5": {
+  "asked": "A small goblin creature with a raspy, high, nasal voice chatters and snickers nastily, short creature gibberish. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "goblin_taunt.6": {
+  "asked": "A small goblin cackles in quick separate bursts, raspy, nasal and nasty, heh heh heh. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "goblin_taunt.7": {
+  "asked": "A small goblin cackles in quick separate bursts, raspy, nasal and nasty, heh heh heh. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "goblin_taunt.8": {
+  "asked": "A small goblin cackles in quick separate bursts, raspy, nasal and nasty, heh heh heh. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "goblin_taunt.9": {
+  "asked": "A small goblin cackles in quick separate bursts, raspy, nasal and nasty, heh heh heh. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "great_sling.1": {
+  "asked": "A huge trebuchet swings, heavy timber groans, chains rattle and the sling whips a boulder into the air. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 8,
+  "seconds": 1.4
+ },
+ "great_sling.2": {
+  "asked": "A huge trebuchet swings, heavy timber groans, chains rattle and the sling whips a boulder into the air. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 8,
+  "seconds": 1.4
+ },
+ "great_sling.3": {
+  "asked": "A huge trebuchet swings, heavy timber groans, chains rattle and the sling whips a boulder into the air. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 8,
+  "seconds": 1.4
+ },
+ "harpy_die.1": {
+  "asked": "A harpy dies with a falling shriek, feathers flutter and a light body hits the ground. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "harpy_die.2": {
+  "asked": "A harpy dies with a falling shriek, feathers flutter and a light body hits the ground. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "harpy_die.3": {
+  "asked": "A harpy dies with a falling shriek, feathers flutter and a light body hits the ground. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "harpy_die.4": {
+  "asked": "A harpy dies with a falling shriek, feathers flutter and a light body hits the ground. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "harpy_die.5": {
+  "asked": "A harpy dies with a falling shriek, feathers flutter and a light body hits the ground. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "harpy_die.6": {
+  "asked": "A harpy dies with a falling shriek, feathers flutter and a light body hits the ground. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "harpy_enter.1": {
+  "asked": "A harpy screeches, half woman half bird of prey, piercing and angry. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 1.0
+ },
+ "harpy_enter.2": {
+  "asked": "A harpy screeches, half woman half bird of prey, piercing and angry. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 1.0
+ },
+ "harpy_enter.3": {
+  "asked": "A harpy screeches, half woman half bird of prey, piercing and angry. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 1.0
+ },
+ "harpy_hurt.1": {
+  "asked": "A harpy squawks in pain, one short shriek. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "harpy_hurt.2": {
+  "asked": "A harpy squawks in pain, one short shriek. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "harpy_hurt.3": {
+  "asked": "A harpy squawks in pain, one short shriek. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "harpy_strike.1": {
+  "asked": "A bird of prey strikes with its talons, a fast wing whoosh and a rasping cry. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "harpy_strike.2": {
+  "asked": "A bird of prey strikes with its talons, a fast wing whoosh and a rasping cry. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "harpy_strike.3": {
+  "asked": "A bird of prey strikes with its talons, a fast wing whoosh and a rasping cry. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "harpy_taunt.1": {
+  "asked": "A harpy caws a harsh short shriek with a flutter of feathered wings. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "harpy_taunt.2": {
+  "asked": "A harpy caws a harsh short shriek with a flutter of feathered wings. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "harpy_taunt.3": {
+  "asked": "A harpy caws a harsh short shriek with a flutter of feathered wings. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "harpy_taunt.4": {
+  "asked": "A harpy caws a harsh short shriek with a flutter of feathered wings. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "harpy_taunt.5": {
+  "asked": "A harpy caws a harsh short shriek with a flutter of feathered wings. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "hit_bone.1": {
+  "asked": "An arrow smashes into dry bones, one short brittle crack. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_bone.2": {
+  "asked": "An arrow smashes into dry bones, one short brittle crack. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_bone.3": {
+  "asked": "An arrow smashes into dry bones, one short brittle crack. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_bone.4": {
+  "asked": "An arrow smashes into dry bones, one short brittle crack. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_bone.5": {
+  "asked": "An arrow smashes into dry bones, one short brittle crack. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_earth.1": {
+  "asked": "A heavy crossbow bolt drives into packed earth, one short gritty thud. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_earth.2": {
+  "asked": "A heavy crossbow bolt drives into packed earth, one short gritty thud. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_earth.3": {
+  "asked": "A heavy crossbow bolt drives into packed earth, one short gritty thud. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_earth.4": {
+  "asked": "A heavy crossbow bolt drives into packed earth, one short gritty thud. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_flesh.1": {
+  "asked": "An arrow thuds into a thick leather-clad body, one short meaty impact. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_flesh.2": {
+  "asked": "An arrow thuds into a thick leather-clad body, one short meaty impact. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_flesh.3": {
+  "asked": "An arrow thuds into a thick leather-clad body, one short meaty impact. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_flesh.4": {
+  "asked": "An arrow thuds into a thick leather-clad body, one short meaty impact. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_flesh.5": {
+  "asked": "An arrow thuds into a thick leather-clad body, one short meaty impact. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_flesh.6": {
+  "asked": "An arrow thuds into a thick leather-clad body, one short meaty impact. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_flesh.7": {
+  "asked": "An arrow thuds into a thick leather-clad body, one short meaty impact. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_iron.1": {
+  "asked": "An arrowhead strikes a thick iron breastplate, one short hard metallic clank, damped. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_iron.2": {
+  "asked": "An arrowhead strikes a thick iron breastplate, one short hard metallic clank, damped. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_iron.3": {
+  "asked": "An arrowhead strikes a thick iron breastplate, one short hard metallic clank, damped. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_iron.4": {
+  "asked": "An arrowhead strikes a thick iron breastplate, one short hard metallic clank, damped. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_iron.5": {
+  "asked": "An arrowhead strikes a thick iron breastplate, one short hard metallic clank, damped. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_iron.6": {
+  "asked": "An arrowhead strikes a thick iron breastplate, one short hard metallic clank, damped. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_iron.7": {
+  "asked": "An arrowhead strikes a thick iron breastplate, one short hard metallic clank, damped. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_water.1": {
+  "asked": "An arrow plunges into a river, one short sharp splash. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "hit_water.2": {
+  "asked": "An arrow plunges into a river, one short sharp splash. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "hit_water.3": {
+  "asked": "An arrow plunges into a river, one short sharp splash. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "hit_water.4": {
+  "asked": "An arrow plunges into a river, one short sharp splash. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "hit_wood.1": {
+  "asked": "An arrow strikes a thick wooden log, one short solid woody knock. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_wood.2": {
+  "asked": "An arrow strikes a thick wooden log, one short solid woody knock. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_wood.3": {
+  "asked": "An arrow strikes a thick wooden log, one short solid woody knock. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_wood.4": {
+  "asked": "An arrow strikes a thick wooden log, one short solid woody knock. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_wood.5": {
+  "asked": "An arrow strikes a thick wooden log, one short solid woody knock. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hit_wood.6": {
+  "asked": "An arrow strikes a thick wooden log, one short solid woody knock. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "hot_oil.1": {
+  "asked": "A cauldron of boiling oil is poured out, thick splash and fierce sizzling. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 1.0
+ },
+ "hot_oil.2": {
+  "asked": "A cauldron of boiling oil is poured out, thick splash and fierce sizzling. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 1.0
+ },
+ "hot_oil.3": {
+  "asked": "A cauldron of boiling oil is poured out, thick splash and fierce sizzling. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 1.0
+ },
+ "iron_die.1": {
+  "asked": "A warrior in heavy iron plate armor collapses, plates crash and clatter on the ground. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "iron_die.2": {
+  "asked": "A warrior in heavy iron plate armor collapses, plates crash and clatter on the ground. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "iron_die.3": {
+  "asked": "A warrior in heavy iron plate armor collapses, plates crash and clatter on the ground. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "iron_die.4": {
+  "asked": "A warrior in heavy iron plate armor collapses, plates crash and clatter on the ground. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "iron_enter.1": {
+  "asked": "A warrior in thick iron plate armor stomps forward, heavy plates clanking, a muffled growl inside the helmet. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "iron_enter.2": {
+  "asked": "A warrior in thick iron plate armor stomps forward, heavy plates clanking, a muffled growl inside the helmet. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "iron_enter.3": {
+  "asked": "A warrior in thick iron plate armor stomps forward, heavy plates clanking, a muffled growl inside the helmet. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "iron_enter.4": {
+  "asked": "A brute in loose iron plate armor stamps twice, loud bright clanking and rattling of heavy metal plates. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "iron_enter.5": {
+  "asked": "A brute in loose iron plate armor stamps twice, loud bright clanking and rattling of heavy metal plates. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "iron_enter.6": {
+  "asked": "A brute in loose iron plate armor stamps twice, loud bright clanking and rattling of heavy metal plates. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "iron_hurt.1": {
+  "asked": "Iron armor plate buckles and cracks, a muffled grunt of pain inside a helmet. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "iron_hurt.2": {
+  "asked": "Iron armor plate buckles and cracks, a muffled grunt of pain inside a helmet. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "iron_hurt.3": {
+  "asked": "Iron armor plate buckles and cracks, a muffled grunt of pain inside a helmet. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "iron_strike.1": {
+  "asked": "An iron gauntlet swings a massive mace, armor clanks, dull metal slam. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "iron_strike.2": {
+  "asked": "An iron gauntlet swings a massive mace, armor clanks, dull metal slam. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "iron_strike.3": {
+  "asked": "An iron gauntlet swings a massive mace, armor clanks, dull metal slam. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "iron_taunt.1": {
+  "asked": "Thick iron armor plates clank with one heavy step, a muffled gruff grunt inside a helmet. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "iron_taunt.2": {
+  "asked": "Thick iron armor plates clank with one heavy step, a muffled gruff grunt inside a helmet. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "iron_taunt.3": {
+  "asked": "Thick iron armor plates clank with one heavy step, a muffled gruff grunt inside a helmet. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "iron_taunt.4": {
+  "asked": "Thick iron armor plates clank with one heavy step, a muffled gruff grunt inside a helmet. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "lightning.1": {
+  "asked": "A magic lightning bolt cracks, one sharp electric snap and a sizzling crackle. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "lightning.2": {
+  "asked": "A magic lightning bolt cracks, one sharp electric snap and a sizzling crackle. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "lightning.3": {
+  "asked": "A magic lightning bolt cracks, one sharp electric snap and a sizzling crackle. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "lightning.4": {
+  "asked": "A magic lightning bolt cracks, one sharp electric snap and a sizzling crackle. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "lightning.5": {
+  "asked": "A magic lightning bolt cracks, one sharp electric snap and a sizzling crackle. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "lightning.6": {
+  "asked": "A magic lightning bolt cracks, one sharp electric snap and a sizzling crackle. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "march.1": {
+  "asked": "A horde of dozens of armored monsters marching in the distance on a dirt road, steady trampling feet, leather and iron rattling, low murmur of growling voices, constant and even. Dry, no music, no words.",
+  "cost": 44,
+  "seconds": 8.0
+ },
+ "newt_die.1": {
+  "asked": "A slimy amphibian creature dies with a bubbling gurgle and a wet splat. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "newt_die.2": {
+  "asked": "A slimy amphibian creature dies with a bubbling gurgle and a wet splat. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "newt_die.3": {
+  "asked": "A slimy amphibian creature dies with a bubbling gurgle and a wet splat. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "newt_die.4": {
+  "asked": "A slimy amphibian creature dies with a bubbling gurgle and a wet splat. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "newt_die.5": {
+  "asked": "A slimy amphibian creature dies with a bubbling gurgle and a wet splat. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "newt_enter.1": {
+  "asked": "A slimy amphibian creature pops out of the water with a bubbling croak. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "newt_enter.2": {
+  "asked": "A slimy amphibian creature pops out of the water with a bubbling croak. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "newt_enter.3": {
+  "asked": "A slimy amphibian creature pops out of the water with a bubbling croak. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "newt_hurt.1": {
+  "asked": "A slimy amphibian creature squeals wetly in pain. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "newt_hurt.2": {
+  "asked": "A slimy amphibian creature squeals wetly in pain. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "newt_hurt.3": {
+  "asked": "A slimy amphibian creature squeals wetly in pain. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "newt_strike.1": {
+  "asked": "A slimy amphibian creature lunges with a wet gurgling snarl and a slap. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "newt_strike.2": {
+  "asked": "A slimy amphibian creature lunges with a wet gurgling snarl and a slap. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "newt_strike.3": {
+  "asked": "A slimy amphibian creature lunges with a wet gurgling snarl and a slap. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "newt_taunt.1": {
+  "asked": "A slimy amphibian creature gurgles and croaks, wet throat. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "newt_taunt.2": {
+  "asked": "A slimy amphibian creature gurgles and croaks, wet throat. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "newt_taunt.3": {
+  "asked": "A slimy amphibian creature gurgles and croaks, wet throat. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "newt_taunt.4": {
+  "asked": "A slimy amphibian creature gurgles and croaks, wet throat. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "orc_die.1": {
+  "asked": "A big brutish orc warrior with a deep gravelly voice dies with a choked groan and falls, heavy leather-clad body thud on earth. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "orc_die.2": {
+  "asked": "A big brutish orc warrior with a deep gravelly voice dies with a choked groan and falls, heavy leather-clad body thud on earth. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "orc_die.3": {
+  "asked": "A big brutish orc warrior with a deep gravelly voice dies with a choked groan and falls, heavy leather-clad body thud on earth. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "orc_die.4": {
+  "asked": "A big brutish orc warrior with a deep gravelly voice dies with a choked groan and falls, heavy leather-clad body thud on earth. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "orc_die.5": {
+  "asked": "A big brutish orc warrior with a deep gravelly voice dies with a choked groan and falls, heavy leather-clad body thud on earth. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "orc_enter.1": {
+  "asked": "A big brutish orc warrior with a deep gravelly voice roars one fierce war cry. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 6,
+  "seconds": 1.1
+ },
+ "orc_enter.2": {
+  "asked": "A big brutish orc warrior with a deep gravelly voice roars one fierce war cry. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 6,
+  "seconds": 1.1
+ },
+ "orc_enter.3": {
+  "asked": "A big brutish orc warrior with a deep gravelly voice roars one fierce war cry. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 6,
+  "seconds": 1.1
+ },
+ "orc_enter.4": {
+  "asked": "A big brutish orc warrior with a deep gravelly voice roars one fierce war cry. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 6,
+  "seconds": 1.1
+ },
+ "orc_hurt.1": {
+  "asked": "A big brutish orc warrior with a deep gravelly voice grunts in pain, short. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "orc_hurt.2": {
+  "asked": "A big brutish orc warrior with a deep gravelly voice grunts in pain, short. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "orc_hurt.3": {
+  "asked": "A big brutish orc warrior with a deep gravelly voice grunts in pain, short. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "orc_hurt.4": {
+  "asked": "A big brutish orc warrior with a deep gravelly voice grunts in pain, short. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "orc_strike.1": {
+  "asked": "A big brutish orc warrior with a deep gravelly voice shouts with effort, swinging a heavy axe through the air. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "orc_strike.2": {
+  "asked": "A big brutish orc warrior with a deep gravelly voice shouts with effort, swinging a heavy axe through the air. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "orc_strike.3": {
+  "asked": "A big brutish orc warrior with a deep gravelly voice shouts with effort, swinging a heavy axe through the air. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "orc_strike.4": {
+  "asked": "A big brutish orc warrior with a deep gravelly voice shouts with effort, swinging a heavy axe through the air. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "orc_taunt.1": {
+  "asked": "A big brutish orc warrior with a deep gravelly voice grunts and snorts gruffly, one short menacing growl. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "orc_taunt.2": {
+  "asked": "A big brutish orc warrior with a deep gravelly voice grunts and snorts gruffly, one short menacing growl. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "orc_taunt.3": {
+  "asked": "A big brutish orc warrior with a deep gravelly voice grunts and snorts gruffly, one short menacing growl. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "orc_taunt.4": {
+  "asked": "A big brutish orc warrior with a deep gravelly voice grunts and snorts gruffly, one short menacing growl. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "orc_taunt.5": {
+  "asked": "A big brutish orc warrior with a deep gravelly voice grunts and snorts gruffly, one short menacing growl. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "quarrels.1": {
+  "asked": "Four heavy crossbows fire in quick succession, string snaps and wooden clacks. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "quarrels.2": {
+  "asked": "Four heavy crossbows fire in quick succession, string snaps and wooden clacks. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "quarrels.3": {
+  "asked": "Four heavy crossbows fire in quick succession, string snaps and wooden clacks. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "quarrels.4": {
+  "asked": "Four heavy crossbows fire in quick succession, string snaps and wooden clacks. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "raft_die.1": {
+  "asked": "A log raft breaks apart, timbers splinter loudly and it sinks with a big splash. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 10,
+  "seconds": 1.8
+ },
+ "raft_die.2": {
+  "asked": "A log raft breaks apart, timbers splinter loudly and it sinks with a big splash. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 10,
+  "seconds": 1.8
+ },
+ "raft_die.3": {
+  "asked": "A log raft breaks apart, timbers splinter loudly and it sinks with a big splash. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 10,
+  "seconds": 1.8
+ },
+ "raft_enter.1": {
+  "asked": "A crew of rough orcs grunts one deep rowing call together, wooden oars hit the water. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.7
+ },
+ "raft_enter.2": {
+  "asked": "A crew of rough orcs grunts one deep rowing call together, wooden oars hit the water. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.7
+ },
+ "raft_enter.3": {
+  "asked": "A crew of rough orcs grunts one deep rowing call together, wooden oars hit the water. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.7
+ },
+ "raft_hurt.1": {
+  "asked": "Thick wooden planks of a raft crack and split. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "raft_hurt.2": {
+  "asked": "Thick wooden planks of a raft crack and split. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "raft_hurt.3": {
+  "asked": "Thick wooden planks of a raft crack and split. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "raft_taunt.1": {
+  "asked": "Heavy wooden oars pull through water in one stroke, log raft creaks, low grunts. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "raft_taunt.2": {
+  "asked": "Heavy wooden oars pull through water in one stroke, log raft creaks, low grunts. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "raft_taunt.3": {
+  "asked": "Heavy wooden oars pull through water in one stroke, log raft creaks, low grunts. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "raft_taunt.4": {
+  "asked": "Heavy wooden oars pull through water in one stroke, log raft creaks, low grunts. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "river_enter.1": {
+  "asked": "An enormous troll surges up out of a river, water pouring off it, a deep gurgling bellow. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.7
+ },
+ "river_enter.2": {
+  "asked": "An enormous troll surges up out of a river, water pouring off it, a deep gurgling bellow. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.7
+ },
+ "river_enter.3": {
+  "asked": "An enormous troll surges up out of a river, water pouring off it, a deep gurgling bellow. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.7
+ },
+ "river_taunt.1": {
+  "asked": "An enormous wet troll grumbles through a throat full of water, sloshing. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "river_taunt.2": {
+  "asked": "An enormous wet troll grumbles through a throat full of water, sloshing. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "river_taunt.3": {
+  "asked": "An enormous wet troll grumbles through a throat full of water, sloshing. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "sac_taunt.1": {
+  "asked": "A giant egg sac pulses, wet membrane throbbing with tiny things scratching inside. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 1.0
+ },
+ "sac_taunt.2": {
+  "asked": "A giant egg sac pulses, wet membrane throbbing with tiny things scratching inside. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 1.0
+ },
+ "sac_taunt.3": {
+  "asked": "A giant egg sac pulses, wet membrane throbbing with tiny things scratching inside. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 1.0
+ },
+ "shade_die.1": {
+  "asked": "A shadow ghost bursts into a sighing gust of cold air. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 1.0
+ },
+ "shade_die.2": {
+  "asked": "A shadow ghost bursts into a sighing gust of cold air. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 1.0
+ },
+ "shade_die.3": {
+  "asked": "A shadow ghost bursts into a sighing gust of cold air. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 1.0
+ },
+ "shade_die.4": {
+  "asked": "A shadow ghost bursts into a sighing gust of cold air. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 1.0
+ },
+ "shade_enter.1": {
+  "asked": "A shadow ghost exhales one long icy breath, airy and chilling. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 6,
+  "seconds": 1.1
+ },
+ "shade_enter.2": {
+  "asked": "A shadow ghost exhales one long icy breath, airy and chilling. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 6,
+  "seconds": 1.1
+ },
+ "shade_enter.3": {
+  "asked": "A shadow ghost exhales one long icy breath, airy and chilling. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 6,
+  "seconds": 1.1
+ },
+ "shade_taunt.1": {
+  "asked": "A shadow ghost slips past, soft raspy inhale and a faint airy rush. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "shade_taunt.2": {
+  "asked": "A shadow ghost slips past, soft raspy inhale and a faint airy rush. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "shade_taunt.3": {
+  "asked": "A shadow ghost slips past, soft raspy inhale and a faint airy rush. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "shade_taunt.4": {
+  "asked": "A shadow ghost slips past, soft raspy inhale and a faint airy rush. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "shaman_taunt.1": {
+  "asked": "An old orc shaman hums a low guttural throat chant while shaking a bone rattle. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.3
+ },
+ "shaman_taunt.2": {
+  "asked": "An old orc shaman hums a low guttural throat chant while shaking a bone rattle. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.3
+ },
+ "shaman_taunt.3": {
+  "asked": "An old orc shaman hums a low guttural throat chant while shaking a bone rattle. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.3
+ },
+ "shaman_taunt.4": {
+  "asked": "An old orc shaman hums a low guttural throat chant while shaking a bone rattle. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.3
+ },
+ "siege_bolt.1": {
+  "asked": "A big siege ballista fires, thick ropes snap, a hard wooden thunk and a heavy bolt rushes away. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "siege_bolt.2": {
+  "asked": "A big siege ballista fires, thick ropes snap, a hard wooden thunk and a heavy bolt rushes away. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "siege_bolt.3": {
+  "asked": "A big siege ballista fires, thick ropes snap, a hard wooden thunk and a heavy bolt rushes away. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "siege_bolt.4": {
+  "asked": "A big siege ballista fires, thick ropes snap, a hard wooden thunk and a heavy bolt rushes away. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "sling_arm.1": {
+  "asked": "A wooden catapult arm slams against its padded beam and hurls a stone, creak, thud and whoosh. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "sling_arm.2": {
+  "asked": "A wooden catapult arm slams against its padded beam and hurls a stone, creak, thud and whoosh. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "sling_arm.3": {
+  "asked": "A wooden catapult arm slams against its padded beam and hurls a stone, creak, thud and whoosh. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "sling_arm.4": {
+  "asked": "A wooden catapult arm slams against its padded beam and hurls a stone, creak, thud and whoosh. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "sneak_enter.1": {
+  "asked": "A small goblin creature with a raspy, high, nasal voice snickers very quietly behind its hand, hushed and sly. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "sneak_enter.2": {
+  "asked": "A small goblin creature with a raspy, high, nasal voice snickers very quietly behind its hand, hushed and sly. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "sneak_enter.3": {
+  "asked": "A small goblin creature with a raspy, high, nasal voice snickers very quietly behind its hand, hushed and sly. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "sneak_enter.4": {
+  "asked": "A small goblin giggles under its breath, four short breathy raspy snickers. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "sneak_enter.5": {
+  "asked": "A small goblin giggles under its breath, four short breathy raspy snickers. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "sneak_enter.6": {
+  "asked": "A small goblin giggles under its breath, four short breathy raspy snickers. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "spear_throw.1": {
+  "asked": "A heavy spear is hurled, a grunt-free sharp whoosh with a wooden flutter. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "spear_throw.2": {
+  "asked": "A heavy spear is hurled, a grunt-free sharp whoosh with a wooden flutter. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "spear_throw.3": {
+  "asked": "A heavy spear is hurled, a grunt-free sharp whoosh with a wooden flutter. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "spider_die.1": {
+  "asked": "A dog-sized spider is squashed, a brittle shell crunch and a dying hiss. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "spider_die.2": {
+  "asked": "A dog-sized spider is squashed, a brittle shell crunch and a dying hiss. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "spider_die.3": {
+  "asked": "A dog-sized spider is squashed, a brittle shell crunch and a dying hiss. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "spider_die.4": {
+  "asked": "A dog-sized spider is squashed, a brittle shell crunch and a dying hiss. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.6
+ },
+ "spider_strike.1": {
+  "asked": "A dog-sized spider hisses and bites, wet fang snap. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "spider_strike.2": {
+  "asked": "A dog-sized spider hisses and bites, wet fang snap. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "spider_strike.3": {
+  "asked": "A dog-sized spider hisses and bites, wet fang snap. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "spider_taunt.1": {
+  "asked": "A dog-sized spider skitters over stone, quick clicking legs and a chittering hiss. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "spider_taunt.2": {
+  "asked": "A dog-sized spider skitters over stone, quick clicking legs and a chittering hiss. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "spider_taunt.3": {
+  "asked": "A dog-sized spider skitters over stone, quick clicking legs and a chittering hiss. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "spider_taunt.4": {
+  "asked": "A dog-sized spider skitters over stone, quick clicking legs and a chittering hiss. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "stone_sword.1": {
+  "asked": "A giant stone statue sweeps its marble sword, a heavy whoosh and grinding stone impact. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "stone_sword.2": {
+  "asked": "A giant stone statue sweeps its marble sword, a heavy whoosh and grinding stone impact. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "stone_sword.3": {
+  "asked": "A giant stone statue sweeps its marble sword, a heavy whoosh and grinding stone impact. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "stone_sword.4": {
+  "asked": "A giant stone statue sweeps its marble sword, a heavy whoosh and grinding stone impact. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "troll_die.1": {
+  "asked": "An enormous troll with a very deep cavernous throat gives a last dying groan and crashes to the ground, earth-shaking heavy body fall. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.7
+ },
+ "troll_die.2": {
+  "asked": "An enormous troll with a very deep cavernous throat gives a last dying groan and crashes to the ground, earth-shaking heavy body fall. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.7
+ },
+ "troll_die.3": {
+  "asked": "An enormous troll with a very deep cavernous throat gives a last dying groan and crashes to the ground, earth-shaking heavy body fall. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.7
+ },
+ "troll_die.4": {
+  "asked": "An enormous troll with a very deep cavernous throat gives a last dying groan and crashes to the ground, earth-shaking heavy body fall. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.7
+ },
+ "troll_die.5": {
+  "asked": "An enormous troll with a very deep cavernous throat gives a last dying groan and crashes to the ground, earth-shaking heavy body fall. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.7
+ },
+ "troll_enter.1": {
+  "asked": "An enormous troll with a very deep cavernous throat bellows one long furious roar. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.6
+ },
+ "troll_enter.2": {
+  "asked": "An enormous troll with a very deep cavernous throat bellows one long furious roar. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.6
+ },
+ "troll_enter.3": {
+  "asked": "An enormous troll with a very deep cavernous throat bellows one long furious roar. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.6
+ },
+ "troll_hurt.1": {
+  "asked": "An enormous troll with a very deep cavernous throat roars in pain, short and angry. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "troll_hurt.2": {
+  "asked": "An enormous troll with a very deep cavernous throat roars in pain, short and angry. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "troll_hurt.3": {
+  "asked": "An enormous troll with a very deep cavernous throat roars in pain, short and angry. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "troll_hurt.4": {
+  "asked": "An enormous troll with a very deep cavernous throat roars in pain, short and angry. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "troll_hurt.5": {
+  "asked": "An enormous troll with a very deep cavernous throat roars in pain, short and angry. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "troll_strike.1": {
+  "asked": "An enormous troll with a very deep cavernous throat grunts and smashes a tree trunk club into stone. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "troll_strike.2": {
+  "asked": "An enormous troll with a very deep cavernous throat grunts and smashes a tree trunk club into stone. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "troll_strike.3": {
+  "asked": "An enormous troll with a very deep cavernous throat grunts and smashes a tree trunk club into stone. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "troll_taunt.1": {
+  "asked": "An enormous troll with a very deep cavernous throat grumbles and huffs, low and slow. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 6,
+  "seconds": 1.1
+ },
+ "troll_taunt.2": {
+  "asked": "An enormous troll with a very deep cavernous throat grumbles and huffs, low and slow. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 6,
+  "seconds": 1.1
+ },
+ "troll_taunt.3": {
+  "asked": "An enormous troll with a very deep cavernous throat grumbles and huffs, low and slow. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 6,
+  "seconds": 1.1
+ },
+ "troll_taunt.4": {
+  "asked": "An enormous troll with a very deep cavernous throat grumbles and huffs, low and slow. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 6,
+  "seconds": 1.1
+ },
+ "wolf_die.1": {
+  "asked": "A big wolf whimpers a last yelp and its body tumbles onto the ground. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "wolf_die.2": {
+  "asked": "A big wolf whimpers a last yelp and its body tumbles onto the ground. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "wolf_die.3": {
+  "asked": "A big wolf whimpers a last yelp and its body tumbles onto the ground. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "wolf_die.4": {
+  "asked": "A big wolf whimpers a last yelp and its body tumbles onto the ground. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 5,
+  "seconds": 0.9
+ },
+ "wolf_enter.1": {
+  "asked": "A huge war wolf howls once, savage and close. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.3
+ },
+ "wolf_enter.2": {
+  "asked": "A huge war wolf howls once, savage and close. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.3
+ },
+ "wolf_enter.3": {
+  "asked": "A huge war wolf howls once, savage and close. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.3
+ },
+ "wolf_hurt.1": {
+  "asked": "A big wolf yelps in pain once. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "wolf_hurt.2": {
+  "asked": "A big wolf yelps in pain once. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "wolf_hurt.3": {
+  "asked": "A big wolf yelps in pain once. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "wolf_strike.1": {
+  "asked": "A big wolf lunges and snaps its jaws shut, quick growl and teeth clack. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "wolf_strike.2": {
+  "asked": "A big wolf lunges and snaps its jaws shut, quick growl and teeth clack. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "wolf_strike.3": {
+  "asked": "A big wolf lunges and snaps its jaws shut, quick growl and teeth clack. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 3,
+  "seconds": 0.5
+ },
+ "wolf_strike.4": {
+  "asked": "A big wolf snarls and bites, a short vicious growl that ends with its jaws snapping shut. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "wolf_strike.5": {
+  "asked": "A big wolf snarls and bites, a short vicious growl that ends with its jaws snapping shut. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "wolf_strike.6": {
+  "asked": "A big wolf snarls and bites, a short vicious growl that ends with its jaws snapping shut. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "wolf_taunt.1": {
+  "asked": "A huge war wolf snarls and barks once, vicious. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "wolf_taunt.2": {
+  "asked": "A huge war wolf snarls and barks once, vicious. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "wolf_taunt.3": {
+  "asked": "A huge war wolf snarls and barks once, vicious. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "wolf_taunt.4": {
+  "asked": "A huge war wolf snarls and barks once, vicious. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "wolf_taunt.5": {
+  "asked": "A huge war wolf snarls and barks once, vicious. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "wolf_taunt.6": {
+  "asked": "A huge war wolf snarls and barks once, vicious. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "wraith_die.1": {
+  "asked": "An undead spirit screams a fading hollow wail as it dissolves into air. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 8,
+  "seconds": 1.5
+ },
+ "wraith_die.2": {
+  "asked": "An undead spirit screams a fading hollow wail as it dissolves into air. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 8,
+  "seconds": 1.5
+ },
+ "wraith_die.3": {
+  "asked": "An undead spirit screams a fading hollow wail as it dissolves into air. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 8,
+  "seconds": 1.5
+ },
+ "wraith_die.4": {
+  "asked": "An undead spirit screams a fading hollow wail as it dissolves into air. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 8,
+  "seconds": 1.5
+ },
+ "wraith_die.5": {
+  "asked": "An undead spirit screams a fading hollow wail as it dissolves into air. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 8,
+  "seconds": 1.5
+ },
+ "wraith_enter.1": {
+  "asked": "An undead sorcerer gives a hollow ghostly wail, cold and drawn out. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.7
+ },
+ "wraith_enter.2": {
+  "asked": "An undead sorcerer gives a hollow ghostly wail, cold and drawn out. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.7
+ },
+ "wraith_enter.3": {
+  "asked": "An undead sorcerer gives a hollow ghostly wail, cold and drawn out. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.7
+ },
+ "wraith_enter.4": {
+  "asked": "An undead sorcerer gives a hollow ghostly wail, cold and drawn out. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.7
+ },
+ "wraith_hurt.1": {
+  "asked": "An undead spirit hisses and moans in pain, short and hollow. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "wraith_hurt.2": {
+  "asked": "An undead spirit hisses and moans in pain, short and hollow. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "wraith_hurt.3": {
+  "asked": "An undead spirit hisses and moans in pain, short and hollow. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "wraith_strike.1": {
+  "asked": "A burst of dark magic, a hollow whoosh with a ghostly hiss. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "wraith_strike.2": {
+  "asked": "A burst of dark magic, a hollow whoosh with a ghostly hiss. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "wraith_strike.3": {
+  "asked": "A burst of dark magic, a hollow whoosh with a ghostly hiss. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.7
+ },
+ "wraith_taunt.1": {
+  "asked": "An undead sorcerer whispers a sinister breathy incantation, unintelligible hissing whisper. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "wraith_taunt.2": {
+  "asked": "An undead sorcerer whispers a sinister breathy incantation, unintelligible hissing whisper. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "wraith_taunt.3": {
+  "asked": "An undead sorcerer whispers a sinister breathy incantation, unintelligible hissing whisper. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "wraith_taunt.4": {
+  "asked": "An undead sorcerer whispers a sinister breathy incantation, unintelligible hissing whisper. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "wraith_taunt.5": {
+  "asked": "A sinister ghost whispers in quick hissing breathy syllables, nothing one could understand. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "wraith_taunt.6": {
+  "asked": "A sinister ghost whispers in quick hissing breathy syllables, nothing one could understand. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "wraith_taunt.7": {
+  "asked": "A sinister ghost whispers in quick hissing breathy syllables, nothing one could understand. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "wraith_taunt.8": {
+  "asked": "A sinister ghost whispers in quick hissing breathy syllables, nothing one could understand. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 7,
+  "seconds": 1.2
+ },
+ "wyvern_die.1": {
+  "asked": "A wyvern dragon gives a dying screech that falls in pitch and its big body crashes to the ground. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.7
+ },
+ "wyvern_die.2": {
+  "asked": "A wyvern dragon gives a dying screech that falls in pitch and its big body crashes to the ground. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.7
+ },
+ "wyvern_die.3": {
+  "asked": "A wyvern dragon gives a dying screech that falls in pitch and its big body crashes to the ground. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.7
+ },
+ "wyvern_enter.1": {
+  "asked": "A wyvern dragon screeches, a huge reptile cry both shrill and deep. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.6
+ },
+ "wyvern_enter.2": {
+  "asked": "A wyvern dragon screeches, a huge reptile cry both shrill and deep. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.6
+ },
+ "wyvern_enter.3": {
+  "asked": "A wyvern dragon screeches, a huge reptile cry both shrill and deep. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.6
+ },
+ "wyvern_enter.4": {
+  "asked": "A wyvern dragon screeches, a huge reptile cry both shrill and deep. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 9,
+  "seconds": 1.6
+ },
+ "wyvern_hurt.1": {
+  "asked": "A wyvern dragon shrieks in pain, short and harsh. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "wyvern_hurt.2": {
+  "asked": "A wyvern dragon shrieks in pain, short and harsh. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "wyvern_hurt.3": {
+  "asked": "A wyvern dragon shrieks in pain, short and harsh. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "wyvern_strike.1": {
+  "asked": "A wyvern swoops and bites, leathery wing whoosh and snapping jaws. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "wyvern_strike.2": {
+  "asked": "A wyvern swoops and bites, leathery wing whoosh and snapping jaws. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "wyvern_strike.3": {
+  "asked": "A wyvern swoops and bites, leathery wing whoosh and snapping jaws. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "wyvern_strike.4": {
+  "asked": "A dragon snaps its jaws with a short harsh screech and one whoosh of leathery wings. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "wyvern_strike.5": {
+  "asked": "A dragon snaps its jaws with a short harsh screech and one whoosh of leathery wings. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "wyvern_strike.6": {
+  "asked": "A dragon snaps its jaws with a short harsh screech and one whoosh of leathery wings. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 4,
+  "seconds": 0.8
+ },
+ "wyvern_taunt.1": {
+  "asked": "A wyvern beats its large leathery wings twice and hisses a raspy growl. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 6,
+  "seconds": 1.1
+ },
+ "wyvern_taunt.2": {
+  "asked": "A wyvern beats its large leathery wings twice and hisses a raspy growl. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 6,
+  "seconds": 1.1
+ },
+ "wyvern_taunt.3": {
+  "asked": "A wyvern beats its large leathery wings twice and hisses a raspy growl. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 6,
+  "seconds": 1.1
+ },
+ "wyvern_taunt.4": {
+  "asked": "A wyvern beats its large leathery wings twice and hisses a raspy growl. Dry and very close, no reverb, no echo, no music, no words.",
+  "cost": 6,
+  "seconds": 1.1
+ }
+}

@@ -93,7 +93,7 @@ static func place(g: Node3D, id: String, v: Vector2i, turned := 0) -> bool:
 	if not g.quiet:
 		t.scale = Vector3(0.8, 0.1, 0.8); t.create_tween().tween_property(t, "scale", Vector3.ONE, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); g.puff(t.foot, 12, 0.42); g.fx.ring(t.position, Commanders.ALL[who].color, 1.6 * t.wide(), 0.8); g.sfx.play("build", -5); greet(t)
 	g.board.road = g.roads(); g.later([g.hud.changed, g.regrow, g.show_routes, g.stand_idlers]); return true
-static func why_not_raise(g: Node3D, t: Tower) -> String: return "Highest level already" if t.lvl >= TOP else "Only by day" if g.state != g.BUILD else "No workers left today" if g.workers <= 0 else g.short_of(price(t.lvl + 1))
+static func why_not_raise(g: Node3D, t: Tower) -> String: return "Highest level already" if t.lvl >= TOP else "Only by day" if g.state != g.BUILD else "No workers left today" if g.workers <= 0 else g.short_of(price(t.lvl + 1, g.rules().get("ranks", Data.RANKS)))
 static func raise(g: Node3D, t: Tower) -> bool:
 	var s := why_not_raise(g, t); var c := price(t.lvl + 1, g.rules().get("ranks", Data.RANKS)); if s.begins_with("You need"): g.hud.wants = c
 	if s != "": g.sfx.play("click", -10, 0.6); g.hud.nudge(s); return false
@@ -123,8 +123,8 @@ static func facing(id: String, yaw: float) -> int:
 ## He stands before his house on its own paving, where its model has kept room for him at every level ("stands" in its row: x, z of the model at turn 0), and looks where it looks.
 static func stand(g: Node3D, t: Tower) -> void:
 	if g.quiet: return
-	var n := Commanders.figure(t.d.seat); n.name = "Ally"; t.add_child(n); var at := Vector2(t.d.stands[0], t.d.stands[1]).rotated(t.side * PI / 3.0)
-	n.position = Vector3(at.x, STEP, at.y); n.rotation.y = Hex.yaw(t.front()); n.scale = Vector3.ONE * 0.95; g.pose(n, "idle")
+	var n := Commanders.figure(t.d.seat); n.name = "Ally"; t.add_child(n); var at := Vector2(t.d.stands[0], t.d.stands[1]).rotated(t.side * PI / 3.0) * Tower.drawn(t.id).x
+	n.position = Vector3(at.x, STEP, at.y); n.rotation.y = Hex.yaw(t.front()); n.scale = Vector3.ONE * 1.05; g.pose(n, "idle")
 static func figure(t: Tower) -> Node3D: return t.get_node_or_null("Ally") as Node3D
 static func greet(t: Tower) -> void:
 	var n := figure(t); if not n: return

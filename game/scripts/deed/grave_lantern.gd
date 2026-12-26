@@ -1,19 +1,21 @@
 extends Deed
-## Grave Lantern: as long as it burns, every tower sees who hides in its light. Its oil is castle health, paid at dusk; without it the lantern stays dark all night and sees nobody.
+## Grave Lantern: as long as it burns, every tower sees who hides in its light. Its oil is castle health, paid at dusk, but only if somebody hides tonight; without it the lantern stays dark all night and sees nobody.
 var beat := 0.0
-var free := false             ## Tea Break: nobody hides tonight, so it burns for nothing
+var free := false             ## nobody hides tonight, or Tea Break: it burns for nothing
 var begun := false
 var told := {}                ## whom it has uncovered tonight
 var flame: Node3D
 var lamp: OmniLight3D          ## the pale light it throws on the ground by night
 ## Does anybody hide tonight, as far as the scouts know?
 func quiet_night() -> bool: return not g.count(g.day).keys().any(func(k): return Data.FOES.has(k) and "stealth" in Data.traits(k))
-func at_ease() -> bool: return num("tea") > 0.0 and quiet_night()
+func at_ease() -> bool: return num("tea") > 0.0 or quiet_night()
 func toll() -> int: return 0 if at_ease() else super()
 func options() -> Array: return ["Dark tonight", "Burns for free tonight" if at_ease() else "Burn %d health tonight" % maxi(1, int(num("toll")) - int(Skills.number(g, "thrift", 0.0)))]
-func wise() -> int: return int(at_ease() or not quiet_night() and super() > 0)
+func wise() -> int: return int(at_ease() or super() > 0)
 func says() -> Array: dress(); return []          # the switch redraws the panel: the flame goes on and off with it
-func placed(_new: bool) -> void: dress()
+func placed(new: bool) -> void:
+	if new: pick = 1          # who builds it wants light
+	dress()
 func dusk() -> void: beat = 0.0; told.clear(); begun = false; free = pick > 0 and at_ease()
 func dawn() -> void: t.aim_cells(g.w); dress.call_deferred()          # by day its card says again what it can
 func lit() -> bool: return paid or free
@@ -34,7 +36,7 @@ func ready() -> bool:
 func fires(f: Foe) -> void:
 	if f == null: return
 	var first := told.is_empty(); told[f.get_instance_id()] = true; if not seen(): return
-	g.fx.flash(t.eye(), Color("8fe6ff"), 1.8, 0.3); g.fx.ring(f.position, Color(0.56, 0.9, 1.0), 1.2, 0.5); if first: g.fx.label(t.position + Vector3(0, t.tall + 0.4, 0), "Found you", Color("b8f0ff"), 32)          # he says it once a night
+	g.fx.flash(t.eye(), Color("8fe6ff"), 1.8, 0.3); g.fx.ring(f.position, Color(0.56, 0.9, 1.0), 1.2, 0.5); if first: g.fx.label(t.position + Vector3(0, t.top + 0.4, 0), "Found you", Color("b8f0ff"), 32)          # he says it once a night
 	g.sfx.play("rune", -13, 0.95)
 ## Its flame burns by day if it will burn tonight.
 func dress() -> void:

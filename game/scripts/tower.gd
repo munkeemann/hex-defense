@@ -30,7 +30,8 @@ var men: Archers                        ## the archers one sees on it (kind "arr
 var late := []                          ## arrows of this order that have not left yet: [seconds, which archer, damage]
 var aps: Array = []
 var turn := 0.0
-var tall := 0.0               ## to the top of its model
+var tall := 0.0               ## to the top of its model as it was made: flyers rise over it by that,
+var top := 0.0                ## and as one sees it (drawn)
 var body := 0.5               ## how far from its middle the mouse finds it,
 var hollow := false           ## or, if its ground lies round a hexagon that is not its own, on each of its own hexagons: so what stands in there can be picked too
 var ready_ := false
@@ -72,10 +73,11 @@ func setup(k: String, v: Vector2i, w: World, corner := 0) -> void:
 	hollow = hollow_of(foot)
 	var all := look(k, v, corner); add_child(all); model = all.get_child(0); head = model.find_child("Head", true, false); muzzle = model.find_child("Muzzle", true, false); mouths.assign(parts("Muzzle")); heads.assign(parts("Head"))
 	if head: head_rest = rest_of(head, model)
-	starts.assign((mouths if mouths else [muzzle] if muzzle else []).map(start_of))
+	starts.assign((mouths if mouths else [muzzle] if muzzle else []).map(start_of)); body *= drawn(k).x
 	aps = model.find_children("*", "AnimationPlayer", true, false); if d.kind == "arrow" and not Foe.bare and Archers.here(model): men = Archers.put(self)
 	for a: AnimationPlayer in aps: a.animation_changed.connect(func(_was, n): if n == "idle": a.speed_scale = 1.0)          # hurried only while it loads
 	show_level(); play("idle"); turn = Hex.yaw(front()); swivel(1.0); tall = height(self, model) if not d.has("seat") else Castle.tall(self, model, lvl); if men: tall = maxf(tall, men.top())
+	swell(model, k); top = tall * drawn(k).y; if men: men.scale = model.scale          # last of all: what counts was measured before
 static func rest_of(n: Node3D, up: Node3D) -> Transform3D:
 	var o := n.transform; var q := n.get_parent() as Node3D; while q and q != up: o = q.transform * o; q = q.get_parent() as Node3D
 	return o
@@ -85,10 +87,28 @@ static func hollow_of(on: Array[Vector2i]) -> bool:
 		for i in 6:
 			var v := Hex.next(u, i); if not v in on and range(6).filter(func(j): return Hex.next(v, j) in on).size() > 3: return true
 	return false
+## How much larger than it was made this one is drawn: across, up, across, round the middle of its ground (Foot keeps its size: it paves the hexagons). The one place that says so. Only for the eye: reach, start() and tall go by the size it was made in. What hangs on `model` grows by itself; what stands beside it takes its place times this.
+## Every one grows by the same strip at its rim, OVER, however large it is: so the small ones, which nobody saw from where one plays, gain most, and the walls of two neighbours meet where they met. It grows more upwards than across (TALLER).
+const OVER := 0.16
+const TALLER := 1.09
+const AS_MADE := ["stone_terrace", "great_turntable"]          ## others stand on their floors
+static var _drawn := {}
+static func drawn(k: String) -> Vector3:
+	if Data.WORKS.has(k): return Data.WORK_DRAWN
+	if k.begins_with("castle_"): return Castle.DRAWN
+	if not _drawn.has(k):
+		var on := Hex.stand(Data.shape(k), Vector2i.ZERO); var m := Hex.middle(on); var far := 0.0; for v in on: far = maxf(far, Hex.centre(v).distance_to(m))
+		var a := minf(1.0 + OVER / (far + Hex.S3 * 0.5), 1.12); _drawn[k] = Vector3.ONE if k in AS_MADE else Vector3(1.0, 1.15, 1.0) if k == "great_portcullis" else Vector3(a, a * TALLER, a)          # the portcullis stands astride the road: it can only grow upwards
+	return _drawn[k]
+## Draws a model of a tower as large as that.
+static func swell(m: Node3D, k: String) -> void:
+	var s := drawn(k); m.scale = s; var f := m.find_child("Foot", true, false) as Node3D; if f and f.get_parent() == m: f.transform = Transform3D(Basis.from_scale(Vector3.ONE / s)) * f.transform
 ## How high a model rises above its foot.
 static func height(n: Node3D, of: Node3D = n) -> float:
-	var me := n.global_transform.affine_inverse(); var out := 0.0
-	for m: MeshInstance3D in of.find_children("*", "MeshInstance3D", true, false): out = maxf(out, (me * m.global_transform * m.get_aabb()).end.y)
+	var me := n.global_transform.affine_inverse(); var out := 0.0; var all := of.find_children("*", "MeshInstance3D", true, false); var dress := of.find_child("Rank", true, false)
+	var flags := all.filter(func(m): return House.flag(m.name) and not House.flag(m.get_parent().name)); var big := flags.map(func(m): return m.scale); for m: Node3D in flags: m.scale = Vector3.ONE          # birds fly over it by this number: what is only for looks, larger flags and the lamp, does not count
+	for m: MeshInstance3D in all: if not dress or not dress.is_ancestor_of(m): out = maxf(out, (me * m.global_transform * m.get_aabb()).end.y)
+	for i in flags.size(): flags[i].scale = big[i]
 	return out
 ## What stands there. Child 0 is the model: made for its shape at turn 0, looking north (-Z), its middle (Hex.middle of the hexagons) at the origin, with a part "Foot" that paves all its ground (art/HUMANS.md). A model that has no such part yet gets plain plates.
 static func look(k: String, _v := Vector2i.ZERO, turn_ := 0) -> Node3D:
@@ -107,7 +127,7 @@ func big() -> bool: return foot.size() > 1
 ## How much larger its rings, dust and flashes are than those of a small one.
 func wide() -> float: return Data.SIZES[foot.size()].ring
 func show_level() -> void:
-	if d.has("seat"): Castle.dress(model, lvl); tall = Castle.tall(self, model, lvl); return
+	if d.has("seat"): Castle.dress(model, lvl); var s := model.scale; model.scale = Vector3.ONE; tall = Castle.tall(self, model, lvl); model.scale = s; top = tall * drawn(id).y; return
 	var l := model.find_child("Lv2", true, false)
 	if l: l.visible = lvl > 2
 	var l3 := model.find_child("Lv3", true, false)
@@ -116,7 +136,7 @@ func show_level() -> void:
 	var lee := model.find_child("Lee", true, false) as Node3D          # a roof over half the deck: it stands behind the men, wherever they look, or it would hide them from the player
 	if lee: lee.rotation.y = PI if side in [2, 3, 4] else 0.0
 	if d.get("shell", "") == "animal": for k: String in BEASTS: var q := model.find_child("Shot" + k.capitalize(), true, false) as Node3D; if q: q.visible = k == beast()
-	trim(); if men: men.fit()
+	trim(); Rank.dress(self); if men: men.fit()
 ## What a thrower of animals has in its sling: the parts ShotPig, ShotCow, ShotGoat of its model, and proj_pig and so on in the air.
 const BEASTS := ["pig", "cow", "goat"]
 func beast() -> String: return Ups.learnt(id, picks).reduce(func(a, r): return r.get("beast", a), "pig")
@@ -151,11 +171,20 @@ func play(n: String) -> void:
 		a.stop(); a.speed_scale = 1.0; a.play(n)
 		if n != "idle" and a.has_animation("idle"): a.queue("idle")          # lanterns, flags and flames go on moving after a blow
 ## What it would be worth at another level too: l = 0 means as it is.
-func dmg(l := 0) -> float: return d.dmg * Data.LEVELS[l if l else lvl].dmg * (Data.GIFTS.frost.dmg if gifts.has("frost") else 1.0) * law.get("dmg", 1.0) * aid * share_of()
+## What a level makes of its damage. The sets of the long run have steps of their own for the highest ones (Long.SETS).
+static func force(l: int) -> float: return steps.get(l, Data.LEVELS[l].dmg)
+static var steps := {}
+static var sums := false      ## bonuses of the same sort add up (Long.SETS): then law keeps them apart, "up" = all that makes it stronger or quicker together, "less" = what makes it weaker, and what stands beside it is added here
+static var swing := 0.0       ## seconds until a beam has turned to its next enemy (Game.tower_fires)
+var swung := 0.0              ## tonight it is there at this second
+var beat := 1.0               ## a blow of the drum's: so many times as strong
+func dmg(l := 0) -> float:
+	if sums: return d.dmg * force(l if l else lvl) * (law.get("up", {}).get("dmg", 0.0) + aid + (Data.GIFTS.frost.dmg - 1.0 if gifts.has("frost") else 0.0)) * law.get("less", {}).get("dmg", 1.0) * beat * share_of()
+	return d.dmg * force(l if l else lvl) * (Data.GIFTS.frost.dmg if gifts.has("frost") else 1.0) * law.get("dmg", 1.0) * aid * share_of()
 ## Several archers on one tower: each one more adds so much of what the first did (crew), so every arrow is a little weaker. 1 for all other towers.
 func share_of() -> float: return (1.0 + (many() - 1) * d.crew) / many() if d.has("crew") else 1.0
 ## Roughly what it does to one enemy who stands in its reach, a second: for those who look at the towers before they choose a road (Run.danger). A deed says what it is worth against a crowd, a third of that meets one.
-func dps() -> float: return d.get("worth", 0.0) / 3.0 * Data.LEVELS[lvl].dmg * aid if d.kind == "deed" else dmg() / maxf(wait(), 0.05) * (many() if d.has("crew") or d.kind == "summon" else 1)
+func dps() -> float: return d.get("worth", 0.0) / 3.0 * force(lvl) * aid if d.kind == "deed" else dmg() / maxf(wait(), 0.05) * (many() if d.has("crew") or d.kind == "summon" else 1)
 var aid := 1.0                ## what its neighbours and the banner add (Deeds.stand)
 func base_range(l := 0) -> int: return 0 if d.range == 0 else d.range + law.get("reach", 0) if d.kind in CLOSE else maxi(1, d.range + Data.LEVELS[l if l else lvl].range + (Data.GIFTS.frost.range if gifts.has("frost") else 0) + law.get("range", 0) - dimmed(d))
 static var fog := 0          ## a run: in thick fog all but the knight reach so much less (Run.weather)
@@ -163,7 +192,9 @@ static func dimmed(t: Dictionary) -> int: return 0 if t.has("sees") else fog    
 ## How far a new one reaches tonight.
 const CLOSE := ["melee", "quake", "pour", "summon"]          ## they strike only what is right before them: no fog, no better range
 static func reach_of(k: String) -> int: return 0 if Data.TOWERS[k].range == 0 else Data.TOWERS[k].range + law_of(k).get("reach", 0) if Data.TOWERS[k].kind in CLOSE else maxi(1, Data.TOWERS[k].range + law_of(k).get("range", 0) - dimmed(Data.TOWERS[k]))
-func wait(l := 0) -> float: return d.cd * Data.LEVELS[l if l else lvl].cd * (Data.GIFTS.oak.cd if gifts.has("oak") else 1.0) * law.get("wait", 1.0) * blessed
+func wait(l := 0) -> float:
+	if sums: return d.cd * Data.LEVELS[l if l else lvl].cd / (law.get("up", {}).get("wait", 0.0) + 1.0 / blessed + (1.0 / Data.GIFTS.oak.cd - 1.0 if gifts.has("oak") else 0.0)) / law.get("less", {}).get("wait", 1.0)
+	return d.cd * Data.LEVELS[l if l else lvl].cd * (Data.GIFTS.oak.cd if gifts.has("oak") else 1.0) * law.get("wait", 1.0) * blessed
 var blessed := 1.0            ## a tower beside it makes it quicker (bless, Blows.blessings)
 var blows := 0                ## tonight,
 var felled := 0               ## and whom it has slain, for those who count them (twin, freeze, mend)
@@ -193,7 +224,7 @@ func near() -> int: return maxi(0, d.get("near", 0) + law.get("near", 0))
 func many() -> int: return d.get("many", 1) + law.get("many", 0)
 func chain() -> int: return d.get("chain", 1) + law.get("chain", 0)
 ## Of soldiers (Drill): each one's health, and the seconds until the fallen are replaced. A better tower has stouter men and a quicker drum.
-func health() -> float: return d.get("hp", 0.0) * Data.LEVELS[lvl].dmg * law.get("hp", 1.0)
+func health() -> float: return d.get("hp", 0.0) * force(lvl) * law.get("hp", 1.0)
 func again() -> float: return d.get("again", 0.0) * law.get("again", 1.0) * wait() / maxf(d.cd, 0.01)
 func hotter() -> float: return d.get("hotter", 1.0) + law.get("hotter", 0.0)
 func sweep() -> float: return minf(1.0, d.get("sweep", 1.0) + law.get("sweep", 0.0))
@@ -213,11 +244,16 @@ static func law_of(k: String, height := 0, chosen := []) -> Dictionary:
 	return o
 const TIMES := ["dmg", "wait", "hp", "again"]
 const PLUS := ["bite", "range", "splash", "many", "chain", "hotter", "stagger", "arc", "near", "sweep", "slow_for", "colder", "reach", "gold"]
-const ELSE := ["name", "text", "icon", "who", "tier", "high", "all", "skill", "from", "until", "gains", "up_stone", "whose", "how", "lend_text"]
+const ELSE := ["name", "text", "icon", "who", "tier", "high", "all", "skill", "from", "until", "gains", "up_stone", "whose", "how", "lend_text", "up", "less"]
 static func add(o: Dictionary, row: Dictionary) -> void:
 	for x: String in row:
 		if x in ELSE: continue
-		if x in TIMES: o[x] = o.get(x, 1.0) * row[x]
+		if sums and x in ["dmg", "wait"]:          # "wait" is a pause: what makes it shorter counts as so much more pace
+			var k: float = row[x] if x == "dmg" else 1.0 / row[x]; var up: Dictionary = o.get_or_add("up", {}); var less: Dictionary = o.get_or_add("less", {})
+			if k > 1.0: up[x] = up.get(x, 0.0) + k - 1.0
+			else: less[x] = less.get(x, 1.0) * k
+			k = (1.0 + up.get(x, 0.0)) * less.get(x, 1.0); o[x] = k if x == "dmg" else 1.0 / k
+		elif x in TIMES: o[x] = o.get(x, 1.0) * row[x]
 		elif x in PLUS: o[x] = o.get(x, 0) + row[x]
 		elif x in ["own", "times"]:          # the numbers of a deed (Deed.num)
 			var m: Dictionary = o.get(x, {}).duplicate(); for q: String in row[x]: m[q] = m.get(q, 0.0) + row[x][q] if x == "own" else m.get(q, 1.0) * row[x][q]
@@ -326,8 +362,7 @@ func nearest(g: Node) -> Foe:
 	var best: Foe = null; var least := INF
 	var here: Array = g.near(cells)
 	for f: Foe in here:
-		if f.dead or not Traits.may(self, f): continue
-		var left := f.path.size() - f.i - f.s; if left < least: least = left; best = f
+		var left := f.path.size() - f.i - f.s; if left < least and not f.dead and (f.plain or Traits.may(self, f)): least = left; best = f          # (whoever is behind the first is asked nothing more)
 	if best and d.kind == "ball" and least > DOORSTEP: return thickest(g, splash())
 	if best and d.kind == "beam": for f: Foe in here: if f.hp > best.hp and not f.dead and Traits.may(self, f): best = f
 	return best

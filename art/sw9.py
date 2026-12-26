@@ -153,7 +153,7 @@ def cask(r=RB, l=LB, c=("b5814c", "a8743f", "c08c55"), seed=1, n=10, bands=True)
     R = random.Random(seed); mb, mt = MB(), MB(); P = [(.80, -.5), (.935, -.30), (1, 0), (.935, .30), (.80, .5)]; q = lambda i, k, d=0.0: V((k[1]*l, (r*k[0]+d)*math.cos(2*math.pi*i/n), (r*k[0]+d)*math.sin(2*math.pi*i/n)))
     for i in range(n):
         cc = tone(R.choice(c), .10, .6, R); o = q(i+.5, (1, 0))
-        for a, b in zip(P, P[1:]): mb.face((q(i, a), q(i+1, a), q(i+1, b), q(i, b)), [mul(cc, .82 if abs(k[1]) > .4 else 1.05) for k in (a, a, b, b)], o)
+        for a, b in zip(P, P[1:]): cc = tone("eaddb9", .05, .1, R) if abs(a[1])+abs(b[1]) < .4 else cc; mb.face((q(i, a), q(i+1, a), q(i+1, b), q(i, b)), [mul(cc, .82 if abs(k[1]) > .4 else 1.05) for k in (a, a, b, b)], o)
         for s in (-1, 1):
             e = (.80, .5*s); I = (.66, .5*s); D_ = (.66, .455*s); mb.face((q(i, e), q(i+1, e), q(i+1, I), q(i, I)), mul(cc, 1.25), (s, 0, 0)); mb.face((q(i, I), q(i+1, I), q(i+1, D_), q(i, D_)), mul(cc, .5), -o)
         for a, b, ka, kb in ((-.44, -.35, .845, .905), (-.22, -.13, .96, .985), (.13, .22, .985, .96), (.35, .44, .905, .845)) if bands else (): mt.face((q(i, (ka, a), .010), q(i+1, (ka, a), .010), q(i+1, (kb, b), .010), q(i, (kb, b), .010)), mul("5a5d69", 1.15 if i % 2 else .95), o)
@@ -267,6 +267,11 @@ def long_parapet():
         for t0, t1 in ((0, .36), (.36, .64), (.64, 1)) if k % 2 else ((0, .5), (.5, 1)): b.append(slab(q(t0, t1, DW+.02), TOP-.03, ZS-.01, mix(ST, LOW, R.uniform(.2, .8)), 0, R))
         b.append(slab(q(G0-.03, G1+.03, DW+.045), ZS-.015, ZS+.045, mix(ST, "marble", .22), 0, R))
         for t0, t1 in ((0, G0), (G1, 1)): b += [slab(q(t0, t1, DW), ZS, ZT-.09, ST, 0, R), slab([p for p in q(t0-(.0 if t0 == 0 else .025), t1+(.0 if t1 == 1 else .025), DW+.035)], ZT-.095, ZT, mix(ST, "marble", .22), .022, R)]
+    # ---- round shields hang on the teeth outside, as on the side of a longship, turn about in his colour and cream; the caps of the teeth are painted
+    for k in range(8):
+        n_ = UP.cross((KN[k+1]-KN[k]).normalized()); c = "eaddb9" if k % 2 else "f3ead4"; d = "f3ead4" if k % 2 else "eaddb9"
+        for s in (1, -1): b += [aim(lathe([(0, .0), (.200, .0), (.200, .022), (.165, .034)], color="b8863a", sides=12, bevel=0), wall_at(k, 0, 0)+n_*(s*(DW+.02))+UP*(ZS+.17), n_*s), aim(lathe([(.172, .030), (.105, .052)], color=lambda p, q, c=c, d=d: col(c if int(math.degrees(math.atan2(p.y, p.x))//60) % 2 else d), sides=12, bevel=0), wall_at(k, 0, 0)+n_*(s*(DW+.02))+UP*(ZS+.17), n_*s), aim(lathe([(.105, .050), (.085, .085), (.0, .115)], color=c, sides=9, bevel=0), wall_at(k, 0, 0)+n_*(s*(DW+.02))+UP*(ZS+.17), n_*s)]
+        for t0, t1 in ((.02, G0-.03), (G1+.03, .98)): b.append(slab([wall_at(k, t0, -DW), wall_at(k, t1, -DW), wall_at(k, t1, DW), wall_at(k, t0, DW)], ZT-.01, ZT+.022, c, 0, R))
     # ---- the deck of oak behind it, a stone step up to it in every hexagon
     for r_, y in enumerate((-.40, -.235, -.07)):
         X = [-3.30]+[XC[i]+(.45 if r_ % 2 else -.30)+R.uniform(-.1, .1) for i in range(4)]+[3.30]; X = [x for x in X if -3.31 < x < 2.9 or x == 3.30]

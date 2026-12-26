@@ -8,6 +8,7 @@ const WORKERS := [4, 5, 6]
 const AGAIN := 0.0          ## in the long run every further tower of the same kind, from the third tier on, costs so much of its first price more gold. 0.0: no such rule
 const HIRE := [80, 50]          ## gold for one more worker for a day, and how much dearer every further one is
 ## By the number of hexagons a tower stands on: footing = extra stone on bare rock, scale = how high its scaffold stands, ring = how far its dust and rings go, body = how far from its middle the mouse still finds the tower itself.
+const WORK_DRAWN := Vector3(1.10, 1.20, 1.10)          ## farms, camps, mines and wells are drawn so much larger than they were made, as towers are (Tower.drawn)
 const SIZES := {
 	1: {"footing": 15, "scale": 1.0, "ring": 1.0, "body": 0.5}, 2: {"footing": 15, "scale": 1.1, "ring": 1.35, "body": 0.8},
 	3: {"footing": 20, "scale": 1.45, "ring": 1.65, "body": 1.1}, 4: {"footing": 25, "scale": 1.6, "ring": 1.9, "body": 1.2},

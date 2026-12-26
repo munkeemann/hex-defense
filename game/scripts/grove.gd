@@ -55,7 +55,7 @@ func hunt(g: Node3D, dt: float) -> void:
 		falls -= dt; if falls > 0.0: return
 		var f := prey; prey = null; if not is_instance_valid(f) or f.dead: owl_in = OWL.again; return
 		Deed.reveal(f, OWL.shows); g.strike(f, OWL.dmg * g.might(), null, true); row = row + 1 if f.dead else 0; owl_in = OWL.again if f.dead and row < OWL.most else OWL.every - OWL.falls; if row >= OWL.most: row = 0
-		if not g.quiet: g.fx.burst(f.chest(), g.fx.sphere, g.fx.matte(Color("8a6238")), 7, 2.4, 0.8, 0.12, 1.0, -1.2); g.fx.flash(f.chest(), Color(1.0, 0.86, 0.6), 1.2, 0.14); g.sfx.play("hit", -9, 0.7)
+		if not g.quiet: g.fx.burst(f.chest(), g.fx.sphere, g.fx.matte(Color("8a6238")), 7, 2.4, 0.8, 0.12, 1.0, -1.2); g.fx.flash(f.chest(), Color(1.0, 0.86, 0.6), 1.2, 0.14); Voices.struck(g, f, -10, 0.7)
 		return
 	owl_in -= dt; if owl_in > 0.0: return
 	prey = quarry(g); if prey == null: owl_in = 0.25; return

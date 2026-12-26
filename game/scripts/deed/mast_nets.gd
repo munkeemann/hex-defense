@@ -25,7 +25,7 @@ func hangs(f: Variant, dt: float) -> void:
 	var x: Array = hung[f]; x[0] -= dt; var free: bool = x[0] <= 0.0 or f.frozen <= 0.0
 	f.high = move_toward(f.high, x[1] if free else maxf(x[1] - SAG, 0.6), dt * 3.0)
 	if not free:
-		if num("hooks") > 0.0: hook(f, num("hooks") * Data.LEVELS[t.lvl].dmg * dt, dt)
+		if num("hooks") > 0.0: hook(f, num("hooks") * Tower.force(t.lvl) * dt, dt)
 	elif x.size() == 2:          # the moment he tears free
 		x.append(true); sting(f); if f.dead: return
 		if num("heavy") > 0.0: Deed.slow(f, 1.0 - num("heavy"), 6.0)

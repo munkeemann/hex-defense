@@ -274,9 +274,10 @@ def wing(L, s): return put(L, AT2, (0, 0, SIDE[s]))
 def wp(s, x, y, z=0.0): return AT2+rot(SIDE[s], "Z") @ V((x, -s*y, z))          # y = how far toward the yard
 def hiring_hall():
     foot = slate_foot("hiring_hall", front=False); H = []; h = .42; z0 = TOP+h; yd = -90
-    # ---- two long low wings, their backs to the enemy, their windows and benches to the yard
+    # ---- two long low wings, their backs to the enemy, their windows and benches to the yard; violet slates: the house of the free blades
+    dye = lambda o: (o, [setattr(l, "color", (*mul((l.color[0]*1.55, l.color[1]*.80, l.color[2]*2.05), 1), 1)) for l in o.data.color_attributes["Col"].data if l.color[2] > l.color[0]*1.15 and l.color[0] < .30])[0]
     for s in (1, -1):
-        l, w, xm, yc = 3.50, .84, 2.34, s*.20; b = walls(l, w, h, (xm, yc), 0, 3+s)+[place(roof(l, w, z0, .50, 3, 9, 13+s, ends=(0, 1) if s > 0 else (0, 1), lift=.16, sag=.07), (xm, yc, 0))]; f = 180 if s > 0 else 0; ye = yc-s*w/2
+        l, w, xm, yc = 3.50, .84, 2.34, s*.20; b = walls(l, w, h, (xm, yc), 0, 3+s)+[place(dye(roof(l, w, z0, .50, 3, 9, 13+s, ends=(0, 1) if s > 0 else (0, 1), lift=.16, sag=.07)), (xm, yc, 0))]; f = 180 if s > 0 else 0; ye = yc-s*w/2
         for x in (1.02, 1.95, 2.88, 3.72): b += put(hole(.17, .21), (x, ye-s*.005, .28), (0, 0, f))
         for x in (1.45, 2.42, 3.32): b.append(rail((x, ye-s*.02, TOP), (x, ye-s*.02, z0), .08, .07, WOODD, x))
         b += [place(plank(1.55, .19, .05, WOODL, 0, 1, 5+s), (1.72, ye-s*.17, .315)), place(plank(1.0, .19, .05, WOOD, 0, 1, 8+s), (3.12, ye-s*.17, .315))]+[cbox((.07, .16, .20), (x, ye-s*.17, TOP-.01), WOODD, ch=0) for x in (1.08, 2.36, 2.72, 3.52)]
@@ -284,12 +285,12 @@ def hiring_hall():
     # ---- crooked chimney at the right end, a stack of kegs at the left one
     H += wing([hewn(.32-.02*i, .30-.02*i, .22, (3.55+.03*i*(1 if i % 2 else -1), .40, .62+.20*i), "8b90a6", (0, 0, 8*i-9), seed=i, ch=.02) for i in range(4)]+[cbox((.37, .35, .07), (3.55, .40, 1.40), "9aa0b6", (4, 3, 8), ch=.015)], 1)
     # ---- the house in the middle: its gable looks into the yard, a warm door, over it the great coin
-    w, l = 1.20, 1.30; ym = 1.10; H += walls(l, w, .74, (0, ym), 90, 1, .2)+[place(roof(l+.24, w, TOP+.74, .74, 4, 5, 21, ends=(1, 1), lift=.14, reach=.20, board=.09), (0, ym-.02, 0), (0, 0, 90))]; yf = ym-l/2; g = MB(); g.face([V((x, yf-.012, TOP+.02+z)) for x, z in arch(.36, .56, 3)], "gold", (0, -1, 0)); H.append(g.obj("glow_window"))
+    w, l = 1.20, 1.30; ym = 1.10; H += walls(l, w, .74, (0, ym), 90, 1, .2)+[place(dye(roof(l+.24, w, TOP+.74, .74, 4, 5, 21, ends=(1, 1), lift=.14, reach=.20, board=.09)), (0, ym-.02, 0), (0, 0, 90))]; yf = ym-l/2; g = MB(); g.face([V((x, yf-.012, TOP+.02+z)) for x, z in arch(.36, .56, 3)], "gold", (0, -1, 0)); H.append(g.obj("glow_window"))
     H += [rail((s*.23, yf-.03, TOP), (s*.23, yf-.03, TOP+.60), .09, .08, WOOD, s) for s in (-1, 1)]+[rail((-.32, yf-.05, TOP+.63), (.32, yf-.05, TOP+.63), .11, .10, WOODL, 4), cbox((.62, .26, .07), (0, yf-.14, TOP-.02), "a2a8bd", ch=.02)]; H += put(hole(.16, .24), (-.44, yf-.005, .44), (0, 0, 180))+put(hole(.16, .24), (.44, yf-.005, .44), (0, 0, 180))
     H += [rail((0, yf+.10, 1.66), (0, yf-.36, 1.70), .08, .09, WOOD, 6), rail((0, yf-.02, 1.38), (0, yf-.26, 1.64), .05, .05, WOODD, 7)]; pc = V((0, yf-.28, 1.65))
     for s in (-1, 1): H += [rail((s*.84, yf-.20, TOP-.02), (s*.84, yf-.20, .52), .09, .09, WOODD, s)]
     base = strip_down(join(H, "Base"), -.8); idle, fire = {}, {}; T = 2.4
-    coin = put([disc(.33, .06, SILVER, 16, field=VIOLET)], pc-UP*.42)+[tube([pc, pc-UP*.10], [.018, .018], "iron", 4, "metal")]; coin = pivot(join(coin, "Coin"), pc); parent(coin, base); idle[coin] = {"rot": [(0, (0, 0, -7)), (TI/2, (0, 0, 7)), (TI, (0, 0, -7))]}; fire[coin] = {"rot": [(f/FPS, (0, 0, 720*(1-(1-min(1, f/FPS/1.9))**2.4))) for f in range(round(T*FPS)+1)]}
+    coin = put([disc(.46, .08, SILVER, 16, field=VIOLET)], pc-UP*.52)+[tube([pc, pc-UP*.10], [.018, .018], "iron", 4, "metal")]; coin = pivot(join(coin, "Coin"), pc); parent(coin, base); idle[coin] = {"rot": [(0, (0, 0, -7)), (TI/2, (0, 0, 7)), (TI, (0, 0, -7))]}; fire[coin] = {"rot": [(f/FPS, (0, 0, 720*(1-(1-min(1, f/FPS/1.9))**2.4))) for f in range(round(T*FPS)+1)]}
     O = arch(.35, .55, 3); lf = MB(); lf.face([V((x, 0, z)) for x, z in O], WOOD, (0, -1, 0)); lf.face([V((x, .03, z)) for x, z in O], WOODD, (0, 1, 0)); D = [lf.obj()]+[cbox((.012, .012, .46), (x, -.004, .02), WOODD, ch=0) for x in (-.09, 0, .09)]+[cbox((.32, .02, .04), (0, -.008, z), "iron", ch=0, kind="metal") for z in (.10, .34)]+[ball(.026, (.12, -.03, .24), SILVER, detail=1, kind="metal")]; hg = V((-.175, yf-.04, TOP+.02)); door_ = pivot(join(put(D, (0, yf-.04, TOP+.02)), "Door"), hg); parent(door_, base); fire[door_] = {"rot": [(0, (0, 0, 0)), (.15, (0, 0, 0)), (.38, (0, 0, -108)), (.48, (0, 0, -96)), (1.85, (0, 0, -100)), (2.2, (0, 0, 3)), (T, (0, 0, 0))]}
     # ---- the hired blades
     def duelist(n, s, x, par, seat=True, **q):
@@ -312,7 +313,7 @@ def hiring_hall():
     L += put([cloth(.30, .56, VIOLET, SILVER, seed=3)], (-.62, yf-.01, 1.10), (0, 0, 180))+put([cloth(.30, .56, VIOLET, SILVER, seed=4)], (.62, yf-.01, 1.10), (0, 0, 180)) if False else []
     lv = join(L, "Lv2"); parent(lv, base); duelist("Duel3", -1, 2.12, lv, coat="7a4a44", vest="a8a090", hat="tricorn", hatc="38364c")
     # ---- level 3: a tall crooked watch house on the middle one, a fourth blade
-    L = put(walls(.74, .74, .95, (0, 0), 0, 11, .02), (0, 1.52, 1.05))+[place(spire(.50, 0, 1.10, 5, lambda i: max(1, 4-i), 8, (.14, .10)), (0, 1.52, 2.10))]+put(hole(.20, .32), (0, 1.14, 1.62), (0, 0, 180))+[rail((s*.38, 1.14, 1.4), (s*.38, 1.14, 2.12), .075, .075, WOODD, s) for s in (-1, 1)]; lv3 = join(L, "Lv3"); parent(lv3, lv); p = V((.14, 1.62, 3.22)); vane = pivot(join(put(vane_(), p, (0, 0, -20)), "Vane"), p); parent(vane, lv3); idle[vane] = {"rot": [(0, (0, 0, 0)), (.9, (0, 0, 16)), (1.7, (0, 0, -8)), (2.6, (0, 0, 10)), (TI, (0, 0, 0))]}
+    L = put(walls(.74, .74, .95, (0, 0), 0, 11, .02), (0, 1.52, 1.05))+[place(dye(spire(.50, 0, 1.10, 5, lambda i: max(1, 4-i), 8, (.14, .10))), (0, 1.52, 2.10))]+put(hole(.20, .32), (0, 1.14, 1.62), (0, 0, 180))+[rail((s*.38, 1.14, 1.4), (s*.38, 1.14, 2.12), .075, .075, WOODD, s) for s in (-1, 1)]; lv3 = join(L, "Lv3"); parent(lv3, lv); p = V((.14, 1.62, 3.22)); vane = pivot(join(put(vane_(), p, (0, 0, -20)), "Vane"), p); parent(vane, lv3); idle[vane] = {"rot": [(0, (0, 0, 0)), (.9, (0, 0, 16)), (1.7, (0, 0, -8)), (2.6, (0, 0, 10)), (TI, (0, 0, 0))]}
     duelist("Duel4", 1, 2.22, lv3, coat="8a7a4a", vest="8d8a9c", hat="hood", hatc="4a3a66"); out(idle, fire, {}, T, "hiring_hall", foot)
 def hiring_hall_trim(T):
     m = {}; yf = .45
@@ -344,7 +345,7 @@ def hiring_hall_trim(T):
     p = V((0, .70, 1.62)); b = [rail(p+V((s*.24, 0, -.10)), p+V((s*.20, 0, .52)), .07, .07, WOODD, s) for s in (-1, 1)]+[rail(p+V((-.30, 0, .54)), p+V((.30, 0, .54)), .09, .08, WOOD, 3), place(lathe([(.20, 0), (.185, .03), (.13, .12), (.115, .22), (.07, .29), (0, .31)], color=silver, sides=12, bevel=0, kind="metal"), p+UP*.18), place(ball(.05, (0, 0, 0), "iron", detail=1, kind="metal"), p+UP*.17), hoop(.150, .28, .03, 12, 0, VIOLETL, .015, kind="vc")]; b[-1] = place(b[-1], (p.x, p.y, p.z)); m["B3"] = b; return m
 # ================================================================ 3 the Old Raven
 # Made in a frame of its own: +X = where the beak points (30 degrees south of east), the origin under its breast; s = 1 the wing to the north, -1 the one to the south-west.
-AT3 = V((.6429, -.3712, 0)); QUILLS = ("2e2f49", "3b3d5c", "25253b", "464a6c"); OLD = ("6e5444", "7e6250"); PLATE = "8e97ac"
+AT3 = V((.6429, -.3712, 0)); QUILLS = ("3b3580", "4f479c", "2c2960", "6157b4"); OLD = ("8d92b4", "a5abc8"); PLATE = "8e97ac"
 BIG = lambda v: V((.84, 0, 1.24))+(v-V((.98, 0, 1.20)))*1.18          # the head is drawn small and set on large
 def quill(L, w, at, d, up=UP, c=QUILLS[0], th=.035, tip=.30, cut=0.0, bend=0.0, seed=0):
     """A feather that is a plank: from `at` along d, flat side to `up`, a lighter edge and a rib; bend = its end hangs lower. ~18 triangles."""

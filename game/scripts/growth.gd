@@ -7,6 +7,7 @@ extends Node
 var g: Node3D
 var run: Run
 var grown: Grown
+var lamps: Lanterns              ## along the stone road
 var wonders: Wonders
 var choice: Choose
 var cards: Array = []            ## three cards for the next choice, ready to be shown
@@ -28,7 +29,10 @@ func staged() -> void:
 	warm(); run.settle(g.w); wonders = Wonders.new(); g.add_child(wonders); wonders.setup(g.board, g.light); wonders.take_all(run.pieces); for p in run.pieces: shine_on(p)
 	grown.taken.connect(taken); grown.risen.connect(func(_p): if choice: home(); choice.done())
 ## Something was built, taken down, paved or dug: wheat and leaves make way.
-func tidy() -> void: wonders.built(g.w)
+func tidy() -> void:
+	wonders.built(g.w)
+	if not lamps: lamps = Lanterns.new(); g.add_child(lamps); lamps.setup(g)
+	lamps.lay()
 
 # ------------------------------------------------------------------ night and morning
 func _process(dt: float) -> void:
@@ -98,7 +102,7 @@ static func wear(t: Tower) -> void:
 		elif not n and t.gifts.has(k):
 			var p := CPUParticles3D.new(); p.name = "Gift_" + k; var q := QuadMesh.new(); q.size = Vector2(0.13, 0.09) if k == "oak" else Vector2(0.08, 0.08); q.material = leaf(k); p.mesh = q; p.amount = 9; p.lifetime = 3.2; p.preprocess = 3.0; p.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING; p.emission_ring_axis = Vector3.UP; p.emission_ring_height = 0.5; p.emission_ring_radius = 0.55 * t.wide(); p.emission_ring_inner_radius = 0.40 * t.wide()
 			p.direction = Vector3.UP; p.spread = 30.0; p.initial_velocity_min = 0.10; p.initial_velocity_max = 0.25; p.gravity = Vector3(0, -0.12 if k == "oak" else -0.05, 0); p.orbit_velocity_min = 0.0; p.angle_max = 360.0; p.angular_velocity_max = 90.0; p.tangential_accel_min = 0.25; p.tangential_accel_max = 0.4
-			var c := Curve.new(); c.add_point(Vector2(0, 0)); c.add_point(Vector2(0.2, 1)); c.add_point(Vector2(0.8, 1)); c.add_point(Vector2(1, 0)); p.scale_amount_curve = c; p.position = Vector3(0, maxf(t.tall * 0.6, 0.8), 0); p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; t.add_child(p)
+			var c := Curve.new(); c.add_point(Vector2(0, 0)); c.add_point(Vector2(0.2, 1)); c.add_point(Vector2(0.8, 1)); c.add_point(Vector2(1, 0)); p.scale_amount_curve = c; p.position = Vector3(0, maxf(t.top * 0.6, 0.8), 0); p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; t.add_child(p)
 static var _leaf := {}
 static func leaf(k: String) -> StandardMaterial3D:
 	if not _leaf.has(k): var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true; m.albedo_color = Color(1.35, 0.86, 0.22) if k == "oak" else Color(0.75, 1.1, 1.4); _leaf[k] = m

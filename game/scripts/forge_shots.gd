@@ -90,11 +90,12 @@ static func run_on(g: Node3D, x: Variant, fx: FxForge) -> void:
 	x.gone = x.t * PACE[x.kind]; var at := Vector2(x.from.x, x.from.z); var way := Vector2.ZERO; var line: bool = x.kind == "flame"
 	if line: if is_instance_valid(x.foe) and not x.foe.dead: x.to = x.foe.chest()
 	if line: way = (Vector2(x.to.x, x.to.z) - at).normalized()
+	var hit: Dictionary = x.hit; var far: float = x.gone
 	for f: Foe in g.near(x.cells):
-		if x.hit.has(f.get_instance_id()): continue
-		var away := Vector2(f.at.x, f.at.z) - at; if away.length() > x.gone: continue
+		if hit.has(f.get_instance_id()): continue
+		var q := f.at; var away := Vector2(q.x, q.z) - at; if away.length() > far: continue
 		if line and (away.dot(way) < 0.0 or absf(away.cross(way)) > BESIDE): continue
-		x.hit[f.get_instance_id()] = true; if fx and Traits.meets(x.tower, f): fx.struck(x, f, away)
+		hit[f.get_instance_id()] = true; if fx and Traits.meets(x.tower, f): fx.struck(x, f, away)
 		g.strike(f, x.dmg, x.tower)
 	if x.gone < x.far: return
 	g.shots.erase(x); if fx: fx.back(x.node, x.kind)

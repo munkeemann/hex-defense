@@ -100,7 +100,10 @@ def brown(o):
     return o
 def shingled(R, z, h, sides, rows, w, curve=1.2, seed=1, ribs=True, rw=.045, top=0.0):
     """A roof of split wooden shingles with plain wooden ridge beams."""
-    Q = rng(seed); out = [brown(tiled_roof(R, z, h, sides, rows, w, curve, top=top, seed=seed, colors=BROWN, ridges=False, band=False, chip=.2, slip=.1, th=.022))]; rad = lambda t: top+(R-top)*max(0, 1-t)**curve
+    Q = rng(seed); out = [brown(tiled_roof(R, z, h, sides, rows, w, curve, top=top, seed=seed, colors=BROWN, ridges=False, band=False, chip=.2, slip=.1, th=.022))]
+    for l in out[0].data.color_attributes["Col"].data:          # weathered blue paint on the wood: his colour from the first rank on, duller than the glazed tiles to come
+        if l.color[0] > .13: l.color = (*mul("6a8fc8", l.color[0]/.30), 1)
+    rad = lambda t: top+(R-top)*max(0, 1-t)**curve
     if ribs and sides:
         for i in range(sides): a = 2*math.pi*i/sides; out.append(ridge([V((math.cos(a)*(rad(t)+.02), math.sin(a)*(rad(t)+.02), z+h*t+.004)) for t in (0, .25, .55, .98)], rw, OAKL, 3, Q, "vc", False))
     return join(out, "shingled")

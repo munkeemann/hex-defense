@@ -8,8 +8,11 @@ uniform sampler2D land_map : filter_linear, repeat_disable; uniform vec4 land_ar
 uniform float wind = 0.075;
 global uniform float night_amount;
 #include "rise.gdshaderinc"
-varying vec3 wp; varying float mist; varying vec3 vn; varying float high;
+varying vec3 wp; varying float mist; varying vec3 vn; varying float high; varying flat int accent;
+// The accent colours of the regions (regions.gd), as light in the sun: buttercup, bellflower, poppy, heather, apple blossom, daisy, foxglove, rowan, gold leaf, pale blossom for whole trees
+const vec3 ACCENT[10] = vec3[10](vec3(0.95, 0.66, 0.08), vec3(0.36, 0.36, 0.74), vec3(0.88, 0.13, 0.05), vec3(0.42, 0.14, 0.62), vec3(0.92, 0.40, 0.52), vec3(0.92, 0.90, 0.80), vec3(0.78, 0.16, 0.38), vec3(0.88, 0.28, 0.05), vec3(0.72, 0.42, 0.07), vec3(0.74, 0.50, 0.46));
 void vertex(){
+	accent = int(INSTANCE_CUSTOM.z + 0.5) - 1;
 	float num = rise_num(INSTANCE_CUSTOM.x); mist = rise_mist(INSTANCE_CUSTOM.x); if (mist > 0.0) { vec2 u = (MODEL_MATRIX[3].xz - land_area.xy) / land_area.zw; mist = textureLod(land_map, vec2(u.x, 0.5 + clamp(u.y, 0.002, 0.998) * 0.5), 0.0).b; }
 	if (mist > 0.0) mist = max(mist, veiled(MODEL_MATRIX[3].xz));
 	float up_ = risen(MODEL_MATRIX[3].xz, num, 0.62, 0.42); if (up_ < 1.0) { VERTEX *= max(rise_back(up_, 1.7), 0.0); mist = max(mist, 1.0 - smoothstep(0.0, 0.7, up_)); }          // plants pop up last, when their ground lies still
@@ -21,7 +24,8 @@ void vertex(){
 }
 void fragment(){
 	NORMAL = normalize(vn);           // both sides of a blade shade alike
-	vec3 c = max(COLOR.rgb, vec3(0.10, 0.14, 0.08) * max(COLOR.r, max(COLOR.g, COLOR.b)));          // no wrong bright or black pixel on slivers
+	vec3 raw = COLOR.rgb; float coded = accent < 0 ? 0.0 : smoothstep(0.55, 0.80, 1.0 - raw.g / max(min(raw.r, raw.b), 0.002)) * step(0.004, raw.r); if (coded > 0.0) raw = mix(raw, mix(ACCENT[clamp(accent, 0, 9)], vec3(0.95, 0.90, 0.84), high > 0.0 ? smoothstep(0.60, 0.80, raw.r) * 0.50 : 0.0) * mix(vec3(0.62, 0.50, 0.62), vec3(1.0), clamp(raw.r * 1.4, 0.0, 1.0)) * (0.30 + 0.75 * raw.r), coded); raw = mix(raw, vec3(dot(raw, vec3(0.35, 0.50, 0.15))) * vec3(0.34, 0.42, 0.40), coded * 0.80 * smoothstep(0.55, 0.95, night_amount));          // by night they close and grow dull, for the enemies must stand out. Petals and leaves painted in magenta
+	vec3 c = max(raw, vec3(0.10, 0.14, 0.08) * max(raw.r, max(raw.g, raw.b)));          // no wrong bright or black pixel on slivers
 	c *= mix(vec3(1.0), vec3(0.72, 0.80, 1.10), smoothstep(0.20, 0.42, night_amount) * smoothstep(0.62, 0.50, night_amount));          // in the evening woods and tufts stand deep and cool on the golden grass
 	ALBEDO = c * (1.0 - mist); EMISSION = mist_color.rgb * mist_light * mist;
 	ROUGHNESS = 0.85; SPECULAR = 0.2 * (1.0 - mist);

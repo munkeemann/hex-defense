@@ -65,7 +65,8 @@ static func card(h: Hud, par: Control, id: String, at: Vector2, size: Vector2) -
 	for s in ["normal", "hover", "pressed", "disabled"]:
 		var st := StyleBoxFlat.new(); st.set_corner_radius_all(8); st.bg_color = Color("2c478f") if s == "hover" else Color("1b2a57") if s == "pressed" else Color(1, 1, 1, 0.0); st.border_color = Color("ffd169"); st.set_border_width_all(2 if s == "hover" else 0); b.add_theme_stylebox_override(s, st)
 	var k := minf(size.x / 107.0, (size.y - 22.0) / 138.0); var im := h.sprite(b, "chip_" + (id if Nine.pic("chip_" + id) else "scaffold"), Vector2.ZERO, k); im.position = Vector2(size.x / 2 - im.size.x / 2, size.y - 22.0 - im.size.y)
-	if not can: var m := ShaderMaterial.new(); m.shader = h.card_shader; m.set_shader_parameter("grey", 1.0); m.set_shader_parameter("top", null); im.material = m; b.set_meta("grey", m)
+	var m := ShaderMaterial.new(); m.shader = h.card_shader; m.set_shader_parameter("top", null); House.card(m, id); im.material = m
+	if not can: m.set_shader_parameter("grey", 1.0); b.set_meta("grey", m)
 	var mark := Shelf.Mark.of(Shelf.sign_of(id), 22.0); b.add_child(mark); mark.position = Vector2(size.x - 25, 4); mark.off = not can
 	if Alliance.lender(id) != "": var fa := Alliance.Face.of(Alliance.lender(id), 22.0); b.add_child(fa); fa.position = Vector2(3, 4); fa.off = not can
 	var words: String = Data.short(id); var fs := Hud.px(15); while fs > 9 and h.bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > size.x - 4: fs -= 1

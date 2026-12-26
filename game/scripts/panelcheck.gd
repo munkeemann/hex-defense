@@ -3,8 +3,24 @@ extends "res://scripts/hitshow.gd"
 func go() -> void:
 	g = get_parent(); for a in OS.get_cmdline_user_args(): if a.begins_with("--size="): get_window().size = Vector2i(int(a.get_slice("=", 1).get_slice("x", 0)), int(a.get_slice("x", 1)))          # without a window --resolution is not heard
 	await frames(3); g.hud.begin(); if not g.run.asked.is_empty(): g.run.asked = []
-	g.begin_day(false); await frames(20); g.catch_up(); g.rank = 4; await orders(); for many in [0, 3, 7]: await panels(many)
+	g.begin_day(false); await frames(20); g.catch_up(); g.rank = 4; await tips(); if "--tips" in OS.get_cmdline_user_args(): print("PANEL failures: ", bad); get_tree().quit(mini(bad, 1)); return
+	await orders(); for many in [0, 3, 7]: await panels(many)
 	print("PANEL failures: ", bad); get_tree().quit(mini(bad, 1))
+## The help over the cards deep in a long run: however many decrees and skills hold, it stays small, and says in one line what its numbers do not. (--tips: only this)
+func tips() -> void:
+	var h: Hud = g.hud; var words := func() -> String: return " | ".join(h.tip_box.find_children("*", "Label", true, false).map(func(x): return x.text))
+	Tower.laws = []; await h.say("rockets"); await frames(3); var bare: float = h.tip.size.y; var plain: String = words.call()
+	var l := [Data.DECREES.powder, Data.DECREES.siege, Data.DECREES.high]
+	for q: Array in [["thane", "blast"], ["thane", "anvil"], ["thane", "breakers"], ["thane", "overheat"], ["marshal", "dawnstar"], ["tollkeeper", "feather"]]: var s: Dictionary = Commanders.skill(q[0], q[1]); var r: Dictionary = s.does.duplicate(true); r.name = s.name; r.text = s.text; r.skill = q[1]; if not r.has("who"): r.all = true; l.append(r)
+	Tower.laws = []; for r: Dictionary in l: Tower.laws.append(r)
+	await h.say("rockets"); await frames(3); var said: String = words.call(); print("     bare, %d high: %s" % [bare, plain]); print("     with %d, %d high: %s" % [l.size(), h.tip.size.y, said])
+	ok("+110% damage to flyers, +50% to armored and stealthed, wider splash" in said and not "Big Bang" in said and not "faster" in said, "what they do beyond the numbers, summed in one line"); ok(h.tip.size.y <= bare + 90.0, "eight decrees and skills make it %d higher" % (h.tip.size.y - bare))
+	var gold: Array = h.tip_box.find_children("*", "Label", true, false).filter(func(x): return x.get_theme_color("font_color") == Hud.GOLD).map(func(x): return x.text); ok(gold.any(func(t): return t.ends_with(" s")) and gold.any(func(t): return t.is_valid_int()), "raised numbers are gold: %s" % [gold])
+	var tall := 0.0; var wide := 0.0; var high := ""; var out := []
+	for id: String in Data.TOWER_IDS:
+		await h.say(id); await frames(2); if h.tip.size.y > tall: tall = h.tip.size.y; high = id
+		wide = maxf(wide, h.tip.size.x); for c: Control in h.tip_box.find_children("*", "Control", true, false): if c.is_visible_in_tree() and not h.tip.get_global_rect().grow(1.0).encloses(c.get_global_rect()): out.append("%s: %s" % [id, c.get("text") if c is Label else c.name])
+	ok(out.is_empty() and tall <= h.root.size.y * 0.62 and wide <= 400.0, "every tower: at most %d high (%s) and %d wide on %s: %s" % [tall, high, wide, h.root.size, out]); h.unsay(); Tower.laws = []
 func rich() -> void: g.workers = 50; for k in Data.RES: g.res[k] = 90000
 func panels(many: int) -> void:
 	var h: Hud = g.hud; var low := 9999.0; var end := 0.0; var worst := ""; var horn: float = h.horn_pic.get_global_rect().position.y; var leaves := []; var deep := {}          # deep: whose panel lies over the horn

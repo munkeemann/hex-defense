@@ -116,6 +116,13 @@ def great_turntable():
             for k_ in range(10):          # in short pieces, so that it ends at the rim
                 u, v = p.lerp(q, k_/10), p.lerp(q, (k_+1)/10)
                 if max(u.xy.length, v.xy.length) < DR*.893: mb.face((u, v, i_+(v-i_)*.955, i_+(u-i_)*.955), IN, UP)
+    # painted like the wheel of a fair: a ring of wedges in the colour of whoever leads and in cream, a star of eight points in the middle
+    pt = lambda r, a, z=.010: V((r*math.cos(math.radians(a)), r*math.sin(math.radians(a)), DZ+z)); P_ = lambda c, i: mul(c, .93+.09*((i*7) % 3))
+    for i in range(24):
+        a = 15*i; c = SAND if i % 2 else CREAM
+        for k in range(3): u, v = a+5*k, a+5*k+5; mb.face((pt(1.60, u), pt(2.02, u), pt(2.02, v), pt(1.60, v)), P_(c, i+k), UP)
+    for i in range(8):
+        a = 45*i+22.5; [mb.face((pt(0, 0, .012), pt(.30, a+22.5*s, .012), pt(1.20 if i % 2 else .86, a, .012)), mul(SAND, 1.0 if s > 0 else .72), UP) for s in (1, -1)]
     d += [spare(mb.obj()), hoop(DR, DZ-.10, .055, 40, 24, "iron", .014), lathe([(.13, DZ), (.13, DZ+.02), (.09, DZ+.035), (0, DZ+.04)], color=BRONZE, sides=10, bevel=0, kind="metal")]
     disc = part(d, "Disc", (0, 0, 0), base); p = hx(2.24, 120, DZ); pole = part([rod(p-UP*.05, p+UP*1.30, .030, OAKL, 6, .022), ball(.046, p+UP*1.32, BRONZE, detail=1, kind="metal"), place(cbox((.18, .18, .08), color=OAKD, ch=.015), p, (0, 0, 30))], "Pole", p, disc); pn, k_ = flag(p+UP*1.20, .52, .20, pole, ang=12); idle.update(k_)
     # ---- level 2: bollards with bronze caps in the notches between the places. Level 3: lanterns on them, a bronze star round the pin
@@ -142,6 +149,13 @@ GYAW = -30.0; GA, GB = V((-3.464, -.5, 0)), V((3.464, .5, 0))          # built w
 SPAN_, SPRING, RISE, THICK = 1.62, 1.30, 1.42, .84          # half the opening, where the arch begins, how much it rises; how deep the wall is
 WTOP, TTOP = 3.22, 3.75
 ell = lambda t, e=0.0: ((SPAN_+e)*math.cos(t), SPRING+(RISE+e)*math.sin(t))
+def sanded(o):
+    """All of it in the colour that becomes the leader's: every tile keeps its light, none its own tint."""
+    f = col(SAND)
+    for l in oaken(o).data.color_attributes["Col"].data:
+        c = l.color; g = .26*c[0]+.62*c[1]+.12*c[2]
+        if g > .12: l.color = (*mul(SAND, g/(.26*f[0]+.62*f[1]+.12*f[2])*.92), 1)
+    return o
 def oaken(o):
     """The blue lining of the kit's roofs in dark oak."""
     for l in o.data.color_attributes["Col"].data:
@@ -182,6 +196,7 @@ def great_portcullis():
     b += [beam((-2.02, 0, 4.86), (2.02, 0, 4.86), .22, .20, OAKL, cuts=1, seed=11)]+put(chain(V((-.95, .11, 4.60)), V((-.95, .11, 2.55)), 9, .055, .020))+put(chain(V((.95, .11, 4.60)), V((.95, .11, 2.55)), 9, .055, .020))
     for a, at in ((315, GA), (270, GB)): b += [place(cbox((.50, .06, .84), color=OAK, ch=.01), at+hx(1.235, a, TOP+.02), (0, 0, a+90)), place(cbox((.70, .05, .98), color="d2c9b6", ch=.02), at+hx(1.215, a, TOP), (0, 0, a+90))]+[place(cbox((.52, .08, .06), color="iron", ch=0, kind="metal"), at+hx(1.24, a, TOP+z), (0, 0, a+90)) for z in (.18, .58)]
     for at, A_ in ((GA, (225, 315)), (GB, (225, 315))): b += [place(cbox((.13, .05, .42), color="gold", ch=0, kind="glow_window"), at+hx(1.142, a, 2.35), (0, 0, a+90)) for a in A_]+[place(cbox((.23, .04, .54), color="7d7568", ch=.01), at+hx(1.13, a, 2.29), (0, 0, a+90)) for a in A_]
+    for s in (1, -1): b.append(place(cloth(1.30, 1.02, SAND, OCHRE, .20, .03, True, True, 6+s), (0, s*.16, 4.74), (0, 0, 0 if s > 0 else 180)))          # his great banner under the beam, for both sides of the gate
     base = strip_down(join(turned(b, GYAW), "Base"), -.8)
     # ---- the gate, down: flat iron bars, a stud where they cross, points below
     g = [cbox((.085, .07, 2.02), (-1.5+.375*i, 0, .16), lit("5d6270", 1.3, .95), ch=.012, kind="metal") for i in range(9)]+[cbox((3.14, .09, .10), (0, 0, z), lit("6d7282", 1.3, .95), ch=.012, kind="metal") for z in (.42, .98, 1.54, 2.10)]+[aim(cone(.060, .17, color="8a90a0", sides=4, bevel=0, kind="metal"), (-1.5+.375*i, 0, .17), -UP) for i in range(9)]
@@ -196,7 +211,7 @@ def great_portcullis():
         L += [place(hoop(1.165, 3.44, .10, 8, 8, BRONZE, .03, spin=.5), at)]
     lv = part(turned(L, GYAW), "Lv2", (0, 0, 0), base); L = []
     for i, at in enumerate((GA, GB)):
-        L += [rod(at+hx(.90, a, TTOP-.05), at+hx(.90, a, TTOP+.72), .050, OAK, 6) for a in (0, 90, 180, 270)]+[place(oaken(tiled_roof(1.36, TTOP+.66, 1.05, 8, 4, .34, 1.25, seed=i+2, colors=("a5733f", "8f5f33", "b98550", "9a6a3a"), ridges=False, band=False, th=.03)), at), place(lathe([(.09, 0), (.12, .06), (.05, .14), (.06, .20), (0, .30)], color=BRONZE, sides=8, bevel=0, kind="metal"), at+UP*(TTOP+1.66))]
+        L += [rod(at+hx(.90, a, TTOP-.05), at+hx(.90, a, TTOP+.72), .050, OAK, 6) for a in (0, 90, 180, 270)]+[place(sanded(tiled_roof(1.36, TTOP+.66, 1.05, 8, 4, .34, 1.25, seed=i+2, colors=(SAND, mul(SAND, .90), mul(SAND, .97), mul(SAND, .82)), ridges=False, band=False, th=.03)), at), place(lathe([(.09, 0), (.12, .06), (.05, .14), (.06, .20), (0, .30)], color=BRONZE, sides=8, bevel=0, kind="metal"), at+UP*(TTOP+1.66))]
     part(turned(L, GYAW), "Lv3", (0, 0, 0), lv); finish_("great_portcullis", foot, lv, pw(0, 0, 3.4), base, idle, fire, TI, T, reach=.8, ao=.46)
 def gate_trim(T):
     m = {}; tn = lambda L: turned([o for o in L if o], GYAW); X = [-1.5+.375*i for i in range(9)]

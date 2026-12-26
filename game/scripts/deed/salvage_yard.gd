@@ -14,7 +14,7 @@ func fell(f: Foe, _by: Tower) -> void:
 	if not seen(): return
 	g.fx.streak([f.chest(), (f.chest() + t.eye()) * 0.5 + Vector3(0, 1.2, 0), t.eye()], Color(1.0, 0.86, 0.5, 1.0), 0.26, 0.35, 0.4); g.fx.label(t.eye() + Vector3(0, 0.3, 0), "+4" if great else "+1", Color("d8dce6"), 40 if great else 28); g.fx.chips(t.eye(), Color("a9b0bd"), 6 if n < 2.0 else 16); g.sfx.play("clank", -17 if n < 2.0 else -11, 1.2 if n < 2.0 else 0.8); dress()
 	if swing <= 0.0: swing = 1.9; play("fire")
-	if finds >= num("holds"): g.fx.label(t.position + Vector3(0, t.tall + 0.4, 0), "Heap is full", Color("ffd865"), 34)
+	if finds >= num("holds"): g.fx.label(t.position + Vector3(0, t.top + 0.4, 0), "Heap is full", Color("ffd865"), 34)
 func finds_of(k: String) -> float: return haul.get(k, 0.0)
 func brings() -> Dictionary:
 	var o := {}; for k in haul: if roundi(haul[k]) > 0: o[k] = roundi(haul[k])

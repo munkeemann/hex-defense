@@ -110,6 +110,50 @@ func faces() -> void:
 	var own: int = g.run.seed_; while range(7, 12).all(func(n): return g.run.twist_of(n) != "fog"): g.run.seed_ += 1; g.run._plans.clear()
 	for n in range(7, 12): if g.run.plan(n).twist == "fog": g.day = n - 1; g.run.weather(); ok(Tower.fog == 1 and Commanders.towers().all(func(id): return Tower.reach_of(id) == maxi(mini(1, Data.TOWERS[id].range), Data.TOWERS[id].range - int(not Data.TOWERS[id].kind in Tower.CLOSE and not Data.TOWERS[id].has("sees")))), "in fog all who shoot reach one hexagon less, but never less than one, already by day")
 	g.run.seed_ = own; g.day = d; g.run.past = ["horde"]; g.run._plans.clear(); g.run.weather(); g.hud.day_begins(false); ok(Tower.fog == 0, "and the fog lifts")
+	# the lanterns along the road (lanterns.gd): on the road's own hexagons, far enough apart, never under or beside something built
+	g.regrow(); await wait(0.2); var L: Lanterns = g.growth.lamps; var road := {}; for p: Array in g.board.road: for v: Vector2i in p: road[v] = true
+	var at_ := func() -> bool: return L.feet.keys().all(func(v): return road.has(v) and not g.w.occ.has(v) and not g.w.occ.has(Hex.next(v, L.feet[v])))
+	ok(L.feet.size() >= 3 and L.feet.size() == L.spots.size() and at_.call(), "%d lanterns along %d hexagons of road, each with its light" % [L.feet.size(), road.size()])
+	ok(L.feet.keys().all(func(v): return L.feet.keys().all(func(u): return u == v or Hex.dist(u, v) >= Lanterns.EVERY)), "no two nearer than %d hexagons" % Lanterns.EVERY)
+	var was_: Dictionary = L.feet; var fine := true          # every one of them once: something is built where it leans, then on its own hexagon
+	for v: Vector2i in was_: for u: Vector2i in [Hex.next(v, was_[v]), v]: g.w.occ[u] = u; L.lay(); fine = fine and at_.call() and L.feet.size() == L.spots.size(); g.w.occ.erase(u)
+	L.lay(); ok(fine and L.feet == was_, "where something is built it makes way, and comes back afterwards")
+	await torches()
+	var blink := Glow.flash(Vector3.ZERO, Color.WHITE, 3.0, 1.0, 0.3); g.light.glow.paint(g.cam.global_position, g.look, 0.1); var there := blink in Glow._all; g.light.glow.paint(g.cam.global_position, g.look, 5.0); ok(there and not blink in Glow._all, "a flash dies, also in one very long frame")
+## The torches on all that is built (torches.gd): places enough on every model, at its walls and not in them, and lights that come and go with the building and the night.
+func torches() -> void:
+	var few := []; var off := []; var many := 0; var parts := func(n: Node3D) -> PackedVector3Array:
+		var o := PackedVector3Array(); for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false): if m.is_visible_in_tree(): o.append_array(Transform3D(Basis.from_scale(n.scale)) * Tower.rest_of(m, n) * m.mesh.get_faces())
+		return o
+	var ids := Data.TOWERS.keys().map(func(k): return [k, "towers", Data.size(k)]) + Data.WORK_IDS.map(func(k): return [k, "terrain", 1]) + Commanders.ORDER.map(func(c): return ["castle_" + c, "towers", 7])
+	for q: Array in ids:
+		var grows: bool = Sconces.AT.has(q[0] + "_1")
+		for l in ([1, 2, 3, 4] if grows else [1]):
+			var own: String = "%s_%d" % [q[0], l] if grows else q[0]; if not Sconces.AT.has(own): few.append(own); continue
+			for turn in 6: if Torches.pick(q[0], turn * PI / 3.0, q[2], 4).size() < mini(q[2], 2): few.append([own, turn]); break          # (the steps of the terrace move when it strikes: it has two and no more; a round urn on a single hexagon has room for one)
+			var n: Node3D = Models.make(q[1], q[0]); add_child(n); if grows: Castle.dress(n, l)
+			if Data.TOWERS.has(q[0]): Tower.swell(n, q[0])
+			else: n.scale = Tower.drawn(q[0])
+			var solid := TriangleMesh.new(); solid.create_from_faces(parts.call(n)); n.free()
+			for k: String in ["W", "G"]: for p: Array in Sconces.AT[own][k]:
+				var at := Torches.stand(q[0], p, k == "W"); var out_ := Vector3(p[3], 0, p[4]); many += 1
+				if k == "G" and at.y < 0.02: continue          # beside the stones, on the ground
+				var from_: Vector3 = at + (out_ * 0.35 if k == "W" else Vector3(0, 0.25, 0)); var to_: Vector3 = at - (out_ * 0.15 if k == "W" else Vector3(0, 0.25, 0)); var hit := solid.intersect_segment(from_, to_); var off_ := Vector3(0.011, 0.013, 0.007)
+				if hit.is_empty(): hit = solid.intersect_segment(from_ + off_, to_ + off_)          # a ray right through the seam of two faces slips between them
+				if hit.is_empty() or (hit.position as Vector3).distance_to(at) > 0.07: off.append([own, k, at, hit.get("position")])
+	ok(few.is_empty(), "torches: %d buildings have places enough, however they are turned %s" % [ids.size(), few]); ok(off.is_empty(), "%d places: none floats, none sticks in a wall %s" % [many, [off.size(), off.slice(0, 6)]])
+	var T_: Torches = g.light.torches; var hour: float = g.light.n; T_.tend(); T_.tend()          # (twice: whoever still grows gets none)
+	var count := func() -> int: return T_.got.values().reduce(func(a, x): return a + x[1].size(), 0)
+	var spots := func() -> int: return Glow._all.filter(func(s): return not s.gone).size()
+	var before := [count.call(), spots.call(), T_.fires.multimesh.instance_count]
+	ok(T_.got.size() == g.towers.size() + g.works.size() + 1 and before[0] == before[2] and before[0] > 0, "%d buildings carry %d torches" % [T_.got.size(), before[0]])
+	var free: Array = g.w.h.keys().filter(func(v): return g.why_not("archer", v) == ""); g.workers = maxi(g.workers, 1); for r in Data.RES: g.res[r] += 500
+	g.use("archer", free[0], 0); await until(func(): return g.towers.has(free[0]) and g.towers[free[0]].visible and g.towers[free[0]].scale.is_equal_approx(Vector3.ONE)); T_.tend(); T_.tend(); var with_: int = count.call()
+	var old: Tower = g.towers[free[0]]; var was := old.lvl; var high := []
+	for l in range(1, 9): old.lvl = l; T_.tend(); high.append(T_.got.get(old.get_instance_id(), [0, []])[1].size())
+	old.lvl = was; T_.tend(); ok(high.min() > 0 and high.slice(3).all(func(x): return x == high[3]) and count.call() == with_, "torches at every level a tower can reach, also past the fourth: %s" % [high])
+	g.remove(free[0]); await wait(0.1); T_.tend(); ok(with_ == before[0] + Torches.MANY[1] and count.call() == before[0] and spots.call() == before[1] and T_.fires.multimesh.instance_count == before[0], "a new tower gets its torch, a razed one takes its light with it (%d, %d, %d; spots %d, %d)" % [before[0], with_, count.call(), before[1], spots.call()])
+	g.set_night(1.0); T_._process(0.0); var burn: bool = T_.fires.visible; g.set_night(0.0); T_._process(0.0); ok(burn and not T_.fires.visible, "they burn by night and not by day"); g.set_night(hour)
 func words() -> void:
 	var d: int = g.day; g.day = 8; ok(g.hud.still_to_come(false).ends_with("New land after night 10"), "day 9: %s" % g.hud.still_to_come(false)); g.day = 10; ok(g.hud.still_to_come(false).ends_with("No more new land\nThe Lich King: night 12"), "day 11: %s" % g.hud.still_to_come(false)); g.day = d
 func night_left() -> void:
@@ -218,7 +262,7 @@ func decree_kept() -> void:
 	await press(three_()[g.run.asked.find("siege")]); await wait(0.2); ok(not g.hud.modal() and g.run.decrees == ["siege"] and g.run.asked.is_empty(), "a click picks it, and the window is gone"); ok(numbers(m) == [m.d.dmg, m.d.range, m.d.cd * 0.85, m.d.splash + 0.5] and numbers(a) == one, "the mangonel throws faster and wider, the archers are as they were: %s" % [numbers(m)])
 	ok("Siege Masters: wider splash, 15% faster" in says(g.hud.info_box), "its panel says so"); for k in Data.RES: g.res[k] = 900
 	g.hud.changed(); var name_of := func(id: String) -> Color: return g.hud.cards[id].label.get_theme_color("font_color")
-	await wait(0.2); ok(name_of.call("mangonel") == Hud.GOLD and name_of.call("archer") == Hud.PALE, "its card wears its name in gold"); g.hold("mangonel"); await wait(0.2); g.hold(""); await wait(0.2); ok(name_of.call("mangonel") == Hud.GOLD, "also after it was in the hand"); await g.hud.say("mangonel"); ok("Siege Masters: wider splash, 15% faster" in says(g.hud.tip_box) and "%.1f s" % (m.d.cd * 0.85) in says(g.hud.tip_box), "and its help counts it: %s" % [says(g.hud.tip_box)])
+	await wait(0.2); ok(name_of.call("mangonel") == Hud.GOLD and name_of.call("archer") == Hud.PALE, "its card wears its name in gold"); g.hold("mangonel"); await wait(0.2); g.hold(""); await wait(0.2); ok(name_of.call("mangonel") == Hud.GOLD, "also after it was in the hand"); await g.hud.say("mangonel"); ok("wider splash" in says(g.hud.tip_box) and "%.1f s" % (m.d.cd * 0.85) in says(g.hud.tip_box), "and its help counts it: %s" % [says(g.hud.tip_box)])
 	ok(g.hud.seals.is_visible_in_tree() and g.hud.seals.get_child_count() == 1 and inside(g.hud.seals.get_child(0)) and not g.hud.seals.get_child(0).get_global_rect().intersects(g.hud.portrait.get_global_rect()), "a medal beside the marshal"); await g.hud.say("decree_siege", g.hud.seals.get_child(0)); ok("Siege Masters" in says(g.hud.tip_box) and Data.DECREES.siege.text in says(g.hud.tip_box), "that says what it is"); g.hud.unsay(); g.pick(g.NOWHERE)
 	ok(Run.kept().decrees == ["siege"] and Run.kept().decided == 1, "kept at once"); g.start_night(); ok(g.state == g.DUSK, "now the horn sounds"); bad_ = bad; g.anew({"load": true})
 ## Each decree by itself: the numbers it names change by what it says, and no other.
@@ -334,7 +378,7 @@ func told() -> void:
 	ok(g.hud.big.text == "Night 1 held" and g.hud.big_sub.text == "%d slain, %d through, castle %d" % [g.slain, g.through, 100 - lost] and g.hud.big_low.text == g.night_says(), "at dawn: %s / %s / %s" % [g.hud.big.text, g.hud.big_sub.text, g.hud.big_low.text]); ok(g.leak_at == g.w.land.spawn[0], "and the gate is known")
 	await laid(); ok(lines()[-1] == g.last_says() and g.last_says().begins_with("Last night -%d: " % lost) and g.hud.says_box.get_child_count() <= 3 and inside(g.hud.says), "all day under the faces: %s" % [lines()]); ok(g.hud.big_low.text == "", "the day's own words have no third line"); ok(new_ones().all(func(k): return not met.has(k)), "new are only those who were not there: %s after %s" % [new_ones(), met.keys()])
 	g.stats.met = ["goblin"]; g.hud.foes_panel(); ok(not "goblin" in new_ones() and new_ones().size() == g.hud.faces.keys().filter(func(k): return k != "goblin" and Data.FOES.has(k)).size(), "a gold tag over every other: %s" % [new_ones()])
-	plain(); g.day = 2; await fall(); empty(); var rings := func() -> int: return g.fx.get_children().filter(func(x): return x is MeshInstance3D and x.mesh == g.fx.ring_mesh and not x.is_queued_for_deletion()).size()
+	plain(); g.day = 2; await fall(); empty(); var rings := func() -> int: return g.fx.rings
 	var goblins := func(n: int) -> void: for i in n: g.spawn([0.0, "goblin", 0, 1.0, "", ""])
 	goblins.call(2); var old: int = rings.call(); g.foes[0].hurt(99999.0, g); ok(rings.call() == old, "one falls, another still walks: no ring"); g.foes[0].hurt(99999.0, g); ok(rings.call() == old + 1 and g.foes.is_empty(), "the last one of the night falls in a ring of gold"); g.step(0.05); ok(g.state == g.DAWN and g.night_says() == "Nobody through" and g.hud.big_sub.text == "2 slain, nobody through" and g.hud.big_low.text == "", "a night with nobody through: %s / %s" % [g.hud.big_sub.text, g.night_says()]); await laid(); ok(lines()[-1] == "Last night: nobody through", "and all day long: %s" % [lines()])
 	g.restore(g.save()); await laid(); ok(g.night_says() == "" and g.leaks.is_empty() and not "Last night: nobody through" in lines(), "after loading there is no last night: %s" % [lines()])

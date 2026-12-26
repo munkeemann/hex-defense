@@ -23,11 +23,12 @@ def thorn_hedge():
         u = (i+.5)/460; a = (i*137.5) % 176+2; p, n = hedge_at(u, a, .93+R.uniform(-.05, .08)); d = V((R.uniform(-.6, .6), R.uniform(-.6, .6), -1 if 25 < a < 155 else -.5)); d = d-n*d.dot(n); d = d if d.length > .2 else V((1, 0, 0)); z = math.sin(math.radians(a)); leaf(lv, p, (n+V((R.uniform(-.2, .2), R.uniform(-.2, .2), .25))).normalized(), d, .162*R.uniform(.8, 1.25), tone(mul(R.choice(("2f6a36", "3f7f3a", "28583a", "568f40", "4b7a30")), .72+.55*z), .07, .5, R))
     B.append(lv.obj()); base = empty("Base")
     for k in range(9):          # old canes weave in and out of it
-        u = .04+.105*k; s = 1 if k % 2 else -1; P = [hedge_at(u+.0, 90-s*84, 1.0)[0], hedge_at(u+.035, 90-s*45, 1.09)[0], hedge_at(u+.06, 90, 1.12)[0], hedge_at(u+.09, 90+s*40, 1.08)[0], hedge_at(min(1, u+.11), 90+s*82, .95)[0]]; B.append(bark(P, [.055, .050, .042, .034, .020], 6, 14, k, .2, deep=.10, ends=(False, False)))
+        u = .04+.105*k; s = 1 if k % 2 else -1; P = [hedge_at(u+.0, 90-s*84, 1.0)[0], hedge_at(u+.035, 90-s*45, 1.09)[0], hedge_at(u+.06, 90, 1.12)[0], hedge_at(u+.09, 90+s*40, 1.08)[0], hedge_at(min(1, u+.11), 90+s*82, .95)[0]]; B.append(bark(P, [.055, .050, .042, .034, .020], 6, 14, k, .2, ("5c1f1a", "9c3a2a", "d9774a"), .10, ends=(False, False)))
         L = line(P, 14); B += [thorn(L[j], (L[j]-hedge_at(u+.055, 90, .4)[0])+V((0, 0, .1)), .23) for j in (3, 6, 8, 11)]
     for s in (0, 1): B += [bark([hedge_at(s, 90, .15)[0]-UP*.1, hedge_at(s*.97+.015, 60+60*s, .75)[0]], [.13, .06], 8, 6, s+3, .4)]
     B += [thorn(*hedge_at(R.random(), R.uniform(8, 172), .98), l=R.uniform(.20, .30)) for _ in range(46)]
     B += [ball(.036, hedge_at(u+dx, a, 1.04)[0], lambda p, n: mul("cf2f2a", 1.35 if n.z > .6 else .9), detail=1) for u, a in ((.12, 62), (.30, 120), (.44, 70), (.63, 108), (.80, 58), (.92, 112)) for dx in (0, .014, -.012)]
+    for i in range(9): B += rose(*hedge_at(.07+.108*i, 90+(34 if i % 2 else -30), 1.10), .17+.02*(i % 3), ("ffd9a0", "ff9a3c", "ffc061")[i % 3])          # wild roses of amber: a sweet hedge that cuts
     body_ = join(B, "Hedge"); parent(body_, base); empty("Muzzle", (0, 0, .7), base); T = 4.0; tw = []
     for n_, s in (("TwigsL", 1), ("TwigsR", -1)):          # the canes that whip out
         X = []
@@ -113,13 +114,14 @@ def burr_thistle_trim(T):
     return m
 # ================================================================ 3 the Bough Bow
 A_, B_, C_ = V((-1.0, 1.15, 0)), V((.5, .29, 0)), V((.5, -1.44, 0)); BOUGH = [A_+V((-.72, .42, .30)), A_+V((0, 0, .30)), V((-.25, .74, .34)), B_+V((-.03, .02, .42)), V((.53, -.55, .36)), C_+V((0, 0, .30)), C_+V((.02, -.76, .26))]
+BLOSSOM = ("ffe2b0", "ffb347", "f58f2a", "ffcf7a")          # the bough flowers in amber: the only tree of the wood that does
 def bough_bow():
     S = "bough_bow"; near = near_line(BOUGH, .5, .85); foot = join(floor(S, near, .10, 6, 40, 9, 4, 5, 2), "Foot"); R = random.Random(4)
     B = [bark(BOUGH, [(0, .24), (.2, .27), (.5, .40), (.8, .27), (1, .20)], 20, 44, 3, .50, deep=.16)]; base = join(B, "Base")
     tw = []; T = lambda P, r, s: tw.append(bark(P, r, 7, 8, s, .5, ends=(False, False)))          # twigs that feather out to the edges
     for i, (p, d, l) in enumerate(((A_+V((-.35, .2, .4)), 80, .55), (A_+V((.35, -.2, .4)), 230, .62), (B_+V((.05, .10, .55)), 20, .62), (B_+V((-.1, -.15, .5)), 215, .62), (C_+V((.05, .25, .4)), 15, .62), (C_+V((0, -.35, .35)), 185, .60), (A_+V((-.5, .3, .4)), 200, .5), (C_+V((.05, -.55, .3)), 330, .5))):
-        q = p+polar(l*.55, d, .12); e = p+polar(l, d, -.05); T([p-UP*.1, q, e], [.075, .055, .018], i); tw.extend(clump(e+UP*.06, .20, i, 20, size=.14, core=False)); tw.extend(clump(q+UP*.05, .15, i+9, 12, size=.12, core=False))
-    s_ = B_+V((.12, .16, .55)); T([s_, s_+V((.06, .02, .35)), s_+V((.02, .05, .68))], [.075, .055, .022], 40); tw += clump(s_+V((.04, .06, .74)), .24, 77, 34, size=.15)
+        q = p+polar(l*.55, d, .12); e = p+polar(l, d, -.05); T([p-UP*.1, q, e], [.075, .055, .018], i); tw.extend(clump(e+UP*.06, .23, i, 26, BLOSSOM, .16, core=False)); tw.extend(clump(q+UP*.05, .15, i+9, 12, size=.12, core=False))
+    s_ = B_+V((.12, .16, .55)); T([s_, s_+V((.06, .02, .35)), s_+V((.02, .05, .68))], [.075, .055, .022], 40); tw += clump(s_+V((.04, .06, .74)), .30, 77, 44, BLOSSOM, .17)
     tw += shroom(V((.15, .30, .60)), .08, .10)+shroom(V((.27, .22, .68)), .055, .08); tw += [shelf(V((.88, -.15, .42)), (1, -.1, 0)), shelf(V((.86, -.30, .32)), (1, .0, 0), .10)]
     o = join(tw, "Twigs"); parent(o, base); kp = flag(s_+V((-.02, .02, .10)), base, 4.0, 160, .62)
     E1 = elf("", A_+V((.02, .0, .53)), -20, base, .95, True, 1); E2 = elf("2", C_+V((0, .02, .53)), -20, base, .95, True, 2, "5c7030"); L = []

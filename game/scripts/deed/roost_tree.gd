@@ -1,5 +1,5 @@
 extends Deed
-## Roost Tree: all its ravens leave together, each for a flyer of its own, peck once and come home. If the castle has paid at dusk, three more sit in the tree that night. On the ground nobody has to fear them, unless they have learned to steal boots.
+## Roost Tree: all its ravens leave together, each for a flyer of its own, peck once and come home. If the castle has paid at dusk, three more sit in the tree that night. Flyers first; if none is there, they pick at whoever walks by, at a quarter of that.
 const FLY := 0.055            ## seconds for each unit of the way
 var out := []                 ## on their way: [enemy, seconds left, damage, the bird]
 var plucked := 0              ## flyers felled tonight

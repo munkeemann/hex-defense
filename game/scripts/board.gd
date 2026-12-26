@@ -8,11 +8,11 @@ const EARTH := Color("86614a")          ## the brown rock below the grey one; ev
 const TURF := ["97b950", "6d9943", "98a046"]        ## light valley floor, deep green, olive gold: tints of the one turf
 const GREEN := ["a", "b", "c", "d", "a", "c", "f", "b", "g", "e"]
 enum {GROUND, PAVING, NATURE}
-const PLANTS := ["fringe", "green", "straw", "dry", "reeds", "wood", "floor", "rocks", "snag", "tip"]      ## moved by the wind
+const PLANTS := ["fringe", "green", "straw", "dry", "reeds", "wood", "floor", "rocks", "snag", "tip", "blossom", "hedge", "fallen", "relic", "log", "thorn"]      ## moved by the wind
 const SHADOW := ["mass", "wood", "rocks", "stairs", "snag"]        ## the land itself throws the shadow of plain columns ("mass"), its hundred pieces need not
 const GRASSY := ["turf", "lip"]        ## painted with grass, whatever the tint
 const PAVED := ["road", "stairs", "ford"]        ## the way of the foes: it keeps a little light at night
-const SMALL := {"fringe": 46.0, "green": 44.0, "straw": 44.0, "dry": 42.0, "floor": 40.0, "scree": 52.0, "tip": 56.0}        ## gone beyond this distance
+const SMALL := {"fringe": 46.0, "green": 44.0, "straw": 44.0, "dry": 42.0, "floor": 40.0, "scree": 52.0, "tip": 56.0, "blossom": 60.0, "hedge": 70.0, "fallen": 70.0, "relic": 80.0, "log": 60.0, "thorn": 60.0, "yard": 50.0}        ## gone beyond this distance
 var w: World
 var bh := {}                            ## heights as SHOWN (the ground moves a moment after the order)
 var lift := {}                          ## cell -> height offset while it is moving
@@ -197,7 +197,7 @@ func shade(v: Vector2i, salt: int, much := 0.05) -> Color:
 # ------------------------------------------------------------------ hexagons
 func ground_in(v: Vector2i) -> void:
 	var l := level(v); var out := not bh.has(v); var t := turn(v); var abc := "a" if out else look3(v, 0, 1); var ab := "a" if out else "ab"[t / 6 % 2]
-	var f := 0 if v in w.land.lawn else World.look(l); var tint := shade(v, 3) if l < 0 or f > 2 else tints[f] * shade(v, 3, 0.035)
+	var f := 0 if v in w.land.lawn else World.look(l); var tint := shade(v, 3) if l < 0 or f > 2 else tints[f] * shade(v, 3, 0.035) * (Color.WHITE if out else Regions.breath(w, v))
 	if l < 0:
 		put(("deep_" + ab) if l < -1 else ("bed_" + abc), v, t % 6 * PI / 3.0); banks(v, l, out); return
 	var c := Hex.centre(v); var tall := l * Hex.LEVEL + 2.7 - (0.095 if f > 3 else 0.06 if f > 2 else 0.03); var high := High.sort(self, v)
@@ -279,7 +279,16 @@ static func slab_mesh() -> ArrayMesh:
 			for q in [[t, 0.995, -0.036], [t, 0.965, -0.10], [u, 0.965, -0.10], [t, 0.995, -0.036], [u, 0.965, -0.10], [u, 0.995, -0.036]]: set_.call(q[0], q[1], q[2], side, 1.0)
 	st.index(); return st.commit()
 ## The form of one kind of piece.
-static func form(k: String) -> Mesh: return core_mesh() if k == "core" else mass_mesh() if k == "mass" else slab_mesh() if k.begins_with("slab") else Models.mesh("terrain", k)
+static func form(k: String) -> Mesh: return core_mesh() if k == "core" else mass_mesh() if k == "mass" else slab_mesh() if k.begins_with("slab") else crag_mesh(1 if k.begins_with("cliffc") or k.begins_with("cliffm") else 3) if k.begins_with("cliff") else Models.mesh("terrain", k)
+## One side of a pillar of grey rock, so many levels high: a plain net of points, along an edge, looking to -z. The ground shader gives it its shape by its place in the world (tile.gdshader, crag).
+## UV.y = 1 where a course may stand out, UV2.x = 1 for the piece under the rim.
+static func crag_mesh(levels: int) -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_color(Color.WHITE); var xs := [-0.5, -0.32, 0.03, 0.32, 0.5]; var rows := []; var cap := 1.0 if levels == 1 else 0.0
+	for l in levels: rows += [[-l * Hex.LEVEL - (0.05 if cap else 0.0), 0.0], [-(l + (0.16 if cap else 0.09)) * Hex.LEVEL, 1.0], [-(l + 0.90) * Hex.LEVEL, 0.35]]
+	rows.append([-levels * Hex.LEVEL, 0.0])
+	for r: Array in rows: for x: float in xs: st.set_normal(Vector3(x * 0.9, 0.0, -1.0).normalized()); st.set_uv(Vector2(x, r[1])); st.set_uv2(Vector2(cap, 0)); st.add_vertex(Vector3(x, r[0], -Hex.S3 * 0.5))
+	for i in rows.size() - 1: for k in 4: var a := i * 5 + k; for q in [a, a + 5, a + 1, a + 1, a + 5, a + 6]: st.add_index(q)
+	return st.commit()
 static func hexagon(r: float) -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_normal(Vector3.UP)
 	for i in 6:
@@ -361,15 +370,54 @@ func nature_in(v: Vector2i) -> void:
 		for d in 6: if level(Hex.next(v, d)) >= 0 and (d in [5, 0, 1] or level(Hex.next(v, d)) == 0) and turn(v, 80 + d) % 100 < 26: put("reeds_" + "ab"[turn(v, 81 + d) % 2], v, Hex.dir_yaw(d)); break
 		return
 	if w.occ.has(v) or f in ["castle", "portal", "crystal", "ice", "tarn", "king"] or f in Wonders.KEPT or Wonders.coated(w, v): return
-	if High.sort(self, v) in [3, 4]: return          # table tops stay bare
+	var high := High.sort(self, v)
+	if high in [1, 3] and f == "" and not way: overgrown(v, high)
+	if high in [3, 4]: return          # table tops stay bare
+	var beside := yard(v) if f == "" and not way and high == 0 and l < 4 and not w.wheat.has(v) else -1
 	verge(v, level(v), way, f)
-	if f == "forest": put("wood_" + look3(v, t / 7), v, yaw, shade(v, 11, 0.05), NAN, Vector3.ZERO, Vector2i(-99, -99), 0.0, 1.30 + turn(v, 13) % 30 / 100.0); put("floor_" + "ab"[t / 49 % 2], v, yaw)
+	if beside >= 0: put("yard_" + "ab"[int(turn(v, 142) % 5 > 2)], v, Hex.dir_yaw(beside), shade(v, 143, 0.05)); return
+	if f == "" and not way and high == 0 and l < 4 and not (l < 2 and sandbank(v)): adorn(v)
+	if f == "forest" and turn(v, 14) % 100 < Regions.of(w, v)[2]: put("wood_d", v, yaw, shade(v, 11, 0.06), NAN, Vector3.ZERO, Vector2i(-99, -99), 1.0 + Regions.leaves(w, v), 1.15 + turn(v, 13) % 30 / 100.0); put("floor_a", v, yaw)          # a leafy tree among the firs, in the colour of its region
+	elif f == "forest": put("wood_" + look3(v, t / 7), v, yaw, shade(v, 11, 0.05) * (0.93 + 0.14 * (noise.get_noise_2d(v.x * 0.8, v.y * 0.9 + 30.0) + 0.5)), NAN, Vector3.ZERO, Vector2i(-99, -99), 0.0, 1.30 + turn(v, 13) % 30 / 100.0); put("floor_" + "ab"[t / 49 % 2], v, yaw)
 	elif f == "rocks": put("rocks_" + "ab"[t / 7 % 2], v, yaw)
 	elif f != "" or way: return
 	elif l < 2 and sandbank(v): put("dune_" + "ab"[t / 100 % 2], v, yaw)
 	elif l < 2 and t % 100 < 52: put("green_" + (GREEN[posmod(t / 100 % 3 + chunk_of(v).x * 3 + chunk_of(v).y * 5, 10)] if t % 100 < 24 else "ef"[t / 100 % 2]), v, yaw)
 	elif l == 2 and t % 100 < 40: put("straw_" + "abc"[t / 100 % 3], v, yaw)
 	elif l == 3 and t % 100 < 40: put("dry_a", v, yaw)
+## Whoever lives in a tower, a farm or the castle wears down the ground at its foot, and leaves things there: most hexagons beside a building get a patch of bare earth at its edge, some with stakes and crates on it (art/charm.py: one batch more in a chunk, two at most). The building's side, or -1. Gone when the building goes, or when something is built here.
+func yard(v: Vector2i) -> int:
+	if turn(v, 140) % 100 >= 72: return -1
+	var by := range(6).filter(func(d): var u := Hex.next(v, d); return (w.occ.has(u) or w.feat.get(u, "") == "castle") and level(u) == level(v)); return by[turn(v, 141) % by.size()] if by else -1
+## Life at the edges, never in the open: drifts of flowers in the accent of the region, and one of its things (regions.gd) at the foot of a wall. The middle of the hexagon stays free, and everything goes when something is built there.
+func adorn(v: Vector2i) -> void:
+	var feet := []; var rims := []; var h := turn(v, 101)
+	for d in 6:
+		var u := Hex.next(v, d)
+		if not known(u) or w.occ.has(u) or ways.has(u): continue
+		var up := level(u) - level(v)
+		if up > 0: feet.append(d)
+		elif up < 0 and d != 3: rims.append(d)          # never before the face of a drop that looks at the player
+	if feet.is_empty() and rims.is_empty(): return
+	var face := Regions.of(w, v); var drift := noise.get_noise_2d(v.x * 0.75 + 11.0, v.y * 0.85 + v.x * 0.42 - 25.0)          # flowers come in long drifts, with bare stretches between
+	var lush := noise.get_noise_2d(v.x * 0.9 - 70.0, v.y * 1.0 + v.x * 0.5 + 9.0)          # things stand in groups too: few places, but full ones
+	if feet and h % 100 < (64 if lush > 0.10 else 7):
+		var d: int = feet[h / 100 % feet.size()]; var kind: String = face[3][(chunk_of(v).x + chunk_of(v).y) & 1 if face[3].size() > 1 and h / 700 % 100 < 80 else 0]
+		if kind == "relic": kind = "relic_" + "abc"[posmod(chunk_of(v).x * 2 + chunk_of(v).y, 3)] if h / 1000 % 100 < 30 else "hedge_a"          # ruins stay rare
+		else: kind += "_a"
+		put(kind, v, Hex.dir_yaw(d), shade(v, 102, 0.06), NAN, Vector3.ZERO, Vector2i(-99, -99), 1.0 + face[0], 0.9 + h / 5000 % 40 / 100.0); feet.erase(d)
+	if drift < 0.06 or range(6).any(func(d): return ways.has(Hex.next(v, d))): return          # no flowers beside the road: there the enemies walk, and they must stand out
+	var most := 1 + int(drift > 0.16)
+	for d in feet + rims:
+		if most <= 0: return
+		if turn(v, 103 + d) % 100 < 72: most -= 1; put("blossom_a", v, Hex.dir_yaw(d), shade(v, 104, 0.05), NAN, Vector3.ZERO, Vector2i(-99, -99), 1.0 + face[0], 0.9 + turn(v, 105 + d) % 40 / 100.0)
+## Grass creeps in over the rim of bare rock, here and there.
+func overgrown(v: Vector2i, high: int) -> void:
+	if level(v) > 9 or noise.get_noise_2d(v.x + 60.0, v.y * 1.1 + v.x * 0.5) < -0.05: return
+	for d in 6:
+		var u := Hex.next(v, d)
+		if d == 3 or not known(u) or level(u) >= level(v) or turn(v, 120 + d) % 100 > (34 if d in [5, 0, 1] else 16): continue
+		put("fringe_" + ("straw_a" if high == 3 else "a"), v, Hex.dir_yaw(d), shade(v, 121, 0.08) * (Color.WHITE if high == 3 else Color(0.92, 0.90, 0.80)), NAN, Vector3.ZERO, Vector2i.ZERO, 0.0, 0.8)
 ## Now and then a dead tree, a tip of rock or dry grass pokes out of the snow. Most of it lies bare. They stand on the snow as it swells (High.corners).
 func poked(v: Vector2i) -> String:
 	var t := turn(v, 17) % 1000; var few := noise.get_noise_2d(v.x * 0.9 + 70.0, v.y * 0.9 + v.x * 0.45)

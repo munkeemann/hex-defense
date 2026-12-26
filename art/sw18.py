@@ -70,6 +70,7 @@ def wild_hives_trim(T):
 # ================================================================ 6 the Elven Treewalk
 WD = V((.8660, -.5, 0)); WN = V((.5, .8660, 0))
 deck = lambda s, o=0.0, up=0.0: WD*s+WN*o+UP*(1.36-.26*(1-(s/2.6)**2)+up)          # a point on the bridge: s along it -2.6 .. 2.6, o to its front
+BLOSSOM = ("ffe2b0", "ffb347", "f58f2a", "ffcf7a")
 def elven_treewalk():
     S = "elven_treewalk"; ends = [WD*3.36, WD*-3.36]; roots = []; R = random.Random(12)
     for e, k in ((ends[0], 0), (ends[1], 180)):
@@ -77,8 +78,8 @@ def elven_treewalk():
     foot = join(floor(S, lambda x, y: .8 if abs(V((x, y, 0)).dot(WN)) < .75 else .5, .09, 12, 40, 9, 4, 5, 4)+roots, "Foot"); X = []; TT = []
     for e, s in ((ends[0], 1), (ends[1], -1)):
         X.append(bark([e-UP*.05, e+V((.03*s, .02, .6)), e+V((-.02*s, 0, 1.4)), e+V((.05*s, .04, 2.15))], [(0, .46), (.2, .36), (.6, .31), (1, .24)], 16, 24, 6+s, .46, deep=.17, ends=(False, False)))
-        for i, (a, l, z) in enumerate(((70, .55, 2.45), (190, .50, 2.40), (300, .55, 2.42))): X.append(bark([e+UP*(1.75+.1*i), e+polar(l*.6, a, z-.25), e+polar(l, a, z)], [.14, .10, .04], 8, 9, i+s, .4, ends=(False, False))); X += clump(e+polar(l*.92, a, z+.10), .36, 10*i+s, 36, size=.23)
-        X += clump(e+UP*2.62, .40, 77+s, 44, size=.23); q = 90 if s > 0 else 270; X += [shelf(e+polar(.36, a_+q, z), polar(1, a_+q), .13) for a_, z in ((-20, .60), (-8, .82))]
+        for i, (a, l, z) in enumerate(((70, .55, 2.45), (190, .50, 2.40), (300, .55, 2.42))): X.append(bark([e+UP*(1.75+.1*i), e+polar(l*.6, a, z-.25), e+polar(l, a, z)], [.14, .10, .04], 8, 9, i+s, .4, ends=(False, False))); X += clump(e+polar(l*.92, a, z+.10), .36, 10*i+s, 36, BLOSSOM if i == 1 else LEAVES, .23)
+        X += clump(e+UP*2.62, .40, 77+s, 44, ("ffcf7a", "ffb347", "79b04a", "ffe2b0"), .23); q = 90 if s > 0 else 270; X += [shelf(e+polar(.36, a_+q, z), polar(1, a_+q), .13) for a_, z in ((-20, .60), (-8, .82))]
         N = 12; o = WD*(s*2.72); mb = MB()          # a round landing about the trunk
         for i in range(N): a, b = P2*i/N, P2*(i+1)/N; f = lambda a, r, z: e+V((math.cos(a)*r, math.sin(a)*r, z)); c = ("c2935c", "8f6238", "d0a46c", "a87846")[i % 4]; mb.face((f(a, .30, 1.36), f(a, .66, 1.36), f(b, .66, 1.36), f(b, .30, 1.36)), [mul(c, .8), mul(c, 1.1), c, mul(c, .75)], UP); mb.face((f(a, .66, 1.36), f(b, .66, 1.36), f(b, .64, 1.28), f(a, .64, 1.28)), mul(c, .55), f((a+b)/2, 1, 0)-e); mb.face((f(a, .66, 1.28), f(b, .66, 1.28), f(b, .3, 1.28), f(a, .3, 1.28)), mul(c, .4), -UP)
         X.append(mb.obj()); X += [tube([e+polar(.30, a, .95), e+polar(.60, a, 1.29)], [.045, .035], lit(BARK), 5) for a in (45, 135, 225, 315)]
@@ -140,6 +141,7 @@ def coat(F, n, R, size=.24, c=LEAVES, lo=.06, hi=.97, back=1.0):
 def vine_serpent():
     S = "vine_serpent"; foot = join(floor(S, lambda x, y: max(.42, near_line(SP, .7, .6)(x, y)), .10, 15, 44, 16, 6, 9, 5), "Foot"); R = random.Random(3); B, F = plait(SP, SR); B.append(coat(F, 150, R))
     for i in range(14): p, s, w, q = F[6+6*i]; o = (s*(1 if i % 2 else -1)+UP*.5).normalized(); P = [p+o*q*.95, p+o*(q+.16)+UP*.06, p+o*(q+.22)+UP*.22, p+o*(q+.12)+UP*.27]; B.append(tube(P, [.030, .022, .014, .004], lit("8fbd55"), 4))
+    for i in range(9): p, s, w, q = F[5+9*i]; B += rose(p+UP*(q*1.02)+s*(.14*(-1)**i), UP+s*(.4*(-1)**i), .19+.02*(i % 3), ("ffb347", "ffd9a0", "f58f2a")[i % 3])          # it is in flower, in amber
     base = join(B, "Base"); hd = put(serpent_head(), (0, 0, 0), (0, 0, HY-0), 1.0); nk = join(put(hd, HD, (0, 0, 0), 1.0), "Neck"); pivot(nk, HD); parent(nk, base); jaw = pivot(join(put(put(serpent_jaw(), (0, 0, 0), (0, 0, HY), 1.0), HD, (0, 0, 0), 1.0), "Jaw"), HD+rot(HY, "Z") @ V((0, .12, -.06))); parent(jaw, nk); f_ = rot(HY, "Z") @ V((0, 1, 0)); empty("Muzzle", HD+f_*1.0+UP*.05, nk)
     kp = flag((-3.30, 2.02, .05), base, 4.0, 160, .95); L = []
     for i in range(9): p, s, w, q = F[9+9*i]; L += rose(p+UP*(q*1.05)+s*(.10*(-1)**i), UP+s*(.3*(-1)**i), .17, ("fff2d8", "ffe08a", "ffd0b0")[i % 3])+[flowers(p+UP*q*.9-s*(.2*(-1)**i), 3, .10, .10, "fff2d8", i)]

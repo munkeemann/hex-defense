@@ -353,13 +353,13 @@ func finish_now() -> void:
 	_done()
 func _start(piece: Grow.Piece, roads: Callable) -> void:
 	var d := Draft.new(); d.num = num; d.tones = tones; d.tints = b.tints; d.noise = b.noise; d.heaps = b.heaps.duplicate(); d.road = b.road.duplicate()
-	job = {"draft": d, "piece": piece, "roads": roads, "land": b.w.land, "h": b.w.h.duplicate(), "coat": b.w.get_meta("coat", {}).duplicate(), "occ": b.w.occ.duplicate(), "feat": b.w.feat.duplicate(), "bh": b.bh.duplicate(), "outer": b.outer.duplicate(), "sunk": b.sunk.duplicate(), "mist": b.mist.duplicate(), "brink": (b as Ground).brink.duplicate(), "torrents": {}, "push": b.land.push.duplicate(), "old_stones": b.land.stones.duplicate(true), "laid": b.w.laid.duplicate(), "brook": (extra.get("brook", []) as Array).duplicate(), "hills": hills.keys(), "crags_": crags_, "all": piece == null, "took": {}, "pieces": maxi((extra.get("pieces", []) as Array).size() - int(piece == null), 0)}
+	job = {"draft": d, "piece": piece, "roads": roads, "land": b.w.land, "h": b.w.h.duplicate(), "coat": b.w.get_meta("coat", {}).duplicate(), "lands": b.w.get_meta("lands", {}).duplicate(), "occ": b.w.occ.duplicate(), "feat": b.w.feat.duplicate(), "bh": b.bh.duplicate(), "outer": b.outer.duplicate(), "sunk": b.sunk.duplicate(), "mist": b.mist.duplicate(), "brink": (b as Ground).brink.duplicate(), "torrents": {}, "push": b.land.push.duplicate(), "old_stones": b.land.stones.duplicate(true), "laid": b.w.laid.duplicate(), "brook": (extra.get("brook", []) as Array).duplicate(), "hills": hills.keys(), "crags_": crags_, "all": piece == null, "took": {}, "pieces": maxi((extra.get("pieces", []) as Array).size() - int(piece == null), 0)}
 	for g in torrents: job.torrents[g] = torrents[g][0]
 
 # ==================================================================== on the thread: reads only what _start() copied
 func _work(j: Dictionary) -> void:
 	var t := [Time.get_ticks_usec()]; var d: Draft = j.draft; var note_ := func(k: String) -> void: var n := Time.get_ticks_usec(); j.took[k] = (n - t[0]) / 1000; t[0] = n
-	var l := _copy(j.land); var w := World.new(l); w.h.merge(j.h, true); w.occ = j.occ; w.feat = j.feat; w.laid = j.laid; w.set_meta("coat", j.coat); d.w = w; d.bh = j.bh; j.fresh = []
+	var l := _copy(j.land); var w := World.new(l); w.h.merge(j.h, true); w.occ = j.occ; w.feat = j.feat; w.laid = j.laid; w.set_meta("coat", j.coat); w.set_meta("lands", j.lands); d.w = w; d.bh = j.bh; j.fresh = []
 	if j.piece: Grow.join(w, j.piece); Wonders.claim(w, j.piece); for v in j.piece.land.h: d.bh[v] = w.h[v]
 	else: w._index()
 	if j.roads.is_valid(): d.road = j.roads.call(w)
@@ -716,7 +716,7 @@ func _next() -> void:
 func _swap() -> void:
 	var d: Draft = job.draft; var w: World = job.world
 	for p in w.get_property_list(): if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE: b.w.set(p.name, w.get(p.name))
-	b.w.set_meta("coat", w.get_meta("coat"))
+	b.w.set_meta("coat", w.get_meta("coat")); b.w.set_meta("lands", w.get_meta("lands"))
 	b.bh = d.bh; b.outer = d.outer; b.mist = d.mist; b.chunks = d.chunks; b.sunk = d.sunk; b.ways = d.ways; b.over_ways = d.over_ways; b.heaps = d.heaps; b.inland = {}; b.damp = d.damp; (b as Ground).wet = d.wet; (b as Ground).brink = d.brink; (b as Ground).torrents = d.torrents; b.road = d.road; b.built = b.w.occ.duplicate(); b.late = {}
 	ground = Rect2(b.w.land.box.position - Vector2(1.0, 0.9), b.w.land.box.size + Vector2(2.0, 1.8))
 func _drop(ch: Vector3i) -> void:

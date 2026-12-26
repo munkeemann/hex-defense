@@ -143,12 +143,12 @@ def farm():
     for i in range(N): p, q = ring_[i], ring_[(i+1) % N]; c = tone(soil, .1, .5, R); m.face((p*.965+UP*.035, q*.965+UP*.035, q+UP*.02, p+UP*.02), mul(c, 1.35), UP); m.face((p+UP*.02, q+UP*.02, q*1.012-UP*.01, p*1.012-UP*.01), mul(c, .8), p)
     w = MB(); house = lambda x, y: abs(x-hx) < L/2+.06 and abs(y-hy) < W/2+.10; mill = lambda x, y: math.hypot(x-mx, y-my) < .345
     for k, x in enumerate((-.725, -.565, -.405, -.245, -.085, .072, .328, .485, .645, .755)):
-        lim = min(F*.866, (F-abs(x)-.05)*1.732)-.055; Y = [-lim+2*lim*j/6 for j in range(7)]; g0 = mix("c8932e", "deb046", (.55, .15, .8, .35, 1, .45, .75, .2, .9, .4)[k]); y = -lim+.02; j = 0
+        lim = min(F*.866, (F-abs(x)-.05)*1.732)-.055; Y = [-lim+2*lim*j/6 for j in range(7)]; g0 = mix("dc9a22", "f4bd3c", (.55, .15, .8, .35, 1, .45, .75, .2, .9, .4)[k]); y = -lim+.02; j = 0
         for y0, y1 in zip(Y, Y[1:]):
             if not (house(x, (y0+y1)/2) or mill(x, (y0+y1)/2)): [m.face((V((x+s*.055, y0, .034)), V((x+s*.055, y1, .034)), V((x, y1, .066)), V((x, y0, .066))), mul(soil, 1.25 if s > 0 else 1.0), (s, 0, 1)) for s in (1, -1)]
         while y < lim:
             if not (house(x, y) or mill(x, y)):          # an ear: a thin stalk, two tiers of grain, a pale tip; the whole row bows one way
-                p = V((x+(-.030, .012, -.008, .030)[j % 4]+R.uniform(-.008, .008), y, .055)); H = R.uniform(.245, .305); ln = V((.050+.018*math.sin(y*6+x*3)+R.uniform(-.010, .010), .034+R.uniform(-.010, .010), 0)); r = R.uniform(.0205, .0240); ph = R.random()*2; g = tone(g0, .06, .3, R)
+                p = V((x+(-.030, .012, -.008, .030)[j % 4]+R.uniform(-.008, .008), y, .055)); H = R.uniform(.30, .37); ln = V((.050+.018*math.sin(y*6+x*3)+R.uniform(-.010, .010), .034+R.uniform(-.010, .010), 0)); r = R.uniform(.0235, .0275); ph = R.random()*2; g = tone(g0, .06, .3, R)
                 A = [p+ln*.40+UP*H*.50+V((math.cos(ph+u*2.094), math.sin(ph+u*2.094), 0))*r*.92 for u in range(3)]; B = [p+ln*.75+UP*H*.76+V((math.cos(ph+1.05+u*2.094), math.sin(ph+1.05+u*2.094), 0))*r for u in range(3)]; tp = p+ln*1.12+UP*H; c0 = p+ln*.6+UP*H*.6
                 for u in range(3): v = (u+1) % 3; w.face((p, A[u], A[v]), ["86602a", mul(g, .70), mul(g, .70)], (A[u]+A[v])/2-c0); w.face((A[u], A[v], B[u]), [mul(g, .84), mul(g, .84), g], (A[u]+A[v])/2-c0); w.face((A[v], B[v], B[u]), [mul(g, .84), g, g], (B[u]+B[v])/2-c0); w.face((B[u], B[v], tp), [mul(g, 1.06), mul(g, 1.06), "f0d690"], (B[u]+B[v])/2-c0)
             y += .0325; j += 1
@@ -201,7 +201,7 @@ def farm():
         bar(m, (.168, Z[0]-.01), (.168, Z[4]+.01), .017, .02, OAKD, -.02); bar(m, (-.04, Z[0]-.01), (-.04, Z[4]+.01), .014, .02, OAKD, -.02)
         q = (bl(1, 3)+bl(1, 4))/2; sr = place(star(.042, .014, .010), q+V((0, .008, 0)))
         s.append(place(join([spare(m.obj()), sr, beam((0, -.004, .03), (0, -.004, .655), .036, .034, OAK, (0, 1, 0), 1, False, i)], "sail"), rot=(0, 45+90*i, 0)))
-    S = place(join(s, "Sails"), hub); pivot(S, hub); even(lambda: clip("idle", T, {S: {"rot": [(t, (0, 90*t, 0)) for t in range(T+1)]}, **swing(ln, T, 8, 5)}, True)); done("farm")
+    S = place(join(s, "Sails"), hub, scale=1.24); pivot(S, hub); even(lambda: clip("idle", T, {S: {"rot": [(t, (0, 90*t, 0)) for t in range(T+1)]}, **swing(ln, T, 8, 5)}, True)); done("farm")
 # ================================================================ LUMBER CAMP: a great forged saw blade biting through a trunk
 @asset
 def lumber_camp():
@@ -286,11 +286,14 @@ def mine_parts(ic=False):
     rk = [boulder(x, y, r, h, sd, sl, le, sq, dip=dp, turn=tu, bevel=.034 if r > .2 else .022) for x, y, r, h, sd, sl, le, sq, dp, tu in C]; b += rk; sk = Skin(rk)
     ray = lambda o, d: (lambda h: (h[0], h[1]) if h[0] is not None else None)(sk.t.ray_cast(V(o), V(d).normalized()))
     see = lambda x, z, a=90, y=-.36: ray((x+math.cos(rad(a))*2, y+math.sin(rad(a))*2, z), (-math.cos(rad(a)), -math.sin(rad(a)), 0))          # the rock as someone meets it who looks at (x, y) from angle a
-    b += lode(sk, [q for q in (see(x, z) for x, z in ((-.06, 1.34), (-.01, 1.24), (-.09, 1.13), (-.03, 1.01), (-.10, .90), (-.05, .78), (-.10, .64))) if q], .115, seed=2)
-    if not ic: b += lode(sk, [q for q in (see(x, z, 65, -.22) for x, z in ((.50, .84), (.54, .73), (.49, .62), (.53, .48))) if q], .070, seed=4)
+    b += lode(sk, [q for q in (see(x, z) for x, z in ((-.06, 1.34), (-.01, 1.24), (-.09, 1.13), (-.03, 1.01), (-.10, .90), (-.05, .78), (-.10, .64))) if q], .19, "ffc22e", seed=2)
+    if not ic: b += lode(sk, [q for q in (see(x, z, 65, -.22) for x, z in ((.50, .84), (.54, .73), (.49, .62), (.53, .48))) if q], .125, "ffc22e", seed=4)
     [b.append(snug(sk, rift(sk, q[0], q[1], d, l, w, i), .03)) for i, (q, d, l, w) in enumerate(((see(-.26, 1.24, 105), (-.16, 0, -1), .66, .026),)) if q]
+    for x, z, a, k in ((.16, 1.02, 90, .115), (-.24, .86, 100, .10), (.60, .44, 70, .085), (-.62, .42, 110, .085), (.24, 1.22, 75, .085)):          # nuggets as big as heads stand out of the rock
+        q = see(x, z, a)
+        if q: b.append(rock([q[0]+q[1]*k*.35+V((R.uniform(-1, 1), R.uniform(-1, 1), R.uniform(-1, 1))).normalized()*k*R.uniform(.85, 1.1) for _ in range(13)], "ffc22e", .016, 5, .4, .9, kind="metal"))
     # ---- the tunnel: warm timber light at the mouth, black behind
-    m = MB(); bk, wm = "0d0a0e", "6b4a2c"; x, y0, y1, z = hw, yf+.02, yf-.24, ho+.02; A = lambda sx, y, z_: V((sx*x, y, z_))
+    m = MB(); bk, wm = "1a0f0a", "c07a34"; x, y0, y1, z = hw, yf+.02, yf-.24, ho+.02; A = lambda sx, y, z_: V((sx*x, y, z_))
     m.face((A(-1, y1, 0), A(1, y1, 0), A(1, y1, z), A(-1, y1, z)), bk, (0, 1, 0)); m.face((A(-1, y0, .012), A(1, y0, .012), A(1, y1, .012), A(-1, y1, .012)), [wm, wm, bk, bk], UP); m.face((A(-1, y0, z), A(1, y0, z), A(1, y1, z), A(-1, y1, z)), [wm, wm, bk, bk], -UP); [m.face((A(s, y0, 0), A(s, y1, 0), A(s, y1, z), A(s, y0, z)), [wm, bk, bk, wm], (-s, 0, 0)) for s in (1, -1)]; b.append(spare(m.obj()))
     # ---- the gate: battered pillars, and over them courses that run back into the hill like a stepped roof, so it reads from the side as well
     F = lambda pts, d, c, k, back=.13: rock([V((x_*(1+R.uniform(-.012, .012)), yf-.02+(d/2*R.uniform(.97, 1.03) if sy > 0 else -d/2-back), zc+(z_ if z_ < .57 else .57+(z_-.57)*.84))) for x_, z_ in pts for sy in (1, -1)], c, .022, k, .34, .95); gate = []
@@ -308,7 +311,7 @@ def mine_parts(ic=False):
     GD = "f3bb3c"; pale = lambda c: (lambda p, n: mul(c, 1.25) if n.z > .3 else mul(c, .66) if n.z < -.3 else col(c)); hm = [cbox((.190, .105, .135), (0, .035, -.0675), pale(GD), ch=.012, kind="metal"), cbox((.050, .060, .26), (0, .024, -.32), pale("dda02a"), ch=.010, kind="metal"), cbox((.086, .078, .052), (0, .026, -.355), pale(GD), ch=.014, kind="metal")]
     for s in (1, -1): hm.append(place(lathe([(.098, 0), (.124, .022), (.124, .044), (.094, .066)], color=lambda p, n: mul(GD, 1.30) if n.z > .5 else mul(GD, .95), sides=4, spin=.5, kind="metal", bevel=0), (s*.088, .040, 0), (0, 90*s, 0), (1, .78, 1)))
     for z in (.18, .235): hm.append(cbox((.060, .072, .022), (0, .024, -z), "7a4c1c", ch=.004, kind="metal"))
-    b.append(on(place(join(hm, "hammer"), scale=1.12), .335, .020))
+    b.append(on(place(join(hm, "hammer"), scale=1.42), .400, .022))
     # ---- pit props under the lintel
     for s in (1, -1): b += [beam((s*(hw-.035), yf+.055, 0), (s*(hw-.055), yf+.055, ho-.06), .07, .065, OAK, (0, 1, 0), 2, True, 3+s), strap((s*(hw-.04), yf+.055, .13), UP, .07, .065, .035)]
     b.append(beam((-hw-.01, yf+.06, ho-.045), (hw+.01, yf+.06, ho-.045), .08, .075, OAKD, cuts=2, seed=8))
@@ -328,7 +331,7 @@ def mine_parts(ic=False):
     for sx in (1, -1):
         for y in (-.08, .08): ct.append(place(lathe([(.062, 0), (.068, .01), (.060, .034), (.03, .036), (.026, .05), (0, .052)], color=lambda p, n: mul("7d8592", 1.2 if n.z > .8 else .85), sides=9, kind="metal", bevel=0), (sx*.118, y, -.03), (0, 90*sx, 0)))
     for i, (x, y, z, r) in enumerate(((.0, .0, .235, .115), (-.085, .055, .185, .088), (.088, .045, .19, .090), (-.075, -.07, .19, .084), (.082, -.065, .185, .086))): r *= 1.15 if ic else 1.05; ct.append(rock([V((x, y, z))+V((R.uniform(-1, 1), R.uniform(-1, 1), R.uniform(-.7, .9))).normalized()*r*R.uniform(.80, 1.0) for _ in range(11)], mul("ffc136", (1.0, .92, 1.06, 1.02, .94)[i]), .010, 80+i, .42, .94, own=True))
-    b.append(place(join(ct, "cart"), (0, cy+(.06 if ic else 0), cz), scale=1.28 if ic else 1))
+    b.append(place(join(ct, "cart"), (0, cy+(.06 if ic else 0), cz), scale=1.28 if ic else 1.18))
     if not ic:          # what holds it to the ground
         for i, (x, y, r_) in enumerate(((-.50, .47, .050), (-.43, .52, .030), (.52, .40, .040))): b.append(pebble((x, y, 0), r_, "97959e", i))
         for i, (x, y, h) in enumerate(((-.56, .43, .13), (-.76, .13, .11), (.57, .37, .12), (.72, .02, .10), (.40, .53, .09))): b.append(tuft((x, y, 0), h, 5, .03, "hill", i))
@@ -359,9 +362,9 @@ def mana_well():
     foot = plinth(((.80, .09), (.67, .07)), 6, moss=(62, 128), cracks=((232, .765, 60, .12),), chip=0); b = [foot, round_wall(.475, .455, zp-.01, z1, 2, 10, 3, .02, depth=.03, **M_), ring_stones(.435, z1-.005, .085, 12, .075, "fbf7ee", 5)]
     m = MB(); n = 24; ri = .405; q = lambda i, r, z: V((r*math.cos(2*math.pi*i/n), r*math.sin(2*math.pi*i/n), z))          # inside of the basin and the pool
     for i in range(n): m.face((q(i, ri, z1+.082), q(i+1, ri, z1+.082), q(i+1, ri-.01, .50), q(i, ri-.01, .50)), ["dfe9f7", "dfe9f7", "5f8fd6", "5f8fd6"], -q(i+.5, 1, 0))
-    P = [(ri, "12358a"), (.32, "1743a6"), (.20, "1f62cc"), (.09, "3f9cf2")]
+    P = [(ri, "1a57c8"), (.32, "2a86ea"), (.20, "4fc0fa"), (.09, "9beeff")]
     for (r0, c0), (r1, c1) in zip(P, P[1:]): [m.face((q(i, r0, .520), q(i+1, r0, .520), q(i+1, r1, .525), q(i, r1, .525)), [c0, c0, c1, c1], UP) for i in range(n)]
-    m.face([q(i, .09, .525) for i in range(n)], "3f9cf2", UP); b.append(spare(m.obj())); g = MB()
+    m.face([q(i, .09, .525) for i in range(n)], "9beeff", UP); b.append(spare(m.obj("glow_mana"))); g = MB()
     for r, w, a0, a1 in ((.33, .012, 0, 9), (.33, .012, 13, 21), (.245, .014, 4, 14)): [g.face((q(i, r-w*k0, .530), q(i+1, r-w*k1, .530), q(i+1, r+w*k1, .530), q(i, r+w*k0, .530)), "ice", UP) for i in range(a0, a1) for k0, k1 in ((math.sin(math.pi*(i-a0)/(a1-a0)), math.sin(math.pi*(i+1-a0)/(a1-a0))),)]
     b.append(g.obj("glow_mana")); b.append(hoop(.408, z1+.072, .024, 24, 0, d=.024))
     for i, (x, y, r, h, d, k) in enumerate(((0, -.01, .100, .47, (.05, .04, 1), "vc"), (.15, .03, .066, .27, (.42, .1, 1), "vc"), (-.14, .06, .068, .29, (-.36, .2, 1), "vc"), (.05, -.17, .055, .24, (.1, -.45, 1), "vc"), (-.02, .16, .052, .20, (-.1, .5, 1), "vc"))): b.append(spare(spire(r, h, (x, y, .47), d, "2a78e6", ("8fe0ff", "62c6ff")[i > 0], i+2, 0, k)))

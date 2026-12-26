@@ -377,14 +377,14 @@ def big_nail(tip=2.80, y1=2.05, r=.118, c=IRONN):
 BED = [(.29, -2.12), (.43, -1.02), (.24, 2.30), (-.24, 2.30), (-.43, -1.02), (-.29, -2.12)]          # the coffin of a very tall customer, seen from above
 PY, PZ, HL, CZN, A0 = -1.22, 2.08, 1.28, .80, -76          # the hammer's axle, its length, the height of the nail, how far it is drawn back
 def coffin_nailer():
-    foot = slate_foot(pave("coffin_nailer")); T, TI = 1.8, 2.8; idle, fire = {}, {}; w = lambda p: rot(ROW, "Z") @ V(p); X, Y = w((1, 0, 0)), w((0, 1, 0)); b = []; WD = "8e5c48"
+    foot = slate_foot(pave("coffin_nailer")); T, TI = 1.8, 2.8; idle, fire = {}, {}; w = lambda p: rot(ROW, "Z") @ V(p); X, Y = w((1, 0, 0)), w((0, 1, 0)); b = []; WD = "7a4fb4"
     # ---- the bed: one very long coffin on slate blocks, silver along its lid
     for y, x in ((-1.72, .98), (-.02, 1.02), (1.72, .84)): b.append(hewn(x, .36, .17, (0, y, TOP-.02), SLATE_L, rough=.05, ch=.025, seed=int(y*10)+30))
     f = lambda k, z: [V((x*k, y*(1+(k-1)*.12), z)) for x, y in BED]; mb, g = MB(), MB(); A, B, C, D_, E = f(.86, .26), f(1.0, .47), f(1.09, .47), f(1.09, .53), f(.86, .57)
     for i in range(6):
         j = (i+1) % 6; n = V((A[j].y-A[i].y, A[i].x-A[j].x, 0)); n = n if n.dot(A[i]+A[j]) > 0 else -n; k = 1.1 if n.x < 0 else .82
         mb.face((A[i], A[j], B[j], B[i]), [mul(WD, k*.8), mul(WD, k*.8), mul(WD, k*1.1), mul(WD, k*1.1)], n); mb.face((B[i], B[j], C[j], C[i]), mul(WD, .5), -UP); g.face((C[i], C[j], D_[j], D_[i]), mul(SILVER_D, k*1.1), n); I = [D_[q]*.93+E[q]*.07 for q in (i, j)]; g.face((D_[i], D_[j], I[1], I[0]), SILVER, UP); mb.face((I[0], I[1], E[j], E[i]), mul(WD, 1.18), n*.2+UP)
-    mb.face(E, mul(WD, 1.32), UP); mb.face(A, "1d1626", -UP); b += [mb.obj(), g.obj("metal")]
+    mb.face(E, "8a5cc8", UP); mb.face(A, "1d1626", -UP); b += [mb.obj(), g.obj("metal")]
     # ---- the rail: two timbers on sleepers, iron at the ends
     for y in (-.62, .30, 1.20, 2.06): b.append(cbox((.50 if y < 2 else .44, .11, .06), (0, y, .555), CROOK_D, ch=.01))
     for s in (-1, 1): b += [beam((s*.165, -.76, .665), (s*.150, 2.26, .665), .085, .13, CROOK_L, cuts=2, rings=True, seed=s+3), strap((s*.150, 2.20, .665), (0, 1, 0), .085, .13, .07, SILVER_D, UP, False), strap((s*.163, -.68, .665), (0, 1, 0), .085, .13, .07, SILVER_D, UP, False)]

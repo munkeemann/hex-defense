@@ -6,7 +6,10 @@ uniform float sparks = 1.0;            // the small glitter; 0 if the light brin
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear, repeat_disable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 #include "rise.gdshaderinc"
-varying flat float num; varying vec3 wp; varying vec3 net; varying float spark; varying float plain;
+#include "glow.gdshaderinc"
+#include "air.gdshaderinc"
+global uniform float moon_amount;
+varying flat float num; varying vec3 wp; varying vec3 net; varying float spark; varying float drifts; varying float plain; varying float clear;
 void vertex(){ wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; num = INSTANCE_CUSTOM.y; }
 vec3 bed_at(vec2 uv, mat4 ip, mat4 iv){ vec4 v = ip * vec4(uv * 2.0 - 1.0, texture(depth_tex, uv).r, 1.0); return (iv * vec4(v.xyz / v.w, 1.0)).xyz; }
 void fragment(){
@@ -45,9 +48,13 @@ void fragment(){
 	plain = (1.0 - foam) * (1.0 - mist); net *= plain * (1.0 - 0.55 * eve());
 	ALBEDO = mix(c * body, vec3(0.90, 0.96, 1.0), foam) * (1.0 - mist);
 	ALBEDO = mix(ALBEDO, vec3(0.40, 0.29, 0.17) * mix(vec3(1.0), vec3(0.72, 0.64, 0.80), eve()) * (1.0 - mist), beach * (1.0 - foam)); plain *= 1.0 - beach;
-	EMISSION = through * (1.0 - body) * plain + mist_color.rgb * mist_light * mist;
+	vec3 warm_ = glow_at(wp + vec3(wave.x, 0.0, wave.y) * 1.2, vec3(0.0, 1.0, 0.0)); float moony = moon_amount * smoothstep(0.55, 0.75, night_amount);
+	EMISSION = through * (1.0 - body) * plain * mix(vec3(1.0), vec3(0.50, 0.68, 0.74), moony) + mist_color.rgb * mist_light * mist;
+	EMISSION += warm_ * (mix(c, vec3(0.5), foam * 0.7) * mix(0.35, 1.2, moony) + vec3(0.10) * smoothstep(0.55, 0.75, streak + fine.x * 0.4)) * (1.0 - mist);          // lanterns on the bank: a warm shimmer
+	{ vec3 seen_ = far_air(vec3(0.0), wp, CAMERA_POSITION_WORLD), left = far_air(vec3(1.0), wp, CAMERA_POSITION_WORLD) - seen_; clear = left.g; ALBEDO *= clear; EMISSION = EMISSION * clear + seen_; plain *= clear; }
 	vec2 across = normalize(INV_VIEW_MATRIX[0].xz), away = vec2(across.y, -across.x); mat2 seen = mat2(vec2(across.x * 0.42, away.x * 1.25), vec2(across.y * 0.42, away.y * 1.25));          // sparks lie flat across the view
 	spark = (1.0 - 0.7 * eve() * smoothstep(40.0, 70.0, -VERTEX.z)) * mix(texture(surface, seen * pa).b, texture(surface, seen * pb).b, m) * 0.55 + (0.5 + fine.x) * 0.45;
+	drifts = smoothstep(0.38, 0.62, texture(surface, p * 0.052 + TIME * vec2(0.004, 0.003)).r);
 	float calm = 1.0 - 0.75 * smoothstep(46.0, 82.0, -VERTEX.z); wave *= calm; fine *= calm;
 	NORMAL = normalize((VIEW_MATRIX * vec4(-(wave.x * 0.30 + fine.x * 0.10) * (1.0 - foam), 1.0, -(wave.y * 0.30 + fine.y * 0.10) * (1.0 - foam), 0.0)).xyz);
 	ROUGHNESS = mix(0.12, 0.8, foam); SPECULAR = 0.5 * plain;
@@ -57,7 +64,8 @@ void light(){
 	DIFFUSE_LIGHT += lit * clamp(dot(NORMAL, LIGHT) * 0.65 + 0.35, 0.0, 1.0);
 	// glitter: a few sparks anywhere, and a broken path where flat water would mirror the light at the eye
 	vec3 h = normalize((INV_VIEW_MATRIX * vec4(normalize(LIGHT + VIEW), 0.0)).xyz); vec2 across = normalize(INV_VIEW_MATRIX[0].xz), tilt = h.xz / max(h.y, 0.05); float tx = dot(tilt, across), ty = dot(tilt, vec2(-across.y, across.x));
-	float path = exp(-tx * tx / 0.012 - ty * ty / 0.10);
-	SPECULAR_LIGHT += LIGHT_COLOR * min(SPECULAR_AMOUNT * 1.6, 1.0) / PI * ATTENUATION * sparks * smoothstep(0.0, 0.05, spark - 0.90 + 0.27 * path) * plain * (0.45 + 0.75 * path) * (LIGHT_IS_DIRECTIONAL ? 1.0 : 0.35);
+	float moony = moon_amount * smoothstep(0.55, 0.75, night_amount), path = mix(exp(-tx * tx / 0.012 - ty * ty / 0.10), exp(-tx * tx / 0.10 - ty * ty / 0.34), moony);          // by night the moon breaks into a broad field of sparks
+	SPECULAR_LIGHT += LIGHT_COLOR * min(SPECULAR_AMOUNT * 1.6, 1.0) / PI * ATTENUATION * sparks * smoothstep(0.0, 0.05, spark - 0.90 + 0.27 * path) * plain * (0.45 + 0.75 * path) * mix(1.0, 1.0 + 3.0 * path, moony) * (LIGHT_IS_DIRECTIONAL ? 1.0 : 0.35);
+	if (LIGHT_IS_DIRECTIONAL && moony > 0.0) { float field = smoothstep(0.70, 0.80, spark + 0.16 * path - 0.13 * (1.0 - drifts)); SPECULAR_LIGHT += vec3(0.62, 0.86, 1.0) * moony * ATTENUATION * plain * path * (field * mix(0.45, 0.85, drifts) + 0.05); }          // the moon's broad path, broken into flecks that gather in drifts
 	if (LIGHT_IS_DIRECTIONAL) SPECULAR_LIGHT += mix(LIGHT_COLOR, vec3(dot(LIGHT_COLOR, vec3(0.3, 0.5, 0.2))), 0.6) / PI * ATTENUATION * net;
 }

@@ -61,7 +61,7 @@ static func court(g: Node3D, spec: String) -> void:
 		if "calm" in W: f.court.calm = 5.0
 		f.court.hard = W.get("hard", ""); if "dropped" in W: f.court.dropped = 1
 		if Kings.knows(f.court.key, "step"): for i in 40: Kings.file(f.court.key).call("step", g, f, 0.05)
-	if "pose" in W: for f: Foe in g.foes: if f.ap: f.now = "held"; f.speed = 0.0; f.ap.play(W.pose.get_slice("@", 0)); f.ap.seek(float(W.pose.get_slice("@", 1)), true); f.ap.pause()
+	if "pose" in W: for f: Foe in g.foes: f.still(W.pose.get_slice("@", 0), float(W.pose.get_slice("@", 1))); f.now = "held"; f.speed = 0.0
 	g.fly_to(at); g.want_zoom = float(W.get("zoom", "20")); print("COURT: ", spec)
 ## A way down the deep water, to see how one crosses it who can.
 static func river(g: Node3D) -> Array[Vector2i]:

@@ -30,11 +30,13 @@ func beat() -> void:
 		var f := x.nearest(g) if x.d.kind == "deed" else x.choose(g); if f == null: continue
 		if x.d.kind == "deed": heard[x] = g.night_t; x.cool -= num("secs"); joined += int(x.cool <= 0.0); continue
 		var had := x.target; var strong := x.aid; var echo := Blows.echo; heard[x] = g.night_t; joined += 1
-		x.target = f; x.aid = strong * num("secs") / maxf(x.wait(), 0.05); Blows.echo = x; g.tower_fires(x); x.aid = strong; Blows.echo = echo          # echo: a blow of the drum's, not one of those the tower counts itself
+		x.target = f; if Tower.sums: x.beat = num("secs") / maxf(x.wait(), 0.05)
+		else: x.aid = strong * num("secs") / maxf(x.wait(), 0.05)
+		Blows.echo = x; g.tower_fires(x); x.aid = strong; x.beat = 1.0; Blows.echo = echo          # echo: a blow of the drum's, not one of those the tower counts itself
 		if x.wind >= 0.0 and is_instance_valid(had): x.target = had
 		elif x.wind < 0.0: x.play("fire")
 		g.fx.flash(x.eye(), Color(1.0, 0.78, 0.4), 0.9, 0.2)
 	if not seen(): return
 	g.fx.ring(t.position, Color(1.0, 0.72, 0.35, 0.75), 1.75 * (t.base_range() + 0.6), 0.45); g.fx.dust(t.position, 6, 0.26); g.sfx.play("drum", -6, 0.75)
-	if joined > 1: g.fx.label(t.position + Vector3(0, t.tall + 0.4, 0), "%d at once" % joined, Color("ffd08a"), 32)
+	if joined > 1: g.fx.label(t.position + Vector3(0, t.top + 0.4, 0), "%d at once" % joined, Color("ffd08a"), 32)
 func says() -> Array: var n := friends().filter(joins).size(); return [["In reach", "1 tower" if n == 1 else "%d towers" % n]]

@@ -5,6 +5,8 @@ const FALLEN := 0.8           ## so many of them must fall
 const WIDE := 0.60            ## how far from the middle of the road they run, and where rock, water or a tower stands beside it
 const TIGHT := 0.34
 const PURSE := 5
+static func rehearse(g: Node3D) -> void:
+	var s := Swarm.new(); s.g = g; g.add_child(s); s.multimesh.visible_instance_count = 1; s.set_process(false); s.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.002), g.look)); s.crown.visible = true; s.crown.position = g.look; s.crown.scale = Vector3.ONE * 0.002; g.get_tree().create_timer(0.6).timeout.connect(s.queue_free)
 static func begin(g: Node3D, f: Foe) -> void:
 	var r := Kings.rng(g, f); f.court.side = r.randf_range(-1.0, 1.0); f.lane = f.court.side * WIDE; f.stop = r.randf_range(0.10, 0.62); f.s += r.randf_range(-0.2, 0.2)
 	f.d.gold = PURSE if f.court.nr % PURSE == 0 else 0          # one coin in five, five times as much: ninety coins at once are a jolt

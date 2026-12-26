@@ -34,5 +34,5 @@ func step(dt: float) -> void:
 	if any and seen() and beats % 4 == 0: g.fx.wave(t, t.position, Color(0.95, 0.66, 0.30, 0.22), 7.0, 1.75 * (t.base_range() + 0.6), 1.6, 0.0, 0.5); g.sfx.play("anvil", -24, 0.3)
 func lands(f: Foe) -> void:
 	if seen(): g.fx.dust(f.position, 7, 0.26); g.fx.ring(f.position, Color(0.78, 0.70, 1.0, 0.7), 0.7 * f.size + 0.3, 0.35)
-	if num("fall") > 0.0: strike(f, num("fall") * Data.LEVELS[t.lvl].dmg)
+	if num("fall") > 0.0: strike(f, num("fall") * Tower.force(t.lvl))
 func says() -> Array: return [["Ringings tonight", "%d" % rung]] if g.state == g.NIGHT else []

@@ -76,16 +76,16 @@ func _process(dt: float) -> void:
 			if hot and rest and w.has("sick"): hot = false; for q: Array in w.burn.values(): var sick: bool = is_instance_valid(q[2]) and q[2].law.has("sick"); ill = ill or sick; hot = hot or not sick
 			if ill: for i in 4:          # puffs that rise from him and grow thin
 				if s >= SICKS - 1: break
-				var k := fmod(t * 0.55 + f.phase + i * 0.25, 1.0); var a := f.phase + i * 1.9 + t * 0.8; sicks.multimesh.set_instance_transform(s, Transform3D(Basis.from_scale(Vector3.ONE * maxf(0.21 * f.size * big * sin(k * PI), 0.002)), f.at + Vector3(cos(a) * 0.34, 0.45 + 1.0 * k, sin(a) * 0.34) * f.size)); s += 1
+				var k := fmod(t * 0.55 + f.phase + i * 0.25, 1.0); var a := f.phase + i * 1.9 + t * 0.8; sicks.multimesh.set_instance_transform(s, Transform3D(Basis.from_scale(Vector3.ONE * maxf(0.21 * f.size * f.drawn * big * sin(k * PI), 0.002)), f.at + f.aside + Vector3(cos(a) * 0.34, 0.45 + 1.0 * k, sin(a) * 0.34) * f.size * f.drawn)); s += 1
 			if hot and n < FIRES:          # three tongues, as put() lays them
-				var size := f.size; var at := f.at; var a := f.phase; var wide := 0.58 * size * big * 0.9; var high := 0.58 * size * big
+				var size := f.size * f.drawn; var at := f.at + f.aside; var a := f.phase; var wide := 0.58 * size * big * 0.9; var high := 0.58 * size * big
 				for i in 3:
 					tongues.set_instance_transform(n, Transform3D(Basis(axis, 0.16 * sin(t6 + a * 3.0)).scaled(Vector3(wide, high * (1.19 + 0.15 * sin(t11 + a * 5.0)), wide)), at + Vector3(cos(a) * 0.17, 0.16 + 0.24 * i, sin(a) * 0.17) * size)); n += 1; a += 2.1
 					if n >= FIRES: break
-			if marked and c < CRACKS: cracks.multimesh.set_instance_transform(c, Transform3D(small, f.at + Vector3(0, f.size * 1.18 + 0.62, 0))); c += 1
+			if marked and c < CRACKS: cracks.multimesh.set_instance_transform(c, Transform3D(small, f.at + f.aside + Vector3(0, f.size * f.drawn * 1.10 + 0.70, 0))); c += 1
 			if not rest: continue          # nothing else is done to him
 			var over := int(marked)          # one above the other
-			for k: String in SIGNS: if w.has(k) and many[k] < EACH: signs[k].multimesh.set_instance_transform(many[k], Transform3D(small, f.at + Vector3(0, f.size * 1.18 + 0.62 + 0.40 * far * over, 0))); many[k] += 1; over += 1
+			for k: String in SIGNS: if w.has(k) and many[k] < EACH: signs[k].multimesh.set_instance_transform(many[k], Transform3D(small, f.at + f.aside + Vector3(0, f.size * f.drawn * 1.10 + 0.70 + 0.40 * far * over, 0))); many[k] += 1; over += 1
 		for v: Vector2i in Blows.pools:
 			if not g.w.h.has(v): continue
 			var p: Vector3 = g.board.over(v); var cold: bool = Blows.pools[v].values().any(func(q): return is_instance_valid(q[2]) and q[2].law.has("blue"))

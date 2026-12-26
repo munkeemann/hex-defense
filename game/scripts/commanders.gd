@@ -124,6 +124,8 @@ static func folk(id: String) -> Array: return ORDER.filter(func(c): return id in
 static func skills(id: String) -> Array:
 	var o := []; for b: String in ALL[id].tree: o.append_array(ALL[id].tree[b].skills)
 	return o
+## What a skill says of itself: in some sets of the long run it has a limit (Long.SETS, says).
+static func words(s: Dictionary) -> String: return Long.now.get("says", {}).get(s.id, s.text)
 static var rows := {}          ## commander -> {skill: its row}: asked for at every blow (Deeds.fervor)
 static func skill(id: String, what: String) -> Dictionary:
 	if not rows.has(id): rows[id] = {}; for s: Dictionary in skills(id): rows[id][s.id] = s

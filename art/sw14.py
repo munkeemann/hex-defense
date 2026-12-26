@@ -267,6 +267,10 @@ def eel_run():
         if room > .30: q = p+o*(.16+r*1.2); B.append(ball(r, (q.x, q.y, r*.45), lambda x, m: mix(mul(STONED, 1.05), STONEL, max(0, m.z)), (1.15, 1, .85), 2, .28, i))
     for u, s in ((.30, -1), (.70, 1)): p, o, _ = cut(u); B.append(kelp(p+o*s*.66+UP*.06, .42, 5, int(u*10), "5d8a4c"))
     B += [limpet(shore[i]+out[i]*.10+UP*(H(i)-.01), .065, CREAM) for i in (9, 30, 62)]+[starfish(shore[72]+out[72]*.14+UP*(H(72)-.005), .11, CORAL, 15)]
+    # brass hoops over the channel, a coil with a bright bead on each: here it gathers its lightning; no higher than its flag was, for flyers rise over a tower by its height
+    for i, u in enumerate((.17, .39, .61, .83)):
+        p, o, q = cut(u); r = half(u)+.17; z = .79 if i in (1, 2) else .73; A = [p+o*(r*math.cos(math.pi*k/10))+UP*(.40+(z-.40)*math.sin(math.pi*k/10)**.8) for k in range(11)]; B.append(tube(A, [.050, .046, .042, .040, .040, .040, .040, .040, .042, .046, .050], lit("e8a93c"), 7))
+        B += [aim(lathe([(.10, -.02), (.10, .05), (0, .05)], color=lit("c47f35"), sides=8, bevel=0), A[k], UP) for k in (0, 10)]+[place(torus(.075-.010*j, .020, color="d98e52", seg=9, sides=4, kind="vc"), p+UP*(z+.03+.042*j)) for j in range(4)]+[ball(.085, p+UP*(z+.245), "8ff5e0", detail=2, kind="glow_mana")]
     foot = join(Fo, "Foot"); base = join(B, "Base")
     # the eel: nine pieces that follow one another down the channel
     M = 9; LEN = 2.3; D, DL, BE = "274a8a", "4a7bc4", "f3e3b4"; rr = lambda u: float(smooth([(0, .085), (.06, .135), (.16, .125), (.6, .115), (.88, .06), (1, .015)], u)[0]); seg = LEN/M; eel = []

@@ -47,6 +47,10 @@ func run() -> void:
 						if found: break
 					if found: break
 				g.hold(""); g.marks.visible = false; await sleep(2.0)
+			"stack", "spread":          # the medals beside the marshal, late in a long run: in one stack, or spread out
+				g.run.decrees = ["siege", "high"] + Data.DECREES.keys().filter(func(q): return not q in ["siege", "high"]).slice(0, int(arg("many", "5"))); g.uphold(); Hud.spread = k == "spread"; g.hud.seat_decrees(); g.fly_to(g.home_view()); g.want_zoom = 38.0
+			"tipped":          # the help over a card with much in force: --card=mangonel
+				g.run.decrees = ["siege", "high"]; g.skills = ["ranks", "drill", "banner", "dawnstar"]; g.uphold(); g.hud.seat_decrees(); g.hud.changed(); var id_: String = arg("card", "mangonel"); g.hud.bring(id_); g.res = {"gold": 900, "wood": 900, "stone": 900, "mana": 900}; await sleep(1.5); g.hud.unsay(); await g.hud.say(id_, g.hud.cards[id_].b); await sleep(0.5); print("help over ", id_, ": ", g.hud.tip.visible, " ", g.hud.tip.get_global_rect(), " ", g.hud.tip.modulate.a)
 			"piece": var h: Vector2 = g.growth.wonders.heart(g.run.pieces[-1]); g.fly_to(Vector3(h.x, 0, h.y)); g.want_zoom = 24.0
 			"trail": await gives_way(s); continue
 			"site": await old_sites(s); continue
@@ -85,11 +89,19 @@ func run() -> void:
 			"last":
 				g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.queue.clear(); g.queue.append([9999.0, "goblin", 0]); g.state = g.NIGHT; var road: Array = g.way(0)
 				g.fly_to(g.w.pos(road[road.size() - 9])); g.want_zoom = 30.0; g.hud.big.visible = false; g.hud.big_sub.visible = false
+			"misty": g.light.fog = 1.0; g.light.set_night(0.0)          # as on the day before a foggy night
 			"eve": g.workers = 0; g.light.pass_day(1.0)
 			"moon": g.workers = 0; g.light.pass_day(1.0); g.set_night(0.62)
 			"night": g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.state = g.NIGHT; for q in 20 * 45: g.step(0.05)
 			"better": g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.state = g.NIGHT; for q in 20 * 25: g.step(0.05)
 			"fight": g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.state = g.NIGHT; for q in 20 * int(arg("after", "40")): g.step(0.05)
+			"king":          # the land round a gate of the enemy by night, then the king of the night comes out of it: --at=0.25,0.8,3.0 (seconds after he does, a picture each) --zoom=30
+				g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; g.queue.clear(); g.queue.append([9999.0, "goblin", 0]); g.state = g.NIGHT; g.hud.big.visible = false; g.hud.big_sub.visible = false; var nr: int = range(g.gates.size()).filter(func(i): return g.gates[i].get_meta("awake"))[-1]
+				g.fly_to(g.gates[nr].position); g.want_zoom = float(arg("zoom", "30")); g.aim_camera(1.0); await sleep(1.0); g.aim_camera(1.0); await frames(2); await snap(s); g.spawn([0.0, arg("kind", "troll"), nr, 9.0, "The Troll King", "boss"]); var gone := 0.0
+				for at_ in arg("at", "0.25,0.8,3.0").split(","):
+					while gone < float(at_): await get_tree().process_frame; gone += get_process_delta_time()
+					Engine.time_scale = 0.0; await snap(s + "_" + at_); Engine.time_scale = 1.0
+				continue
 			"great": await load("res://scripts/greatshow.gd").play(self, g, s); continue          # the great foe of a long run, --boss=ash_wyrm --acts=... (greatshow.gd)
 			"angel", "wyrm", "shield", "owl", "woods": sky(k)
 			"foes": g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; load("res://scripts/foeshow.gd").stage(g, Array(arg("who", "").split(",", false)), arg("at", "0.55")); g.want_zoom = float(arg("zoom", "20"))          # the new enemies, --who=harpy,wyvern --zoom=30
@@ -145,6 +157,16 @@ func run() -> void:
 		if k == "better": g.hud.visible = true; g.res.gold = 400; g.res.wood = 200; g.res.stone = 200; var t: Tower = g.towers.values().filter(func(x): return x.lvl < 3)[0]; g.fly_to(t.position); g.want_zoom = 22.0; g.pick(t.cell); g.hud.changed(); await sleep(1.0)          # a tower picked in the night: the one thing one can do then
 		if arg("row", ""): await sleep(0.8); var tl_ = g.hud.tally; if tl_.order: tl_.point(tl_.order[int(arg("row", ""))]); g.fly_to(g.towers[g.glance].position if g.towers.has(g.glance) else g.home_view()); g.want_zoom = 26.0; await sleep(1.0); rowed = true          # --row=0: that row of the board of damage is pointed at
 		if not rowed and k == "fight" and g.foes: var f: Foe = g.foes[g.foes.size() / 2]; g.fly_to(f.position); g.want_zoom = 22.0
+		if k == "fight" and arg("busy", "") and g.foes:          # --busy=1: there where most towers strike, as far away as one plays
+			var most := -1; var spot_ := Vector3.ZERO; for f: Foe in g.foes: var near_: int = g.towers.values().filter(func(t): return t.cells.has(f.cell) and not f.hidden and not f.behind).size() * 4 + g.foes.filter(func(o): return o.at.distance_to(f.at) < 5.0).size(); if near_ > most: most = near_; spot_ = f.position
+			var there := arg("spot%d" % n, arg("spot", "")); var most_ := 0          # --spot9=castle | towers (where most of them stand) | 12.5_-8 (always this place), in night 9
+			if there == "castle": spot_ = g.castle.position + Vector3(0, 0, -5)
+			elif there == "towers":
+				for t: Tower in g.towers.values(): var many_: int = g.towers.values().filter(func(o): return absf(o.position.x - t.position.x) < 19.0 and absf(o.position.z - t.position.z) < 13.0).size(); if many_ > most_: most_ = many_; spot_ = t.position
+			elif there == "crowd": spot_ = crowd()
+			elif there: spot_ = Vector3(float(there.get_slice("_", 0)), 0, float(there.get_slice("_", 1)))
+			g.fly_to(spot_); print("SPOT %s %.1f_%.1f %d towers in all, %d together" % [s, spot_.x, spot_.z, g.towers.size(), most_])
+			g.want_zoom = float(arg("zoom", "34"))
 		g.aim_camera(1.0); await frames(6); await sleep(1.6); g.aim_camera(1.0); await frames(2)
 		if k == "road" and g.hud.faces.has(arg("kind", "champion")): g.hud.look_at(arg("kind", "champion")); g.hud.say(arg("kind", "champion"), g.hud.faces[arg("kind", "champion")].arrows.get_parent()); await frames(12)
 		if k in ["asked", "poor"]: g.upgrade(g.towers[g.picked]); await frames(2)
@@ -155,7 +177,9 @@ func run() -> void:
 		if k == "last": g.spawn([0.0, arg("kind", "orc"), 0, 1.0, "", ""]); var f: Foe = g.foes[-1]; f.i = f.path.size() - 9; f.cell = f.path[f.i]; f.place(g); await frames(1); g.queue.clear(); f.hurt(99999.0, g); await frames(int(arg("after", "5")))
 		if k in ["angel", "wyrm", "shield", "owl", "woods"]: await sky_now(k)
 		if k == "decreed": g.hud.decree(); g.hud.decreed(g.run.asked.filter(func(q): return g.towers.values().any(func(t): return Tower.touches(Data.DECREES[q], t.id, g.w.h[t.cell])))[0]); await sleep(0.3)          # the rings round the towers it helps are gone after a second
-		await snap(s); g.hud.root.visible = true
+		if k == "fight" and arg("tune", ""): await tune(float(arg("tune", ""))); continue
+		await snap(s); for j in int(arg("more", "0")): await sleep(0.5); await snap("%s_m%d" % [s, j])          # --more=10: so many more moments of the same place, half a second apart (a fault that shows itself only now and then)
+		g.hud.root.visible = true
 	bot.free(); get_tree().quit()
 ## Every neutral site from near by, first with nobody beside it, then held by an archer: site8 --sites=garden,armory,falcons,watch,anvil,star --zoom=15 --hour=night
 func old_sites(s: String) -> void:
@@ -249,6 +273,33 @@ func chosen(k: String, n: int) -> void:
 	if c and c.fly < 0: c.add_it()
 	if k == "after": await until(func(): return g.growth.choice == null); await sleep(float(arg("wait", "0.8"))); return
 	await until(func(): return up.stage_ == 3 and up.clock >= n / 100.0); print("RISE at %.2f" % up.clock)
+## --spot=crowd: where most enemies and at least five towers are in one picture; the night goes on until thirty of them are.
+func crowd() -> Vector3:
+	var best := -1.0; var at := Vector3.ZERO; var said := ""
+	for round_ in 40:
+		for f: Foe in g.foes:
+			if f.hidden or f.dead: continue
+			for off in [Vector3.ZERO, Vector3(0, 0, 5), Vector3(0, 0, -5), Vector3(8, 0, 0), Vector3(-8, 0, 0)]:
+				var c: Vector3 = f.position + off; var in_ := func(p: Vector3) -> bool: return absf(p.x - c.x) < 15.0 and p.z - c.z > -10.0 and p.z - c.z < 7.0
+				var many: int = g.foes.filter(func(o): return not o.hidden and not o.dead and in_.call(o.position)).size(); var towers: int = g.towers.values().filter(func(t): return in_.call(t.position)).size()
+				var good := minf(many, 45) / 30.0 + minf(towers, 8) / 5.0 + 3.0 * float(many >= 30 and towers >= 5); if good > best: best = good; at = c; said = "%d enemies, %d towers, second %d" % [many, towers, round_]
+		if best > 4.9: break
+		for q in 20: g.step(0.05)
+	print("CROWD ", said); return at
+## --tune=400: stays so many seconds and takes orders from <out>/live.txt, for tuning light: a line each "name place zoom": place = castle | crowd | here | x_z. Changed shaders are read anew before (from <out>/haze.gdshader and so on where these lie: the pack in Linux cannot change). Ends with "quit".
+func tune(secs: float) -> void:
+	var till := Time.get_ticks_msec() + int(secs * 1000.0); var file := out + "/live.txt"; print("LIVE")
+	while Time.get_ticks_msec() < till:
+		await sleep(0.2); if not FileAccess.file_exists(file): continue
+		await sleep(0.1); var said := FileAccess.get_file_as_string(file).strip_edges(); DirAccess.remove_absolute(file); if said == "quit": break
+		for n in ["haze", "tile", "plant", "built", "foe", "foe_whole", "feet", "water", "torchfire"]: var sh: Shader = load("res://shaders/%s.gdshader" % n); var own := "%s/%s.gdshader" % [out, n]; var code := FileAccess.get_file_as_string(own if FileAccess.file_exists(own) else "res://shaders/%s.gdshader" % n); if code != sh.code: sh.code = code
+		for l in said.split("\n"):
+			var w := l.strip_edges().split(" "); if w.size() < 3: continue
+			if w[1] != "here":
+				g.set_process(true); var to: Vector3 = crowd() if w[1] == "crowd" else g.castle.position + Vector3(0, 0, -5) if w[1] == "castle" else Vector3(float(w[1].get_slice("_", 0)), 0, float(w[1].get_slice("_", 1))); print("PLACE %.1f_%.1f" % [to.x, to.z])
+				g.fly_to(to); g.want_zoom = float(w[2]); g.aim_camera(1.0); await frames(6); await sleep(1.0); g.aim_camera(1.0); await frames(2); g.set_process(false)
+			await frames(4); await snap(w[0])
+		FileAccess.open(out + "/live_done.txt", FileAccess.WRITE).store_string("done")
 func arg(k: String, none: String) -> String:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--" + k + "="): return a.get_slice("=", 1)
 	return none

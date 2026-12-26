@@ -20,7 +20,7 @@ const ALL := {
 	"twin_ogres": {"name": "The Ogre Twins", "kind": "champion", "trick": "twin_ogres", "size": 2.9, "part": 0.11, "weak": "melee", "rest": 0.3, "many": 2, "hit": 15, "hoard": {"wood": 120, "gold": 100}, "say": "One falls: 8 s, or the other rages"},
 	"siege_turtle": {"name": "The Siege Turtle", "kind": "juggernaut", "trick": "siege_turtle", "size": 2.8, "part": 0.10, "weak": "heavy", "hit": 30, "hoard": {"stone": 200, "wood": 120}, "say": "Shell shut at rest, orcs inside"},
 	"drowned_king": {"name": "The Drowned King", "kind": "troll", "swims": "river_troll", "trick": "drowned_king", "size": 3.2, "part": 0.13, "weak": "water", "deep": 3.5, "rest": 0.3, "hit": 25, "hoard": {"mana": 200, "gold": 100}, "say": "Waves guard him, calls newtlings"},
-	"rat_king": {"name": "The Rat King", "kind": "orc", "pace": 3.0, "trick": "rat_king", "size": 0.5, "part": 0.08, "weak": "many", "deep": 1.0, "many": 100, "crowd": 0.055, "hit": 25, "hoard": {"gold": 200, "wood": 120}, "say": "A hundred tiny, quick rats"},
+	"rat_king": {"name": "The Rat King", "kind": "orc", "pace": 3.0, "trick": "rat_king", "size": 0.5, "part": 0.08, "weak": "many", "deep": 1.0, "many": 100, "crowd": 0.055, "hit": 25, "hoard": {"gold": 200, "wood": 120}, "say": "A hundred quick rats, two streams"},
 	"hollow_king": {"name": "The Hollow King", "great": true, "kind": "lich", "trick": "crowns", "size": 4.6, "part": 0.17, "hit": 12, "hoard": {}, "good": "Each crown is weak as its king was"},
 	"ash_wyrm": {"name": "The Ash Wyrm", "great": true, "kind": "wyvern", "trick": "ash_wyrm", "size": 4.8, "part": 0.15, "hit": 12, "hoard": {}, "say": "Flies, lands armored, then burns", "good": "Weak: air, then armor, then water"},
 	"night_mother": {"name": "The Night Mother", "great": true, "kind": "juggernaut", "trick": "night_mother", "size": 4.6, "part": 0.17, "hit": 12, "hoard": {}, "say": "Webs towers, sends her brood", "good": "Weak: armor, then many, then fire"}}
@@ -105,6 +105,13 @@ const LEAST := 1.0 / 3.0             ## whoever got through comes back with at l
 const GOLD := Color(1.0, 0.8, 0.35)
 
 ## One who comes out of the gate: if he is the king he gets his crown.
+## On the days before he comes, in a frame of its own: his script, body and colours are loaded and drawn once, very small. Else the frame in which he steps out of the gate took 30 ms.
+static var _seen := {}
+static func rehearse(g: Node3D, key: String) -> void:
+	if key == "" or _seen.has(key): return
+	_seen[key] = true; if knows(key, "rehearse"): file(key).call("rehearse", g); return
+	if not ResourceLoader.exists("res://assets/units/%s.glb" % key): return
+	var m := Models.make("units", key); g.add_child(m); Foe.dress(m); m.global_position = g.look; m.scale = Vector3.ONE * 0.002; g.get_tree().create_timer(0.6).timeout.connect(m.queue_free)
 static func arm(g: Node3D, f: Foe, q: Array, key: String) -> void:
 	if q[5] != "boss" or key == "": return
 	var K: Dictionary = ALL[key]; var nr: int = g.run.boss_came; g.run.boss_came += 1; f.trick = K.trick; f.court = {"key": key, "nr": nr, "calm": 0.0, "by": {}, "hard": "", "crown": 0, "dropped": 0}; f.speed *= K.get("pace", 1.0); if crowd(key): f.d.hit = float(g.run.hit(f.kind, "boss")) / K.many; f.d.gold = 1; f.size = K.size; f.d.size = K.size; if knows(key, "begin"): file(key).call("begin", g, f)
@@ -183,7 +190,7 @@ static func lift(g: Node3D) -> void: if g.has_meta("mist"): g.remove_meta("mist"
 static func drop(g: Node3D, f: Foe) -> void:
 	if f.court.dropped or f.i < f.path.size() * TRICKS.drop.at and f.trick != "crowns": return
 	f.court.dropped = 1; var road: Array[Vector2i] = g.way(f.from); var at := 0; var least := 9999; for i in range(road.size() / 4, maxi(road.size() - 9, road.size() / 4 + 1)): var d := Hex.dist(road[i], f.cell); if d < least: least = d; at = i
-	var pace: PackedFloat32Array = PackedFloat32Array(); for k: Array in g.run.haste: if k[0] == "orc" and k[1] == f.from and k[2] is int and k[2] == 0: pace = g.run.haste[k]
+	var pace: PackedFloat32Array = PackedFloat32Array(); for k: Array in g.run.haste: if k.size() == 3 and k[0] == "orc" and k[1] == f.from and k[2] is int and k[2] == 0: pace = g.run.haste[k]
 	for i in TRICKS.drop.many:
 		var o := Foe.new(); g.add_child(o); o.setup("orc", road, g.tough()); o.from = f.from; g.run.arm(o, [0.0, "orc", f.from, 1.0, "", ""]); o.haste = pace if pace.size() == road.size() else PackedFloat32Array(); o.i = mini(at + i / 2, road.size() - 2); o.s = 0.2 + 0.3 * (i % 2); o.cell = road[o.i]; o.lane = 0.24 if i % 2 else -0.24; o.frozen = 0.8; o.reels = true; o.place(g); g.foes.append(o); g.total += 1
 		if g.quiet: continue

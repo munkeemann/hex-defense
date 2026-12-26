@@ -29,11 +29,12 @@ static func laws(g: Node3D) -> Array:
 	return o
 const FARTHEST := ["vigil"]          ## he and his ally may both have one of these: the better one counts
 ## The number of everything else, e.g. number(g, "mend", 0); without the skill: other.
-static var _said := {}        ## what the skills of now have said already: asked at every blow, and in every step by whoever does something of his own
-static var _of := []          ## [the skills, who leads, who leads the scene, the allies]
+## What they have said already is kept with the game (Game.said, said_of), for it is asked at every blow, and in every step by whoever does something of his own. Whether they are still the same is looked up each time, but in a step of the night only once (Game.sure): nobody learns anything there.
 static func number(g: Node3D, what: String, other: float) -> float:
-	if _of.is_empty() or _of[0] != g.skills or _of[1] != g.commander or _of[2] != Commanders.now or _of[3] != Commanders.allies: _of = [g.skills.duplicate(), g.commander, Commanders.now, Commanders.allies.duplicate(true)]; _said.clear()
-	var n: float = _said.get(what, INF); if n == INF: n = look_up(g, what); _said[what] = n
+	if g.sure != 2:
+		var of: Array = g.said_of; if of.is_empty() or of[0] != g.skills or of[1] != g.commander or of[2] != Commanders.now or of[3] != Commanders.allies: g.said_of = [g.skills.duplicate(), g.commander, Commanders.now, Commanders.allies.duplicate(true)]; g.said.clear()
+		if g.sure == 1: g.sure = 2
+	var n: float = g.said.get(what, INF); if n == INF: n = look_up(g, what); g.said[what] = n
 	return other if is_nan(n) else n
 static func look_up(g: Node3D, what: String) -> float:
 	var o := NAN

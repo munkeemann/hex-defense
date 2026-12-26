@@ -4,11 +4,16 @@ extends Node3D
 var glow_tex: GradientTexture2D
 var add_mats := {}
 var puff_mats := {}
-var quiet := false             ## the fast play-test draws nothing
+var quiet := false:            ## the fast play-test draws nothing
+	set(v): quiet = v; blaze.mute = v
 var sphere := SphereMesh.new()
 var quad := QuadMesh.new()
 var ring_mesh: ArrayMesh
 var shake := 0.0
+var force := 1.0              ## how great the next blow is drawn: the level of the tower whose it is (Blaze.grade)
+func spend() -> float: var k := force; force = 1.0; return k
+var blaze := Blaze.new()          ## all that flies, flashes and lies on the ground for a moment, in one batch
+func _ready() -> void: add_child(blaze, false, Node.INTERNAL_MODE_BACK)
 
 func _init() -> void:
 	glow_tex = GradientTexture2D.new(); glow_tex.fill = GradientTexture2D.FILL_RADIAL; glow_tex.fill_from = Vector2(0.5, 0.5); glow_tex.fill_to = Vector2(1.0, 0.5); glow_tex.width = 64; glow_tex.height = 64
@@ -39,7 +44,16 @@ var pool: Array[CPUParticles3D] = []
 var swell := Curve.new()
 const MANY := 30
 func burst(at: Vector3, mesh: Mesh, m: Material, n: int, speed: float, life: float, size: float, up := 0.6, grav := -4.0, spread := 180.0, box := 0.1) -> void:
-	if quiet or live.size() > (MANY if n < 7 else MANY * 2): return
+	if quiet: return
+	var flat := m as StandardMaterial3D
+	if flat and (mesh == quad or mesh == sphere):          # the batch does it: nothing to make, nothing to move
+		var c := flat.albedo_color; var b := blaze; var steep := clampf(spread / 90.0, 0.0, 1.0); var kind := Blaze.SPARK if mesh == quad or flat.emission_enabled else Blaze.CHIP if grav < -5.0 and size < 0.32 else Blaze.PUFF; var air := 1.2 if kind != Blaze.CHIP else 0.2; if kind == Blaze.PUFF: c.a = 0.85; size *= 1.7
+		if b.again("burst%d%s" % [kind, c.to_html()], at, 0.05, 0.8): return
+		for i in mini(n, 26):
+			var w := b.some(0.0, TAU); var out := b.some(0.0, 1.0) * steep; var v := Vector3(cos(w) * out, sqrt(maxf(1.0 - out * out, 0.0)) * (1.0 if spread <= 90.0 or b.some(0.0, 1.0) < 0.6 else -0.6), sin(w) * out) * b.some(0.45, 1.0) * speed
+			b.add(kind, at + b.any(box * 0.6), v, life * b.some(0.7, 1.0), size * b.some(0.5, 1.0) * (1.6 if kind == Blaze.CHIP else 1.0), c, -grav, air, 0.12 if kind == Blaze.SPARK else 0.0)
+		return
+	if live.size() > (MANY if n < 7 else MANY * 2): return
 	var p: CPUParticles3D = pool.pop_back()
 	if not p:
 		if swell.point_count == 0: for q in [Vector2(0, 0.5), Vector2(0.18, 1), Vector2(1, 0)]: swell.add_point(q)
@@ -53,42 +67,19 @@ func one(mesh: Mesh, m: Material, at: Vector3) -> MeshInstance3D:
 	var g := MeshInstance3D.new(); g.mesh = mesh; g.material_override = m; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(g); g.global_position = at; return g
 func flash(at: Vector3, c: Color, size := 1.6, life := 0.22) -> void:
 	if quiet: return
-	var g := one(quad, additive(c), at); g.scale = Vector3.ONE * size
-	var t := create_tween(); t.tween_property(g, "scale", Vector3.ONE * 0.01, life).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); t.tween_callback(g.queue_free)
+	blaze.add(Blaze.STAR, at, Vector3.ZERO, life * 1.25, size * 1.15, c)
 func ring(at: Vector3, c: Color, radius := 1.5, life := 0.45) -> void:
 	if quiet: return
-	var m := additive(c, false).duplicate() as StandardMaterial3D; var g := one(ring_mesh, m, at + Vector3(0, 0.08, 0)); g.scale = Vector3.ONE * 0.15
-	var t := create_tween().set_parallel(); t.tween_property(g, "scale", Vector3(radius, 1, radius), life).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC); t.tween_property(m, "albedo_color", Color(c, 0), life); t.chain().tween_callback(g.queue_free)
+	rings += 1; blaze.add(Blaze.RING, at + Vector3(0, 0.08, 0), Vector3.ZERO, life * 1.2, radius * 2.0, c)
+var rings := 0               ## so many so far (the tests count them)
 func light(at: Vector3, c: Color, power := 4.0, radius := 5.0, life := 0.3) -> void:
-	if quiet or get_tree().get_node_count_in_group("fxlight") > 7: return
-	var l := OmniLight3D.new(); l.light_color = c; l.light_energy = power; l.omni_range = radius; l.add_to_group("fxlight"); add_child(l); l.global_position = at
-	var t := create_tween(); t.tween_property(l, "light_energy", 0.0, life); t.tween_callback(l.queue_free)
+	if not quiet: Glow.flash(at, c, radius * 0.95, power * 0.30, life * 1.25)          # no real lamp: it is painted into the air of the night (glow.gd)
 func boom(at: Vector3, r := 1.4) -> void:
 	if quiet: return
-	flash(at + Vector3(0, 0.4, 0), Color(1, 0.62, 0.2), r * 3.0, 0.26); ring(at, Color(1, 0.7, 0.35), r * 1.25)
-	burst(at + Vector3(0, 0.2, 0), sphere, Models.mat("glow_fire"), 9, 3.6, 0.38, 0.46, 1.0, 1.0, 85.0, 0.25)
-	burst(at + Vector3(0, 0.3, 0), sphere, matte(Color("4b4552")), 10, 2.4, 0.95, 0.5, 1.0, 1.4, 80.0, 0.4)
-	chips(at, Color("6b5240"), 10); light(at + Vector3(0, 0.8, 0), Color(1, 0.55, 0.2), 6.0, 5.5, 0.35); shake = maxf(shake, 0.10)
-func bolt(pts: Array, c := Color(0.45, 0.75, 1.0)) -> void:
+	blaze.burst(at, r); chips(at, Color("6b5240"), 10); light(at + Vector3(0, 0.8, 0), Color(1, 0.55, 0.2), 6.0, 5.5, 0.35); shake = maxf(shake, 0.10)
+func bolt(pts: Array, c := Color(0.20, 0.56, 1.0)) -> void:
 	if quiet: return
-	var cam := get_viewport().get_camera_3d(); var im := ImmediateMesh.new()
-	for pass_ in 2:
-		im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-		for k in pts.size() - 1:
-			var a: Vector3 = pts[k]; var b: Vector3 = pts[k + 1]; var n := maxi(3, int(a.distance_to(b) / 0.4)); var last := a
-			for i in range(1, n + 1):
-				var q := a.lerp(b, float(i) / n)
-				if i < n: q += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.14
-				var s := (q - last).cross(cam.global_position - q).normalized() * (0.20 if pass_ == 0 else 0.05)
-				var hot := Color(c, 0.75) if pass_ == 0 else Color(1, 1, 1, 1); var off := Color(hot, 0.0)
-				for e in [s, -s]:          # bright in the middle, nothing at the edges
-					for x in [[last, hot], [last + e, off], [q + e, off], [last, hot], [q + e, off], [q, hot]]: im.surface_set_color(x[1]); im.surface_add_vertex(x[0])
-				last = q
-		im.surface_end()
-	var m := additive(Color.WHITE, false).duplicate() as StandardMaterial3D; var g := one(im, m, Vector3.ZERO)
-	var t := create_tween(); t.tween_interval(0.06); t.tween_property(m, "albedo_color", Color(1, 1, 1, 0), 0.2); t.tween_callback(g.queue_free)
-	for k in range(1, pts.size()): flash(pts[k], c, 1.1); sparks(pts[k], c, 6, 3.0)
-	flash(pts[0], c, 1.5); light(pts[1], c, 4.0, 4.5, 0.25)
+	blaze.lightning(pts, c, spend()); light(pts[1], c, 4.0, 4.5, 0.25)
 ## Gold won from the fallen. What falls close together within a moment is one number, and never more than three float at once.
 var coins := []          ## [label, sum, where, age, its motion]
 func coin(at: Vector3, n: int, great: bool, far: bool) -> void:
@@ -101,7 +92,11 @@ func coin(at: Vector3, n: int, great: bool, far: bool) -> void:
 		if great: c[0].font_size = 30
 		return
 	var l := number(at, "+%d" % n, Color("ffd865"), 30 if great else 18 if far else 22, 11 if great else 8); coins.append([l, n, at, 0.0, drift(l, at.y, 0.9)])
+var clock := 0.0              ## of those who burn away (Foe.fade), in the time of the match
+var ashes := []
+func dying(l: Array) -> void: ashes = l; for m: ShaderMaterial in l: m.set_shader_parameter("now", clock)
 func _process(dt: float) -> void:
+	clock += dt; for m: ShaderMaterial in ashes: m.set_shader_parameter("now", clock)
 	for c in coins: c[3] += dt
 	for i in range(live.size() - 1, -1, -1):
 		live[i][1] -= dt; if live[i][1] <= 0.0: var p: CPUParticles3D = live[i][0]; p.emitting = false; p.visible = false; pool.append(p); live.remove_at(i)
@@ -127,7 +122,7 @@ func paint(n: String) -> ShaderMaterial:
 	if not paints.has(n): var m := ShaderMaterial.new(); m.shader = load("res://shaders/blow_%s.gdshader" % n); paints[n] = m
 	return paints[n]
 static func tell(n: GeometryInstance3D, what: Dictionary) -> void: for k: String in what: n.set_instance_shader_parameter(k, what[k])
-## What a tower's blows are made of: made once, kept from one blow to the next, gone with the tower. sheet = a thin sheet on exactly the hexagons it strikes, flames = tongues of fire to all of them, stones = what jumps when the ground shakes, thrusts = one line from the wall into each, ray = the Cathedral's.
+## What a tower's blows are made of: made once, kept from one blow to the next, gone with the tower. sheet = a thin sheet on exactly the hexagons it strikes, stones = what jumps when the ground shakes, thrusts = one line from the wall into each, ray = the Cathedral's.
 var kits := {}
 func kit(t: Tower, part: String) -> Node3D:
 	var id := t.get_instance_id(); var k: Dictionary = kits.get(id, {})
@@ -138,7 +133,7 @@ func kit(t: Tower, part: String) -> Node3D:
 		if part == "ray": n = Ray.new(); n.t = t; n.fx = self; add_child(n)
 		elif part in ["sheet", "thrusts"]: n = one(sheet(t) if part == "sheet" else thrusts(t), paint({"sheet": "sheet", "thrusts": "streak"}[part]), t.position)
 		else:
-			var m := MultiMeshInstance3D.new(); m.multimesh = tongues(t) if part == "flames" else pebbles(t); m.material_override = paint({"flames": "flame", "stones": "stone"}[part]); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.custom_aabb = AABB(Vector3(-24, -6, -24), Vector3(48, 20, 48)); n = m; add_child(m); m.global_position = t.position
+			var m := MultiMeshInstance3D.new(); m.multimesh = pebbles(t); m.material_override = paint("stone"); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.custom_aabb = AABB(Vector3(-24, -6, -24), Vector3(48, 20, 48)); n = m; add_child(m); m.global_position = t.position
 		n.visible = false; k.parts[part] = n
 	return k.parts[part]
 func sheet(t: Tower) -> Mesh:
@@ -149,11 +144,6 @@ func sheet(t: Tower) -> Mesh:
 			st.set_uv(Vector2.RIGHT); st.add_vertex(p)
 			for j in 2: st.set_uv(Vector2.ZERO); st.add_vertex(p + Vector3(cos((i + j) * PI / 3), 0, sin((i + j) * PI / 3)) * 0.965)
 	return st.commit()
-func tongues(t: Tower) -> MultiMesh:
-	var b: Board = get_parent().board; var r := RandomNumberGenerator.new(); r.seed = t.cell.x * 97 + t.cell.y; var from := t.eye(); var l := []
-	for v: Vector2i in t.cells:
-		for i in 4: var p := b.over(v) + Vector3(r.randf_range(-0.62, 0.62), r.randf_range(0.18, 0.55), r.randf_range(-0.62, 0.62)); l.append([p, r.randf_range(0.0, 0.11), maxf(p.distance_to(from) / FIRE / 0.62, 0.30), r.randf_range(0.62, 1.08), r.randf()])
-	return batch(l.slice(0, 160), t.position)
 const FIRE := 19.0            ## how fast the fire flies, the same as Game.PACE.blast
 func pebbles(t: Tower) -> MultiMesh:
 	var b: Board = get_parent().board; var r := RandomNumberGenerator.new(); r.seed = t.cell.x * 89 + t.cell.y; var l := []
@@ -185,31 +175,61 @@ func wave(t: Tower, from: Vector3, c: Color, pace: float, far: float, band := 1.
 	if quiet: return
 	var n := kit(t, "sheet") as GeometryInstance3D; tell(n, {"from": from, "tint": c, "front": 0.0, "band": band, "tail": tail}); var w := anew(n)
 	w.tween_method(func(x: float): n.set_instance_shader_parameter("front", x), 0.0, far + band, (far + band) / pace); w.tween_method(func(x: Color): n.set_instance_shader_parameter("tint", x), c, Color(c, 0), after).set_delay(maxf(far / pace - after * 0.4, 0.0)); w.chain().tween_callback(n.hide)
-## The bear's fire: over every hexagon of his fan and no other.
+## The bear's fire: over every hexagon of his fan and no other. It rolls out of his mouth as fast as the rule runs (FIRE), each billow to a place of its own, and where one arrives the ground burns for a moment.
+const ROLLS := 48
 func fire(t: Tower, from: Vector3, far: float) -> void:
 	if quiet: return
-	var n := kit(t, "flames") as GeometryInstance3D; tell(n, {"from": from, "age": 0.0}); var secs := far / FIRE / 0.62 + 0.12; var w := anew(n); w.tween_method(func(x: float): n.set_instance_shader_parameter("age", x), 0.0, secs, secs); w.chain().tween_callback(n.hide)
-	wave(t, from, Color(1.0, 0.42, 0.08, 0.75), FIRE, far, 1.8, 0.75, 0.32); flash(from, Color(1, 0.72, 0.3), 2.6, 0.2); light(from + Vector3(0, 0.6, 0), Color(1, 0.55, 0.2), 7.0, 8.0, 0.55)
+	var b: Board = get_parent().board; var c := Blaze.FIRE; var k := Blaze.grade(t); var each := clampi(ROLLS / maxi(t.cells.size(), 1), 1, 4); var n := 0
+	for v: Vector2i in t.cells:
+		for i in each:
+			n += 1; if n > ROLLS: break
+			var p := b.over(v) + Vector3(blaze.some(-0.6, 0.6), blaze.some(0.25, 0.60), blaze.some(-0.6, 0.6)); var way := p - from; var secs := maxf(way.length() / FIRE, 0.10) * 1.25; var late := blaze.some(0.0, 0.12)
+			blaze.add(Blaze.BILLOW, from, way * 2.4 / (1.0 - exp(-2.4 * secs)), secs + blaze.some(0.22, 0.42), blaze.some(1.15, 1.95) * k, Color(c, 0.95), -1.2, 2.4, 0.0, blaze.some(0.95, 1.2), 0.0, late); if i == 0 and n % 2 == 0: blaze.licks(p - Vector3(0, 0.3, 0), 0.4, 1, c, 0.62, secs + late)
+	var look_ := Vector3(t.front().x, 0.05, t.front().y); blaze.add(Blaze.JET, from, look_ * 2.0 * k, Blaze.brief(0.20), 1.3 * k, Color(1.0, 0.46, 0.10))
+	wave(t, from, Color(1.0, 0.42, 0.08, 0.75), FIRE, far, 1.8, 0.75, 0.32); flash(from, Color(1, 0.72, 0.3), 2.0, 0.16); light(from + Vector3(0, 0.6, 0), Color(1, 0.55, 0.2), 7.0, 8.0, 0.55)
 	var ahead := t.front() * far * 0.52; var mid := Vector3(from.x + ahead.x, t.position.y + 0.5, from.z + ahead.y)
 	burst(mid, quad, additive(Color(1, 0.55, 0.15)), 22, 3.4, 1.1, 0.15, 1.0, 1.6, 70.0, far * 0.34); var s := create_tween(); s.tween_interval(0.22); s.tween_callback(func(): burst(mid + Vector3(0, 0.4, 0), sphere, matte(Color("3d3843")), 12, 1.3, 1.15, 0.62, 1.0, 1.7, 50.0, far * 0.36))
 ## The ground shakes from the blow outwards and its stones jump.
 func quake(t: Tower, from: Vector3, pace: float, far: float) -> void:
 	if quiet: return
-	var n := kit(t, "stones") as GeometryInstance3D; tell(n, {"from": from, "front": 0.0, "pace": pace}); var secs := far / pace + 0.6; var w := anew(n); w.tween_method(func(x: float): n.set_instance_shader_parameter("front", x), 0.0, secs * pace, secs); w.chain().tween_callback(n.hide)
+	force = 1.0; var n := kit(t, "stones") as GeometryInstance3D; tell(n, {"from": from, "front": 0.0, "pace": pace}); var secs := far / pace + 0.6; var w := anew(n); w.tween_method(func(x: float): n.set_instance_shader_parameter("front", x), 0.0, secs * pace, secs); w.chain().tween_callback(n.hide)
 	wave(t, from, Color(1.0, 0.80, 0.48, 0.70), pace, far, 1.1, 0.12, 0.3); dust(from, 16, 0.55); chips(from + Vector3(0, 0.1, 0), Color("8d8172"), 12); shake = maxf(shake, 0.18)
+	var b: Board = get_parent().board; var k := Blaze.grade(t); var l: Array = t.cells.keys(); var each := maxi(ceili(l.size() / 24.0), 1); blaze.add(Blaze.CRACK, from + Vector3(0, 0.08, 0), Vector3.ZERO, 3.0, minf(far, 3.4) * 1.5 * k, Blaze.of(t), 0, 0, 0, 0.8); blaze.add(Blaze.STAR, from + Vector3(0, 0.4, 0), Vector3.ZERO, 0.2, 2.4 * k, Blaze.of(t))
+	for i in range(0, l.size(), each):          # dust leaps out of one hexagon after the other as the shaking comes by
+		var p := b.over(l[i]) + Vector3(blaze.some(-0.5, 0.5), 0.12, blaze.some(-0.5, 0.5)); var late := Vector2(p.x - from.x, p.z - from.z).length() / pace; blaze.add(Blaze.PUFF, p, Vector3(0, 1.5, 0), 0.75, blaze.some(0.65, 0.95) * k, Color(0.80, 0.70, 0.54, 0.72), 0.6, 2.4, 0.0, 0.0, 0.0, late); if i % 2 == 0: blaze.add(Blaze.CRACK, p - Vector3(0, 0.05, 0), Vector3.ZERO, 2.0, 1.5 * k, Blaze.of(t), 0, 0, 0, 0.5, 0.0, late)
 ## Pikes stab: a short bright line into each hexagon before the wall.
 func thrust(t: Tower) -> void:
 	if quiet: return
 	var n := kit(t, "thrusts") as GeometryInstance3D; tell(n, {"tint": Color(0.92, 0.95, 1.0, 0.95), "width": 0.10, "head": 0.0, "tail": 0.75}); var w := anew(n)
 	w.tween_method(func(x: float): n.set_instance_shader_parameter("head", x), 0.1, 1.0, 0.07); w.tween_method(func(x: float): n.set_instance_shader_parameter("tint", Color(0.92, 0.95, 1.0, x)), 0.95, 0.0, 0.16).set_delay(0.07); w.chain().tween_callback(n.hide)
 ## The wake of something fast along a line: its head is there after so many seconds.
-func streak(pts: Array, c: Color, width: float, secs: float, after := 0.22) -> void:
-	if quiet or pts.size() < 2: return
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); line(st, pts); var n := one(st.commit(), paint("streak"), Vector3.ZERO); tell(n, {"tint": c, "width": width, "head": 0.0, "tail": 0.8}); var w := anew(n)
-	w.tween_method(func(x: float): n.set_instance_shader_parameter("head", x), 0.0, 1.0, secs); w.tween_method(func(x: float): n.set_instance_shader_parameter("tint", Color(c, x)), c.a, 0.0, after).set_delay(secs); w.chain().tween_callback(n.queue_free)
+func streak(pts: Array, c: Color, width: float, secs: float, after := 0.22) -> void: if not quiet and pts.size() > 1: blaze.wake(pts, c, width, secs, after)
 ## The ray of the Cathedral stays as long as the tower keeps somebody in it (Tower.held).
 func ray(t: Tower) -> void: if not quiet: kit(t, "ray").burn()
 
+## A shot leaves its tower (Game.trail_of): everything one sees of the launch and of the whole flight is told to the batch now. to = where it will meet him, high = how high its arc goes.
+const DRAWN := ["arrow", "quarrel"]          ## what the batch draws itself: such a shot has no model
+const DUST := Color(0.80, 0.74, 0.64, 0.34)
+func leaves(x: Variant, to: Vector3, high: float) -> void:
+	var b := blaze; var t: Tower = x.tower if is_instance_valid(x.tower) else null; var c := Blaze.of(t); var k := Blaze.weight(t); var from: Vector3 = x.from; var secs: float = x.dur; var out := (to - from) + Vector3(0, PI * high, 0); var hot: bool = c == Blaze.HUES.red; var great := Blaze.grade(t) > 1.4
+	match x.kind:
+		"arrow", "quarrel":
+			var heavy: bool = x.kind == "quarrel"; b.trail(from, to, high, secs, c, (0.11 if heavy else 0.08) * k, 0.20 if heavy else 0.17, 0.035); if x.node.get_child_count() == 0: b.shaft(from, to, high, secs, c, clampf(sqrt(k), 0.95, 1.16), heavy)
+			b.muzzle(from, out, c, k, heavy); if great: for i in 3: var u := (i + b.some(0.3, 0.9)) / 3.0; b.add(Blaze.SPARK, from.lerp(to, u) + Vector3(0, sin(u * PI) * high, 0), out.normalized() * 1.5 + b.any(0.7), 0.30, 0.16 * k, c, 2.0, 1.5, 0.12, 0.0, 0.0, u * secs)          # on level IV it sheds sparks
+		"spear": b.trail(from, to, high, secs, c, 0.17 * k, 0.16); b.muzzle(from, out, c, k, false)
+		"burr": b.trail(from, to, high, secs, Color(c, 0.7), 0.09, 0.12)
+		"stone", "boulder":
+			var heavy: bool = x.kind == "boulder"; b.trail(from, to, high, secs, Color(c, 0.62), (0.34 if heavy else 0.20) * Blaze.grade(t), 0.34); b.shed(from, to, high, secs, (0.80 if heavy else 0.52) * Blaze.grade(t), c if hot else Color(DUST, 0.34 if heavy else 0.20), hot)
+			b.heave(from, t.position if t else from, out, 1.1 * t.wide() if t else 0.8, c, k)
+	if not x.straight: b.add(Blaze.SHADE, Vector3(to.x, maxf(to.y, Hex.WATER) + 0.09, to.z), Vector3.ZERO, secs, x.wide * (1.5 if x.kind == "boulder" else 1.0), Color(1, 1, 1, 0.95))          # its shadow grows on the ground: one sees where it will fall
+## A shot is there: the next prick is for him, and an arrow that finds nobody left, or goes through him, stands in the ground behind.
+func lands(x: Variant) -> void:
+	var f: Foe = x.foe if is_instance_valid(x.foe) and not x.foe.dead else null; blaze.matter = Blaze.made_of(f) if f else Blaze.FLESH
+	if not x.kind in DRAWN or x.node.get_child_count(): return          # (a nail of the coffin nailer is a model of its own)
+	var heavy: bool = x.kind == "quarrel"; if f and (blaze.matter != Blaze.FLESH or blaze.dice.randf() > (0.6 if heavy else 0.35)): return
+	var way := Vector3(x.to.x - x.from.x, 0, x.to.z - x.from.z).normalized(); var p: Vector3 = x.to + way * blaze.some(0.3, 0.9); var g := get_parent(); var v := Hex.at(p.x, p.z)
+	if not g.board.known(v) or g.w.h.get(v, -1) < 0 or g.w.occ.has(v): return
+	p.y = g.board.over(v).y; if absf(p.y - x.to.y) < 1.5: var t: Tower = x.tower if is_instance_valid(x.tower) else null; blaze.stand(p, way + Vector3(0, -blaze.some(0.8, 1.5), 0), Blaze.of(t), sqrt(Blaze.weight(t)), heavy)
 ## What flies: "bolt", "stone", "boulder". Until such a model exists, something simple of the same size.
 const SHELLS := {"quarrel": "bolt", "pierce": "bolt"}
 const SIZE := {"spear": 1.0, "burr": 1.0, "pierce": 1.45, "quarrel": 0.95, "stone": 1.4, "boulder": 1.35, "pig": 1.25, "cow": 1.25, "goat": 1.25}          ## a little larger than life: one must see from high above what flies there
@@ -232,12 +252,10 @@ func shade(of: Node3D, at: Vector3) -> MeshInstance3D:
 	if not shades.has(0): var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color = Color(0.02, 0.02, 0.05, 0.85); m.albedo_texture = glow_tex; m.disable_fog = true; m.disable_receive_shadows = true; m.render_priority = 1; shades[0] = m
 	var n := MeshInstance3D.new(); n.mesh = quad; n.material_override = shades[0]; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.top_level = true; of.add_child(n); n.global_transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2).scaled(Vector3.ONE * 0.01), at + Vector3(0, 0.09, 0)); return n
 ## A stone comes down: dust low and wide, chips of rock and earth, nothing burns. In water it splashes.
-func crash(at: Vector3, r: float, heavy: bool, wet := false) -> void:
+func crash(at: Vector3, r: float, heavy: bool, wet := false, c := Blaze.WHITE, hot := false) -> void:
 	if quiet: return
-	if wet: burst(at, sphere, matte(Color("cfe6f2")), 20 if heavy else 12, 4.6 + r, 0.7, 0.24 + 0.05 * r, 1.0, -9.0, 32.0, r * 0.22); ring(at, Color(0.75, 0.9, 1.0, 0.5), r, 0.6); shake = maxf(shake, 0.10 if heavy else 0.04); return
-	burst(at + Vector3(0, 0.12, 0), sphere, matte(Color("c3b08e")), 22 if heavy else 13, r * 2.5, 0.85 if heavy else 0.65, 0.62 if heavy else 0.40, 1.0, 0.5, 86.0, r * 0.28); ring(at, Color(1.0, 0.90, 0.68, 0.34), r * 1.05, 0.4)
-	burst(at + Vector3(0, 0.15, 0), sphere, matte(Color("8f8a86")), 14 if heavy else 9, 5.6 if heavy else 4.4, 0.8, 0.26 if heavy else 0.17, 1.0, -12.0, 58.0, 0.25); chips(at, Color("6b5240"), 10 if heavy else 6); shake = maxf(shake, 0.16 if heavy else 0.06)
-	if heavy: burst(at + Vector3(0, 0.3, 0), sphere, matte(Color("a89778")), 9, 2.6, 1.25, 0.75, 1.0, 1.1, 28.0, 0.5)
+	if wet: blaze.plop(at, r, heavy); shake = maxf(shake, 0.10 if heavy else 0.04); return
+	blaze.thump(at, r, c, heavy, hot, spend()); shake = maxf(shake, 0.16 if heavy else 0.06)
 ## The great boulder lies in its hole for a moment, then it falls to pieces.
 func rest(n: Node3D) -> void:
 	if quiet: n.queue_free(); return
@@ -278,11 +296,11 @@ func jolt(f: Foe, away: Vector2, high: float, lean: float, secs := 0.3) -> void:
 
 ## Behind the title (Warm): every paint of the blows is drawn once, very small, on meshes made just like the real ones, so the first blow of the night stops nothing.
 func rehearse(p: Vector3) -> void:
-	FxForge.of(get_parent()).rehearse(p)
+	FxForge.of(get_parent()).rehearse(p); blaze.rehearse(p); var one_ := Models.make("units", "goblin"); add_child(one_); one_.global_position = p; one_.scale = Vector3.ONE * 0.01; Foe.dress(one_); Foe.burn(one_.find_children("*", "MeshInstance3D", true, false), self); get_tree().create_timer(0.5).timeout.connect(one_.queue_free)
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); for q in [Vector3.ZERO, Vector3(0.02, 0, 0), Vector3(0, 0, 0.02)]: st.set_uv(Vector2.ZERO); st.add_vertex(q)
 	var lines := SurfaceTool.new(); lines.begin(Mesh.PRIMITIVE_TRIANGLES); line(lines, [Vector3.ZERO, Vector3(0.02, 0, 0)]); var strip := lines.commit(); var l: Array[Node3D] = [one(st.commit(), paint("sheet"), p), one(strip, paint("streak"), p), one(strip, paint("ray"), p), shell("stone")]
 	tell(l[0], {"from": p, "tint": Color(1, 1, 1, 0.01), "front": 9.0}); tell(l[1], {"width": 0.01, "tint": Color(1, 1, 1, 0.01)}); tell(l[2], {"begin": p, "end": p + Vector3(0.02, 0, 0), "on": 0.01})
-	for n in ["flame", "stone"]: var m := MultiMeshInstance3D.new(); m.multimesh = batch([[p, 0.0, 1.0, 0.01, 0.5]], p); m.material_override = paint(n); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); m.global_position = p; tell(m, {"from": p, "age": 0.4, "front": 4.0}); l.append(m)
+	for n in ["stone"]: var m := MultiMeshInstance3D.new(); m.multimesh = batch([[p, 0.0, 1.0, 0.01, 0.5]], p); m.material_override = paint(n); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); m.global_position = p; tell(m, {"from": p, "age": 0.4, "front": 4.0}); l.append(m)
 	add_child(l[3]); l[3].global_position = p; l[3].scale = Vector3.ONE * 0.01; shade(l[3], p)
 	var t := create_tween(); t.tween_interval(0.5); t.tween_callback(func(): for n in l: n.queue_free())
 
@@ -292,7 +310,7 @@ class Ray extends Node3D:
 	var fx: Fx
 	var beam := MeshInstance3D.new()
 	var spot := MeshInstance3D.new()
-	var lamp := OmniLight3D.new()
+	var lamp: Glow.Spot          ## painted light, no real lamp
 	var to := Vector3.ZERO
 	var heat := 0.0
 	var on := 0.0
@@ -301,15 +319,21 @@ class Ray extends Node3D:
 	func _ready() -> void:
 		if not strip: var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); Fx.line(st, range(9).map(func(i): return Vector3(0, i / 8.0, 0))); strip = st.commit()
 		beam.mesh = strip; beam.material_override = fx.paint("ray"); beam.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 80, 800)); spot.mesh = fx.quad; spot.material_override = fx.additive(Color(1.0, 0.74, 0.30))
-		lamp.light_color = Color(1.0, 0.72, 0.34); lamp.omni_range = 3.8; lamp.light_energy = 0.0
-		for n: Node3D in [beam, spot, lamp]: add_child(n); if n is MeshInstance3D: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lamp = Glow.spot(global_position, Color(1.0, 0.72, 0.34), 4.0, 0.0, self)
+		for n: Node3D in [beam, spot]: add_child(n); if n is MeshInstance3D: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	func burn() -> void: visible = true; set_process(true)
 	func _process(dt: float) -> void:
 		var g := fx.get_parent(); var live: bool = g.state == g.NIGHT and is_instance_valid(t.held) and not t.held.dead and t.cells.has(t.held.cell)
-		if live: var aim := t.held.chest(); to = aim if on <= 0.0 else to.lerp(aim, 1.0 - exp(-dt * (24.0 if to.distance_to(aim) < 0.5 else 11.0)))
+		if live: var aim := t.held.breast(); to = aim if on <= 0.0 else to.lerp(aim, 1.0 - exp(-dt * (24.0 if to.distance_to(aim) < 0.5 else 11.0)))
 		var hot: float = clampf(t.heat / maxf(t.d.get("hotter", 5.0) - 1.0, 0.1), 0.0, 1.0) if live else heat * 0.6
 		heat = lerpf(heat, hot, 1.0 - exp(-dt * (4.0 if hot > heat else 8.0))); on = move_toward(on, float(live), dt * (7.0 if live else 4.0)); g.sfx.ray(on * (0.35 + 0.65 * heat))
 		if on <= 0.0: visible = false; heat = 0.0; set_process(false); return
-		Fx.tell(beam, {"begin": t.eye(), "end": to, "heat": heat, "on": on}); spot.position = to; spot.scale = Vector3.ONE * on * lerpf(0.55, 2.3, heat) * (1.0 + 0.05 * sin(Time.get_ticks_msec() * 0.011)); lamp.position = to + Vector3(0, 0.5, 0); lamp.light_energy = on * lerpf(0.5, 4.2, heat)
+		Fx.tell(beam, {"begin": t.eye(), "end": to, "heat": heat, "on": on, "grand": Blaze.grade(t)}); spot.position = to; spot.scale = Vector3.ONE * on * lerpf(0.55, 2.3, heat) * (1.0 + 0.05 * sin(Time.get_ticks_msec() * 0.011)); lamp.at = to + Vector3(0, 0.5, 0); lamp.strength = on * lerpf(0.35, 1.5, heat)
 		spark -= dt * (0.4 + heat)
+		if live and spark <= 0.0: burns(g)
 		if live and spark <= 0.0: spark = 0.16; fx.sparks(to, Color(1.0, 0.66, 0.22), 3, 2.6 + heat * 2.0, 0.13 + 0.08 * heat); if heat > 0.55 and randf() < 0.4: fx.burst(to, fx.sphere, fx.matte(Color("4b4552")), 2, 1.0, 0.8, 0.26, 1.0, 1.6, 30.0, 0.15)
+	## Where it stands on him: gold fire that rolls up, light that gathers at the mouth, and a glowing line on the ground wherever it has gone along.
+	func burns(g: Node) -> void:
+		var b := fx.blaze; var k := Blaze.grade(t); b.add(Blaze.STAR, t.eye(), Vector3.ZERO, 0.24, lerpf(0.7, 1.7, heat) * k, Color(1.0, 0.80, 0.42)); b.add(Blaze.BILLOW, to + b.any(0.12), Vector3(0, 1.0, 0) + b.any(0.5), 0.42, lerpf(0.35, 0.95, heat) * k, Color(1.0, 0.58, 0.16, 0.85), -0.8, 1.2, 0.0, 1.15)
+		var v := Hex.at(to.x, to.z); if not g.board.known(v): return
+		var p := Vector3(to.x, g.board.over(v).y + 0.06, to.z); if not b.again("burnt", p, 1.6, 0.5): b.add(Blaze.SCORCH, p, Vector3.ZERO, 2.6, lerpf(0.7, 1.3, heat) * k, Color(1.0, 0.55, 0.14))

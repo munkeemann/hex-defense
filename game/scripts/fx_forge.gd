@@ -83,7 +83,7 @@ func stand_bomb() -> Node3D: var n := Node3D.new(); var k := MeshInstance3D.new(
 func begins(x: Variant) -> void:
 	var t: Tower = x.tower; x.node.position = x.from; x.was = x.from; x.way = 0.0
 	match x.kind:
-		"axe": x.node.visible = true; x.arc = 0.05; g.sfx.play("whirl", -15)
+		"axe": x.node.visible = true; x.arc = 0.05; g.sfx.play("axe_throw", -21)
 		"rocket":
 			x.node.visible = true; var to: Vector3 = x.to - x.from; var side := Vector3(-to.z, 0, to.x).normalized(); var k: int = x.nr; x.arc = 1.5 + 0.10 * to.length(); x.axis = side * (0.35 + 0.28 * int((k + 1) / 2.0)) * (1.0 if k % 2 else -1.0) * float(k > 0) + any(0.12)
 			fling(sparks, x.from, 7, 2.2, 0.3, 0.35, 0.20, 4.0, 1.5, 0.12, GOLD); puff(x.from, 3, 0.45, 0.9, Color(0.62, 0.58, 0.55, 0.75), 0.25); fx.flash(x.from, Color(1, 0.75, 0.35), 0.8, 0.12); g.sfx.play("rocket", -13)
@@ -94,15 +94,41 @@ func begins(x: Variant) -> void:
 			g.sfx.play("erupt", -8)
 		"spit":
 			var far: float = x.far; run_kit(t, "oil", x.from, far / ForgeShots.PACE.spit + 0.95); fx.wave(t, x.from, Color(1.0, 0.34, 0.05, 0.62), ForgeShots.PACE.spit, far, 1.5, 0.55, 0.55)
-			fling(sparks, x.from, 8, 2.0, 0.8, 0.45, 0.16, 5.0, 1.0, 0.10, FIRE, Vector3(t.front().x, 0, t.front().y) * 2.0); puff(x.from + Vector3(0, 0.2, 0), 3, 0.5, 1.0, Color(0.45, 0.42, 0.42, 0.55), 0.1); fx.light(x.from + Vector3(t.front().x, 0.5, t.front().y), FIRE, 4.0, 5.0, 0.6); g.sfx.play("spit", -9)
+			fling(sparks, x.from, 8, 2.0, 0.8, 0.45, 0.16, 5.0, 1.0, 0.10, FIRE, Vector3(t.front().x, 0, t.front().y) * 2.0); puff(x.from + Vector3(0, 0.2, 0), 3, 0.5, 1.0, Color(0.45, 0.42, 0.42, 0.55), 0.1); fx.light(x.from + Vector3(t.front().x, 0.5, t.front().y), FIRE, 4.0, 5.0, 0.6); g.sfx.play("hot_oil", -10)
 		"pour":
 			x.node.visible = false; run_kit(t, "oil2" if x.nr else "oil", x.from, ForgeShots.POURS + 1.05)          # the second pot has a gush of its own
 			var blue: bool = t.law.has("blue"); var c := BLUE if blue else FIRE; var o := Vector3(t.front().x, 0, t.front().y)
-			fling(sparks, x.from, 8, 1.8, 0.7, 0.5, 0.16, 7.0, 0.8, 0.10, c, o * 1.2); puff(x.from + Vector3(0, 0.25, 0), 3, 0.55, 1.1, Color(0.42, 0.40, 0.42, 0.55), 0.0 if blue else 0.1); fx.light(x.from + o * 0.4, c, 3.5, 4.5, 0.6); g.sfx.play("spit", -9, 0.82)
+			fling(sparks, x.from, 8, 1.8, 0.7, 0.5, 0.16, 7.0, 0.8, 0.10, c, o * 1.2); puff(x.from + Vector3(0, 0.25, 0), 3, 0.55, 1.1, Color(0.42, 0.40, 0.42, 0.55), 0.0 if blue else 0.1); fx.light(x.from + o * 0.4, c, 3.5, 4.5, 0.6); g.sfx.play("hot_oil", -10, 0.85)
 		"vent":
 			run_kit(t, "crack", x.from, x.far / ForgeShots.PACE.vent + 0.75); run_kit(t, "spout", x.from, x.far / ForgeShots.PACE.vent + 0.95)
 			fling(sparks, x.from + Vector3(0, 0.8, 0), 12, 2.4, 2.0, 0.9, 0.16, 3.0, 0.8, 0.10, FIRE); puff(x.from + Vector3(0, 0.9, 0), 3, 0.8, 1.3); fx.light(x.from + Vector3(0, 1.0, 0), Color(1.0, 0.40, 0.10), 6.0, 7.5, 0.7); fx.shake = maxf(fx.shake, 0.04); g.sfx.play("vent", -10)
 		"flame": breathe(t); g.sfx.play("breath", -13)
+	launches(x)
+## What the batch draws of the launch and the flight, all of it told now.
+func launches(x: Variant) -> void:
+	var t: Tower = x.tower; var b := fx.blaze; var k := Blaze.grade(t); var c := FIRE
+	match x.kind:
+		"axe":          # the wheel it draws in the air is one card that knows the way
+			var there: Vector3 = g.will_be(x.foe, x.dur) + Vector3(0, x.foe.size * 0.55, 0) if is_instance_valid(x.foe) and not x.foe.dead else x.to; var hue := Blaze.of(t)
+			b.trail(x.from, there, x.from.distance_to(there) * x.arc, x.dur, hue, 0.26 * k, 0.17); b.muzzle(x.from, there - x.from, hue, k, false)
+		"rocket": b.muzzle(x.from, Vector3((x.from.x - x.to.x) * 0.12, -1.0, (x.from.z - x.to.z) * 0.12), GOLD, k, true)          # it pushes its fire out below it
+		"lava":          # the volcano spits: a jet of fire out of the crater, and along the arc fire that rolls off the bomb and hangs in the air
+			var way: Vector3 = x.to - x.from; var high: float = 1.2 + way.length() * x.arc; b.add(Blaze.JET, x.from - Vector3(0, 0.2, 0), (way.normalized() * 0.5 + Vector3(0, 1.0, 0)).normalized() * 2.4 * k, Blaze.brief(0.30), 1.0 * k, Color(1.0, 0.40, 0.08)); b.fireball(x.from, 0.75 * k, c, 5)
+			b.trail(x.from, x.to, high, x.dur, Color(1.0, 0.30, 0.05, 0.85), 0.34 * k, 0.28); b.shed(x.from, x.to, high, x.dur, 0.62 * k, c, true)
+		"spit": catches(x, ForgeShots.PACE.spit, c, 0.62); b.add(Blaze.JET, x.from, Vector3(t.front().x, 0.15, t.front().y) * 1.8 * k, Blaze.brief(0.26), 1.3 * k, Color(1.0, 0.62, 0.22))
+		"vent": catches(x, ForgeShots.PACE.vent, c, 0.80); b.fireball(x.from + Vector3(0, 1.0, 0), 0.8 * k, c, 6)
+## And where it strikes.
+func strikes(x: Variant, lives: bool) -> void:
+	var b := fx.blaze; var k := Blaze.grade(x.tower); var at: Vector3 = x.to
+	match x.kind:
+		"axe": if lives: b.matter = Blaze.made_of(x.foe); b.prick(at, x.to - x.from, Blaze.of(x.tower), 1.15 * k)
+		"rocket": b.fireball(at, 0.55 * k, GOLD if x.nr % 2 else RED, 4)
+		"pour": if is_instance_valid(x.tower): for v: Vector2i in x.cells: b.licks(g.board.over(v), 0.5, 2, BLUE if x.tower.law.has("blue") else FIRE, 0.72 * k)
+		"lava": if g.w.h.get(Hex.at(at.x, at.z), 0) >= 0: b.add(Blaze.CRACK, at + Vector3(0, 0.08, 0), Vector3.ZERO, 3.2, x.wide * 2.0, FIRE, 0, 0, 0, 1.0); b.fireball(at + Vector3(0, 0.3, 0), x.wide * 0.80 * sqrt(k), FIRE, 8); b.licks(at, x.wide * 0.7, 4 + int(k * 2.0), FIRE, 0.80)
+## Fire takes hold on one hexagon after the other as the blow comes by.
+func catches(x: Variant, pace: float, c: Color, size: float) -> void:
+	var l: Array = x.cells.keys(); var each := maxi(ceili(l.size() / 22.0), 1); var k := Blaze.grade(x.tower)
+	for i in range(0, l.size(), each): var p: Vector3 = g.board.over(l[i]); fx.blaze.licks(p, 0.55, 1, c, size * k, Vector2(p.x - x.from.x, p.z - x.from.z).length() / pace)
 ## One moment of its flight; k = 0..1 of the way.
 func carries(x: Variant, k: float, dt: float) -> void:
 	var n: Node3D = x.node; if not n.has_meta("mine"): return
@@ -110,7 +136,6 @@ func carries(x: Variant, k: float, dt: float) -> void:
 	match x.kind:
 		"axe":
 			p = x.from.lerp(x.to, k) + Vector3(0, sin(k * PI) * x.from.distance_to(x.to) * x.arc, 0); var to: Vector3 = x.to - x.from; n.position = p; n.rotation.y = atan2(-to.x, -to.z); body.rotation.x = -x.t * 21.0
-			x.way -= dt; if x.way <= 0.0: x.way = 0.016; sparks.add(p, to.normalized() * 2.0, 0.15, 0.13, 0.0, 1.0, 1.6, Color(0.42, 0.34, 0.26))
 			return
 		"rocket":          # up, over, and down on him
 			var u := lerpf(k, k * k, 0.55); var a: Vector3 = x.from; var b: Vector3 = a + Vector3(0, x.arc, 0) + x.axis; var d: Vector3 = x.to; var c: Vector3 = d + Vector3(0, x.arc * 1.15, 0) + x.axis * 0.7 + (a - d) * 0.18; var o := 1.0 - u
@@ -127,7 +152,7 @@ func trail(x: Variant, p: Vector3, dt: float, every: float, drop: Callable) -> v
 	x.way = left - dt
 ## It is there.
 func lands(x: Variant, lives: bool) -> void:
-	var at: Vector3 = x.to; var n: Node3D = x.node
+	var at: Vector3 = x.to; var n: Node3D = x.node; strikes(x, lives)
 	match x.kind:
 		"pour":
 			n.queue_free(); if not is_instance_valid(x.tower): return
@@ -150,12 +175,12 @@ func lands(x: Variant, lives: bool) -> void:
 			if n.has_meta("mine"): Fx.tell(n.get_node("Spot"), {"warn": 0.0, "age": 1.0})
 			back(n, "lava"); var wet: bool = g.w.h.get(Hex.at(at.x, at.z), 0) < 0; var r: float = x.wide
 			if wet: at.y = maxf(at.y, Hex.WATER); puff(at + Vector3(0, 0.3, 0), 9, 1.1, 1.6, Color(0.85, 0.87, 0.9, 0.7), 0.05)          # water hisses and steams
-			else: splat(at, r * 0.52)
+			else: splat(at, r * 0.52); fx.blaze.add(Blaze.SCORCH, at + Vector3(0, 0.05, 0), Vector3.ZERO, 4.0, r * 1.7, FIRE)
 			fling(drops, at + Vector3(0, 0.15, 0), 16, 2.6 + r * 0.6, 1.5, 0.85, 0.27, 10.0, 0.3, 0.05, FIRE); fling(sparks, at + Vector3(0, 0.2, 0), 14, 2.4 + r * 0.5, 1.7, 1.25, 0.15, 2.0, 1.2, 0.10, FIRE); puff(at + Vector3(0, 0.3, 0), 5, 0.95, 1.3)
 			fx.flash(at + Vector3(0, 0.4, 0), Color(1, 0.55, 0.18), r * 1.9, 0.24); fx.ring(at, Color(1, 0.45, 0.12), r, 0.4); fx.light(at + Vector3(0, 0.8, 0), FIRE, 5.0, 5.5, 0.6); fx.shake = maxf(fx.shake, 0.08); g.sfx.play("bomb", -7)
 ## Somebody is struck by it; away = from where it comes.
 func struck(x: Variant, f: Foe, away: Vector2) -> void:
-	var at := f.chest()
+	var at := f.breast()
 	match x.kind:
 		"pour": fling(sparks, at, 5, 1.8, 1.5, 0.6, 0.17, 1.0, 1.0, 0.08, BLUE if x.tower.law.has("blue") else FIRE); fx.jolt(f, away, 0.05, 0.40, 0.34)
 		"spit": fling(sparks, at, 4, 1.6, 1.4, 0.55, 0.17, 1.0, 1.0, 0.08, FIRE); fx.jolt(f, away, 0.04, 0.30, 0.28)
@@ -182,7 +207,7 @@ func _process(dt: float) -> void:
 	for i in range(stuck.size() - 1, -1, -1):
 		var s: Array = stuck[i]; var n: Variant = s[0]; s[3] -= dt; if not is_instance_valid(n): stuck.remove_at(i); continue
 		if s[3] <= 0.0 or s[1] != null and not is_instance_valid(s[1]): back(n, "axe"); stuck.remove_at(i); continue
-		n.scale = Vector3.ONE * clampf(s[3] / 0.18, 0.02, 1.0); if s[1] != null: var f: Foe = s[1]; n.position = f.chest() + s[2].rotated(Vector3.UP, f.face); n.rotation.y = s[4] + f.face
+		n.scale = Vector3.ONE * clampf(s[3] / 0.18, 0.02, 1.0); if s[1] != null: var f: Foe = s[1]; n.position = f.breast() + s[2].rotated(Vector3.UP, f.face); n.rotation.y = s[4] + f.face
 	for i in range(pools.size() - 1, -1, -1):
 		var s: Array = pools[i]; if not is_instance_valid(s[0]): pools.remove_at(i); continue
 		s[1] += dt / COOLS; Fx.tell(s[0].get_child(0), {"age": s[1]}); if s[1] >= 1.0: back(s[0], "splat"); pools.remove_at(i)
@@ -257,7 +282,7 @@ func rehearse(p: Vector3) -> void:
 class Breath extends MultiMeshInstance3D:
 	var t: Tower
 	var f: FxForge
-	var lamp := OmniLight3D.new()
+	var lamp: Glow.Spot          ## painted light, no real lamp
 	var to := Vector3.ZERO
 	var end := Vector3.ZERO
 	var head := 0.0
@@ -267,13 +292,13 @@ class Breath extends MultiMeshInstance3D:
 	var spark := 0.0
 	func _ready() -> void:
 		var l := []; var r := RandomNumberGenerator.new(); r.seed = 7; for i in 150: l.append([Vector3.ZERO, (i + r.randf()) / 150.0, r.randf(), r.randf_range(0.28, 0.74), r.randf()])
-		multimesh = f.fx.batch(l, Vector3.ZERO); material_override = f.fx.paint("breath"); custom_aabb = AABB(Vector3(-900, -30, -900), Vector3(1800, 90, 1800)); lamp.light_color = Color(1.0, 0.5, 0.18); lamp.omni_range = 5.5; lamp.light_energy = 0.0; add_child(lamp); set_process(false)
+		multimesh = f.fx.batch(l, Vector3.ZERO); material_override = f.fx.paint("breath"); custom_aabb = AABB(Vector3(-900, -30, -900), Vector3(1800, 90, 1800)); lamp = Glow.spot(global_position, Color(1.0, 0.5, 0.18), 5.2, 0.0, self); set_process(false)
 	func burn() -> void:
-		pulse = 0.0; tail = 0.0; if not visible: head = 0.0; to = t.held.chest() if is_instance_valid(t.held) else t.eye(); end = to; visible = true; set_process(true)
+		pulse = 0.0; tail = 0.0; if not visible: head = 0.0; to = t.held.breast() if is_instance_valid(t.held) else t.eye(); end = to; visible = true; set_process(true)
 	func _process(dt: float) -> void:
 		if not is_instance_valid(t): set_process(false); return
 		var g := f.g; pulse += dt; var from := t.eye(); var live: bool = g.state == g.NIGHT and pulse < t.wait() + 0.25          # one of them falls: it burns on where he stood until the next blow finds another, or it would go out with everyone it fells
-		if is_instance_valid(t.held) and not t.held.dead and t.cells.has(t.held.cell): to = to.lerp(t.held.chest(), 1.0 - exp(-dt * 16.0))
+		if is_instance_valid(t.held) and not t.held.dead and t.cells.has(t.held.cell): to = to.lerp(t.held.breast(), 1.0 - exp(-dt * 16.0))
 		var way := Vector3(to.x - from.x, 0, to.z - from.z); var near := way.length(); way = way / maxf(near, 0.01); var far := near          # on along the ground to the last of his hexagons on this line
 		for i in 24:
 			var q := from + way * (near + (i + 1) * 0.5); if not t.cells.has(Hex.at(q.x, q.z)): break
@@ -281,6 +306,12 @@ class Breath extends MultiMeshInstance3D:
 		var over := 0.4 + 0.13 * far; var last := from + way * (far + over); var v := Hex.at(from.x + way.x * far, from.z + way.z * far); last.y = g.board.over(v).y + 0.4 if g.board.known(v) else to.y; if far <= near + 0.01: last = to + way * (0.2 + over)          # (its last fifth is thin: whom it burns stands in the thick of it)
 		end = end.lerp(last, 1.0 - exp(-dt * 14.0)) if head > 0.0 else last
 		var step_ := dt * ForgeShots.PACE.flame / maxf(from.distance_to(to) + to.distance_to(end), 1.0); flow = fmod(flow + step_, 1.0); head = minf(head + step_, 1.06); if not live: tail += step_
-		if tail >= 1.0: visible = false; lamp.light_energy = 0.0; set_process(false); return
-		Fx.tell(self, {"a": from, "b": to, "e": end, "head": head, "tail": tail, "flow": flow}); lamp.position = from.lerp(to, 0.75) + Vector3(0, 0.6, 0); lamp.light_energy = lerpf(lamp.light_energy, (4.6 + 0.8 * sin(flow * 40.0)) * (1.0 - tail) * minf(head * 1.5, 1.0), 1.0 - exp(-dt * 10.0))
+		if tail >= 1.0: visible = false; lamp.strength = 0.0; set_process(false); return
+		Fx.tell(self, {"a": from, "b": to, "e": end, "head": head, "tail": tail, "flow": flow}); lamp.at = from.lerp(to, 0.75) + Vector3(0, 0.6, 0); lamp.strength = lerpf(lamp.strength, (1.5 + 0.25 * sin(flow * 40.0)) * (1.0 - tail) * minf(head * 1.5, 1.0), 1.0 - exp(-dt * 10.0))
+		if spark - dt <= 0.0 and head > 0.9 and tail <= 0.0: ground_burns(g)
 		spark -= dt; if spark <= 0.0 and head > 0.9 and tail <= 0.0: spark = 0.07; f.sparks.add(end + FxForge.any(0.4), way * 1.5 + Vector3(0, randf_range(0.8, 2.2), 0), 0.8, 0.16, 0.5, 1.0, 0.10, FxForge.FIRE); f.smoke.add(end + FxForge.any(0.35) + Vector3(0, 0.4, 0), way * 0.8 + Vector3(0, 0.9, 0), 1.0, 0.7, -0.3, 0.8, 0.3, Color(0.16, 0.13, 0.14, 0.45))
+	## The ground along the stream catches fire and stays black, and at the jaws it is white.
+	func ground_burns(g: Node3D) -> void:
+		var b := f.fx.blaze; var k := Blaze.grade(t); var q := to.lerp(end, b.dice.randf()); var v := Hex.at(q.x, q.z); if not b.again("jaws", t.position, 0.14): b.add(Blaze.STAR, t.eye(), Vector3.ZERO, 0.22, 1.5 * k, Color(1.0, 0.72, 0.34))
+		if not g.board.known(v) or g.w.h.get(v, -1) < 0: return
+		q.y = g.board.over(v).y; b.licks(q, 0.35, 1, FxForge.FIRE, 0.72 * k); if not b.again("burnt", q, 2.2, 1.1): b.add(Blaze.SCORCH, q + Vector3(0, 0.05, 0), Vector3.ZERO, 3.4, 1.7 * k, FxForge.FIRE)

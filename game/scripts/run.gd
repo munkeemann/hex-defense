@@ -7,6 +7,7 @@ static var level := ""           ## which of the levels that grow is played: "" 
 static var coming := {}          ## what the next scene shall play: {"seed": 7} a new run, {"load": true} the kept one, {} the first valley. The title sets it and the scene starts anew
 var g: Node3D
 var R: Dictionary = Data.RUN          ## the numbers of this run
+var numbers := ""                ## the set of numbers it was begun with (Long.SETS)
 var long := false                ## fifty nights in five chapters (Long),
 var hosts: Array = []            ## and the hosts of the enemy in the order they come
 var grow: Grow
@@ -40,8 +41,8 @@ var luck := {}                   ## what was dealt and asked for anew (Reroll), 
 ## how: {"seed": n} (with "home", "mirror" if wanted) or what keep() has written. Gives back the world; false land (another version of the rules) gives null.
 func open(game: Node3D, how: Dictionary) -> World:
 	g = game; commander = how.get("commander", "marshal") if Commanders.has(how.get("commander", "marshal")) else "marshal"; Grow.gifts = PackedStringArray(Data.GIFTS.keys()); var s: Dictionary = how.get("grow", how); seed_ = int(s.get("seed", 1)); endless = how.get("endless", false); second = how.get("second", false); past = how.get("past", []).duplicate(); worth = how.get("worth", []).duplicate(); decrees = how.get("decrees", []).filter(func(k): return Data.DECREES.has(k)); decided = how.get("decided", -1); luck = how.get("luck", {}).duplicate(true); allies = how.get("allies", []).filter(Alliance.known)
-	long = how.get("kind", how.get("level", "")) == Long.LEVEL; if long: hosts = Long.deal(seed_); bosses = Long.draw(seed_); boss = how.get("boss", boss).duplicate(true); R = Long.rules().merged({"first": Long.firsts(hosts)}, true)
-	grow = Grow.begin(s); grow.far = R.get("road", 0); grow.fronts = R.get("fronts", []); grow.sites = s.get("sites", not how.has("grow")); if s.get("goods", not how.has("grow")): grow.enrich()
+	long = how.get("kind", how.get("level", "")) == Long.LEVEL; numbers = Long.numbers_of(how) if long else ""; Long.use(numbers); if long: hosts = Long.deal(seed_); bosses = Long.draw(seed_); boss = how.get("boss", boss).duplicate(true); R = Long.rules().merged({"first": Long.firsts(hosts)}, true)
+	grow = Grow.begin(s); grow.far = R.get("road", 0); grow.one = long; grow.sites = s.get("sites", not how.has("grow")); grow.lush = s.get("lush", long and not how.has("grow")); if s.get("goods", not how.has("grow")): grow.enrich()
 	pieces = [grow.first]; var w := World.new(grow.first.land); w.loose = true
 	for c: Array in s.get("log", []):
 		var p := grow.add(c[0], int(c[1]), int(c[2]), int(c[3])); if p == null: return null
@@ -264,7 +265,7 @@ static func _steps_from(x: World, from: Array, q: Dictionary, span: int) -> Dict
 func grows(n: int) -> bool: return n in R.land if R.has("land") else n > 0 and n % int(R.grow_every) == (Data.ROADS3.grow_on if three() else 0)
 ## The level with three roads? Then the first piece comes a night earlier, and a night is as hard as with one gate, however many there are.
 func three() -> bool: return grow is Roads3
-func more(fronts: int, n: int) -> float: return at(Data.ROADS3.share, mini(n, 12)) if three() else 1.0 + R.front * (fronts - 1)
+func more(fronts: int, n: int) -> float: return at(Data.ROADS3.share, mini(n, 12)) if three() else 1.0 if long and not Long.now.has("old") else 1.0 + R.front * (fronts - 1)          # (the long run has one gate; an older one that has more shares the same enemies out among them)
 ## The front of each gate, in the order of the world's gates (Grow.front_of).
 func fronts_() -> Array:
 	var of := {}; for m in grow.mouths(): of[Grow.cell_of(grow.gates[m].cell)] = grow.front_of(m)
@@ -298,20 +299,23 @@ func plan(n: int, gates := 0) -> Dictionary:
 		name = bag[r.randi() % bag.size()]; var at_all := r.randf() * (bag.size() + wide.size()) < wide.size()          # drawn with one gate too: one more changes how many come, not what else the night is like
 		if at_all and fronts > 1 and name != "horde": name = wide[0]          # (a horde is more than a storm)
 		m = all_[name]
-	var wet: Array = Swim.tonight(self, n, range(fronts)) if king.is_empty() else []; var share := few_new(n, shares(n, m)).duplicate(); var out := {"mood": name, "say": m.say, "twist": twist, "twist_say": T.get("say", ""), "groups": [], "tough": hard, "window": lerpf(R.window[0], R.window[1], clampf((n - 1.0) / (R.get("full", R.nights) - 1.0), 0, 1)) * r.randf_range(0.9, 1.1)}
+	var wet: Array = Swim.tonight(self, n, range(fronts)) if king.is_empty() else []; var share := few_new(n, shares(n, m)).duplicate(); var out := {"mood": name, "say": m.say, "twist": twist, "twist_say": T.get("say", ""), "groups": [], "tough": hard, "window": lerpf(R.window[0], R.window[1], clampf((n - 1.0) / (R.get("full", R.nights) - 1.0), 0, 1)) * r.randf_range(0.9, 1.1) * (Long.slowly(n, Long.of("hasty", Long.HASTY, n)) if long else 1.0)}
+	if long: money *= Long.heavy(n, share)
 	var b: Array = m.get("boss", []).duplicate(); var river := -1; if m.has("swims"): river = Swim.river(self, range(fronts)); if river >= 0: b[0] = m.swims
 	if long and b and boss.left and king_key(n) == boss.who: b[1] = boss.left.size(); money *= Long.THINNER          # only those who got through come again
-	var his: float = Data.FOES[b[0]].hp * hard * b[1] * b[2] if b else 0.0; if b and m.has("part"): his = money * m.part * b[1] / m.get("many", 1) * (Long.HARDY[mini(Long.chapter(n), 4)] if long else 1.0)
+	var his: float = Data.FOES[b[0]].hp * hard * b[1] * b[2] if b else 0.0; if b and m.has("part"): his = money * m.part * b[1] / m.get("many", 1) * (Long.now.get("hardy", Long.HARDY)[mini(Long.chapter(n), 4)] if long else 1.0)
 	money -= his; var crowd: int = b[1] if long and b and m.has("crowd_gap") else 0
 	var proud := 0; if share.erase("champion"): var l_: Dictionary = R.get("champions", Data.CHAMPIONS); for k: int in l_: if n >= k: proud = l_[k]
 	proud += T.get("champions", 0)
 	money *= T.get("cost", 1.0); var pack := 0; if twist == "pack": pack = clampi(roundi(money * T.share / (Data.FOES.wolf_rider.hp * hard)), 6, 16); money *= 1.0 - T.share
-	var sum := 0.0; var n_all := 0.0; var many := {}; var most := minf(m.get("crowd", R.most) * T.get("crowd", 1.0) * r.randf_range(0.88, 1.12) * more(fronts, n) * late(n), R.all) - pack
-	var by_water := money * Swim.SHARE if wet else 0.0; money -= by_water          # those who come by water come instead of others, not on top
+	var sum := 0.0; var n_all := 0.0; var many := {}; var most := minf(m.get("crowd", R.most) * (Long.slowly(n, Long.of("crowded", Long.CROWDED, n)) if long else 1.0) * T.get("crowd", 1.0) * r.randf_range(0.88, 1.12) * more(fronts, n) * late(n), Long.most(n, R.all) if long else R.all) - pack
+	var by_water: float = money * Long.now.get("wet", Swim.SHARE) if wet else 0.0; money -= by_water          # those who come by water come instead of others, not on top
+	var with := troop(n) if king.is_empty() else ""; if with and (share.has(with) or with in wet or share.size() + int(proud > 0) + int(not wet.is_empty()) + int(twist in ["pack", "purse"]) >= 6): with = ""          # (six faces are what the panel holds)
+	var by_troop: float = money * Long.TROOP[0] if with else 0.0; money -= by_troop; if with: most -= 12.0
 	var part := {}; for k: String in share: part[k] = share[k] * maxf(1.0 - R.fade.get(k, 0.0) * maxi(0, n - 4), 0.3) * (R.shy if n > 1 and R.first[k] == n else 1.0); sum += part[k]
 	for k: String in part: many[k] = maxf(money, 0.0) * part[k] / sum / (Data.FOES[k].hp * hard * R.dear.get(k, 1.0)); n_all += many[k]
 	if proud: var heads: float = proud * Data.FOES.champion.hp * hard * R.dear.champion * n_all / maxf(money, 1.0); most += heads; for k in many: many[k] *= maxf(1.0 - heads / maxf(minf(n_all, most), 1.0), 0.2)          # he stands for so many of the others, and grows tougher with them
-	if crowd: most = clampf(most, 20.0, R.all - crowd)          # a boss of many bodies: his court is smaller, or there would be no room for them
+	if crowd: most = clampf(most, 20.0, (Long.most(n, R.all) if long else R.all) - crowd)          # a boss of many bodies: his court is smaller, or there would be no room for them
 	if n_all > most: out.tough = hard * n_all / most; for k in many: many[k] *= most / n_all          # not more of them, but tougher ones
 	# in waves with pauses between them, each through one gate or through all
 	var knock: int = maxi(m.knock, 1) + int(r.randf() < 0.35); var rest: float = m.get("rest", 1.0); var order := range(fronts); for i in range(fronts - 1, 0, -1): var j := r.randi() % (i + 1); var t: int = order[i]; order[i] = order[j]; order[j] = t
@@ -320,7 +324,7 @@ func plan(n: int, gates := 0) -> Dictionary:
 	var own: Dictionary = Long.roads(hosts, many.keys(), fronts_()) if long and fronts > 1 and fronts == g.w.land.spawn.size() and not m.get("all", false) else {}
 	for i in knock:
 		var from: float = out.window * i / knock * rest if rest <= 1.0 else out.window * pow(float(i) / maxi(knock - 1, 1), 1.0) * 0.8; var long: float = out.window / knock * (0.92 if rest <= 1.0 else 0.55); var to: Array = order if m.get("all", false) and fronts > 1 else [order[i % fronts]]
-		if not m.get("all", false) and fronts > 2: to = [order[i % fronts], order[(i + 1) % fronts]]
+		if not m.get("all", false) and fronts > 1: to = range(Long.gates_at_once(n, fronts) if self.long else 2 if fronts > 2 else 1).map(func(j): return order[(i + j) % fronts])
 		var late := 0.0
 		for k: String in many:
 			var c := roundi(float(left[k]) / (knock - i)); left[k] -= c
@@ -328,15 +332,16 @@ func plan(n: int, gates := 0) -> Dictionary:
 			if own.has(k) and k != "champion": to = own[k]; var by: int = i % to.size(); if to.size() > 2: to = [to[by], to[(by + 1) % to.size()]]
 			for q in to.size():
 				var c2 := c / to.size() + int(q < c % to.size()); if c2 <= 0: continue
-				var gap := clampf(GAP[k] * float(m.gap), 0.32, maxf(long / c2, 0.32)); out.groups.append([from + late + q * 1.5, k, c2, gap, to[q]])
+				var gap := maxf(clampf(GAP[k] * float(m.gap), 0.32, maxf(long / c2, 0.32)), Long.apart(n, k, to.size()) if self.long else 0.0); out.groups.append([from + late + q * 1.5, k, c2, gap, to[q]])
 			late += long * 0.22
 	var his_gate: int = fronts_().find(Long.chapter(n) % fronts) if long and b and fronts > 1 and fronts == g.w.land.spawn.size() else -1          # a king comes by the front of his host
 	if river >= 0: his_gate = river
-	if crowd: out.groups.append([out.window * 0.7, b[0], crowd, m.crowd_gap, maxi(his_gate, 0), his / crowd / (Data.FOES[b[0]].hp * out.tough), m.name, "boss"])
+	if crowd: var two := mini(1 if Long.now.has("old") else 2, g.w.land.spawn.size()); for i in two: out.groups.append([out.window * 0.7, b[0], crowd / two, m.crowd_gap * two, (maxi(his_gate, 0) + i) % g.w.land.spawn.size(), his / crowd / (Data.FOES[b[0]].hp * out.tough), m.name, "boss"])          # in two streams by two gates, if there are two: one tower alone does not stop them all
 	for i in b[1] if b and not crowd else 0: out.groups.append([out.window * ((0.75 if long else 0.55) + (0.03 if m.has("many") else 0.2) * i), b[0], 1, 1.0, (his_gate + i) % fronts if his_gate >= 0 else order[i % fronts], his / b[1] / (Data.FOES[b[0]].hp * out.tough) if m.has("part") else b[2], m.name, "boss"])
 	if pack: for q in out.groups: q[0] += 7.0
-	if wet: var c := clampi(roundi(by_water / (Data.FOES[wet[0]].hp * R.dear[wet[0]] * out.tough)), Swim.MOST[wet[0]][0], Swim.MOST[wet[0]][1]); out.groups.append([out.window * 0.30, wet[0], c, GAP[wet[0]], wet[1]])
+	if wet: var c := clampi(roundi(by_water / (Data.FOES[wet[0]].hp * R.dear[wet[0]] * out.tough)), Swim.MOST[wet[0]][0], Long.now.get("trolls", 6) if wet[0] == "river_troll" else Swim.MOST[wet[0]][1]); out.groups.append([out.window * 0.30, wet[0], c, GAP[wet[0]], wet[1]])
 	if pack: out.groups.append([0.0, "wolf_rider", pack, 0.34, order[0]])
+	if with: var c := clampi(roundi(by_troop / (Data.FOES[with].hp * R.dear.get(with, 1.0) * out.tough)), Long.TROOP[1], Long.TROOP[2]); for i in 2: out.groups.append([out.window * (0.25 + 0.4 * i), with, c / 2 + (c % 2) * i, maxf(0.4, Long.apart(n, with, 1)), order[0]])          # in two parts, beside the others
 	if twist == "purse": out.groups.append([out.window * 1.02 + 3.0, "troll", 1, 1.0, order[0], 1.0, T.name, "purse"])
 	if luck.has("wager") and fronts == g.w.land.spawn.size(): Wager.join(self, n, out)
 	out.groups.sort_custom(func(x, y): return x[0] < y[0]); _plans[key_] = out; return out
@@ -386,6 +391,19 @@ func boss_done(n: int) -> void:
 	var key: String = boss.nights.get(n, ""); if key == "" or n >= Long.NIGHTS: return
 	boss.left = [] if Kings.slain(key, boss_sent, boss_past.size()) else boss_past.duplicate(); boss.who = key if boss.left else ""; if boss.left.is_empty() and key == bosses[mini(boss.slain, 3)]: boss.slain = mini(boss.slain + 1, 4)
 	_plans.clear()
+## The night is held in the long run: if one tower did more than Long.KNOWN of it, a troop it has no answer to comes in the night after the next one. Written down with the run, so the forecast shows it from this morning on.
+func learn() -> void:
+	var top: Tower; var most := 0.0; var all := 0.0
+	for t: Tower in g.towers.values(): var n: float = t.dealt - t.get_meta("horn", t.dealt); all += n; if n > most: most = n; top = t
+	if not Long.now.has("troop") or not top or most < all * Long.KNOWN: return
+	var sent: Dictionary = luck.get("sent", {}); if sent and sent.keys().max() > g.day - 1: return          # at most one in three nights
+	var l := Long.TROOPS.keys().filter(func(x): return not top.knows.has(x) and Long.TROOPS[x] in g.stats.get("met", []) and answers(x)); if l: sent[g.day + 2] = Long.TROOPS[l[g.day % l.size()]]; luck.sent = sent; _plans.clear()
+## Can the player do something about this trait: does a tower stand that answers it, or may he build one?
+func answers(trait_: String) -> bool: return g.towers.values().any(func(t): return t.knows.has(trait_)) or Commanders.towers().any(func(id): return Traits.answers(id, trait_) and Data.tier(id) <= g.rank_for(id))
+## Whose troop comes along in night n, "" for nobody. Never two in one night: the one against a single tower goes first, that of a beaten host is left out then.
+func troop(n: int) -> String:
+	if not long or n <= Long.LONG or not Long.now.has("troop"): return ""
+	var k: String = luck.get("sent", {}).get(n, Long.guest(hosts, n)); return k if k and R.first[k] <= n else ""
 ## The king of night n as a row of Data.BOSSES or Long.row, {} for every other night.
 func king_of(n: int) -> Dictionary:
 	if long: var key: String = king_key(n); return Long.row(key, Long.host(hosts, n)) if key else {}
@@ -406,13 +424,16 @@ static func shuffled(l: Array, r: RandomNumberGenerator) -> Array:
 	return l
 ## By day already: how far towers reach tonight. Asked every morning and whenever the land has changed; true if it is another weather than before.
 func weather() -> bool:
-	var f: int = Data.TWISTS.fog.range if plan(g.day + 1).twist == "fog" else 0; if f == Tower.fog and (f > 0) == g.env.fog_enabled: return false
-	var e: Environment = g.env; e.fog_enabled = f > 0; e.fog_mode = Environment.FOG_MODE_EXPONENTIAL; e.fog_density = 0.009; e.fog_light_color = Color("8fa0bd"); e.fog_light_energy = 0.8; e.fog_sky_affect = 0.0; e.fog_sun_scatter = 0.0          # and one sees it
+	var f: int = Data.TWISTS.fog.range if plan(g.day + 1).twist == "fog" else 0; if f == Tower.fog and (f > 0) == (g.light.fog > 0.0): return false
+	g.light.fog = float(f > 0); if not g.quiet and g.light.is_inside_tree(): g.light.set_night(g.light.n)        # and one sees it
 	Tower.fog = f; for t: Tower in g.towers.values(): t.aim_cells(g.w)
 	return true
+## Under which name his pace of tonight is kept (haste): that of his kind on this way, and in the long run one of their own for those who are not hurried.
+func his(kind: String, gate: int, way_: Variant, tag := "") -> Array: return [kind, gate, way_, "calm"] if long and Long.calm(kind, tag) else [kind, gate, way_]
 ## One of tonight's enemies as he comes out of the gate. q: [second, enemy, gate, more health, name, "boss" or "purse", way], as muster() has made it.
 func arm(f: Foe, q: Array) -> void:
-	var T: Dictionary = Data.TWISTS; var twist: String = plan(g.day + 1).twist; f.haste = haste.get([q[1], q[2], q[6] if q.size() > 6 else 0], PackedFloat32Array()); f.crown(q[3], q[4], loot(q[2])); f.d = f.d.duplicate(); f.d.hit = float(hit(q[1], q[5])); f.tag = q[5]
+	var T: Dictionary = Data.TWISTS; var twist: String = plan(g.day + 1).twist; f.haste = haste.get(his(q[1], q[2], q[6] if q.size() > 6 else 0, q[5]), PackedFloat32Array()); f.crown(q[3], q[4], loot(q[2])); f.d = f.d.duplicate(); f.d.hit = float(hit(q[1], q[5])); f.tag = q[5]
+	if long and f.d.gold > 0: f.d.gold = maxi(1, roundi(f.d.gold * Long.pay(g.day + 1)))
 	if q[5] == "purse": f.d.gold = T.purse.gold; f.d.name = q[4]
 	if q[1] == "orc" and twist == "shields": f.carry(T.shields.hits)
 	if q[1] == "orc" and twist == "rise": f.rises = 1
@@ -429,7 +450,7 @@ const GAP := {"goblin": 0.75, "orc": 1.25, "wolf_rider": 0.85, "troll": 3.5, "li
 ## The night begins: when each of them has to start so that they reach the castle as planned, however long their roads are. Gives back the queue of the game: [second, enemy, gate, more health, name, "boss" or "purse", way]. way = what way() is asked with, for each of them (sides).
 func muster(n: int) -> Array:
 	if long: boss_came = 0; boss_fell = 0; boss_paid = false; boss_past = []; var key_ := king_key(n); boss.nights.erase(n); if key_: boss.nights[n] = key_
-	var p := plan(n); past.resize(n - 1); past.append(p.mood); boss_sent = p.groups.reduce(func(a, q): return a + (q[2] if q.size() > 7 and q[7] == "boss" else 0), 0); haste.clear(); var quick: float = Data.TWISTS.haste.pace if p.twist == "haste" else 1.0; var seen := watched(); var cold := {}; for t: Tower in g.towers.values(): if t.d.kind == "frost": for v: Vector2i in t.cells: cold[v] = minf(cold.get(v, 1.0), t.slow())
+	var p := plan(n); past.resize(n - 1); past.append(p.mood); boss_sent = p.groups.reduce(func(a, q): return a + (q[2] if q.size() > 7 and q[7] == "boss" else 0), 0); haste.clear(); var fast_: float = Data.TWISTS.haste.pace if p.twist == "haste" else 1.0; var seen := watched(); var cold := {}; for t: Tower in g.towers.values(): if t.d.kind == "frost": for v: Vector2i in t.cells: cold[v] = minf(cold.get(v, 1.0), t.slow())
 	var may: float = R.longest - 12.0 - p.window; var time := {}; var lead := 0.0; var by := []; var picks := []; var luck := RandomNumberGenerator.new(); luck.seed = hash([seed_, n, 61]); if mind_of != n: decide(n)
 	for q: Array in p.groups:          # the way of each one: all of a kind the same, a wanderer his own at every fork
 		var l: Array = minds[[q[1], q[4], q[7] if q.size() > 7 else ""]]; if l.size() > 1: var many := forks(q[1], q[4]).size(); l = range(q[2]).map(func(_i): return short(range(many).map(func(_k): return luck.randi() & 1)))
@@ -438,7 +459,8 @@ func muster(n: int) -> Array:
 		by.append(few)
 	var paces := [{}, {}]; var known := {}          # what one road is like, once for all kinds who walk on it: [is a tower ahead, how fast one is there, how much longer in the frost]
 	for n_ in p.groups.size(): for b: Variant in by[n_]:
-		var q: Array = p.groups[n_]; var key := [q[1], q[4], b]; if time.has(key): continue
+		var q: Array = p.groups[n_]; var key := his(q[1], q[4], b, q[7] if q.size() > 7 else ""); if time.has(key): continue
+		var quick: float = fast_ * (Long.march(n) if long and key.size() == 3 else 1.0)          # (a key of four: his own pace)
 		var d: Dictionary = Data.FOES[q[1]]; var road := way(q[4], d.climb, d.get("float", false), b); var h := PackedFloat32Array(); h.resize(road.size()); var fast: float = 1.732 / d.speed; var hid := 0.0; var open_ := 0.0; var on := PackedByteArray(); on.resize(road.size()); var flies: bool = d.climb == Flight.FLY; var eyes: Dictionary = watched(true) if flies else seen; var ice: Dictionary = {} if flies else cold
 		var swims: bool = d.climb == Swim.SWIM; var floats: bool = d.get("float", false); var its := [q[4], d.climb, floats, b, q[1] if swims else ""]
 		if not known.has(its):
@@ -456,14 +478,14 @@ func muster(n: int) -> Array:
 		var own := clampf(open_ / maxf(may - hid / run_, 1.0), 1.0, clampf(R.top / d.speed / quick, 1.0, R.pace))          # near the towers only the slow ones step out, and nobody faster than R.top
 		for i in road.size(): h[i] *= own if on[i] else run_
 		haste[key] = h; time[key] = open_ / own + hid / run_ + (Swim.STAND * Swim.stands(g, q[4]).size() if d.get("dives", false) else 0.0)
-	var most := []; for i in by.size(): most.append(by[i].map(func(b): return time[[p.groups[i][1], p.groups[i][4], b]]).max())          # the longer way of each group
+	var most := []; for i in by.size(): var q: Array = p.groups[i]; most.append(by[i].map(func(b): return time[his(q[1], q[4], b, q[7] if q.size() > 7 else "")]).max())          # the longer way of each group
 	for i in most.size(): lead = maxf(lead, most[i] - p.groups[i][0])
 	var tight := clampf((R.longest - 12.0 - lead) / p.window, R.tight, 1.0); lead = 0.0          # still too long: then the waves come closer together
 	for i in most.size(): lead = maxf(lead, most[i] - p.groups[i][0] * tight)
 	var out := []
 	for n_ in p.groups.size(): for i in p.groups[n_][2]:
 		var q: Array = p.groups[n_]; var b: Variant = picks[n_][i % picks[n_].size()]
-		out.append([lead + (q[0] + i * q[3]) * tight - time[[q[1], q[4], b]], q[1], q[4], q[5] if q.size() > 5 else 1.0, q[6] if q.size() > 6 else "", q[7] if q.size() > 7 else "", b])
+		out.append([lead + (q[0] + i * q[3]) * tight - time[his(q[1], q[4], b, q[7] if q.size() > 7 else "")], q[1], q[4], q[5] if q.size() > 5 else 1.0, q[6] if q.size() > 6 else "", q[7] if q.size() > 7 else "", b])
 	out.sort_custom(func(a, b): return a[0] < b[0]); return out
 ## Every hexagon a tower or the castle's own bowmen can hit.
 func watched(air := false) -> Dictionary:
@@ -557,7 +579,7 @@ func keep(now: Dictionary, land := false, night := false, won := false) -> bool:
 	if not won: Records.held(seed_, now.day, endless)
 	# written beside the old file, read back, and only then put in its place: there is a whole run on the disk at every moment
 	if FileAccess.file_exists(file() + ".tmp"): kept()          # the last one never got there: first that, or for a moment there would be none
-	var f := FileAccess.open(file() + ".tmp", FileAccess.WRITE); if f: f.store_var({"version": VERSION, "kind": Long.LEVEL if long else "", "grow": grow.save(), "roads": g.w.laid, "endless": endless, "past": past, "worth": worth, "morning": g.morning, "now": now, "land": land, "night": night, "second": second, "won": won, "decrees": decrees, "decided": decided, "commander": commander, "allies": allies, "boss": boss, "luck": luck, "diary": Diary.book(), "minds": minds if night else {}, "mind_of": mind_of if night else 0}); f.close()
+	var f := FileAccess.open(file() + ".tmp", FileAccess.WRITE); if f: f.store_var({"version": VERSION, "kind": Long.LEVEL if long else "", "numbers": numbers, "grow": grow.save(), "roads": g.w.laid, "endless": endless, "past": past, "worth": worth, "morning": g.morning, "now": now, "land": land, "night": night, "second": second, "won": won, "decrees": decrees, "decided": decided, "commander": commander, "allies": allies, "boss": boss, "luck": luck, "diary": Diary.book(), "minds": minds if night else {}, "mind_of": mind_of if night else 0}); f.close()
 	free_to_read(file() + ".tmp")
 	if not f or _read(file() + ".tmp").is_empty():          # the disk is full: the run that was kept before stays
 		if f: DirAccess.remove_absolute(ProjectSettings.globalize_path(file() + ".tmp"))          # (not opened: then what lies there is an older one, and whole)

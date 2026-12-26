@@ -88,32 +88,34 @@ if "sandstone" in ALL:
     fade = .35+.65*ramp(blobs(6, 46), .25, .65); im *= (1+.16*np.exp(-(left/.07)**2)*fade-.34*np.exp(-(into/.045)**2)*fade-.13*np.exp(-into/.28)*fade+.05*np.exp(-left/.35))[..., None]          # a light lip, the shadow under it, and then the layer grows lighter again
     fine = np.sin(t*2*np.pi*64+blobs(7, 44, 2)*7)+.6*np.sin(t*2*np.pi*151+blobs(9, 49, 2)*9); im *= (1-.085*ramp(fine, .5, 1.3)*ramp(blobs(7, 45, 3), .35, .6)+.05*ramp(-fine, .6, 1.3)*ramp(blobs(6, 58, 3), .4, .65))[..., None]          # thin lines of the bedding, drawn here and there
     worn = ramp(blobs(8, 61, 2)+.22*(blobs(34, 62, 2)-.5), .60, .68); tint(im, worn, (1.13, 1.12, 1.10)); tint(im, np.clip(shift(worn, 0, .05)-worn, 0, 1), (.86, .84, .82)); damp = ramp(blobs(7, 63, 1.5)+.2*(blobs(30, 64, 2)-.5), .66, .76); tint(im, damp, (.90, .86, .84))
-    im *= (1+.135*dabs(4400, 65, lean, (.10, .42), (.016, .050)))[..., None]; im *= (1+.07*dabs(700, 66, lean, (.4, 1.0), (.05, .11)))[..., None]
-    pits(im, scatter(900, 67, .025, .085, ramp(blobs(6, 68), .35, .7))+scatter(70, 69, .09, .17), 70, .42, -.15, -.98); nest = ramp(blobs(8, 71), .55, .8)
-    cx = X+(blobs(3, 51)-.5)*.10+(blobs(11, 52)-.5)*.022+(blobs(36, 55)-.5)*.004; cy = Y+(blobs(3, 53)-.5)*.10+(blobs(11, 54)-.5)*.022+(blobs(36, 56)-.5)*.004; d2, _ = cells(3, 4, .30, 9, cx, cy, .8, 1.0); shut2 = ramp(blobs(5, 57), .40, .56); line = (d2 < .012) & (shut2 < .98); line &= soft(line*1.0, 9) < .24; d2 = way(line, shut2); R = np.random.default_rng(72); at = np.argwhere(line & (shut2 < .5)); side = []
-    for _ in range(46): y, x = at[R.integers(len(at))]*U/N; a = lean(x, y)+R.choice([0, 3.14])+R.normal(0, .45); side.append((walk(R, x, y, a, R.uniform(.5, 1.7)), R.uniform(.009, .017)))
-    for _ in range(26): x, y = R.uniform(0, U, 2); side.append((walk(R, x, y, lean(x, y)+R.normal(1.2, .5), R.uniform(.35, 1.0)), R.uniform(.007, .013)))
+    im *= (1+.085*dabs(3000, 65, lean, (.10, .42), (.016, .050)))[..., None]; im *= (1+.07*dabs(700, 66, lean, (.4, 1.0), (.05, .11)))[..., None]
+    pits(im, scatter(420, 67, .025, .085, ramp(blobs(6, 68), .35, .7))+scatter(70, 69, .09, .17), 70, .42, -.15, -.98); nest = ramp(blobs(8, 71), .55, .8)
+    cx = X+(blobs(3, 51)-.5)*.10+(blobs(11, 52)-.5)*.022+(blobs(36, 55)-.5)*.004; cy = Y+(blobs(3, 53)-.5)*.10+(blobs(11, 54)-.5)*.022+(blobs(36, 56)-.5)*.004; d2, _ = cells(3, 4, .30, 9, cx, cy, .8, 1.0); shut2 = ramp(blobs(5, 57), .20, .34); line = (d2 < .012) & (shut2 < .98); line &= soft(line*1.0, 9) < .24; d2 = way(line, shut2); R = np.random.default_rng(72); at = np.argwhere(line & (shut2 < .5)); side = []
+    for _ in range(6): y, x = at[R.integers(len(at))]*U/N; a = lean(x, y)+R.choice([0, 3.14])+R.normal(0, .45); side.append((walk(R, x, y, a, R.uniform(.5, 1.7)), R.uniform(.009, .017)))
+    for _ in range(3): x, y = R.uniform(0, U, 2); side.append((walk(R, x, y, lean(x, y)+R.normal(1.2, .5), R.uniform(.35, 1.0)), R.uniform(.007, .013)))
     im *= (1-.16*np.exp(-d2/.07))[..., None]; k = np.maximum(np.clip((.034+.018*(blobs(40, 73)-.5)-d2)/.014+.5, 0, 1), lines(side)*.8); cut(im, k, (.30, .25, .23), .34, .006, .044)
     stones(im, scatter(620, 74, .022, .075, nest)+scatter(110, 75, .03, .08, np.exp(-d2/.10)), 76, ((1.25, 1.2, 1.12), (.92, .88, .84), (1.08, 1.06, 1.1), (.80, .72, .66)), -.15, -.98)
+    broad = blobs(5, 79, 1.4); tint(im, ramp(broad+.12*(blobs(22, 80, 2)-.5), .56, .64), (1.13, 1.09, 1.0)); tint(im, 1-ramp(broad+.12*(blobs(22, 81, 2)-.5), .30, .38), (.86, .82, .84))          # broad patches, laid on with a wide brush
     keep("sandstone", im, np.clip(blobs(26, 77)*.65+blobs(90, 78)*.35, 0, 1))
 # ------------------------------------------------------------------ granite: slabs two to four units wide with chipped edges, rubble in the joints, lichen
 if "granite" in ALL:
-    U = 20.0; wx = X+(blobs(4, 31)-.5)*.040+(blobs(14, 32)-.5)*.010+(blobs(40, 38)-.5)*.0030; wy = Y+(blobs(4, 33)-.5)*.040+(blobs(14, 34)-.5)*.010+(blobs(40, 39)-.5)*.0030; d, w = cells(6, 8, .34, 5, wx, wy); shut = ramp(blobs(7, 35), .50, .62); line = (d < .012) & (shut < .98); g = way(line, shut)
-    R = np.random.default_rng(6); tone = R.permutation(np.linspace(-1, 1, 48)); im = (1+tone*.12)[w][..., None]*(1+R.uniform(-.018, .018, (48, 3))*rgb(1, .4, 1))[w]; im = np.dstack([soft(im[..., k], 2) for k in range(3)])
+    U = 20.0; wx = X+(blobs(4, 31)-.5)*.040+(blobs(14, 32)-.5)*.010+(blobs(40, 38)-.5)*.0030; wy = Y+(blobs(4, 33)-.5)*.040+(blobs(14, 34)-.5)*.010+(blobs(40, 39)-.5)*.0030; d, w = cells(4, 6, .36, 5, wx, wy); shut = ramp(blobs(6, 35), .30, .44); line = (d < .012) & (shut < .98); g = way(line, shut)
+    R = np.random.default_rng(6); tone = R.permutation(np.linspace(-1, 1, 24)); im = (1+tone*.09)[w][..., None]*(1+R.uniform(-.018, .018, (24, 3))*rgb(1, .4, 1))[w]; im = np.dstack([soft(im[..., k], 14) for k in range(3)])
     face, _ = cells(13, 17, .42, 8, wx, wy); gx, gy = slope(soft(np.minimum(d, .34), 5)); im *= (1-.17*(gx*-.58+gy*-.81)*ramp(d, .40, .10))[..., None]          # each slab is a little round: light toward the light, dark on the other side
     im *= (1-.05*np.exp(-face/.03)*ramp(blobs(9, 90), .45, .6))[..., None]; big = blobs(6, 37); im *= (1+.13*(big-.5)+.12*(blobs(17, 91)-.5))[..., None]; worn = ramp(blobs(9, 92)+.25*(blobs(40, 93)-.5), .62, .70); tint(im, worn, (1.10, 1.10, 1.09)); tint(im, np.clip(shift(worn, .03, .045)-worn, 0, 1), (.86, .86, .89))
-    way_ = R.uniform(0, 3.14, 48); im *= (1+.125*dabs(4200, 94, lambda x, y: way_[w[int(y*N/U) % N, int(x*N/U) % N]], (.08, .34), (.016, .050)))[..., None]
+    way_ = R.uniform(0, 3.14, 24); im *= (1+.08*dabs(2800, 94, lambda x, y: way_[w[int(y*N/U) % N, int(x*N/U) % N]], (.08, .34), (.016, .050)))[..., None]
     grain = blobs(170, 36); im *= (1-.17*ramp(grain, .80, .92)*ramp(blobs(5, 40), .3, .6)+.15*ramp(grain, .20, .09)*ramp(blobs(6, 41), .3, .6))[..., None]
-    pits(im, scatter(420, 95, .025, .08)+scatter(60, 96, .08, .15), 97, .38)
+    pits(im, scatter(200, 95, .025, .08)+scatter(60, 96, .08, .15), 97, .38)
     chip = ramp(blobs(34, 98), .60, .74)*ramp(blobs(11, 99), .3, .5); notch = np.clip((.030+.125*chip-g)/.02, 0, 1); tint(im, notch, (.70, .68, .74)); im *= (1+.40*np.clip(shift(notch, .030, .042)-notch, 0, 1))[..., None]; im *= (1-.14*np.exp(-g/.08))[..., None]
     at = np.argwhere(line & (shut < .5)); side = []
-    for _ in range(52): y, x = at[R.integers(len(at))]*U/N; side.append((walk(R, x, y, R.uniform(0, 6.28), R.uniform(.4, 1.5), .4), R.uniform(.008, .015)))
+    for _ in range(6): y, x = at[R.integers(len(at))]*U/N; side.append((walk(R, x, y, R.uniform(0, 6.28), R.uniform(.4, 1.5), .4), R.uniform(.008, .015)))
     cut(im, np.maximum(np.clip((.030-g)/.014+.5, 0, 1), lines(side)*.75), (.33, .31, .36), .36); stones(im, scatter(520, 100, .024, .085, np.exp(-(g/.09)**2)*ramp(blobs(8, 101), .3, .6))+scatter(190, 102, .018, .055), 103, ((1.22, 1.2, 1.2), (.90, .90, .95), (1.06, 1.02, 1.0), (.76, .75, .82)))
     warm = ((1.07, 1.10, .84), (1.24, 1.25, 1.16), (.88, .97, .78))          # lichen: families of small rounds that grow into one another
     for x, y, _ in scatter(150, 104, .1, .2, ramp(blobs(7, 105), .50, .70)):
         i, dx, dy = spot(x, y, .30); far_ = R.uniform(.04, .11); m = np.zeros(dx.shape)
         for _ in range(R.integers(5, 16)): ox, oy = R.normal(0, far_, 2); q = R.uniform(.012, .055); d_ = np.hypot(dx-ox, dy-oy); m = np.maximum(m, np.clip((q-d_)/.014+.5, 0, 1)*(.55+.45*np.clip(d_/q, 0, 1)))
         im[i] *= 1+(rgb(*warm[R.choice(3, p=(.4, .35, .25))])-1)*m[..., None]
+    broad = blobs(5, 107); tint(im, ramp(broad+.14*(blobs(20, 108)-.5), .56, .64), (1.14, 1.10, 1.02)); tint(im, 1-ramp(broad+.14*(blobs(20, 109)-.5), .30, .38), (.84, .85, .92))
     keep("granite", im, np.clip(blobs(26, 106)*.65+blobs(90, 107)*.35, 0, 1))
 # ------------------------------------------------------------------ snow: drifts, ripples and crusts as the wind left them, all light and blue shade; tracks, twigs, tips of stone
 if "snow" in ALL:

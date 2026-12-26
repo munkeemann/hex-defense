@@ -27,7 +27,7 @@ func in_the_air() -> void:
 	# what strikes a whole place: the harpy over the orc is not even shaken
 	for id in ["mangonel", "trebuchet", "knight", "colossus", "ballista"]:
 		fresh(); var t := raise(id, ground(id)); var in_ := reach(t); var at: int = in_[in_.size() / 2]; var o := one("orc", at, 0.5, 100.0); o.frozen = 1e9; var h := up("harpy", road[at]); h.frozen = 0.0; h.speed = 0.0; g.quiet = false; g.fx.quiet = false; g.fx.jolts.clear(); var cold := false
-		for i in 160: g.step(0.05); cold = cold or h.frozen > 0.0 or h.slow > 0.0 or g.fx.jolts.has(h.get_instance_id())
+		for i in 160: g.step(0.05); cold = cold or h.frozen > 0.0 or h.slow > 0.0 or g.fx.jolts.has(h.get_instance_id()) or h.reel_end > 0.0
 		g.quiet = true; g.fx.quiet = true; ok(lost(o) > 0.0 and lost(h) == 0.0 and not cold, "%s shakes the orc and leaves the harpy above him alone" % id)
 ## One whole flight: straight, over a ridge, over a hole.
 func over_all() -> void:

@@ -16,12 +16,12 @@ static func way(w: World, gate: int) -> Array[Vector2i]:
 		if Hex.dist(v, w.land.castle) <= 2 and o.size() > 1: break          # before its walls they strike
 	w._ways[key] = o; return o
 ## How high the land lies under each of these hexagons, drawn out softly: over a ridge they rise before it and sink behind it, and no wing goes through rock.
-static func heights(g_: Node3D, p: Array[Vector2i]) -> PackedFloat64Array:
-	var w: World = g_.w; var key := ["sky", p[0], p.size()]; if w._ways.has(key): return w._ways[key]
+static func heights(g_: Node3D, p: Array[Vector2i], seen := false) -> PackedFloat64Array:
+	var w: World = g_.w; var key := ["seen" if seen else "sky", p[0], p.size()]; if w._ways.has(key): return w._ways[key]
 	var own := PackedFloat64Array(); var o := PackedFloat64Array(); var n := p.size()
 	for v in p:
 		var y := ground(g_, v); for d in 6: y = maxf(y, ground(g_, Hex.next(v, d)) - 0.25)
-		var t: Tower = g_.tower_at(v); if t: y = maxf(y, t.position.y + t.tall - 1.1)          # and over a roof, not through it
+		var t: Tower = g_.tower_at(v); if t: y = maxf(y, t.position.y + (t.top if seen else t.tall) - 1.1)          # and over a roof, not through it
 		own.append(y)
 	var top := PackedFloat64Array()
 	for i in n:
@@ -29,6 +29,14 @@ static func heights(g_: Node3D, p: Array[Vector2i]) -> PackedFloat64Array:
 		top.append(y)
 	for i in n: o.append((top[maxi(i - 1, 0)] + top[i] + top[mini(i + 1, n - 1)]) / 3.0)
 	w._ways[key] = o; return o
+## The roofs are drawn higher than the rules know them (Tower.drawn): so much higher the flyer is drawn there, too.
+static func lift(g_: Node3D, p: Array[Vector2i], i: int, s: float) -> float:
+	var key := ["lift", p[0], p.size()]; var w: World = g_.w
+	if not w._ways.has(key):
+		var a := heights(g_, p); var b := heights(g_, p, true); var o := PackedFloat64Array(); for q in a.size(): o.append(b[q] - a[q])
+		w._ways[key] = o if Array(o).max() > 0.01 else PackedFloat64Array()
+	var l: PackedFloat64Array = w._ways[key]; if l.is_empty(): return 0.0
+	var n := p.size() - 1; var k := clampf(i + s - 0.5, 0.0, n); var j := mini(int(k), n); return lerpf(l[j], l[mini(j + 1, n)], k - j)
 ## Also where the land ends: the mountains round the valley stand there (Board.outer).
 static func ground(g_: Node3D, v: Vector2i) -> float: return maxf((g_.w.h[v] if g_.w.h.has(v) else g_.board.outer.get(v, 0) if g_.board else 0) * Hex.LEVEL, Hex.WATER)
 ## The same for one who is held low (Deed.pull_down): the ground, or the roof that stands there.

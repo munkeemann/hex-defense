@@ -100,7 +100,7 @@ var mouse := Vector2.ZERO
 func _ready() -> void:
 	Steady.begin(); get_tree().auto_accept_quit = false          # leave() ends it
 	var args: Array = Array(OS.get_cmdline_user_args())
-	quiet = "--bot" in args; Tower.fog = 0; Tower.laws = []; Sites.held = []; Commanders.lent = []
+	quiet = "--bot" in args; Tower.fog = 0; Tower.laws = []; Long.use(""); Sites.held = []; Commanders.lent = []
 	if args.any(func(a): return a.begins_with("--shot")): RenderingServer.render_loop_enabled = false
 	if args.is_empty(): recall_view()
 	for a: String in args: if a.begins_with("--lean="): want_lean = clampf(float(a.trim_prefix("--lean=")), FLAT, STEEP); lean = want_lean          # for pictures
@@ -108,7 +108,7 @@ func _ready() -> void:
 	if run and not went_on: run.commander = Commanders.picked          # a new valley goes to whom the title has chosen; a kept one stays with its own
 	commander = run.commander if run else Commanders.picked; for a: String in args: if a.begins_with("--commander="): commander = a.get_slice("=", 1); if run: run.commander = commander
 	Commanders.picked = commander          # and whoever led last stands on the title the next time
-	Commanders.now = commander; Commanders.allies = run.allies if run else []
+	Commanders.now = commander; House.lead(); Commanders.allies = run.allies if run else []
 	uphold()
 	look = home_view(); if run and run.three() and run.added() == 0: look.z += 6.0; w.land.stand.w = 46.0 * maxf(1.0, 1.78 / get_viewport().get_visible_rect().size.aspect()); zoom = w.land.stand.w; want_zoom = zoom          # three gates, only there: from further off, on the narrower screen of the Deck further still, and further south none of them lies behind the bar or the horn
 	want = look; board = null; if run and not quiet: growth = Growth.new(); add_child(growth); growth.begin(self)          # a run draws its land with a board and a scenery of its own
@@ -142,39 +142,40 @@ func _ready() -> void:
 	elif "--tacticcheck" in args: add_child(load("res://scripts/tacticcheck.gd").new())
 	elif "--sitecheck" in args: add_child(load("res://scripts/sitecheck.gd").new())
 	elif "--sitesmoke" in args: add_child(load("res://scripts/sitesmoke.gd").new())
+	elif "--anticscheck" in args: add_child(load("res://scripts/anticscheck.gd").new())
 	elif "--foecheck" in args: add_child(load("res://scripts/foecheck.gd").new())
 	elif "--padcheck" in args: add_child(load("res://scripts/padcheck.gd").new())
 	elif "--updatecheck" in args: add_child(load("res://scripts/updatecheck.gd").new())
 	elif "--smoke" in args: add_child(load("res://scripts/smoke.gd").new())
 	elif "--shot=start" in args: Growth.foresee(); load("res://scripts/startshow.gd").watch(self)
-	elif args.any(func(a): return a.begins_with("--shot")): add_child(load("res://scripts/%s.gd" % ("runshow" if run else "batchshow" if args.any(func(a): return a.begins_with("--shot=batch")) else "hitshow" if args.any(func(a): return a.begins_with("--shot=hits")) else "hordeshow" if args.any(func(a): return a.begins_with("--shot=horde")) else "demo")).new())
+	elif args.any(func(a): return a.begins_with("--shot")): add_child(load("res://scripts/%s.gd" % ("runshow" if run else "anticshow" if args.any(func(a): return a.begins_with("--shot=antics")) else "batchshow" if args.any(func(a): return a.begins_with("--shot=batch")) else "hitshow" if args.any(func(a): return a.begins_with("--shot=hits")) else "sheetshow" if args.any(func(a): return a.begins_with("--shot=sheet")) else "hordeshow" if args.any(func(a): return a.begins_with("--shot=horde")) else "demo")).new())
 	else: sfx.music(0.0); if not run: Growth.foresee()          # while the title is open the first land of a run is made ready
 	var curtain := get_tree().root.get_node_or_null("Curtain") as Growth.Curtain; if curtain: curtain.lift()
 
 func stage() -> void:
 	add_child(cam); cam.far = 420 if run else 140; cam.near = 1.0; add_child(light); light.setup(self); aim_camera(1.0)
-	if not quiet: add_child(scenery); scenery.setup(board, light)
+	if not quiet: add_child(scenery); scenery.setup(board, light); add_child(Blight.new(self))
 	var hand := signf(Hex.centre(w.land.door).x - Hex.centre(w.land.castle).x)          # 1 = the castle looks to the right, -1 = to the left (mirrored homes)
 	stand_up()
 	stage_new()
 	lamp(w.pos(w.land.castle) + Vector3(2.9 * hand, 1.7, 2.3), Color(1, 0.62, 0.28), 0.6, 4.0, null, 0.4); lamp(w.pos(w.land.castle) + Vector3(-0.6 * hand, 3.4, 1.8), Color(1, 0.7, 0.36), 0.35, 4.0, null, 0.35); lamp(w.pos(w.land.gate) + Vector3(0, 1.4, 0), Color(1, 0.62, 0.28), 1.0, 4.5)
 	var bm := MultiMesh.new(); bm.transform_format = MultiMesh.TRANSFORM_3D; bm.use_custom_data = true; bm.use_colors = true; bm.mesh = QuadMesh.new(); bm.instance_count = 210; bm.visible_instance_count = 0
 	bars.multimesh = bm; var m := ShaderMaterial.new(); m.shader = load("res://shaders/bar.gdshader"); m.render_priority = 5; bars.material_override = m; bars.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; bars.custom_aabb = AABB(Vector3(-900, -10, -900), Vector3(1800, 60, 1800)); add_child(bars)
-	var fm := MultiMesh.new(); fm.transform_format = MultiMesh.TRANSFORM_3D; fm.use_custom_data = true; var flat := PlaneMesh.new(); flat.size = Vector2.ONE; fm.mesh = flat; fm.instance_count = 220; fm.visible_instance_count = 0
+	var fm := MultiMesh.new(); fm.transform_format = MultiMesh.TRANSFORM_3D; fm.use_custom_data = true; fm.mesh = Horde.mesh(); fm.instance_count = 220; fm.visible_instance_count = 0
 	feet.multimesh = fm; var glow := ShaderMaterial.new(); glow.shader = load("res://shaders/feet.gdshader"); glow.render_priority = 1; feet.material_override = glow; feet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; feet.custom_aabb = bars.custom_aabb; add_child(feet)
 	set_night(0.0)
 ## His castle, and he himself on the hill beside it.
 func stand_up() -> void:
 	var hand := signf(Hex.centre(w.land.door).x - Hex.centre(w.land.castle).x)          # 1 = the castle looks to the right, -1 = to the left (mirrored homes)
-	castle = Castle.make(commander); Castle.dress(castle, rank)
+	castle = Node3D.new(); var c := Castle.make(commander); c.scale = Castle.DRAWN; castle.add_child(c); Castle.dress(castle, rank)          # (in a node of its own: what a blow does to its size stays apart from how large it is drawn)
 	add_child(castle); castle.position = w.pos(w.land.castle); castle.rotation.y = Hex.dir_yaw(Hex.dir_to(w.land.castle, w.land.door))
 	var a := Models.anim(castle); if a and a.has_animation("idle"): a.play("idle")
 	marshal = Commanders.figure(commander); add_child(marshal); marshal.position = w.pos(w.land.marshal); if commander == "admiral": var off: Vector3 = marshal.position - w.pos(w.land.castle); off.y = 0.0; marshal.position += off.normalized() * 0.85          # his ray is wide: a step further out, or a wing lies over the gate
-	marshal.rotation.y = Hex.yaw(Vector2(0.7 * hand, 0.7)); marshal.scale = Vector3.ONE * 1.15; pose(marshal, "idle")
+	marshal.rotation.y = Hex.yaw(Vector2(0.7 * hand, 0.7)); marshal.scale = Vector3.ONE * 1.35; pose(marshal, "idle")
 ## Enemy gates and glowing springs that the land has and the screen has not yet.
 func stage_new() -> void:
 	for i in range(gates.size(), w.land.spawn.size()):
-		var g := Models.make("terrain", "portal"); add_child(g); g.position = w.pos(w.land.spawn[i]); g.rotation.y = Hex.dir_yaw(w.land.spawn_dir[i]); gates.append(g)
+		var g := Models.make("terrain", "portal"); add_child(g); g.scale = Vector3.ONE * Horde.GATE; g.position = w.pos(w.land.spawn[i]); g.rotation.y = Hex.dir_yaw(w.land.spawn_dir[i]); gates.append(g)
 		var ahead: Vector2 = Hex.DIRS[w.land.spawn_dir[i]]; gate_lamps.append(light.lamp(g.position + Vector3(ahead.x * 0.9, 1.1, ahead.y * 0.9), Color(1, 0.25, 0.08), 0.9, 2.4, g)); wake(i, awake(i))          # before its mouth, not on the rocks and water behind it
 	for v in w.land.crystal.slice(springs): lamp(w.pos(v) + Vector3(0, 0.8, 0), Color(0.25, 0.55, 1), 2.0, 3.6)
 	springs = w.land.crystal.size()
@@ -287,6 +288,7 @@ func tell_back(n: int) -> void:
 	hud.announce("Day %d" % (day + 1), "1 tower outdated. Refunded." if n == 1 else "%d towers outdated. Refunded." % n)
 var returned := 0             ## how many of them there were when the land was last put back
 func restore(m: Dictionary) -> void:
+	sure = 0
 	if run and run.long and state in [NIGHT, OVER]: Kings.clear(self)
 	soon.clear(); if state != TITLE: Diary.say("again")          # the same day once more
 	skills = m.get("skills", []).filter(func(k): return not Commanders.skill(commander, k).is_empty()); uphold(); Blows.clear(self); Drill.clear(self); queue.clear(); deeds.clear(self)
@@ -366,7 +368,7 @@ func _notification(what: int) -> void:
 ## The title: this one leads now, on his hill and in everything on the screen. The first valley lies there already, so nothing has to start anew.
 func lead(id: String) -> void:
 	if state != TITLE or leaving or run or id == commander or not Commanders.has(id): return          # leaving: the picture for the new valley comes down already, and that one is his who stood here when it was asked for
-	commander = id; Commanders.picked = id; Commanders.now = id; Commanders.allies = []; keep_view()
+	commander = id; Commanders.picked = id; Commanders.now = id; House.lead(); Commanders.allies = []; keep_view()
 	Growth.Painting.fetch("arrival")          # the other one has a picture of his own: read now, not when the curtain falls
 	uphold(); morning = save(); marshal.queue_free(); castle.queue_free(); stand_up(); hud.visible = false; hud.queue_free(); hud = Hud.new(); add_child(hud); if pad: pad.hud = hud
 	hud.setup(self); salute()
@@ -421,7 +423,7 @@ func hands(n: int) -> int: var l: Array = Data.ROADS3.workers if run and run.thr
 func best_level() -> int: return 3 if not run else rules().levels + (Long.chapter(day + 1) if run.long and day < 50 else 4 if run.long else 0)
 func dawn_gift() -> Dictionary:
 	if not run: var d: Dictionary = Data.DAWN.duplicate(); d.gold += toll(); return d
-	var o: Dictionary = rules().dawn.duplicate(); for k in rules().dawn_more: o[k] = o.get(k, 0) + rules().dawn_more[k] * day
+	var o: Dictionary = rules().dawn.duplicate(); for k in rules().dawn_more: o[k] = o.get(k, 0) + rules().dawn_more[k] * (mini(day, Long.now.get("dawn_to", Long.DAWN_TO)) if run.long else day)
 	var more: Dictionary = run.gains(); for k in more: o[k] = o.get(k, 0) + more[k]
 	o.gold += toll()
 	return o
@@ -511,6 +513,7 @@ func still_roads(x: World, live := []) -> Array:
 # ------------------------------------------------------------------ days and nights
 func begin_day(income := true) -> void:
 	catch_up(); state = BUILD; sfx.music(0.0); if run: run.weather(); run.deal()
+	if run and run.long and not quiet: var due := run.boss_soon(); if due: soon.append(Kings.rehearse.bind(self, run.king_key(due)))          # so that nothing has to be loaded in the night
 	if life: life.fresh()
 	Diary.day()
 	for i in gates.size(): if awake(i) and not gates[i].get_meta("awake"): wake(i, true); fx.boom(gates[i].position, 2.0); fx.dust(gates[i].position, 16, 0.6, Color("5a4a4a"))
@@ -533,7 +536,7 @@ func gains() -> Array:
 	for v: Vector2i in works:
 		var at := board.spot(v) + Vector3(0, 1.5, 0); var more := brings(works[v].id, v)
 		for k: String in more: o.append([k, more[k], at]); at.y += 0.7
-	for t: Tower in Deed.all(self): var up := t.tall + 0.4; var more: Dictionary = t.deed.owed if t.deed.owed else t.deed.brings(); for k: String in more: if more[k]: o.append([k, int(more[k]), t.position + Vector3(0, up, 0)]); up += 0.7
+	for t: Tower in Deed.all(self): var up := t.top + 0.4; var more: Dictionary = t.deed.owed if t.deed.owed else t.deed.brings(); for k: String in more: if more[k]: o.append([k, int(more[k]), t.position + Vector3(0, up, 0)]); up += 0.7
 	var own: Dictionary = Toll.dawn(self).merged(Tide.dawn(self)).merged(Grove.dawn(self)); for k: String in own: if own[k]: o.append([k, own[k], castle.position + Vector3(0, 3.4 + lift, 0)]); lift += 0.8
 	return o
 ## What a work brings each dawn on this hexagon.
@@ -595,7 +598,7 @@ func start_night() -> void:
 	if not quiet and not Alliance.housed(self): hud.nudge("Place the house first"); return
 	catch_up(); hold(""); pick(NOWHERE); finish_orders(); state = DUSK; marks.routes = []; sfx.play("horn", -3); stand_idlers()
 	alarm.clear(); alarms = 0; calm = false; fire.clear(); waits.clear(); began_at = speed
-	queue = []; night_t = -1.0; castle_cd = 0.0; slain = 0; through = 0; for t: Tower in towers.values(): t.alone = false
+	queue = []; held = false; night_t = -1.0; castle_cd = 0.0; slain = 0; through = 0; for t: Tower in towers.values(): t.alone = false
 	forget_night(true)
 	hewers = workers          # who is idle now breaks stone until dawn
 	if run:
@@ -606,7 +609,7 @@ func start_night() -> void:
 	Deeds.stand(self); Foe.hush = Deeds.peace(self); deeds.clear(self)
 	fallen.clear(); risen = 0; landed = 0; Deed.nightfall(self)          # after the save: who comes back to this night pays anew
 	Wager.horn(self); Diary.horn(); if quiet: state = NIGHT; return
-	if run and queue: var p := way(queue[0][2]); fly_to(w.pos(p[mini(3, p.size() - 1)]))          # where the first of them will come out
+	if run and queue: var p := way(queue[0][2]); fly_to(w.pos(p[mini(3, p.size() - 1)])); want_zoom = minf(want_zoom, Daylight.HORN)          # where the first of them will come out, and near enough to see who they are
 	later(hud.night_jobs() + [func(): sfx.music(1.0), salute])
 	light.turn(false); light_tw = create_tween(); var t := light_tw; t.tween_method(set_night, 0.0, 1.0, 2.6); t.tween_callback(night_falls)
 func dawn() -> void:
@@ -633,7 +636,7 @@ var tally := []              ## the board of the last night (tally.gd): one row 
 var glance := NOWHERE        ## the tower whose row on that board is pointed at: it is shown on the land as if it were picked
 func forget_night(begins := false) -> void:
 	leaks = {}; caught = {}; leakers = {}; leak_at = NOWHERE; night_lost = 0.0; night_dealt = {}; night_told = begins; unowned = 0.0
-	if begins: for t: Tower in towers.values(): t.set_meta("horn", t.dealt)
+	if begins: for t: Tower in towers.values(): t.set_meta("horn", t.dealt); t.swung = 0.0
 func count_leak(f: Foe) -> void:
 	var k: String = f.tag if f.tag else f.kind; var at := "%d/%s" % [f.from, k]; leaks[at] = leaks.get(at, 0) + 1; night_lost += minf(hp, f.d.hit)
 	Wager.leaked(self, f)
@@ -657,13 +660,14 @@ func night_says() -> String:
 	var l := n.keys(); l.sort_custom(func(a, b): return n[a] * leakers[a][1] > n[b] * leakers[b][1])
 	return "Castle -%d: %s" % [ceili(night_lost), ", ".join(l.slice(0, 3).map(func(k): return leakers[k][0] if not Data.FOES.has(k) else "%d %s" % [n[k], leakers[k][0] if n[k] == 1 else Data.many(k)]))]
 func next_day() -> void:
-	day += 1; if run and run.long: run.boss_done(day)
+	day += 1; if run and run.long: run.boss_done(day); run.learn()
 	if run and run.long and day % Long.LONG == 0: run.second = false          # a new chapter, a new second try
 	held_with = hp; hp = minf(Data.CASTLE_HP, hp + (rules().mend if run else 10.0) + (rules().get("king_mend", 0) if run and (run.boss.nights.has(day) and run.boss.left.is_empty() if run.long else not run.king_of(day).is_empty()) else 0) + Skills.number(self, "mend", 0.0)); if Grove.here(self): uphold()          # his towers are a dawn older
 ## In the long run a day can be tried again once in each chapter, after a lost night or out of the middle of one: an evening's work is not to end with one surprise. The same second try as for somebody who leaves in the night (go_on).
 func may_again() -> bool: return run != null and run.long and not run.second and not quiet
 func day_again() -> void: run.second = true; Records.fell = false; hud.try_again(); run.keep(save())
 func finish(won: bool) -> void:
+	sure = 0
 	var again: bool = not won and may_again()          # he may try this day once more: then nothing is over yet, and the run stays on the disk as it was at the horn
 	if run and not quiet and not again: Records.ended(run.seed_, day + int(won), won, run.endless)
 	state = OVER; Drill.go_home(self); Deed.night_over(self); pace(); marks.routes = []; hold(""); if not won: Diary.night(false)
@@ -682,24 +686,45 @@ func _process(dt: float) -> void:
 	fly(real); step(minf(dt, 0.1)); march(dt); draw_bars(); watch()
 	if state != TITLE: point(); glide(real)
 	hud.tick(real)
+var said := {}                ## what the skills have answered so far (Skills.number),
+var said_of := []             ## [which skills, who leads, who leads the scene, the allies] that was,
+var sure := 0                ## and whether to look if that has changed: 0 = at every question, 1 = a step of the night has begun, 2 = and it has been looked up in it
 func step(dt: float) -> void:
 	if state != NIGHT and state != OVER: if shots: fly_shots(dt)          # what was still in the air when the last one fell comes down
 	if state != NIGHT and state != OVER: return
 	if state == NIGHT:
-		night_t += dt
-		while queue and queue[0][0] <= night_t: spawn(queue.pop_front())
+		night_t += dt; sure = 1
+		while queue and queue[0][0] <= night_t:
+			var i := next_out(); if i < 0: break
+			spawn(queue.pop_at(i))
+		if queue.is_empty() or queue[0][0] > night_t: held = false
 	entered.clear()
 	for f: Foe in foes.duplicate(): f.step(dt, self)
 	if state == NIGHT:
 		Traits.step(self, dt); if run and run.long: Kings.step(self, dt)
-		Blows.step(self, dt)
+		Blows.step(self, dt); if not quiet: Voices.step(self)
 		deeds.step(self, dt); Deed.night(self, dt)
 		for t: Tower in towers.values(): t.step(dt, self)
 		Drill.step(self, dt)
 		guard(dt)
-	fly_shots(dt)
+	fly_shots(dt); if not quiet: Antics.of(self).feel()
+	sure = 0
 	if state == NIGHT and speed > 1.0 and not quiet: watch_gate()
 	if state == NIGHT and queue.is_empty() and foes.is_empty() and away.is_empty(): dawn()
+var held := false          ## somebody waits inside the gate
+## Who of those that are due comes out of the gate now, -1 for nobody. In a set with "hold" they wait inside while so many are on the land already, until one has fallen: cutpurses and the rats of the Rat King let all others go first, any other boss waits for nobody. What towers and raisers wake is not held.
+func next_out() -> int:
+	var hold: int = Long.now.get("hold", 0) if run and run.long else 0; if hold == 0: return 0
+	if foes.size() < hold and not held: return 0          # nobody waits: they come as they always did
+	held = true
+	var rats: bool = Kings.crowd(run.king_key(day + 1)); var small := -1
+	for i in queue.size():
+		var q: Array = queue[i]; if q[0] > night_t: break
+		if q[5] == "boss" and not rats: return i
+		if foes.size() >= hold: continue
+		if q[1] != "sneak" and q[5] != "boss": return i
+		if small < 0: small = i
+	return small
 func spawn(q: Array) -> void:
 	var f := Foe.new(); add_child(f); var d: Dictionary = Data.FOES[q[1]]; Foe.none = run != null and run.long and q[5] == "boss" and Kings.crowd(run.king_key(day + 1)); f.setup(q[1], way(q[2], d.climb, d.get("float", false), q[6] if q.size() > 6 else 0), tough()); f.from = q[2]; Foe.none = false
 	if run: run.arm(f, q)
@@ -708,7 +733,8 @@ func spawn(q: Array) -> void:
 	if not quiet:
 		fx.flash(f.position + Vector3(0, 0.8, 0), Color(1, 0.3, 0.1), 2.2, 0.3)
 		if run and run.long and q[5] == "boss" and (run.boss_came == 1 or not Kings.crowd(f.court.key)) or q[1] in ["troll", "lich"] and not run_of_many(q[1]) or q[1] in ["wyvern", "juggernaut", "necromancer", "champion"] and not foes.any(func(x): return x != f and x.kind == q[1]): sfx.play("boss", -6); hud.shout("%s!" % (q[4] if run and q[4] != "" else Data.FOES[q[1]].name), Data.FOES[q[1]].color); fx.shake = 0.12
-		var m := f.model; m.scale = Vector3.ONE * 0.2; create_tween().tween_property(m, "scale", Vector3.ONE * f.bulk * f.grown, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		if q.size() > 5 and q[5] == "boss" and (not run or not run.long or run.boss_came == 1): Omen.come(self, f)
+		Antics.of(self).enters(f); var m := f.model; m.scale = Vector3.ONE * 0.2; create_tween().tween_property(m, "scale", Vector3.ONE * f.bulk * f.grown * f.drawn, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 ## In the long run trolls and liches come by the dozen: only the first of each kind is called out.
 func run_of_many(k: String) -> bool: return run != null and run.long and foes.filter(func(x): return x.kind == k).size() > 1
 func foe_hits(f: Foe) -> void:
@@ -720,7 +746,7 @@ func foe_hits(f: Foe) -> void:
 		return
 	count_leak(f)
 	var was := hp; hp = maxf(0, hp - f.d.hit); Diary.through(f); Deed.bleeds(self, was - hp, f)
-	if not quiet: sfx.play("leak", -9); fx.shake = maxf(fx.shake, minf(0.03 + f.d.hit * 0.012, 0.35)); fx.chips(f.position + Vector3(0, 0.7, -0.3), Color("efeae0"), 5); hud.hurt(); if pad: pad.shake(0.35, 0.75, 0.22)
+	if not quiet: sfx.play("leak", -9); Voices.say(self, f, "strike"); fx.shake = maxf(fx.shake, minf(0.03 + f.d.hit * 0.012, 0.35)); fx.chips(f.position + Vector3(0, 0.7, -0.3), Color("efeae0"), 5); hud.hurt(); if pad: pad.shake(0.35, 0.75, 0.22)
 	if life: life.struck()
 	if hp <= 0: finish(false)
 	elif stays: f.hit_t = 3.0
@@ -748,15 +774,15 @@ func foe_dies(f: Foe) -> void:
 		win_hoard(f)          # not when an arrow that was still in the air fells him after the castle
 	if quiet: f.queue_free(); return
 	f.fall(); if f.d.gold > 0: fx.coin(f.position + Vector3(0, f.d.size * 0.5 + 0.2, 0) + cam.global_basis.x * 1.1, f.d.gold, f.d.size > 1.5, zoom > 28)
-	fx.dust(f.position, 6, 0.3 * f.d.size + 0.1, Color("6d6478")); sfx.play("die", -13, 1.25 - f.d.size * 0.3); hud.bump("gold")
-	if f.d.size > 1.5: fx.boom(f.position, 1.8); sfx.play("crumble", -5)
+	fx.blaze.death(f.position, f.d.size, f.d.gold, Color(0.45, 1.0, 0.62) if f.casts or f.kind in ["skeleton", "lich"] else Color(0.72, 0.62, 1.0)); Voices.say(self, f, "die"); hud.bump("gold")
+	if f.d.size > 1.5: fx.boom(f.position, 1.8); sfx.play("crumble", -6 if f.tag == "boss" else -17)          # under his own fall, not over it
 	if state == NIGHT and queue.is_empty() and foes.is_empty(): fx.ring(f.position, Color(1, 0.82, 0.35), 2.5, 0.7); fx.flash(f.position + Vector3(0, f.d.size * 0.6, 0), Color(1, 0.94, 0.72), 3.0, 0.3)          # the last one of the night
 ## A king has fallen on the way: what he carried goes into the stores. Who reaches the castle takes it along.
 func win_hoard(f: Foe) -> void:
 	var h := Data.hoard(f.d.name); var up: float = maxf(f.d.size + 0.9, zoom * 0.1); Diary.won_hoard()
 	for k: String in h: give(k, h[k], f.position + Vector3(0, up, 0)); up += maxf(1.7, zoom * 0.075)          # one above the other, also from afar: the words keep their size on the screen
 	if quiet: return
-	var gold := Color(1, 0.8, 0.35); var words := "%s slain!" % f.d.name; fx.shake = maxf(fx.shake, 0.12); fx.ring(f.position, Color(1, 0.85, 0.4), 3.4, 0.8); fx.burst(f.chest(), fx.quad, fx.additive(gold), 30, 4.2, 1.3, 0.28, 1.0, 1.0, 60.0, 1.2)
+	var gold := Color(1, 0.8, 0.35); var words := "%s slain!" % f.d.name; fx.shake = maxf(fx.shake, 0.12); fx.ring(f.position, Color(1, 0.85, 0.4), 3.4, 0.8); fx.burst(f.breast(), fx.quad, fx.additive(gold), 30, 4.2, 1.3, 0.28, 1.0, 1.0, 60.0, 1.2)
 	if foes.is_empty() and queue.is_empty(): fx.label(f.position - cam.global_basis.y * maxf(2.2, zoom * 0.12), words, Color("ffd865"), 36)          # he was the last one: the banner is the morning's, so they stand small at his feet, where it does not cover them
 	else: hud.shout(words, Color("ffd865"))
 var yard := {}               ## the hexagons the castle's own bowmen reach,
@@ -778,19 +804,22 @@ class Shot:
 	var node: Node3D; var kind: String; var from: Vector3; var dmg: float; var tower: Tower
 	# what flies to a place: an arrow or a quarrel goes after its foe, a stone falls where it was thrown
 	var foe: Foe; var straight := false; var to: Vector3; var t := 0.0; var dur: float; var arc: float; var way: float
-	var wide: float; var axis: Vector3; var turns: float; var shade: MeshInstance3D
+	var wide: float; var axis: Vector3; var turns: float
 	# a blow that runs outwards (rush)
 	var runs := false; var gone := 0.0; var far: float; var cells: Dictionary; var hit := {}; var stagger: float; var line := []
 	# the Thane's weapons (ForgeShots): the how manieth of its volley (a spear: how many it has gone through), whether it has left yet, where it was a moment ago
 	var nr := 0; var begun := false; var was: Vector3
 func loose(kind: String, from: Vector3, f: Foe, dmg: float, t: Tower) -> void:
-	var n: Node3D = Node3D.new() if quiet else Models.make("towers", "proj_arrow") if kind == "arrow" else fx.shell(kind); add_child(n); n.position = from; var way_: float = (t.start() if t else from).distance_to(f.chest())          # (never from the hand that moves: Tower.start)
+	var n: Node3D = Node3D.new() if quiet or kind in Fx.DRAWN else fx.shell(kind); add_child(n); n.position = from; var way_: float = (t.start() if t else from).distance_to(f.chest())          # (never from the hand that moves: Tower.start)
 	var x := Shot.new(); x.node = n; x.kind = kind; x.from = from; x.foe = f; x.to = f.chest(); x.dur = FLIGHT[kind][0] + way_ * FLIGHT[kind][1]; x.arc = FLIGHT[kind][2]; x.dmg = dmg; x.tower = t; x.straight = kind in ["arrow", "quarrel", "spear", "burr"]
 	if not x.straight:
 		x.wide = t.splash(); x.to = will_be(f, x.dur); x.axis = Vector3(randf_range(-1, 1), randf_range(-0.4, 0.4), randf_range(-1, 1)).normalized(); x.turns = 4.0 if kind == "boulder" else 10.0
 		if kind in Tower.BEASTS: var way := way_dir(from, x.to); x.axis = Vector3(way.z, 0.0, -way.x); x.turns = (LEAVES + PI) / x.dur; var big := n.scale; n.basis = Basis.looking_at(way) * Basis(Vector3.RIGHT, LEAVES) * Basis.from_scale(big)          # head over heels, once round and on to its back
-		if not quiet: x.shade = fx.shade(n, Vector3(x.to.x, maxf(x.to.y, Hex.WATER), x.to.z))
 	shots.append(x)
+## It leaves: launch, flight and shadow are told to the effects at once (Fx.leaves).
+func trail_of(x: Shot) -> void:
+	var to := will_be(x.foe, x.dur) + Vector3(0, x.foe.size * x.foe.drawn * 0.55, 0) if x.straight and is_instance_valid(x.foe) and not x.foe.dead else x.to          # an arrow goes after him: it knows beforehand where they will meet
+	fx.leaves(x, to, x.from.distance_to(to) * x.arc)
 static func way_dir(a: Vector3, b: Vector3) -> Vector3: var q := Vector3(b.x - a.x, 0.0, b.z - a.z); return q.normalized() if q.length() > 0.01 else Vector3.FORWARD
 const LEAVES := 5.44          ## how an animal lies in the sling as that opens (little_trebuchet.glb, "fire" at 0.34 s): so far it has tipped back
 ## A dead pig or a cow, or two goats at once: those fly side by side and land a little apart, the second a moment later.
@@ -801,7 +830,6 @@ func throw_beasts(t: Tower, f: Foe, n: float) -> void:
 		loose(t.beast(), from, f, n, t); if many < 2: continue
 		var x: Shot = shots[-1]; var way := way_dir(from, x.to); var by := Vector3(-way.z, 0.0, way.x) * APART * (i - (many - 1) * 0.5); x.to += by; x.dur += 0.13 * i; x.turns = (LEAVES + PI) / x.dur
 		var v := Hex.at(x.to.x, x.to.z); if board.known(v): x.to.y = board.over(v).y
-		if x.shade: x.shade.global_position = Vector3(x.to.x, maxf(x.to.y, Hex.WATER) + 0.09, x.to.z)
 ## Where somebody will be in so many seconds if nothing stops him: round every bend of his road, on his own side of it, and slower where he is slower.
 func will_be(f: Foe, secs: float) -> Vector3:
 	var i := f.i; var s := f.s; secs -= maxf(f.frozen, 0.0)
@@ -823,16 +851,17 @@ func rush(t: Tower, n: float) -> void:
 	var far := 0.0; for v: Vector2i in t.cells: far = maxf(far, Hex.centre(v).distance_to(Vector2(start.x, start.z)))
 	var x := Shot.new(); x.runs = true; x.node = fx.shell(kind) if kind == "pierce" and not quiet else Node3D.new(); x.kind = kind; x.from = start; x.far = far + 0.95; x.cells = t.cells; x.dmg = n; x.tower = t; x.stagger = t.stagger(); add_child(x.node); x.node.position = from; shots.append(x)
 	if quiet: return
+	if kind == "pierce": var line := bolt_way(t, from); fx.blaze.muzzle(from, line[1] - from, Blaze.of(t), Blaze.weight(t), true); fx.streak(line, Color(Blaze.of(t), 0.55), 0.17 * Blaze.grade(t), along_line(line, INF)[1] / PACE.pierce, 0.20)          # broad in the tower's colour, and white within
 	match kind:
-		"pierce": x.line = bolt_way(t, from); fly_bolt(x, 0.01); fx.streak(x.line, Color(1.0, 0.93, 0.74, 0.8), 0.13, along_line(x.line, INF)[1] / PACE.pierce); fx.flash(from, Color(1, 0.95, 0.8), 1.1, 0.12); fx.dust(from, 4, 0.2); sfx.play("ballista", -8)
-		"blast": fx.fire(t, from, far + 0.6); fx.shake = maxf(fx.shake, 0.06); sfx.play("roar", -7)
+		"pierce": x.line = bolt_way(t, from); fly_bolt(x, 0.01); fx.streak(x.line, Color(1.0, 0.93, 0.74, 0.8), 0.13, along_line(x.line, INF)[1] / PACE.pierce); fx.flash(from, Color(1, 0.95, 0.8), 1.1, 0.12); fx.dust(from, 4, 0.2); sfx.play("siege_bolt", -9.5)
+		"blast": fx.fire(t, from, far + 0.6); fx.shake = maxf(fx.shake, 0.06); sfx.play("bear_fire", -7)
 		"quake" when t.d.get("anvil", false): FxForge.of(self).anvil(t, from, PACE.quake, far + 0.6)
 		"quake": fx.quake(t, from, PACE.quake, far + 0.6); sfx.play("quake", -5)
 ## A spear goes at one enemy; with Straight Through it flies on along that line to the end of the reach and strikes all who walk within LINE of it, each with a smaller share of the blow than the one before (Ups, through).
 const LINE := 0.7
 func throw_spear(t: Tower, f: Foe, n: float) -> void:
 	var from := t.mouth(1) if Blows.echo == t else t.eye()          # the second throw of two is the second squire's, from his own hand
-	sfx.play("whirl", -13, 1.35); if not t.law.has("through"): loose("spear", from, f, n, t); return
+	sfx.play("spear_throw", -17, 1.1); if not t.law.has("through"): loose("spear", from, f, n, t); return
 	var start := t.start(int(Blows.echo == t)); var a := Vector2(start.x, start.z); var to := f.chest(); var way := Vector2(to.x, to.z) - a; var far := way.length() + 1.0; way = way.normalized()
 	while far < 40.0 and t.cells.has(Hex.at(a.x + way.x * (far + 0.2), a.y + way.y * (far + 0.2))): far += 0.2          # on to where his reach ends on this line, never up the cliff beside it
 	var x := Shot.new(); x.runs = true; x.node = Node3D.new() if quiet else fx.shell("spear"); x.kind = "spear"; x.from = start; x.foe = f; x.to = to; x.far = far; x.cells = t.cells; x.dmg = n; x.tower = t; add_child(x.node); x.node.position = from; shots.append(x)
@@ -845,7 +874,7 @@ func spear_way(from: Vector3, to: Vector3, far: float) -> Array:
 	var q := a + way * far; pts.append(Vector3(q.x, over_.call(far) + 0.06, q.y)); return pts
 ## What one sees where a spear strikes: splinters and a little dust, and he staggers back.
 func speared(f: Foe, away: Vector2) -> void:
-	fx.chips(f.chest(), Color("b98a52"), 7); fx.dust(f.chest(), 4, 0.24); fx.jolt(f, away, 0.12, 0.5, 0.3); sfx.play("stick", -11, 0.95)
+	fx.blaze.prick(f.breast(), Vector3(away.x, 0, away.y), Blaze.WHITE, 1.2); fx.chips(f.breast(), Color("b98a52"), 6); fx.jolt(f, away, 0.12, 0.5, 0.3); Voices.struck(self, f, -13, 0.85)
 ## The line a bolt flies: out of the crossbow, down to the height of a chest and along the row; its end lies in the ground, or in the wall that stops it.
 func bolt_way(t: Tower, from: Vector3) -> Array:
 	var a := Vector2(from.x, from.z); var row: Array = t.cells.keys().filter(func(v): return Hex.centre(v).distance_to(a) > 0.8); row.sort_custom(func(u, v): return Hex.centre(u).distance_to(a) < Hex.centre(v).distance_to(a)); if row.is_empty(): row = [t.foot[0]]
@@ -870,17 +899,17 @@ func face_way(n: Node3D, p: Vector3, to: Vector3) -> void:
 	var size := n.scale; n.look_at_from_position(p, to, Vector3.UP if absf((to - p).normalized().y) < 0.99 else Vector3.RIGHT); n.scale = size
 ## A blow that runs outwards goes on for this moment and strikes whom it has come to.
 func run_on(x: Shot, dt: float) -> void:
-	x.gone += PACE[x.kind] * dt; var at := Vector2(x.from.x, x.from.z); var cells := x.cells
+	x.gone += PACE[x.kind] * dt; var at := Vector2(x.from.x, x.from.z); var cells := x.cells; var hit := x.hit; var far := x.gone
 	for f: Foe in near(cells, x.foe if is_instance_valid(x.foe) else null):
-		if x.hit.has(f.get_instance_id()) or not Traits.meets(x.tower, f): continue
-		var away := Vector2(f.at.x, f.at.z) - at; if away.length() > x.gone: continue
+		if hit.has(f.get_instance_id()): continue
+		var q := f.at; var away := Vector2(q.x, q.z) - at; if away.length() > far or not Traits.meets(x.tower, f): continue          # (whom it has not come to yet is asked nothing more)
 		if x.kind == "spear" and f != x.foe: var way := (Vector2(x.to.x, x.to.z) - at).normalized(); if away.dot(way) < 0.0 or absf(away.cross(way)) > LINE: continue
-		x.hit[f.get_instance_id()] = true
+		hit[f.get_instance_id()] = true; if not quiet: fx.blaze.matter = Blaze.made_of(f)
 		match x.kind:
-			"pierce": fx.sparks(f.chest(), Color(1, 0.93, 0.7), 6, 3.6, 0.2); fx.chips(f.chest(), Color("d9cdb0"), 4); fx.jolt(f, away, 0.16, 0.55, 0.34); sfx.play("hit", -12, 0.8)
+			"pierce": fx.blaze.prick(f.breast(), Vector3(away.x, 0, away.y), Blaze.WHITE, 1.7); fx.chips(f.breast(), Color("d9cdb0"), 4); fx.jolt(f, away, 0.16, 0.55, 0.34); Voices.struck(self, f, -13, 0.82)
 			"spear": speared(f, away)
-			"blast": fx.burst(f.chest(), fx.sphere, Models.mat("glow_fire"), 4, 1.5, 0.55, 0.26, 1.0, 1.8, 50.0, 0.2); fx.jolt(f, away, 0.05, 0.38, 0.3)
-			"quake": Blows.shake(f, x.stagger); fx.jolt(f, away, 0.62, 0.42, 0.46); if not x.tower.d.get("anvil", false): fx.dust(f.position, 4, 0.24)
+			"blast": fx.burst(f.breast(), fx.sphere, Models.mat("glow_fire"), 4, 1.5, 0.55, 0.26, 1.0, 1.8, 50.0, 0.2); fx.jolt(f, away, 0.05, 0.38, 0.3)
+			"quake": Blows.shake(f, x.stagger); fx.jolt(f, away, 0.62, 0.42, 0.46); if not x.tower.d.get("anvil", false): fx.dust(f.position, 3, 0.24)
 		if not quiet and x.kind == "quake" and x.tower.d.get("anvil", false): FxForge.of(self).struck(x, f, away)
 		if x.kind == "spear" and f != x.foe: x.nr += 1; strike(f, x.dmg * pow(x.tower.law.get("through", 0.0), x.nr), x.tower); continue
 		strike(f, x.dmg, x.tower)
@@ -888,48 +917,67 @@ func run_on(x: Shot, dt: float) -> void:
 	if x.gone < x.far: return
 	shots.erase(x)
 	if not x.line: x.node.queue_free(); return
-	fly_bolt(x, along_line(x.line, INF)[1] - 0.25); fx.stick(x.node); var end: Vector3 = x.line[-1]; fx.dust(end, 7, 0.26); fx.chips(end, Color("6b5240"), 5); sfx.play("stick", -15)
+	fly_bolt(x, along_line(x.line, INF)[1] - 0.25); fx.stick(x.node); var end: Vector3 = x.line[-1]; fx.dust(end, 7, 0.26); fx.chips(end, Color("6b5240"), 5); sfx.play("hit_earth", -16)
 ## Everybody who stands on one of these hexagons, in the order of foes (dead ones who still lie in it too: whoever asks leaves them out), and also = he, wherever he is. Eighty towers ask this all the time: so who stands where is written down once, until somebody has moved.
 var _on := {}                 ## hexagon -> their places in foes
+var _where: Array[Vector2i] = []          ## and for each place in foes the hexagon it is written down under
 var _then := -1
 var _many := -1
 func near(cells: Dictionary, also: Foe = null) -> Array:
-	if _then != Foe.moved or _many != foes.size():
-		_then = Foe.moved; _many = foes.size(); _on.clear()
-		for i in _many: (_on.get_or_add(foes[i].cell, []) as Array).append(i)
-	var l := []
-	var few: Dictionary = cells if cells.size() < _on.size() else _on; var other: Dictionary = _on if cells.size() < _on.size() else cells
-	for v: Vector2i in few: if other.has(v): l.append_array(_on[v])
+	if _then != Foe.moved or _many != foes.size(): note()
+	var l := PackedInt32Array(); var on := _on
+	var few: Dictionary = cells if cells.size() < on.size() else on; var other: Dictionary = on if cells.size() < on.size() else cells
+	for v: Vector2i in few: if other.has(v): l.append_array(on[v])
 	if also != null and not cells.has(also.cell): var k := foes.find(also); if k >= 0: l.append(k)
 	if l.size() > 1: l.sort()
-	for i in l.size(): l[i] = foes[l[i]]
-	return l
+	var o := []; o.resize(l.size()); var n := 0
+	for i in l: o[n] = foes[i]; n += 1
+	return o
+## Written down anew. In most steps some few have come to another hexagon and nobody has come or gone: then only they are moved.
+func note() -> void:
+	var l: Array = Foe.movers; var same := _many == foes.size() and l.size() == Foe.moved - _then
+	if same: for x: Variant in l:
+		var i: int = x.place_nr if is_instance_valid(x) else -1; if i < 0 or i >= _many or foes[i] != x: same = false; break
+		var v: Vector2i = x.cell; var was := _where[i]; if v == was: continue
+		var o: PackedInt32Array = _on[was]; o.remove_at(o.find(i)); if o.is_empty(): _on.erase(was)
+		else: _on[was] = o
+		put_down(v, i)
+		_where[i] = v
+	l.clear(); _then = Foe.moved; _many = foes.size(); if same: return
+	_on.clear(); _where.resize(_many); var i := 0
+	for f: Foe in foes:
+		var v := f.cell; f.place_nr = i; _where[i] = v; put_down(v, i); i += 1
+func put_down(v: Vector2i, i: int) -> void:
+	if _on.has(v): var o: PackedInt32Array = _on[v]; o.append(i); _on[v] = o
+	else: _on[v] = PackedInt32Array([i])
 func fly_shots(dt: float) -> void:
 	if shots: for x: Shot in shots.duplicate():
 		if ForgeShots.GAP.has(x.kind): ForgeShots.fly(self, x, dt); continue
 		if x.runs: run_on(x, dt); continue
+		if x.t == 0.0 and not quiet: trail_of(x)
 		x.t += dt; var k := minf(x.t / x.dur, 1.0); var straight := x.straight
-		if straight and is_instance_valid(x.foe) and not x.foe.dead: x.to = x.foe.chest()
-		var p: Vector3 = x.from.lerp(x.to, k) + Vector3(0, sin(k * PI) * x.from.distance_to(x.to) * x.arc, 0)
-		if not quiet:
-			if x.shade:          # its shadow grows on the ground: one sees where it will fall
+		if straight and is_instance_valid(x.foe) and not x.foe.dead: x.to = x.foe.breast()          # (how long it takes was settled when it left)
+		if not quiet and (not straight or x.node.get_child_count()):          # (an arrow is drawn by the effects, they know its whole way)
+			var p: Vector3 = x.from.lerp(x.to, k) + Vector3(0, sin(k * PI) * x.from.distance_to(x.to) * x.arc, 0)
+			if not straight:
 				if x.kind in Tower.BEASTS and is_instance_valid(x.tower) and (x.tower.law.has("sick") or x.tower.law.has("ripe")) and int(x.t * 9.0) != int((x.t - dt) * 9.0): fx.whiff(p)
-				x.node.position = p; x.node.rotate(x.axis, x.turns * dt); x.shade.scale = Vector3.ONE * x.wide * lerpf(0.25, 1.5 if x.kind == "boulder" else 0.9, k * k)
-			elif straight and p.distance_to(x.node.position) > 0.01: face_way(x.node, p, p + (p - x.node.position))
+				x.node.position = p; x.node.rotate(x.axis, x.turns * dt)
+			elif p.distance_to(x.node.position) > 0.01: face_way(x.node, p, p + (p - x.node.position))
 		if k < 1.0: continue
 		shots.erase(x)
 		if straight:
+			if not quiet: fx.lands(x)
 			x.node.queue_free(); if not is_instance_valid(x.foe) or x.foe.dead: continue
-			if x.kind == "arrow": fx.sparks(x.to, Color(1, 0.95, 0.75), 4, 2.4, 0.15); sfx.play("hit", -17, 1.2)
+			if x.kind == "arrow": if not quiet: fx.blaze.prick(x.to, x.to - x.from, Blaze.of(x.tower), 0.85 * Blaze.weight(x.tower)); Voices.struck(self, x.foe, -18.5, 1.08)
 			elif x.kind == "burr": fx.chips(x.to, Color("7d9a4e"), 3); sfx.play("stick", -20, 1.5)
 			elif x.kind == "spear": speared(x.foe, Vector2(x.to.x - x.from.x, x.to.z - x.from.z))
-			else: fx.sparks(x.to, Color(1, 0.93, 0.7), 6, 3.4, 0.2); fx.chips(x.to, Color("d9cdb0"), 4); fx.jolt(x.foe, Vector2(x.to.x - x.from.x, x.to.z - x.from.z), 0.10, 0.5, 0.3); sfx.play("hit", -13, 0.85)
+			else: fx.blaze.prick(x.to, x.to - x.from, Blaze.of(x.tower), 1.15 * Blaze.weight(x.tower)); fx.chips(x.to, Color("d9cdb0"), 4); fx.jolt(x.foe, Vector2(x.to.x - x.from.x, x.to.z - x.from.z), 0.10, 0.5, 0.3); Voices.struck(self, x.foe, -15, 0.92)
 			strike(x.foe, x.dmg, x.tower)
 		else:
-			var heavy: bool = x.kind == "boulder"; var beast: bool = x.kind in Tower.BEASTS
+			var heavy: bool = x.kind == "boulder"; var beast: bool = x.kind in Tower.BEASTS; fx.force = Blaze.grade(x.tower)
 			if beast: splat(x)
-			else: fx.crash(x.to, x.wide, heavy, w.h.get(Hex.at(x.to.x, x.to.z), 0) < 0); sfx.play("boulder" if heavy else "stone", -5 if heavy else -9)
-			if heavy and x.shade: x.shade.queue_free(); fx.rest(x.node)
+			else: fx.crash(x.to, x.wide, heavy, w.h.get(Hex.at(x.to.x, x.to.z), 0) < 0, Blaze.of(x.tower), Blaze.of(x.tower) == Blaze.HUES.red); sfx.play("crash_water" if w.h.get(Hex.at(x.to.x, x.to.z), 0) < 0 else "boulder" if heavy else "crash_earth", -5 if heavy else -11, 0.8 if heavy and w.h.get(Hex.at(x.to.x, x.to.z), 0) < 0 else 1.0)
+			if heavy: fx.rest(x.node)
 			elif not beast: x.node.queue_free()
 			for f: Foe in foes.duplicate():
 				var away := Vector2(f.at.x - x.to.x, f.at.z - x.to.z); var r := away.length()
@@ -940,7 +988,6 @@ func splat(x: Shot) -> void:
 	if quiet: x.node.queue_free(); return
 	var wet: bool = w.h.get(Hex.at(x.to.x, x.to.z), 0) < 0; var law: Dictionary = x.tower.law if is_instance_valid(x.tower) else {}; var big := x.kind == "cow"
 	fx.splat(x.to, x.wide, big, law.has("sick") or law.has("ripe"), wet); sfx.play("maul", -9 if big else -11, 0.62 if big else 0.76); sfx.play("spit", -10, 0.7 if law.has("ripe") else 0.85)
-	if x.shade: x.shade.queue_free()
 	if wet: x.node.queue_free()
 	else: fx.flop(x.node, x.to)
 ## whole: a blow of the angel or the wyrm, no armor stops it.
@@ -952,12 +999,13 @@ func strike(f: Foe, n: float, t: Tower, whole := false) -> void:
 	var stopped := f.shield > 0          # by his shield: such a blow leaves neither fire nor marks
 	if t == null and not stopped: unowned += minf(n, maxf(f.hp, 0))
 	if t and f.shield == 0: t.dealt += minf(n, maxf(f.hp, 0)); if f.wet: t.wet += minf(n, maxf(f.hp, 0))
-	by = t; f.hurt(n, self); by = null
+	by = t; var had := f.hp; f.hurt(n, self); by = null
+	if not quiet and had > f.full * Voices.WEAK and f.hp <= f.full * Voices.WEAK and not f.dead: Voices.say(self, f, "hurt")
 	Blows.after(self, t, f, 0.0 if stopped else n)
 ## He flies out of his saddle, away from the tower that stabbed him, and the ground shows it.
 func throw_down(f: Foe, secs: float, t: Tower) -> void:
 	f.unseat(secs); Diary.threw(); if quiet: return
-	fx.flash(f.chest(), Color(1, 0.95, 0.8), 1.5, 0.16); fx.dust(f.position, 10, 0.34); fx.jolt(f, Vector2(f.at.x - t.position.x, f.at.z - t.position.z), 0.20, 0.42, 0.5); fx.shake = maxf(fx.shake, 0.03)
+	fx.flash(f.breast(), Color(1, 0.95, 0.8), 1.5, 0.16); fx.dust(f.position, 10, 0.34); fx.jolt(f, Vector2(f.at.x - t.position.x, f.at.z - t.position.z), 0.20, 0.42, 0.5); fx.shake = maxf(fx.shake, 0.03)
 	var lands := f.create_tween(); lands.tween_interval(0.44); lands.tween_callback(func(): if not f.dead: fx.dust(f.position + Vector3(sin(f.face), 0.0, cos(f.face)), 7, 0.26); sfx.play("hit", -13, 0.6))          # behind his mount
 const LEAP := 2.8            ## so far lightning leaps from one to the next; farther to and from whoever is soaked
 ## One blow or shot, by the kind of the tower (Data.TOWERS).
@@ -968,26 +1016,29 @@ func tower_fires(t: Tower) -> void:
 	var f := was if was and t.cells.has(was.cell) else t.choose(self)          # if he has fallen or stepped out of reach while the tower drew back, the blow is for the next one
 	if not f and t.d.kind != "melee": f = was          # a shot that is ready flies after him all the same, and what runs over the ground runs: only a blade does not come down on empty ground
 	if not f: t.heat = 0.0; t.held = null; return
+	fx.force = Blaze.grade(t)
 	match t.d.kind:
 		"arrow" when t.d.get("shell", "") == "spear": throw_spear(t, f, n)
 		"arrow": t.target = f; t.shoot(self, n)
 		"volley":          # each crossbow takes the one before it
-			t.share(self); sfx.play("volley", -10)
+			t.share(self); sfx.play("quarrels", -13)
 			for i in t.aims.size(): if t.aims[i]: loose("quarrel", t.mouth(i), t.aims[i], n, t); fx.flash(t.mouth(i), Color(1, 0.93, 0.75), 0.42, 0.08)
 		"ball" when t.d.get("shell", "") == "animal": throw_beasts(t, f, n)
-		"ball": var heavy: bool = t.d.get("shell", "boulder" if t.d.splash > 2.0 else "stone") == "boulder"; loose("boulder" if heavy else "stone", t.eye(), f, n, t); fx.dust(t.eye(), 5, 0.2 * t.wide(), Color("b9ab92")); sfx.play("lob", -7, 0.72 if heavy else 1.0)
+		"ball": var heavy: bool = t.d.get("shell", "boulder" if t.d.splash > 2.0 else "stone") == "boulder"; loose("boulder" if heavy else "stone", t.eye(), f, n, t); fx.dust(t.eye(), 5, 0.2 * t.wide(), Color("b9ab92")); sfx.play("great_sling" if heavy else "sling_arm", -8)
 		"pierce", "blast", "quake": rush(t, n)
+		"beam" when Tower.swing > 0.0 and t.held != f: t.held = f; t.heat = 0.0; t.swung = night_t + Tower.swing
+		"beam" when night_t < t.swung: return
 		"beam": t.heat = t.heat + t.wait() if t.held == f else 0.0; t.held = f; fx.ray(t); strike(f, n * minf(1.0 + t.heat, t.hotter()), t)
 		"melee":
 			var at := f.cell; var p := board.over(at)
 			var throws: Dictionary = t.d.get("throws", {}); var thrown := near(t.cells).filter(func(q): return throws.has(q.kind) and q.sits()) if throws else []
 			if t.d.get("thrust", false): fx.thrust(t); sfx.play("poke", -9 if thrown else -12)          # many small stabs, not a giant's blow
 			elif t.d.get("brush", false): sfx.play("whirl", -20, 1.5)          # a hedge: twigs, no giant's blow
-			else: fx.wave(t, p, Color(0.55, 0.78, 1, 0.5), 11.0, 4.6, 0.9, 0.1, 0.28); fx.ring(p, Color(0.65, 0.85, 1), 0.75 * t.wide(), 0.3); fx.chips(p + Vector3(0, 0.1, 0), Color("a98f6c"), 14); fx.dust(p, 9, 0.32 * t.wide()); fx.shake = maxf(fx.shake, 0.07); sfx.play("maul", -9)
+			else: fx.wave(t, p, Color(Blaze.of(t), 0.5), 11.0, 4.6, 0.9, 0.1, 0.28); fx.blaze.smash(p, 1.0 * t.wide(), Blaze.of(t)); fx.shake = maxf(fx.shake, 0.07); sfx.play("stone_sword", -7)
 			for q in near(t.cells):
 				if not Traits.meets(t, q): continue
 				var away := Vector2(q.position.x - t.position.x, q.position.z - t.position.z); if t.d.get("brush", false): fx.chips(q.position + Vector3(0, 0.3, 0), Color("6f9a45"), 2); fx.jolt(q, away, 0.0, 0.16, 0.2)
-				elif t.d.get("thrust", false): fx.sparks(q.chest(), Color(0.95, 0.96, 1.0), 4, 2.2, 0.15); fx.jolt(q, away, 0.03, 0.3, 0.22)
+				elif t.d.get("thrust", false): fx.sparks(q.breast(), Color(0.95, 0.96, 1.0), 4, 2.2, 0.15); fx.jolt(q, away, 0.03, 0.3, 0.22)
 				else: fx.jolt(q, away, 0.30 if q.cell == at else 0.12, 0.6, 0.36)
 				strike(q, n * (1.0 if q.cell == at else t.sweep()), t)
 			for q: Foe in thrown: if not q.dead: throw_down(q, throws[q.kind], t)
@@ -999,13 +1050,13 @@ func tower_fires(t: Tower) -> void:
 					var away := q.at.distance_to(last); if away < least and away < (far if not q.woes.has("wet") else LEAP * Tide.WET.leap) and not q in hit and Traits.may(t, q): least = away; best = q
 				if not best: break
 				hit.append(best); pts.append(best.chest())
-			fx.bolt(pts); sfx.play("chain", -11)
+			fx.bolt(pts); sfx.play("lightning", -11)
 			for i in hit.size(): strike(hit[i], n * pow(0.75, i), t)
 		"frost":
-			fx.wave(t, t.position, Color(0.42, 0.76, 1, 0.34), 9.5, 2.6 + t.base_range() * 1.6, 1.3, 0.10, 0.4); sfx.play("pulse", -15)
+			fx.wave(t, t.position, Color(0.42, 0.76, 1, 0.55), 9.5, 2.6 + t.base_range() * 1.6, 1.3, 0.10, 0.4); fx.blaze.freeze(t.position, 0.45 + 0.35 * t.wide(), 0); sfx.play("frost_wave", -19)
 			for q: Foe in near(t.cells):
 				if not Traits.meets(t, q): continue
-				if q.slow <= 0.0: fx.sparks(q.chest(), Color(0.6, 0.9, 1), 4, 1.8, 0.17)          # whom the frost takes hold of; after that his crust shows it
+				if q.slow <= 0.0 and not quiet: fx.blaze.freeze(q.position, 0.34 + 0.22 * q.size)          # whom the frost takes hold of; after that his crust shows it
 				q.take_cold(t.slow(), t.slow_for()); strike(q, n, t)
 		"axe", "spit", "rocket", "vent", "lava", "flame", "pour": Forge.fires(self, t, f, n)
 	Blows.fired(t)
@@ -1172,8 +1223,8 @@ func put_tower(id: String, v: Vector2i, now := false, turned := 0) -> void:
 	if not now: raise_up(t.foot, t); if pad: pad.shake(0.35, 0.12, 0.09)
 	Deeds.stand(self)
 func put_work(id: String, v: Vector2i, now := false) -> void:
-	w.build([v]); var n := Models.make("terrain", id); add_child(n); n.position = board.spot(v); n.rotation.y = Hex.dir_yaw([3, 2, 4][board.turn(v) % 3]) if id != "mine" else mine_yaw(v); pose(n, "idle")
-	works[v] = {"id": id, "node": n, "day": day, "spent": {}, "tall": Tower.height(n)}
+	w.build([v]); var n := Models.make("terrain", id); add_child(n); n.position = board.spot(v); n.scale = Data.WORK_DRAWN; n.rotation.y = Hex.dir_yaw([3, 2, 4][board.turn(v) % 3]) if id != "mine" else mine_yaw(v); pose(n, "idle")
+	works[v] = {"id": id, "node": n, "day": day, "spent": {}, "tall": Tower.height(n) * n.scale.y}
 	if not now: raise_up([v], n)
 ## How high the floor of a tower for others lies over the ground here ("base" in its row), 0 where there is none.
 func raised(v: Vector2i) -> float: return towers[w.base[v]].d.base if w.base.has(v) and towers.has(w.base[v]) else 0.0
@@ -1190,11 +1241,11 @@ func mine_yaw(v: Vector2i) -> float:
 func raise_up(on: Array[Vector2i], n: Node3D) -> void:
 	if quiet: return
 	var z: Dictionary = Data.SIZES[on.size()]; var k: float = z.ring
-	n.visible = false; var s := Models.make("terrain", "scaffold"); add_child(s); s.position = n.position; s.scale = Vector3(k, 0.05, k); create_tween().tween_property(s, "scale", Vector3(k, z.scale, k), 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); sfx.play("scaffold", -10)
+	var own := n.scale; n.visible = false; var s := Models.make("terrain", "scaffold"); add_child(s); s.position = n.position; s.scale = Vector3(k, 0.05, k); create_tween().tween_property(s, "scale", Vector3(k, z.scale, k), 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); sfx.play("scaffold", -10)
 	order(on, func():
 		s.queue_free()
 		if not is_instance_valid(n): return
-		n.visible = true; n.scale = Vector3(0.7, 0.15, 0.7); create_tween().tween_property(n, "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		n.visible = true; n.scale = own * Vector3(0.7, 0.15, 0.7); create_tween().tween_property(n, "scale", own, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		puff(on, 14, 0.42); fx.ring(n.position, Color(1, 0.85, 0.5), 1.5 * k); sfx.play("build", -6), s)
 ## Dust from all the ground a building covers.
 func puff(on: Array[Vector2i], n: int, size: float) -> void:
@@ -1259,7 +1310,7 @@ func order(on: Array[Vector2i], done: Callable, site: Node3D = null) -> void:
 	var p := w.path(w.land.gate, v, 1, false, true)          # up the stairs like everyone; only where no way leads do they climb
 	if p.is_empty(): p = w.path(w.land.gate, v, 2, false, true)
 	if p.is_empty() or p.size() > 70: p = w.path(w.land.gate, v, 24, true, true)
-	var n := Models.make("units", "worker"); add_child(n); pose(n, "walk"); n.position = w.pos(w.land.gate)
+	var n := Models.make("units", "worker"); n.scale = Vector3.ONE * Horde.OURS; add_child(n); pose(n, "walk"); n.position = w.pos(w.land.gate)
 	var from := maxf(0.5, p.size() - 34.0)          # nobody waits for a man who walks the whole valley: he comes from where the last ones were at work
 	crew.append({"node": n, "on": on, "path": p, "from": from, "k": from, "phase": 0, "t": 0.0, "done": done, "site": site, "speed": clampf((p.size() - from) / 1.5, 2.4, 12.0)})
 func march(dt: float) -> void:
@@ -1285,7 +1336,7 @@ func stand_idlers() -> void:
 	var n := workers if state == BUILD else 0
 	while idlers.size() > n: idlers.pop_back().queue_free()
 	while idlers.size() < n:
-		var i := idlers.size(); var k := Models.make("units", "worker"); add_child(k); var a := deg_to_rad(20 + i * (45.0 if run else 42.0) + (22.0 if run and i > 7 else 0.0)); var r := 0.62 if not run else 0.76 if i < 8 else 0.50; var c := Hex.centre(w.land.gate); k.position = Vector3(c.x + cos(a) * r, w.ground(w.land.gate), c.y + sin(a) * r * 0.85); k.rotation.y = Hex.yaw(Vector2(cos(a), sin(a)) * (-1.0 if run else 1.0)); pose(k, "work" if run else "idle"); idlers.append(k)
+		var i := idlers.size(); var k := Models.make("units", "worker"); k.scale = Vector3.ONE * Horde.OURS; add_child(k); var a := deg_to_rad(20 + i * (45.0 if run else 42.0) + (22.0 if run and i > 7 else 0.0)); var r := 0.62 if not run else 0.76 if i < 8 else 0.50; var c := Hex.centre(w.land.gate); k.position = Vector3(c.x + cos(a) * r, w.ground(w.land.gate), c.y + sin(a) * r * 0.85); k.rotation.y = Hex.yaw(Vector2(cos(a), sin(a)) * (-1.0 if run else 1.0)); pose(k, "work" if run else "idle"); idlers.append(k)
 		if run: Models.anim(k).seek(fmod(i * 0.37, 1.0))          # in a run they break stone while they wait (RUN.idle), each in his own time
 	if run and n and not rubble: rubble = quarry(); add_child(rubble)
 	if rubble: rubble.visible = n > 0; rubble.position = w.pos(w.land.gate)
@@ -1397,8 +1448,8 @@ func hold(id: String) -> void:
 	tool = "" if id == tool else id; Diary.take(tool)
 	if ghost: ghost.queue_free(); ghost = null
 	if tool != "": pick(Vector2i(-999, -999), false)
-	if Data.TOWERS.has(tool): ghost = Tower.look(tool, Vector2i.ZERO, side); Archers.pose(ghost); if Alliance.is_seat(tool): Castle.dress(ghost.get_child(0), maxi(1, Alliance.level(self, Data.TOWERS[tool].seat)))          # moved, it looks as it stands
-	elif Data.WORKS.has(tool): ghost = Models.make("terrain", tool)
+	if Data.TOWERS.has(tool): ghost = Tower.look(tool, Vector2i.ZERO, side); Archers.pose(ghost); Tower.swell(ghost.get_child(0), tool); if Alliance.is_seat(tool): Castle.dress(ghost.get_child(0), maxi(1, Alliance.level(self, Data.TOWERS[tool].seat)))          # moved, it looks as it stands
+	elif Data.WORKS.has(tool): ghost = Models.make("terrain", tool); ghost.scale = Data.WORK_DRAWN
 	if ghost: add_child(ghost); ghost.visible = false
 	if ghost: for more in ghost.find_children("Lv?*", "", true, false): more.visible = false          # what one sees is what one gets: level 1
 	hover = Vector2i(-999, -999); why = ""; if pad: pad.loosen()
@@ -1420,14 +1471,14 @@ func statue_at(o: Vector3, d: Vector3, least: float) -> Vector2i:
 	var from := Vector2(o.x, o.z)
 	for v: Vector2i in towers:
 		var t: Tower = towers[v]; if not t.visible: continue
-		var at := t.position; var low := (at.y - o.y) / d.y; var high := (at.y + t.tall - o.y) / d.y; var s := INF
+		var at := t.position; var low := (at.y - o.y) / d.y; var high := (at.y + t.top - o.y) / d.y; var s := INF
 		if t.hollow:          # what stands in the yard of a bastion can be picked too
 			for u in t.foot: s = minf(s, meets(from - Hex.centre(u), way, a, 0.87, low, high))
 		else: s = meets(from - Vector2(at.x, at.z), way, a, t.body, low, high)
 		if s < least: least = s; out = v
 	for v: Vector2i in works:
 		var x: Dictionary = works[v]; var n: Node3D = x.node; if not n.visible: continue
-		var at := n.position; var s := meets(from - Vector2(at.x, at.z), way, a, 0.62, (at.y - o.y) / d.y, (at.y + float(x.tall) - o.y) / d.y); if s < least: least = s; out = v
+		var at := n.position; var s := meets(from - Vector2(at.x, at.z), way, a, 0.62 * Data.WORK_DRAWN.x, (at.y - o.y) / d.y, (at.y + float(x.tall) - o.y) / d.y); if s < least: least = s; out = v
 	return out
 ## How far along a line of sight (f = from the middle of the cylinder to the eye, way: its direction from above, a = its length squared) lies the point where it enters an upright cylinder; low, high: where it comes to the height of its foot and of its top. INF = it goes by.
 static func meets(f: Vector2, way: Vector2, a: float, r: float, low: float, high: float) -> float:
@@ -1651,14 +1702,14 @@ func tilt_view(by: Vector2) -> void:
 func steepness(a: float) -> float: return clampf((a - 34.0) / 13.0, 0.0, 1.0)
 func keep_view(file := VIEW) -> void:
 	if file == VIEW and not OS.get_cmdline_user_args().is_empty(): return          # tests and pictures leave the player's view alone
-	var c := ConfigFile.new(); c.set_value("view", "lean", want_lean); c.set_value("view", "swung", swung); c.set_value("view", "turned", turned); c.set_value("view", "shakes", Gamepad.shakes); c.set_value("view", "speed", speed); c.set_value("view", "commander", Commanders.picked); c.set_value("view", "full", Screen.full); c.set_value("view", "quakes", Screen.shakes); c.set_value("view", "tally", Tally.open); c.save(file)
+	var c := ConfigFile.new(); c.set_value("view", "lean", want_lean); c.set_value("view", "swung", swung); c.set_value("view", "turned", turned); c.set_value("view", "shakes", Gamepad.shakes); c.set_value("view", "speed", speed); c.set_value("view", "commander", Commanders.picked); c.set_value("view", "full", Screen.full); c.set_value("view", "quakes", Screen.shakes); c.set_value("view", "tally", Tally.open); c.set_value("view", "medals", Hud.spread); c.save(file)
 static var led := false
 func recall_view(file := VIEW) -> void:
 	var first := not led; led = true          # also if there is no file yet: the one that lead() writes would else be read at the next start of a scene, over the head of whoever leads a kept run
 	var c := ConfigFile.new(); if c.load(file) != OK: return
 	if first: var who := str(c.get_value("view", "commander", "marshal")); if Commanders.has(who): Commanders.picked = who          # once: later the last run may have had another
 	if Screen.asks(): Screen.fill(bool(c.get_value("view", "full", true)))
-	want_lean = clampf(float(c.get_value("view", "lean", LEAN)), FLAT, STEEP); lean = want_lean; swung = bool(c.get_value("view", "swung", false)); turned = bool(c.get_value("view", "turned", false)); Gamepad.shakes = bool(c.get_value("view", "shakes", true)); Screen.shakes = bool(c.get_value("view", "quakes", true)); Tally.open = bool(c.get_value("view", "tally", true)); speed = clampf(roundf(float(c.get_value("view", "speed", 1.0))), 1.0, 3.0)
+	want_lean = clampf(float(c.get_value("view", "lean", LEAN)), FLAT, STEEP); lean = want_lean; swung = bool(c.get_value("view", "swung", false)); turned = bool(c.get_value("view", "turned", false)); Gamepad.shakes = bool(c.get_value("view", "shakes", true)); Screen.shakes = bool(c.get_value("view", "quakes", true)); Tally.open = bool(c.get_value("view", "tally", true)); Hud.spread = bool(c.get_value("view", "medals", false)); speed = clampf(roundf(float(c.get_value("view", "speed", 1.0))), 1.0, 3.0)
 func fly(dt: float) -> void:
 	if swinging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and not (pad and pad.tilts): swing(false)
 	if dragging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT): dragging = false          # let go where the game could not hear it: over a window, or while land was chosen
@@ -1691,6 +1742,7 @@ func aim_camera(k: float) -> void:
 	if is_instance_valid(podium): podium.aim(cam)
 	still_eye = cam.transform
 	if fx and fx.shake > 0 and Screen.shakes: cam.position += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * fx.shake
+	if has_meta("antics") and Screen.shakes: cam.position += Antics.of(self).trembles()
 ## The height of the land around a place, evened out.
 func land_under(at: Vector3) -> float:
 	var v := Hex.at(at.x, at.z); var sum := 0.0
@@ -1714,42 +1766,27 @@ var tip := 0.0
 var swift := Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--shot=") and not a.contains("hitch") and not a.contains("glide") or a == "--smoke")          ## pictures and tests do not wait for the camera
 ## The numbers of all bars and of all glowing feet, handed over in one piece: for each of them three rows of its transform, then [colour,] custom data. What never changes is written once.
 const BAR := 20
-const EDGE := 4.0            ## whoever is so far outside the picture still throws his shadow into it
 const FOOT := 16
 var bar_nums := PackedFloat32Array()
 var foot_nums := PackedFloat32Array()
-var bar_looks := PackedInt32Array()          ## the colour each bar wears: an index of TINTS
-const TINTS := [Color(1.0, 0.30, 0.16), Color(0.95, 0.25, 0.2), Color(0.4, 0.75, 1), Color(0.30, 0.86, 0.42)]          ## the red dot of an unhurt one, the bar of a hurt one, either of them in frost, and our own soldiers
-func ready_bars() -> void:
-	bar_nums.resize(bars.multimesh.instance_count * BAR); foot_nums.resize(feet.multimesh.instance_count * FOOT); bar_looks.resize(bars.multimesh.instance_count); bar_looks.fill(-1)
-	for o in range(0, bar_nums.size(), BAR): bar_nums[o + 10] = 1.0; bar_nums[o + 15] = 1.0
-	for o in range(0, foot_nums.size(), FOOT): foot_nums[o + 5] = 1.0
+var bar_man := PackedFloat32Array([0.55, 0, 0, 0, 0, 0.11, 0, 0, 0, 0, 1, 0, 0.30, 0.86, 0.42, 1, 0, 0, 0, 0])          ## the bar of one of ours: green, always the same size
+const TINTS := Foe.LOOKS          ## (the bar of the Rat King)
+## What all of them have in common: whenever one of these numbers is another one, everybody writes all of his own anew (Foe.said_for).
+var bar_mode := []
+var bar_told := 0
 func draw_bars() -> void:
-	var n := 0; var far := smoothstep(14.0, 44.0, zoom); var glow := smoothstep(0.55, 0.9, night) * lerpf(0.55, 1.0, far); var near := zoom < 24.0; var dot_ := 0.29 * clampf(zoom / 36.0, 0.8, 1.5); var small_ := lerpf(0.95, 1.10, far); var large_ := lerpf(0.95, 1.45, far)
+	var far := smoothstep(14.0, 44.0, zoom); var mode := [lerpf(0.95, 1.10, far), lerpf(0.95, 1.45, far), smoothstep(0.55, 0.9, night) * lerpf(0.55, 1.0, far), 0.17 * clampf(zoom / 36.0, 0.8, 1.5), zoom < 24.0]          # how wide the rings of the small and of the large ones are, how much night, the dot over an unhurt head, whether one is so close that he needs none
 	if foes.is_empty() and men.is_empty() and feet.multimesh.visible_instance_count == 0 and bars.multimesh.visible_instance_count == 0: return
-	if bar_nums.is_empty(): ready_bars()
-	var b := bar_nums; var g := foot_nums; var o := 0; var p := 0; var eye := cam.transform.affine_inverse(); var up := tan(deg_to_rad(cam.fov) * 0.5); var out := up * maxf(get_viewport().get_visible_rect().size.aspect(), 1.0)
+	if mode != bar_mode: bar_mode = mode; bar_told += 1; Foe.mode = mode
+	var b := PackedFloat32Array(); var g := PackedFloat32Array(); var eye := cam.transform.affine_inverse(); var soon := Horde.clock + get_process_delta_time(); var up := tan(deg_to_rad(cam.fov) * 0.5); var out := up * maxf(get_viewport().get_visible_rect().size.aspect(), 1.0); var told := bar_told
+	var most := 210 * BAR; var tight := foes.size() + men.size() > 209; var all_ := feet.multimesh.instance_count * FOOT
 	for f: Foe in foes:
-		if n >= 210 or p >= g.size(): f.seen = true; continue          # more than there are bars for: he still moves
-		if f.trick and Kings.crowd(f.court.key): f.seen = true; continue          # one bar for all of them: his script draws it
-		var at := f.at; var q := eye * at; f.seen = absf(q.x) < EDGE - q.z * out and absf(q.y) < EDGE - q.z * up; if not f.seen or f.hidden: continue
-		var size := f.size; var big := size >= 1.5; var wide := (0.62 + 0.30 * size) * (large_ if big else small_)          # small ones march close together: broader rings would run into one band
-		if f.air: wide = 0.0          # his shadow is there already: no ring on the ground under him
-		g[p] = wide; g[p + 3] = at.x; g[p + 7] = (f.low_at if f.air else at.y) + 0.13; g[p + 10] = wide; g[p + 11] = at.z; g[p + 12] = glow; g[p + 13] = float(f.casts); p += FOOT
-		var look := 2 if f.slow > 0.0 else 1; var sign_ := 0.0 if not f.armored and not f.air else 2.0 if f.air else 3.0 if f.bare_for > 0.0 else 1.0; b[o + 18] = sign_
-		if f.hp >= f.full and not big:          # from afar a red dot over each unhurt head: so they can be counted
-			if near and sign_ == 0.0: continue
-			var dot := dot_ if size < 0.9 else dot_ * 1.25; b[o] = dot; b[o + 5] = dot; b[o + 7] = at.y + size + 0.24; b[o + 16] = 1.0; b[o + 17] = 1.0; if look == 1: look = 0
-		else: b[o] = clampf(size * 0.85, 0.6, 1.5); b[o + 5] = 0.19 if big else 0.13; b[o + 7] = at.y + size + 0.32 + (0.55 if f.kind == "champion" else 0.0); b[o + 16] = clampf(f.hp / f.full, 0.0, 1.0); b[o + 17] = 0.0
-		b[o + 19] = f.gone
-		b[o + 3] = at.x; b[o + 11] = at.z
-		if bar_looks[n] != look: bar_looks[n] = look; var c: Color = TINTS[look]; b[o + 12] = c.r; b[o + 13] = c.g; b[o + 14] = c.b
-		n += 1; o += BAR
+		if tight and (b.size() >= most or g.size() >= all_): f.seen = true; continue          # more than there are bars for: he still moves
+		f.numbers(eye, out, up, soon, told, g, b)
 	for m: Drill.Man in men:          # ours: always a bar, for one wants to know how long they will hold
-		if n >= 210 or m.late > 0.0: continue
-		b[o] = 0.55; b[o + 5] = 0.11; b[o + 3] = m.at.x; b[o + 7] = m.at.y + 1.16; b[o + 11] = m.at.z; b[o + 16] = clampf(m.hp / m.full, 0.0, 1.0); b[o + 17] = 0.0; b[o + 18] = 0.0; b[o + 19] = 0.0
-		if bar_looks[n] != 3: bar_looks[n] = 3; b[o + 12] = TINTS[3].r; b[o + 13] = TINTS[3].g; b[o + 14] = TINTS[3].b
-		n += 1; o += BAR
+		if m.late > 0.0 or b.size() >= most: continue
+		var r := bar_man; var at := m.at; r[3] = at.x; r[7] = at.y + 0.08 + 1.08 * Horde.OURS; r[11] = at.z; r[16] = clampf(m.hp / m.full, 0.0, 1.0); b.append_array(r)
+	var n := b.size() / BAR; var p := g.size() / FOOT; b.resize(bars.multimesh.instance_count * BAR); g.resize(all_); bar_nums = b; foot_nums = g
 	if n: bars.multimesh.buffer = b
 	if p: feet.multimesh.buffer = g
-	bars.multimesh.visible_instance_count = n; feet.multimesh.visible_instance_count = p / FOOT
+	bars.multimesh.visible_instance_count = n; feet.multimesh.visible_instance_count = p

@@ -109,7 +109,7 @@ class Card extends Control:
 		custom_minimum_size = Vector2(WIDE - 46, HIGH); size = custom_minimum_size; mouse_filter = Control.MOUSE_FILTER_IGNORE; offset_transform_pivot_ratio = Vector2(0.5, 0.5)
 		b = h.button(self, "", 20, "blue"); b.position = Vector2.ZERO; b.size = custom_minimum_size; b.custom_minimum_size = custom_minimum_size
 		name_ = h.text(b, s.name, 20, h.PALE, h.serif); name_.position = Vector2(18, 5)
-		says = h.para(b, s.text, 17, h.PALE); says.position = Vector2(18, 33); says.custom_minimum_size.x = WIDE - 46 - 36; says.size = Vector2(WIDE - 46 - 36, 40); says.add_theme_constant_override("line_spacing", -3); says.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		says = h.para(b, Commanders.words(s), 17, h.PALE); says.position = Vector2(18, 33); says.custom_minimum_size.x = WIDE - 46 - 36; says.size = Vector2(WIDE - 46 - 36, 40); says.add_theme_constant_override("line_spacing", -3); says.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		prices = h.row(b, 9); prices.position = Vector2(17, HIGH - 31); for k: String in Data.RES + ["silver"]: if cost.has(k): chips.append([k, h.price(prices, k, cost[k], 18, 20)])
 		tick = h.sprite(b, "tick", Vector2.ZERO); tick.size = Vector2(30, 30); tick.position = Vector2(WIDE - 46 - 40, 6)
 		house = h.text(b, "", 16, h.GOLD); house.position = Vector2(WIDE - 46 - 98, HIGH - 32); house.size.x = 84; house.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

@@ -2,6 +2,7 @@ class_name Models
 ## Loads the Blender models and gives them the game's shared materials (by the names the modelling kit uses).
 static var _scenes := {}
 static var _mats := {}
+static var _flags := {}              ## scene path -> the first piece of each of its flags: they fly larger than they were made (House.FLY)
 static var _light := {}              ## scene path -> its parts too small or too bright to throw a shadow anybody would see
 const GLOWS := {"window": [Color("ffb84d"), 1.0], "fire": [Color("ff7a1f"), 3.2], "ember": [Color("ff3c14"), 3.0], "magic": [Color("3fa9ff"), 3.4], "frost": [Color("86dcff"), 1.5], "lich": [Color("36ff92"), 3.4], "eye": [Color("ffc82e"), 2.2], "eye_red": [Color("ff2f20"), 2.6], "mana": [Color("3a9cff"), 2.6], "white": [Color("fff4e0"), 2.0]}
 
@@ -26,6 +27,7 @@ static func mat(n: String) -> Material:
 static func set_night(n: float, low := 0.0) -> void:
 	var moon := maxf(smoothstep(0.55, 1.0, n), low)
 	for k: String in ["vc", "metal", "unit_vc", "unit_metal"]: var m := mat(k) as StandardMaterial3D; var live := k.begins_with("unit_"); m.rim = lerpf(0.22, (1.0 if live else 0.6) * lerpf(1.0, 0.6, low), moon); m.rim_tint = lerpf(0.6, 0.25 if live else 0.5, moon)
+	House.night(lerpf(0.22, 0.6 * lerpf(1.0, 0.6, low), moon), lerpf(0.6, 0.5, moon))
 	for k in ["magic", "frost", "mana", "fire", "ember", "lich"]:
 		(mat("glow_" + k) as StandardMaterial3D).emission_energy_multiplier = GLOWS[k][1] * lerpf(0.8, 1.35, n) * lerpf(1.0, 0.15 if k in ["mana", "frost", "magic"] else 0.7, low)
 
@@ -35,13 +37,14 @@ static func scene(folder: String, n: String) -> PackedScene:
 		var s: PackedScene = load(path) if ResourceLoader.exists(path) else null
 		_scenes[path] = s
 		if s:
-			var t := s.instantiate(); _light[path] = []
+			var t := s.instantiate(); _light[path] = []; _flags[path] = []; var built := (folder in ["towers", "upgrades"] and not n.begins_with("proj_") or folder == "terrain" and Data.WORKS.has(n)) and not "--oldlook" in OS.get_cmdline_user_args()          # the colours of its house
 			for mi: MeshInstance3D in t.find_children("*", "MeshInstance3D", true, false):
 				var box := mi.mesh.get_aabb().size; var first := mi.mesh.surface_get_material(0)
 				if folder != "terrain" and (box.length() < 0.5 or first and first.resource_name.begins_with("glow")): _light[path].append(t.get_path_to(mi))
+				if built and House.flag(mi.name) and not House.flag(mi.get_parent().name): _flags[path].append(t.get_path_to(mi))
 				for i in mi.mesh.get_surface_count():
 					var old := mi.mesh.surface_get_material(i)
-					var k := (old.resource_name if old else "vc").get_slice(".", 0); mi.mesh.surface_set_material(i, mat("unit_" + k if folder == "units" and k in ["vc", "metal"] else k))      # creatures get their own, for a stronger moon rim
+					var k := (old.resource_name if old else "vc").get_slice(".", 0); mi.mesh.surface_set_material(i, House.mat(k, n, mi.name) if built and k in ["vc", "metal"] else mat("unit_" + k if folder == "units" and k in ["vc", "metal"] else k))      # creatures get their own, for a stronger moon rim
 			for p: AnimationPlayer in t.find_children("*", "AnimationPlayer", true, false):
 				for a in p.get_animation_list():
 					if a in ["idle", "walk", "work"]: p.get_animation(a).loop_mode = Animation.LOOP_LINEAR
@@ -52,6 +55,7 @@ static func make(folder: String, n: String) -> Node3D:
 	if s:
 		var t := s.instantiate()
 		for p in _light.get(s.resource_path, []): t.get_node(p).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for p in _flags.get(s.resource_path, []): t.get_node(p).scale = Vector3.ONE * House.FLY
 		return t
 	var r := Node3D.new(); var m := MeshInstance3D.new(); var b := CylinderMesh.new()   # stand-in until the model exists
 	b.top_radius = 0.2; b.bottom_radius = 0.4; b.height = 1.0; m.mesh = b; m.position.y = 0.5; r.add_child(m); return r

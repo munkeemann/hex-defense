@@ -137,11 +137,12 @@ const LINES := {"mixed": ["archer", "trebuchet", "frost", "spire"], "archers": [
 func lines(key: String) -> void:
 	var o := {}; var health := 0.0
 	for name_: String in LINES:
-		var f := meet(key, 3); g.res = {"gold": 99999, "wood": 99999, "stone": 99999, "mana": 99999}; g.rank = 4; g.workers = 9999; var n := build(LINES[name_], g.way(0, 1)); g.castle_cd = 1e9
+		meet(key, 3); g.run.plan(g.day + 1).tough = STRONG; var f := meet(key, 3); g.res = {"gold": 99999, "wood": 99999, "stone": 99999, "mana": 99999}; g.rank = 4; g.workers = 9999; var n := build(LINES[name_], g.way(0, 1)); g.castle_cd = 1e9
 		f.full = HEALTH[key]; f.hp = f.full; f.haste = PackedFloat32Array(); var r := watch_(f, 400.0); var at := 100.0 * f.i / maxf(f.path.size() - 1, 1); o[name_] = r.secs if f.dead and f.hp <= 0.0 else 999.0
 		print("      %s, %s: %d towers, %s" % [key, name_, n, "slain after %.0f s, step %d of %d" % [r.secs, f.i, f.path.size()] if f.dead and f.hp <= 0.0 else "at the castle with %.0f%% of his health after %.0f s, %d got through" % [100.0 * f.hp / f.full, r.secs, g.through]])
 	var best := "none"; for k: String in o: if k != "mixed" and (best == "none" or o[k] < o[best]): best = k
 	ok(o.mixed < 400.0 and o.mixed < o[best], "%s: the mixed line has him after %.0f s, the best of one kind (%s) %s, %d of 7 not at all" % [key, o.mixed, best, "after %.0f s" % o[best] if o[best] < 999.0 else "does not", o.values().count(999.0)])
+const STRONG := 5.84          ## how strong those are whom he sends. A number of this check like HEALTH: else it would change with the ninth night of the long run, on whose land it is played
 const HEALTH := {"hollow_king": 6000.0, "ash_wyrm": 5500.0, "night_mother": 9000.0}
 ## More than one answer among the towers everybody has: each of these alone hurts him somewhere on his way.
 func both(key: String) -> void:

@@ -15,8 +15,8 @@ float stone_far(float s){ return -log(max(s, 1e-7)) / 48.0; }
 float river_depth(vec4 l){ float r = l.r - sand; return smoothstep(0.385, 0.56, l.g) * smoothstep(0.02, 0.36, r) * 0.82 + smoothstep(0.02, 0.70, r) * 0.18; }
 float eve(){ return smoothstep(0.24, 0.42, night_amount) * smoothstep(0.60, 0.50, night_amount); }          // 1 = the light of the picture
 vec3 river_colour(float d){
-	vec3 c = mix(vec3(0.10, 0.50, 0.64), vec3(0.035, 0.33, 0.52), smoothstep(0.0, 0.32, d));
-	c = mix(c, vec3(0.014, 0.175, 0.40), smoothstep(0.24, 0.66, d)); c = mix(c, vec3(0.007, 0.068, 0.26), smoothstep(0.55, 1.0, d));
-	vec3 e = mix(vec3(0.150, 0.420, 0.76), vec3(0.075, 0.225, 0.60), smoothstep(0.0, 0.34, d)); e = mix(e, vec3(0.034, 0.100, 0.40), smoothstep(0.30, 0.95, d));
-	return mix(c, e, eve());          // in the evening it turns violet blue, also over the shallows
+	vec3 c = mix(vec3(0.13, 0.62, 0.60), vec3(0.040, 0.42, 0.48), smoothstep(0.0, 0.32, d));
+	c = mix(c, vec3(0.014, 0.205, 0.31), smoothstep(0.24, 0.66, d)); c = mix(c, vec3(0.006, 0.090, 0.185), smoothstep(0.55, 1.0, d));
+	vec3 e = mix(vec3(0.180, 0.470, 0.56), vec3(0.075, 0.270, 0.42), smoothstep(0.0, 0.34, d)); e = mix(e, vec3(0.026, 0.115, 0.255), smoothstep(0.30, 0.95, d));
+	c = mix(c, c * vec3(0.74, 0.72, 0.60), smoothstep(0.52, 0.72, night_amount)); return mix(c, e, eve());          // in the evening it turns violet blue, also over the shallows
 }

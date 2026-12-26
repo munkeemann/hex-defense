@@ -23,9 +23,11 @@ const WYRM := {"road": 12, "comes": 1.7, "pace": 4.5, "dmg": 3.0, "ground": 0.2,
 ## Neighbours and the banner: the same all night, so they are counted when something is built, taken down or learnt (Tower.aid).
 static func stand(g: Node3D) -> void:
 	Sites.look(g)
-	var beside := Skills.number(g, "beside", 1.0); var many := 1.0 + Skills.number(g, "many", 0.0) * floori(g.towers.values().filter(func(t): return not t.d.has("seat")).size() / 4.0)
+	var beside := Skills.number(g, "beside", 1.0); var many := 1.0 + minf(Skills.number(g, "many", 0.0) * floori(g.towers.values().filter(func(t): return not t.d.has("seat")).size() / 4.0), Long.now.get("banner", INF))
 	var shore := Skills.number(g, "shore", 1.0)
-	for t: Tower in g.towers.values(): t.aid = many * (beside if beside != 1.0 and in_rank(g, t) else 1.0) * (shore if shore != 1.0 and Tide.ashore(g, t) else 1.0) * Grove.aid(g, t)
+	for t: Tower in g.towers.values():
+		if Tower.sums: t.aid = many + (beside - 1.0 if beside != 1.0 and in_rank(g, t) else 0.0) + (shore - 1.0 if shore != 1.0 and Tide.ashore(g, t) else 0.0) + Grove.aid(g, t) - 1.0; continue
+		t.aid = many * (beside if beside != 1.0 and in_rank(g, t) else 1.0) * (shore if shore != 1.0 and Tide.ashore(g, t) else 1.0) * Grove.aid(g, t)
 static func in_rank(g: Node3D, t: Tower) -> bool:
 	for v: Vector2i in t.foot: for d in 6: var o: Tower = g.tower_at(Hex.next(v, d)); if o and o != t and not o.d.has("seat"): return true
 	return false

@@ -98,7 +98,7 @@ func beside() -> Array:
 	var o := []; for v: Vector2i in t.foot: for i in 6: var u := Hex.next(v, i); if not u in t.foot and not u in o and g.w.h.has(u): o.append(u)
 	return o
 ## Goods in the middle of the night (at dawn: brings).
-func give(k: String, n: int, at := Vector3.INF) -> void: if n > 0: g.give(k, n, t.position + Vector3(0, t.tall + 0.4, 0) if at == Vector3.INF else at)
+func give(k: String, n: int, at := Vector3.INF) -> void: if n > 0: g.give(k, n, t.position + Vector3(0, t.top + 0.4, 0) if at == Vector3.INF else at)
 ## Castle health for a deed in the night (each ringing, each flight). False: the castle has too little left (FLOOR), nothing was taken, do not do it.
 func pay_health(n: int) -> bool: return pay(g, t, asks(n))
 ## What a deed of this price really takes: one less with Small Print, but never nothing.
@@ -157,7 +157,7 @@ static func all(game: Node3D) -> Array: return game.towers.values().filter(func(
 ## Castle health for a tower, by day or night.
 static func pay(game: Node3D, who: Tower, n: int) -> bool:
 	if n <= 0: return true
-	if game.hp - n < FLOOR: if not game.quiet: game.fx.label(who.position + Vector3(0, who.tall + 0.5, 0), "Castle too weak", Color("ff9a7a"), 34)
+	if game.hp - n < FLOOR: if not game.quiet: game.fx.label(who.position + Vector3(0, who.top + 0.5, 0), "Castle too weak", Color("ff9a7a"), 34)
 	if game.hp - n < FLOOR: return false
 	game.hp -= n; Diary.say("paid", {"id": who.id, "at": Diary.at(who.cell), "health": n}); bleeds(game, n, null)
 	if not game.quiet: game.fx.label(game.castle.position + Vector3(0, 3.2, 0), "-%d" % n, Color("c79bff"), 44); game.fx.ring(who.position, Color(0.72, 0.5, 1.0, 0.8), 1.4 * who.wide(), 0.6); game.hud.changed()
@@ -192,7 +192,7 @@ static func stops(game: Node, f: Foe) -> Wall:
 	for x: Wall in game.walls: if x.cells.has(f.cell) and (not x.big or f.size >= x.least): return x
 	return null
 static func batter(game: Node3D, f: Foe, x: Wall) -> void:
-	x.hp -= f.d.get("blow", 10.0) * Drill.fierce(game) * (1.5 if f.tag == "boss" else 1.0); if not game.quiet: game.fx.chips(f.chest(), Color("b9ab92"), 4); game.sfx.play("clank", -16, 0.8)
+	x.hp -= f.d.get("blow", 10.0) * Drill.fierce(game) * (1.5 if f.tag == "boss" else 1.0); if not game.quiet: game.fx.chips(f.chest(), Color("b9ab92"), 4); game.sfx.play("clank", -16, 0.8); Voices.say(game, f, "strike")
 	if x.hp <= 0.0 and x in game.walls: down(game, x)
 ## Who lends what to whom: counted when something is built, picked, taken down, and at dusk. First the touching ones, then those in reach, for a tower on a terrace sees further itself. Of two givers of one name the better one counts.
 static var ears := {}          ## tower -> the deeds that listen to it
