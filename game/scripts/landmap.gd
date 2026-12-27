@@ -59,7 +59,7 @@ func _tell(m: ShaderMaterial) -> void: m.set_shader_parameter("land_area", Vecto
 func material(shader: String, order := 0) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.render_priority = order; m.shader = load("res://shaders/%s.gdshader" % shader); know(m)
 	if shader == "tile": m.set_shader_parameter("gravel", load("res://assets/water/gravel.png"))
-	if shader in ["tile", "far", "far_air"]: for s in ["sandstone", "granite", "cliff"]: m.set_shader_parameter(s, load("res://assets/water/%s.png" % s))
+	if shader in ["tile", "far", "far_air"]: for s in ["sandstone", "granite", "cliff", "boulder", "boulder_form"]: m.set_shader_parameter(s, load("res://assets/water/%s.png" % s))
 	if shader == "tile": m.set_shader_parameter("snowy", load("res://assets/water/snow.png"))
 	return m
 ## Any other material can read the map too (the glitter of sun and moon does).

@@ -60,7 +60,7 @@ func floor_() -> void:
 
 # ------------------------------------------------------------------ with the real screen
 func decrees() -> void:
-	g.day = 1; g.res.gold = 300; g.begin_day(); var h: Hud = g.hud; mem.a = g.run.asked.duplicate(); ok(await until_(func(): return h.modal() and h.window == h.decree_w, 8.0), "day 2: a decree is asked for"); await wait(0.7)
+	g.day = 1; g.res.gold = 300; g.begin_day(); var h: Hud = g.hud; mem.a = g.run.asked.duplicate(); ok(await until_(func(): return h.modal() and h.window == h.decree_w, 8.0), "day 2: a decree is asked for"); h.others_b.pressed.emit(); ok(g.run.asked == mem.a and g.res.gold == 300, "an N in its first moment, meant for the board of damage, costs nothing"); await wait(0.7)
 	ok(is_instance_valid(h.others_b) and h.others_b.is_visible_in_tree() and not h.others_b.disabled, "with the button for three others"); var at := h.window.get_global_rect(); ok(at.position.y >= 0 and at.end.y <= h.root.size.y and at.encloses(h.others_b.get_global_rect()), "all of it on the screen")
 	await tap(KEY_N); await wait(0.2); mem.b = g.run.asked.duplicate(); ok(others(mem.a, mem.b), "N: %s, then %s" % [mem.a, mem.b]); ok(g.res.gold == 300 - Data.REROLL.gold, "it cost %d gold" % Data.REROLL.gold); ok(h.modal() and h.window == h.decree_w and not is_instance_valid(h.others_b), "the window stands there again, without the button")
 	await tap(KEY_N); ok(g.run.asked == mem.b and g.res.gold == 300 - Data.REROLL.gold, "a second N does nothing"); ok(Run.kept().luck.rolls == 1, "written down at once"); again({"load": true})
@@ -74,8 +74,8 @@ func to_wager() -> void:
 	var n := 3; while Wager.turn(g.run, n) < 0: n += 1
 	g.run.past = range(1, n).map(func(i): return g.run.plan(i).mood); g.run.past.assign(g.run.past); g.day = n - 1; g.run.decided = g.day; g.stats.met = ["goblin", "orc", "wolf_rider"]; g.begin_day(); g.run.asked = []
 func wagers() -> void:
-	ok(Wager.now(g.run).is_empty(), "the first day has none"); to_wager(); var h: Hud = g.hud; var w := Wager.now(g.run); await wait(0.6); ok(not w.is_empty() and not w.on, "night %d: %s" % [g.day + 1, w]); ok(is_instance_valid(h.wager) and h.wager.visible, "the plaque lies there")
-	var me := h.wager.get_global_rect(); ok(Rect2(Vector2.ZERO, h.root.size).encloses(me) and not me.intersects(h.horn.get_global_rect()) and not me.intersects(h.tonight.get_global_rect()), "on the screen, not over the horn: %s" % me)
+	ok(Wager.now(g.run).is_empty(), "the first day has none"); to_wager(); var h: Hud = g.hud; var w := Wager.now(g.run); await wait(0.6); ok(not w.is_empty() and not w.on, "night %d: %s" % [g.day + 1, w]); ok(h.note_b.is_visible_in_tree() and h.note_key.is_visible_in_tree() and h.note_face.is_visible_in_tree(), "the sign under the enemies shows it")
+	await tap(KEY_O); await wait(0.4); ok(is_instance_valid(h.wager) and h.wager.is_visible_in_tree() and not w.on, "O opens it, nothing is taken yet"); var me := h.says.get_global_rect(); ok(me.encloses(h.wager.get_global_rect()) and Rect2(Vector2.ZERO, h.root.size).encloses(me) and not me.intersects(h.horn.get_global_rect()) and not me.intersects(h.tonight.get_global_rect()), "on the screen, not over the horn: %s" % me)
 	var c: Dictionary = g.count(); var plain := JSON.stringify(g.run.plan(g.day + 1)); await tap(KEY_O); var d: Dictionary = g.count(); ok(w.on and d.get(w.foe, 0) == c.get(w.foe, 0) + w.many, "O: %d more of %s among the faces: %s" % [w.many, w.foe, h.faces[w.foe].l.text]); ok(h.faces[w.foe].l.text == str(d[w.foe]), "the faces say so at once")
 	await tap(KEY_O); ok(not w.on and JSON.stringify(g.run.plan(g.day + 1)) == plain, "O again: the night is exactly as it was"); g.pick(g.NOWHERE); await press(h.wager_b); ok(w.on, "a click takes it, too"); mem.w = w.duplicate(); mem.c = d; ok(Run.kept().luck.wager.on, "written down"); again({"load": true})
 func wager_kept() -> void:

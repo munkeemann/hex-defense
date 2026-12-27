@@ -12,8 +12,8 @@ static func answers(id: String, trait_: String) -> bool: return Data.TOWERS.has(
 static func clang(g: Node3D, f: Foe, off: bool) -> void:
 	var now := Time.get_ticks_msec(); if now - f.rang < 170: return
 	f.rang = now
-	if off: g.fx.sparks(f.chest(), Color(0.50, 0.55, 0.64), 4, 2.0, 0.14); g.sfx.play("hit_iron", -16, 0.85)
-	else: g.fx.sparks(f.chest(), Color(1.0, 0.96, 0.80), 9, 4.6, 0.26); g.sfx.play("hit_iron", -12.5, 1.3)
+	if off: g.fx.sparks(f.breast(), Color(0.50, 0.55, 0.64), 4, 2.0, 0.14); g.sfx.play("hit_iron", -16, 0.85)
+	else: g.fx.sparks(f.breast(), Color(1.0, 0.96, 0.80), 9, 4.6, 0.26); g.sfx.play("hit_iron", -12.5, 1.3)
 const LAST := 4               ## so near the castle everybody sees everybody
 ## Once a step of the night, after they have walked.
 static func step(g: Node3D, dt: float) -> void:
@@ -38,7 +38,7 @@ static func look(g: Node3D) -> void:
 		f.hidden = h
 		if not h: g.entered.append(f.cell)          # towers that sleep because nobody they see came near look again
 		if g.quiet or not f.model: continue
-		f.cloak(h); if not h: g.fx.flash(f.chest(), Color(0.75, 0.88, 1.0), 1.7 * f.size, 0.22); g.fx.ring(f.position, Color(0.70, 0.84, 1.0, 0.8), 0.9 * f.size + 0.3, 0.4)
+		f.cloak(h); if not h: g.fx.flash(f.breast(), Color(0.75, 0.88, 1.0), 1.7 * f.size, 0.22); g.fx.ring(f.position, Color(0.70, 0.84, 1.0, 0.8), 0.9 * f.size + 0.3, 0.4)
 const GREEN := Color(0.32, 1.0, 0.50)
 ## The shaman: everybody round him who bleeds gets a share of his health back.
 static func heal(g: Node3D, f: Foe, d: Dictionary) -> void:
@@ -48,10 +48,10 @@ static func heal(g: Node3D, f: Foe, d: Dictionary) -> void:
 	if g.quiet or f.hidden: return
 	Voices.say(g, f, "taunt")
 	g.fx.ring(f.position, Color(GREEN, 0.75), 0.9 + d.near * 1.3, 0.55); l.sort_custom(func(a, b): return a.at.distance_squared_to(f.at) < b.at.distance_squared_to(f.at))
-	for o: Foe in l.slice(0, 5): thread(g, f, o.chest()); if not o.hidden: g.fx.sparks(o.chest(), GREEN, 4, 1.4, 0.16)
+	for o: Foe in l.slice(0, 5): thread(g, f, o.breast()); if not o.hidden: g.fx.sparks(o.breast(), GREEN, 4, 1.4, 0.16)
 ## A thin green line from him who does it to him for whom it is done: whoever sees it knows whom to strike first.
 static func thread(g: Node3D, f: Foe, to: Vector3) -> void:
-	var a := f.chest() + Vector3(0, f.size * 0.5, 0); g.fx.streak([a, a.lerp(to, 0.5) + Vector3(0, 0.35 + a.distance_to(to) * 0.08, 0), to], Color(GREEN, 0.85), 0.05, 0.16, 0.38)
+	var a := f.breast() + Vector3(0, f.size * f.drawn * 0.5, 0); g.fx.streak([a, a.lerp(to, 0.5) + Vector3(0, 0.35 + a.distance_to(to) * 0.08, 0), to], Color(GREEN, 0.85), 0.05, 0.16, 0.38)
 ## Who fell on the ground lies there for a while: [seconds, hexagon, his road, how far on it, his side of it, his gate, his pace on it].
 const LIES := 9.0
 static func fell(g: Node3D, f: Foe) -> void:

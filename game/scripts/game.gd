@@ -8,6 +8,7 @@ var w: World
 var board: Board
 var marks: Marks
 var swim: Swim               ## and the blue one of those who come by water
+var ways: Ways               ## how the land itself shows them
 var flight: Flight           ## the dotted way of those who fly
 var fx: Fx
 var sfx: Sfx
@@ -113,11 +114,12 @@ func _ready() -> void:
 	look = home_view(); if run and run.three() and run.added() == 0: look.z += 6.0; w.land.stand.w = 46.0 * maxf(1.0, 1.78 / get_viewport().get_visible_rect().size.aspect()); zoom = w.land.stand.w; want_zoom = zoom          # three gates, only there: from further off, on the narrower screen of the Deck further still, and further south none of them lies behind the bar or the horn
 	want = look; board = null; if run and not quiet: growth = Growth.new(); add_child(growth); growth.begin(self)          # a run draws its land with a board and a scenery of its own
 	Foe.in_run = run != null; Foe.long = run != null and run.long; if not board: board = Board.new()
-	add_child(board); board.setup(w); marks = Marks.new(); add_child(marks); marks.setup(board); flight = Flight.new(); add_child(flight); flight.setup(self); swim = Swim.new(); add_child(swim); swim.setup(self)
+	add_child(board); board.setup(w); marks = Marks.new(); add_child(marks); marks.setup(board); flight = Flight.new(); add_child(flight); flight.setup(self); swim = Swim.new(); add_child(swim); swim.setup(self); ways = Ways.new(); add_child(ways); ways.setup(self)
 	fx = Fx.new(); fx.quiet = quiet; add_child(fx); sfx = Sfx.new(); sfx.quiet = quiet or "--padcheck" in args or "--updatecheck" in args or "--smoke" in args or "--runsmoke" in args or "--watersave" in args or "--runcheck" in args or "--allycheck" in args or "--choicetest" in args or "--roads3check" in args or "--barcheck" in args or args.any(func(a): return a.begins_with("--shot")); add_child(sfx)
 	stage(); Deck.open(self); if growth: growth.staged()
 	if not quiet: life = Life.new(); add_child(life); life.setup(self)
 	Diary.open(self)
+	if run and not quiet and not went_on and run.added() == 0 and not run.three(): opening()
 	fresh(); hud = Hud.new(); add_child(hud); hud.setup(self); if not quiet: pad = Gamepad.new(); add_child(pad); pad.setup(self)
 	pace()          # whatever the scene before this one has left behind
 	if run and not quiet: go_on.call_deferred()
@@ -434,7 +436,16 @@ func rules() -> Dictionary: return run.R if run else Data.RUN
 func home_view() -> Vector3: return Vector3(w.land.look.x, 0, w.land.look.y)
 ## How far one may draw back: in a run until about half of the land fits.
 func farthest() -> float: return clampf(46.0 + 0.34 * maxf(w.land.box.size.y - 50.0, w.land.box.size.x * 1.2 - 70.0), 60.0, 150.0) if run else w.land.stand.w + maxf(w.land.far - Valley.FAR, 0.0)
-func fly_to(p: Vector3) -> void: want = Vector3(p.x, 0, p.z); want_zoom = minf(want_zoom, Daylight.PLAY)
+## The first look at a new valley: as near as the game is played, but the enemy's gate and the castle both lie in the picture. The first horn brings the eye nearer, unless the player has chosen himself.
+var opened := 0.0
+func opening() -> void:
+	var t: float = light.tilt; light.tilt = 0.0; opened = Daylight.PLAY; look = want
+	while opened < Daylight.FLY:
+		zoom = opened; want_zoom = opened; framed = 100.0; aim_camera(0.99)          # (framed comes out as 1, as with the panels: they are not there yet)
+		if gates.all(func(o): return cam.unproject_position(o.position + Vector3(0, 1.6, 0)).y > Hud.LINE + 28.0 and cam.unproject_position(castle.position).y < get_viewport().get_visible_rect().size.y * 0.84): break
+		opened = minf(opened + 0.4, Daylight.FLY)
+	zoom = opened; want_zoom = opened; light.tilt = t
+func fly_to(p: Vector3) -> void: want = Vector3(p.x, 0, p.z); want_zoom = minf(want_zoom, Daylight.FLY)
 ## Those who walk together, the group nearest to the castle first: [its first one, how many, the hexagon of its last one, steps to the castle].
 func bands() -> Array:
 	var l := PackedVector2Array(); for i in foes.size(): if not foes[i].dead and not foes[i].hidden: l.append(Vector2(foes[i].progress(), i))
@@ -596,7 +607,7 @@ func start_night() -> void:
 	if state != BUILD: return
 	if run and run.owes_pick() and not quiet: hud.decree(); return          # first the ally and the decree of this morning
 	if not quiet and not Alliance.housed(self): hud.nudge("Place the house first"); return
-	catch_up(); hold(""); pick(NOWHERE); finish_orders(); state = DUSK; marks.routes = []; sfx.play("horn", -3); stand_idlers()
+	catch_up(); hold(""); pick(NOWHERE); finish_orders(); state = DUSK; marks.routes = []; sfx.play("horn", -3); stand_idlers(); if workers <= 0: learn("horn")
 	alarm.clear(); alarms = 0; calm = false; fire.clear(); waits.clear(); began_at = speed
 	queue = []; held = false; night_t = -1.0; castle_cd = 0.0; slain = 0; through = 0; for t: Tower in towers.values(): t.alone = false
 	forget_night(true)
@@ -604,12 +615,12 @@ func start_night() -> void:
 	if run:
 		run.decide(day + 1); run.keep(save(), false, true); queue = run.muster(day + 1); if run.grows(day + 1) and not quiet: run.think()
 	else: for g in groups(): for i in g[2]: queue.append([g[0] + i * g[3], g[1], g[4]])
-	queue.sort_custom(func(a, b): return a[0] < b[0]); total = queue.size()
+	queue.sort_custom(func(a, b): return a[0] < b[0]); total = queue.size(); if not quiet: Horde.choose(queue)
 	Blows.clear(self); Drill.clear(self)
 	Deeds.stand(self); Foe.hush = Deeds.peace(self); deeds.clear(self)
 	fallen.clear(); risen = 0; landed = 0; Deed.nightfall(self)          # after the save: who comes back to this night pays anew
 	Wager.horn(self); Diary.horn(); if quiet: state = NIGHT; return
-	if run and queue: var p := way(queue[0][2]); fly_to(w.pos(p[mini(3, p.size() - 1)])); want_zoom = minf(want_zoom, Daylight.HORN)          # where the first of them will come out, and near enough to see who they are
+	if run and queue: var p := way(queue[0][2]); fly_to(w.pos(p[mini(3, p.size() - 1)])); want_zoom = Daylight.PLAY if want_zoom == opened else minf(want_zoom, Daylight.HORN); opened = 0.0          # where the first of them will come out, and near enough to see who they are
 	later(hud.night_jobs() + [func(): sfx.music(1.0), salute])
 	light.turn(false); light_tw = create_tween(); var t := light_tw; t.tween_method(set_night, 0.0, 1.0, 2.6); t.tween_callback(night_falls)
 func dawn() -> void:
@@ -728,13 +739,14 @@ func next_out() -> int:
 func spawn(q: Array) -> void:
 	var f := Foe.new(); add_child(f); var d: Dictionary = Data.FOES[q[1]]; Foe.none = run != null and run.long and q[5] == "boss" and Kings.crowd(run.king_key(day + 1)); f.setup(q[1], way(q[2], d.climb, d.get("float", false), q[6] if q.size() > 6 else 0), tough()); f.from = q[2]; Foe.none = false
 	if run: run.arm(f, q)
+	if not quiet: Horde.heads(f, q)
 	if d.climb == Swim.SWIM: Swim.enters(self, f)
 	f.place(self); foes.append(f)
 	if not quiet:
 		fx.flash(f.position + Vector3(0, 0.8, 0), Color(1, 0.3, 0.1), 2.2, 0.3)
 		if run and run.long and q[5] == "boss" and (run.boss_came == 1 or not Kings.crowd(f.court.key)) or q[1] in ["troll", "lich"] and not run_of_many(q[1]) or q[1] in ["wyvern", "juggernaut", "necromancer", "champion"] and not foes.any(func(x): return x != f and x.kind == q[1]): sfx.play("boss", -6); hud.shout("%s!" % (q[4] if run and q[4] != "" else Data.FOES[q[1]].name), Data.FOES[q[1]].color); fx.shake = 0.12
 		if q.size() > 5 and q[5] == "boss" and (not run or not run.long or run.boss_came == 1): Omen.come(self, f)
-		Antics.of(self).enters(f); var m := f.model; m.scale = Vector3.ONE * 0.2; create_tween().tween_property(m, "scale", Vector3.ONE * f.bulk * f.grown * f.drawn, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		Antics.of(self).enters(f); var m := f.model; m.scale = Vector3.ONE * 0.2; create_tween().tween_property(m, "scale", Vector3.ONE * f.bulk * f.grown * f.drawn, 1.1 if f.leads else 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 ## In the long run trolls and liches come by the dozen: only the first of each kind is called out.
 func run_of_many(k: String) -> bool: return run != null and run.long and foes.filter(func(x): return x.kind == k).size() > 1
 func foe_hits(f: Foe) -> void:
@@ -808,7 +820,7 @@ class Shot:
 	# a blow that runs outwards (rush)
 	var runs := false; var gone := 0.0; var far: float; var cells: Dictionary; var hit := {}; var stagger: float; var line := []
 	# the Thane's weapons (ForgeShots): the how manieth of its volley (a spear: how many it has gone through), whether it has left yet, where it was a moment ago
-	var nr := 0; var begun := false; var was: Vector3
+	var nr := 0; var begun := false; var was: Vector3; var off: Vector3
 func loose(kind: String, from: Vector3, f: Foe, dmg: float, t: Tower) -> void:
 	var n: Node3D = Node3D.new() if quiet or kind in Fx.DRAWN else fx.shell(kind); add_child(n); n.position = from; var way_: float = (t.start() if t else from).distance_to(f.chest())          # (never from the hand that moves: Tower.start)
 	var x := Shot.new(); x.node = n; x.kind = kind; x.from = from; x.foe = f; x.to = f.chest(); x.dur = FLIGHT[kind][0] + way_ * FLIGHT[kind][1]; x.arc = FLIGHT[kind][2]; x.dmg = dmg; x.tower = t; x.straight = kind in ["arrow", "quarrel", "spear", "burr"]
@@ -818,7 +830,7 @@ func loose(kind: String, from: Vector3, f: Foe, dmg: float, t: Tower) -> void:
 	shots.append(x)
 ## It leaves: launch, flight and shadow are told to the effects at once (Fx.leaves).
 func trail_of(x: Shot) -> void:
-	var to := will_be(x.foe, x.dur) + Vector3(0, x.foe.size * x.foe.drawn * 0.55, 0) if x.straight and is_instance_valid(x.foe) and not x.foe.dead else x.to          # an arrow goes after him: it knows beforehand where they will meet
+	var to := will_be(x.foe, x.dur) + x.foe.aside + Vector3(0, x.foe.size * x.foe.drawn * 0.55, 0) if x.straight and is_instance_valid(x.foe) and not x.foe.dead else x.to          # an arrow goes after him: it knows beforehand where they will meet
 	fx.leaves(x, to, x.from.distance_to(to) * x.arc)
 static func way_dir(a: Vector3, b: Vector3) -> Vector3: var q := Vector3(b.x - a.x, 0.0, b.z - a.z); return q.normalized() if q.length() > 0.01 else Vector3.FORWARD
 const LEAVES := 5.44          ## how an animal lies in the sling as that opens (little_trebuchet.glb, "fire" at 0.34 s): so far it has tipped back
@@ -1037,26 +1049,26 @@ func tower_fires(t: Tower) -> void:
 			else: fx.wave(t, p, Color(Blaze.of(t), 0.5), 11.0, 4.6, 0.9, 0.1, 0.28); fx.blaze.smash(p, 1.0 * t.wide(), Blaze.of(t)); fx.shake = maxf(fx.shake, 0.07); sfx.play("stone_sword", -7)
 			for q in near(t.cells):
 				if not Traits.meets(t, q): continue
-				var away := Vector2(q.position.x - t.position.x, q.position.z - t.position.z); if t.d.get("brush", false): fx.chips(q.position + Vector3(0, 0.3, 0), Color("6f9a45"), 2); fx.jolt(q, away, 0.0, 0.16, 0.2)
+				var away := Vector2(q.position.x - t.position.x, q.position.z - t.position.z); if t.d.get("brush", false): fx.chips(q.position + q.aside + Vector3(0, 0.3, 0), Color("6f9a45"), 2); fx.jolt(q, away, 0.0, 0.16, 0.2)
 				elif t.d.get("thrust", false): fx.sparks(q.breast(), Color(0.95, 0.96, 1.0), 4, 2.2, 0.15); fx.jolt(q, away, 0.03, 0.3, 0.22)
 				else: fx.jolt(q, away, 0.30 if q.cell == at else 0.12, 0.6, 0.36)
 				strike(q, n * (1.0 if q.cell == at else t.sweep()), t)
 			for q: Foe in thrown: if not q.dead: throw_down(q, throws[q.kind], t)
 		"bolt":
-			var pts := [t.eye(), f.chest()]; var hit := [f]
+			var pts := [t.eye(), f.breast()]; var hit := [f]
 			while hit.size() < t.chain():
 				var best: Foe = null; var least := INF; var last: Vector3 = hit[-1].at; var far := LEAP * (Tide.WET.leap if hit[-1].woes.has("wet") else 1.0)
 				for q: Foe in foes:
 					var away := q.at.distance_to(last); if away < least and away < (far if not q.woes.has("wet") else LEAP * Tide.WET.leap) and not q in hit and Traits.may(t, q): least = away; best = q
 				if not best: break
-				hit.append(best); pts.append(best.chest())
+				hit.append(best); pts.append(best.breast())
 			fx.bolt(pts); sfx.play("lightning", -11)
 			for i in hit.size(): strike(hit[i], n * pow(0.75, i), t)
 		"frost":
 			fx.wave(t, t.position, Color(0.42, 0.76, 1, 0.55), 9.5, 2.6 + t.base_range() * 1.6, 1.3, 0.10, 0.4); fx.blaze.freeze(t.position, 0.45 + 0.35 * t.wide(), 0); sfx.play("frost_wave", -19)
 			for q: Foe in near(t.cells):
 				if not Traits.meets(t, q): continue
-				if q.slow <= 0.0 and not quiet: fx.blaze.freeze(q.position, 0.34 + 0.22 * q.size)          # whom the frost takes hold of; after that his crust shows it
+				if q.slow <= 0.0 and not quiet: fx.blaze.freeze(q.position + q.aside, 0.34 + 0.22 * q.size)          # whom the frost takes hold of; after that his crust shows it
 				q.take_cold(t.slow(), t.slow_for()); strike(q, n, t)
 		"axe", "spit", "rocket", "vent", "lava", "flame", "pour": Forge.fires(self, t, f, n)
 	Blows.fired(t)
@@ -1266,7 +1278,7 @@ func upgrade(t: Tower, pick_ := "a") -> void:
 	var c := up_cost(t); var night_ := state == NIGHT; var s := "Wait a moment" if not may_better() else ("Level %d from day %d on" % [t.lvl + 1, rules().levels_from[t.lvl - 3] + 1] if run and run.long and t.lvl < 8 else "Fully upgraded") if t.lvl >= best_level() else "No workers left today" if workers <= 0 and not night_ else short_of(c)
 	if s.begins_with("You need"): hud.wants = c
 	if s != "": sfx.play("click", -10, 0.6); hud.nudge(s); return
-	pay(c); if night_: stats.nightly = true
+	pay(c); if night_: stats.nightly = true; learn("nightly")
 	else: workers -= 1; t.hands += int(t.day == day)
 	t.lvl += 1; t.picks.append(pick_); t.aim_cells(w); Diary.say("better", {"pick": pick_, "id": t.id, "at": Diary.at(t.cell), "to": t.lvl, "price": c}.merged({"night": snappedf(night_t, 0.1)} if night_ else {}))
 	for k in c: t.spent[k] = t.spent.get(k, 0) + c[k]
@@ -1323,7 +1335,7 @@ func march(dt: float) -> void:
 		c.k += dt * c.speed * (1.0 if c.phase == 0 else -1.0)
 		if c.phase == 0 and c.k >= last: c.k = last; c.phase = 1; c.t = 0.75; pose(c.node, "work"); sfx.play("build", -16, 1.4)
 		if c.phase == 2 and c.k <= c.from: c.node.queue_free(); crew.erase(c); continue
-		var i := clampi(int(c.k), 0, c.path.size() - 1); var q := w.along(c.path, i, c.k - i); c.node.position = q[0]; c.node.rotation.y = Hex.yaw(q[1] * (1.0 if c.phase == 0 else -1.0))
+		var i := clampi(int(c.k), 0, c.path.size() - 1); var q := w.along(c.path, i, c.k - i); c.node.position = q[0] + Vector3(0, Tread.lift(board, c.path, i, c.k - i), 0); c.node.rotation.y = Hex.yaw(q[1] * (1.0 if c.phase == 0 else -1.0))
 ## All of them at the horn; or only what is being done on this ground.
 func finish_orders(on: Array[Vector2i] = []) -> void:
 	for c in crew.duplicate():
@@ -1563,7 +1575,7 @@ func refresh_marks() -> void:
 	if tool == "" :
 		if towers.has(picked):
 			for c in towers[picked].cells: paint[c] = REACH if towers[picked].cells[c] == 0 else REACH_UP
-			var t: Tower = towers[picked]; line = Color(0.65, 0.88, 1, 0.95); marks.aim(t.foot, t.cells, Glyph.blind_of(w, t.id, t.foot, t.side, t.base_range(), t.law, t.cells), t.front(), t.arc(), their_road())
+			var t: Tower = towers[picked]; line = Color(0.65, 0.88, 1, 0.95); marks.aim(t.foot, {}, {}, t.front(), t.arc())          # what it hits and what it owes to its height one has to know while it is in the hand; here the line round its reach is enough
 		elif tower_at(v):
 			for c in tower_at(v).cells: paint[c] = Color(REACH, 0.18)
 			line = Color(0.6, 0.85, 1, 0.7)
@@ -1589,7 +1601,7 @@ func refresh_marks() -> void:
 		elif not done: rings[v] = good if fits else no; if not fits: paint[v] = Color(0.96, 0.0, 0.14, 0.7)
 		if done: for u in (tower_at(v).foot if tower_at(v) else [v]): rings[u] = Color(1.0, 0.84, 0.40, 1)
 	show_routes(); if as_if: as_it_is()          # the arrows show how they would walk if it stood there
-	marks.points(rings); marks.pale(hits == 0); marks.paint(paint, line)
+	marks.points(rings); marks.pale(hits == 0); marks.paint(paint, line, tool == "")
 	lit = lit_by()
 ## The hand moves on while a tower is picked: as long as all this is as it was when its reach was painted, that lies there already and only the ring goes along. A volcano has three hundred hexagons.
 var lit := []
@@ -1657,6 +1669,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		match k:
 			KEY_ESCAPE: if tool != "": hold(tool) 
 			elif towers.has(picked) or works.has(picked): pick(NOWHERE)
+			elif hud.note_pin: hud.shut_note()
 			else: hud.menu()
 			KEY_SPACE: if state == BUILD: start_night()
 			elif state == NIGHT: hud.cycle_speed()
@@ -1681,10 +1694,10 @@ func _unhandled_input(e: InputEvent) -> void:
 				elif state == BUILD and k == KEY_F: hold("raise")
 				elif state == BUILD and k == KEY_V: hold("lower")
 				elif k == KEY_H: hire()
-				elif k == KEY_O and is_instance_valid(hud.wager_b) and hud.wager_b.is_visible_in_tree(): Wager.press(self)
+				elif k == KEY_O: hud.ask_note()
 ## Turns round what lies in the middle of the picture, so that the valley stays in it.
 func turn_view(a: float) -> void:
-	var near := smoothstep(Daylight.PLAY, 12.0, want_zoom); var out_ := smoothstep(Daylight.PLAY, w.land.stand.w, want_zoom)
+	var near := smoothstep(Daylight.FLY, 12.0, want_zoom); var out_ := smoothstep(Daylight.FLY, w.land.stand.w, want_zoom)
 	var arm := Basis(Vector3.UP, want_yaw) * Vector3(0, 0, lerpf(lerpf(lerpf(REACH_IN, 3.0, steepness(want_lean)), 0.5, near), 8.0, out_)); want_yaw += a          # from the middle of the picture to where the camera looks
 	want += (arm.rotated(Vector3.UP, a) - arm) / lerpf(1.0, 1.0 if run else 0.6, out_); want.y = 0.0
 ## The wheel goes down: from now on the mouse tilts and turns the view. Two quick clicks bring back the usual one.
@@ -1698,18 +1711,19 @@ func tilt_view(by: Vector2) -> void:
 	var to := clampf(want_lean + by.y * 0.16, FLAT, STEEP)
 	if to > want_lean or rest.y < 0.03: want_lean = to          # it does not go into a mountain
 	turn_view(deg_to_rad(-by.x * 0.22)); swung = true
+func learn(k: String) -> void: if hud and not quiet: hud.learn(k)
 ## 0 = as flat as the painted picture, 1 = from here one sees behind the tables.
 func steepness(a: float) -> float: return clampf((a - 34.0) / 13.0, 0.0, 1.0)
 func keep_view(file := VIEW) -> void:
 	if file == VIEW and not OS.get_cmdline_user_args().is_empty(): return          # tests and pictures leave the player's view alone
-	var c := ConfigFile.new(); c.set_value("view", "lean", want_lean); c.set_value("view", "swung", swung); c.set_value("view", "turned", turned); c.set_value("view", "shakes", Gamepad.shakes); c.set_value("view", "speed", speed); c.set_value("view", "commander", Commanders.picked); c.set_value("view", "full", Screen.full); c.set_value("view", "quakes", Screen.shakes); c.set_value("view", "tally", Tally.open); c.set_value("view", "medals", Hud.spread); c.save(file)
+	var c := ConfigFile.new(); c.set_value("view", "lean", want_lean); c.set_value("view", "swung", swung); c.set_value("view", "turned", turned); c.set_value("view", "shakes", Gamepad.shakes); c.set_value("view", "speed", speed); c.set_value("view", "commander", Commanders.picked); c.set_value("view", "full", Screen.full); c.set_value("view", "quakes", Screen.shakes); c.set_value("view", "board", Tally.open); c.set_value("view", "learned", Hud.learned); c.set_value("view", "medals", Hud.spread); c.set_value("view", "arrows", Ways.arrows); c.save(file)
 static var led := false
 func recall_view(file := VIEW) -> void:
 	var first := not led; led = true          # also if there is no file yet: the one that lead() writes would else be read at the next start of a scene, over the head of whoever leads a kept run
 	var c := ConfigFile.new(); if c.load(file) != OK: return
 	if first: var who := str(c.get_value("view", "commander", "marshal")); if Commanders.has(who): Commanders.picked = who          # once: later the last run may have had another
 	if Screen.asks(): Screen.fill(bool(c.get_value("view", "full", true)))
-	want_lean = clampf(float(c.get_value("view", "lean", LEAN)), FLAT, STEEP); lean = want_lean; swung = bool(c.get_value("view", "swung", false)); turned = bool(c.get_value("view", "turned", false)); Gamepad.shakes = bool(c.get_value("view", "shakes", true)); Screen.shakes = bool(c.get_value("view", "quakes", true)); Tally.open = bool(c.get_value("view", "tally", true)); Hud.spread = bool(c.get_value("view", "medals", false)); speed = clampf(roundf(float(c.get_value("view", "speed", 1.0))), 1.0, 3.0)
+	want_lean = clampf(float(c.get_value("view", "lean", LEAN)), FLAT, STEEP); lean = want_lean; swung = bool(c.get_value("view", "swung", false)); turned = bool(c.get_value("view", "turned", false)); Gamepad.shakes = bool(c.get_value("view", "shakes", true)); Screen.shakes = bool(c.get_value("view", "quakes", true)); Tally.open = bool(c.get_value("view", "board", false)); Hud.learned = c.get_value("view", "learned", {}); Hud.spread = bool(c.get_value("view", "medals", false)); Ways.arrows = bool(c.get_value("view", "arrows", false)); speed = clampf(roundf(float(c.get_value("view", "speed", 1.0))), 1.0, 3.0)
 func fly(dt: float) -> void:
 	if swinging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and not (pad and pad.tilts): swing(false)
 	if dragging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT): dragging = false          # let go where the game could not hear it: over a window, or while land was chosen
@@ -1725,8 +1739,8 @@ var still_eye := Transform3D.IDENTITY          ## where the camera is, without t
 func aim_camera(k: float) -> void:
 	if k == 1.0: light.settle()
 	look = look.lerp(want, k); zoom = lerpf(zoom, want_zoom, k); yaw = lerpf(yaw, want_yaw, k); lean = lerpf(lean, want_lean, k)
-	var s := w.land.stand; var stand := Vector3(s.x, s.y, s.z); var t: float = light.tilt; var out_ := smoothstep(Daylight.PLAY, s.w, zoom); var near := smoothstep(Daylight.PLAY, 12.0, zoom); var over := clampf((zoom - s.w) / 30.0, 0, 1);
-	env.ssao_intensity = 1.8 * smoothstep(0.25, 0.60, near); env.ssao_enabled = env.ssao_intensity > 0.02 and Deck.look("ssao") > 0          # soft contact shade only where one is close enough to see it: from afar it costs a millisecond and shows nothing
+	var s := w.land.stand; var stand := Vector3(s.x, s.y, s.z); var t: float = light.tilt; var out_ := smoothstep(Daylight.FLY, s.w, zoom); var near := smoothstep(Daylight.FLY, 12.0, zoom); var over := clampf((zoom - s.w) / 30.0, 0, 1);
+	env.ssao_intensity = 1.8 * smoothstep(0.34, 0.60, near); env.ssao_enabled = env.ssao_intensity > 0.02 and Deck.look("ssao") > 0          # soft contact shade only where one is close enough to see it: from afar it costs a millisecond and shows nothing
 	framed = lerpf(framed, float(hud != null and hud.visible and state != TITLE), k)
 	cam.fov = lerpf(Daylight.WIDE + 6.0 * framed * (1.0 - near), 60.0 - Daylight.WIDE * 0.7, over)
 	var low := lerpf(lerpf(34.0, 41.0, near), Daylight.LOW, out_); var lift := lerpf(lerpf(9.4, 0.8, near), Daylight.UP, out_)

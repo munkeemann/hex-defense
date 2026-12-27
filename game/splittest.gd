@@ -160,7 +160,7 @@ func arrows_true(where: String) -> void:
 	ok(i == n and lost == 0 and n > 0, "%s: %d of %d arrows are drawn, each where the slow words have it%s" % [where, n, l.size(), "" if lost == 0 else ", but %d are missing in the picture" % lost])
 func hues_of(k: String) -> int: return g.hud.faces[k].hues.size() if g.hud.faces.has(k) else 0
 func look() -> void:
-	await wait(0.4); var n := put_in(g.run, g.w); var luck := RandomNumberGenerator.new(); luck.seed = int(arg("seed", "1"))
+	Ways.arrows = true; await wait(0.4); var n := put_in(g.run, g.w); var luck := RandomNumberGenerator.new(); luck.seed = int(arg("seed", "1"))
 	for i in 4:          # a valley that does not part yet grows until it does
 		if g.way(0) != g.way(0, 1, false, 1): break
 		g.state = g.LAND; grow_(1, luck); await wait(1.0); var bare_ := []; for r_ in g.roads(): bare_.append_array(r_.filter(func(v): return not g.board.on_road(v)))

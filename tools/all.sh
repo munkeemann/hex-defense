@@ -36,6 +36,8 @@ LIST=("check|1|90|bash tools/check.sh"
 [ -e tools/choice.sh ] && LIST+=("choice|1|400|bash tools/choice.sh")
 [ -e tools/great.sh ] && LIST+=("great|1|300|bash tools/great.sh")
 [ -e tools/hand.sh ] && LIST+=("hand|1|200|bash tools/hand.sh")
+[ -e tools/brow.sh ] && LIST+=("brow|1|120|bash tools/brow.sh")
+[ -e tools/moon.sh ] && LIST+=("moon|1|200|bash tools/moon.sh")
 [ -e tools/long.sh ] && LIST+=("long|1|300|bash tools/long.sh plans" "longrules|1|420|bash tools/long.sh rules" "longsave|1|460|bash tools/long.sh save" "longbar|1|300|bash tools/long.sh bar")
 ask() { local n m s c q=(); IFS='|' read -r n m s c <<< "$1"; [ $s != 0 ] && q=(python tools/quiet.py $s); "${q[@]}" $c > $D/$n.txt 2>&1 < /dev/null; echo $? > $D/$n.code; }          # with nothing to read: wsl.exe would eat what this script still has to do
 fault() {          # the first line that says what is wrong, nothing if all is well

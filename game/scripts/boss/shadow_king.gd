@@ -15,7 +15,7 @@ static func step(g: Node3D, f: Foe, dt: float) -> void:
 	var was: bool = f.court.caught > 0.0; f.court.caught = HOLDS if seen(g, f) else f.court.caught - dt; var now: bool = f.court.caught > 0.0
 	if now != was: f.speed = f.court.pace * (SLOW if now else 1.0)
 	if g.quiet: return
-	if now and not was: g.fx.ring(f.position, Color(1.0, 0.85, 0.4, 0.9), 2.4, 0.6); g.fx.sparks(f.chest(), Color(1.0, 0.9, 0.55), 12, 4.0, 0.22)
+	if now and not was: g.fx.ring(f.position, Color(1.0, 0.85, 0.4, 0.9), 2.4, 0.6); g.fx.sparks(f.breast(), Color(1.0, 0.9, 0.55), 12, 4.0, 0.22)
 	if not f.hidden: return
 	f.court.dusk = f.court.get("dusk", 0.0) - dt; if f.court.dusk > 0.0: return          # a ring of dusk goes out from him, as wide as his cloak reaches: so one knows where he is
 	f.court.dusk = 1.1; g.fx.ring(f.position + Vector3(0, 0.05, 0), Color(0.42, 0.36, 0.85, 0.6), Kings.TRICKS.cloak.near * 1.75, 1.3)

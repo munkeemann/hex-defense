@@ -137,7 +137,11 @@ def main():
         for (k, _, cells, *_, rank, _), (W, G) in zip(jobs, pool.imap(one, jobs)):
             n = k+("_%d" % rank if rank else ""); say = lambda l: ", ".join("[%.2f, %.2f, %.2f, %.2f, %.2f%s]" % (*s[1], *s[2], ", 1" if len(s) > 3 and s[3] else "") for s in l); out.append('	"%s": {"W": [%s], "G": [%s]}' % (n, say(W), say(G))); print(n, len(cells), "hexagons: walls", len(W), "ground", len(G), flush=True)
             if len(W)+len(G) < 2: bare.append(n)
-    if only: open(R+"/out/few.txt", "w", encoding="utf8").write("\n".join(out))
+    if only:          # only their lines are new
+        f = R+"/game/scripts/sconces.gd"; L = open(f, encoding="utf8").read().split("\n"); new = {l.split('"')[1]: l for l in out}
+        for i, l in enumerate(L):
+            if l.startswith('\t"') and l.split('"')[1] in new: L[i] = new.pop(l.split('"')[1])+("," if l.endswith(",") else "")
+        open(f, "w", encoding="utf8", newline="\n").write("\n".join(L)); assert not new, "no line yet, run it for all: "+", ".join(new)
     else: open(R+"/game/scripts/sconces.gd", "w", encoding="utf8", newline="\n").write("class_name Sconces\n## Made by art/sconces.py, do not edit by hand: where torches find a wall (W) or room on the ground (G) on each tower, castle and workplace, in the model's own measure at turn 0: [x, y, z, the way they look (x, z), and 1 for what stands on the building and not on its paving], the best first.\nconst AT := {\n"+",\n".join(out)+"}\n")
     print("OK", len(out), "FEW PLACES:", bare)
 if __name__ == "__main__": main()

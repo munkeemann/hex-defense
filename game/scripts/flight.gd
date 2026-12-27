@@ -57,6 +57,7 @@ static func dot() -> ArrayMesh:
 func show_ways(l: Array) -> void: lines = l; set_process(l.size() > 0); if l.is_empty(): dots.multimesh.instance_count = 0
 const GAP := 1.15
 func _process(dt: float) -> void:
+	dots.visible = Ways.arrows; if not Ways.arrows and g.state == g.BUILD: return
 	var show := lines.filter(func(p): return g.marks.only.is_empty() or p in g.marks.only) if g.state == g.BUILD else []; var l := []; drift = fmod(drift + dt / maxf(Engine.time_scale, 0.01) * 0.9, GAP); var big := 0.165 * clampf(g.zoom / 27.0, 0.9, 1.9)
 	for p: Array[Vector2i] in show:
 		var a := Hex.centre(p[0]); var b := Hex.centre(p[-1]); var far := a.distance_to(b); var x := drift + 0.6

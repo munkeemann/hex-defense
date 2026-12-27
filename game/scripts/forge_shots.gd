@@ -65,7 +65,7 @@ static func fly(g: Node3D, x: Variant, dt: float) -> void:
 	if not x.begun: x.begun = true; if fx: fx.begins(x)
 	if x.runs: run_on(g, x, fx); return
 	var k := minf(x.t / x.dur, 1.0); var lives: bool = is_instance_valid(x.foe) and not x.foe.dead
-	if lives and not x.kind in ["lava", "pour"]: x.to = x.foe.chest()
+	if lives and not x.kind in ["lava", "pour"]: x.to = x.foe.chest(); if fx: x.off = x.foe.breast() - x.to          # it flies at the body one sees, whom it meets is reckoned from his place
 	if fx: fx.carries(x, k, dt)
 	if k < 1.0: return
 	g.shots.erase(x); if fx: fx.lands(x, lives)

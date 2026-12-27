@@ -240,7 +240,7 @@ func thanes() -> void:
 	# the axe stays in him for a moment and goes with him
 	g.quiet = false; g.fx.quiet = false; clear(); var a := raise("axes", ground("axes")); fight(); var man := one("orc", reach(a)[0], 0.2, 400.0); var fxf := FxForge.of(g); g.tower_fires(a); var held := 0; var off := 0.0
 	for i in 90:
-		g.step(1.0 / 60); await frames(1); if fxf.stuck and fxf.stuck[-1][1] == man: held += 1; off = maxf(off, fxf.stuck[-1][0].position.distance_to(man.chest())); if not fxf.stuck[-1][0].visible: held = -999
+		g.step(1.0 / 60); await frames(1); if fxf.stuck and fxf.stuck[-1][1] == man: held += 1; off = maxf(off, fxf.stuck[-1][0].position.distance_to(man.breast())); if not fxf.stuck[-1][0].visible: held = -999
 		a.cool = 9.0
 	ok(held >= 40 and off < 0.45 and fxf.stuck.is_empty(), "the axe stays in him for %d frames, never more than %.2f from his chest, then it is gone" % [held, off])
 	# what still waits for its turn when the last one falls never leaves, also if its tower is pulled down in the morning

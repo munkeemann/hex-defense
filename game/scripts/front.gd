@@ -182,6 +182,7 @@ func settings() -> void:
 	pick(c, "Theme", func(): return Sfx.THEMES[Sfx.theme][0], func(by: int): var l := Sfx.THEMES.keys(); g.sfx.set_theme(l[posmod(l.find(Sfx.theme) + by, l.size())]); g.sfx.keep())
 	part(c, "Picture"); if Screen.asks(): pick(c, "Full screen", func(): return "on" if Screen.full else "off", func(_by: int): Screen.fill(not Screen.full); g.keep_view())
 	pick(c, "Screen shake", func(): return "on" if Screen.shakes else "off", func(_by: int): Screen.shakes = not Screen.shakes; g.keep_view(); if Screen.shakes and not paused: g.fx.shake = 0.12)
+	pick(c, "Path arrows", func(): return "on" if Ways.arrows else "off", func(_by: int): Ways.arrows = not Ways.arrows; g.keep_view(); h.show_roads())
 	part(c, "Controls"); if Gamepad.signs(): pick(c, "Rumble", func(): return "on" if Gamepad.shakes else "off", func(_by: int): Gamepad.shakes = not Gamepad.shakes; g.keep_view(); if g.pad: g.pad.shake(0.4, 0.3, 0.15))
 	bar(c, h.by("Keys and mouse", "Buttons")).pressed.connect(func(): again = true; h.help()); h.space(c, 0, 4)
 	h.main_b = h.wide(h.button(c, "Back", 24, "slim")); h.main_b.mouse_entered.connect(func(): hover(h.main_b)); h.main_b.pressed.connect(h.resume); lit = h.first_b; refresh(); if from != "": h.slide(p, Vector2(-640, 0), 0.0, 0.40)

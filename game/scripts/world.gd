@@ -415,6 +415,7 @@ class Road:
 	var y := PackedFloat64Array()            ## how high one walks there
 	var back := PackedFloat64Array()         ## how much higher the one before lies
 	var ahead := PackedFloat64Array()        ## and the next one
+	var feet := {}                           ## hexagon of the road -> how much higher the round land is there (Tread.feet)
 var _roads := {}
 func road_of(p: Array[Vector2i]) -> Road:
 	if _roads.has(p): return _roads[p]

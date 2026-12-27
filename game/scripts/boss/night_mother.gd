@@ -22,7 +22,7 @@ static func felt(g: Node3D, f: Foe, t: Tower, n: float) -> float: return Great.f
 ## Her shell is gone: no armor any more, but she runs.
 static func shed(g: Node3D, f: Foe) -> void:
 	Great.turn(g, f, "Her shell bursts, she runs!", C, "mother_hiss"); f.traits = ["big"]; f.armored = false; f.opened = false; f.speed *= QUICK; f.d = f.d.duplicate(); f.d.speed = f.speed; if g.quiet: return
-	Great.drop(g, f, "Shell", Vector3(0, 0, 2.6)); g.fx.chips(f.chest(), Color("dfe5ee"), 16); g.sfx.play("hollow_crown", -4, 1.2)
+	Great.drop(g, f, "Shell", Vector3(0, 0, 2.6)); g.fx.chips(f.breast(), Color("dfe5ee"), 16); g.sfx.play("hollow_crown", -4, 1.2)
 # ------------------------------------------------------------------ webs
 static func web(g: Node3D, f: Foe, dt: float) -> void:
 	var m := f.court; if m.has("due"):
@@ -41,7 +41,7 @@ static func web(g: Node3D, f: Foe, dt: float) -> void:
 	if not g.quiet and not m.has("said"): m.said = true; g.hud.shout("Webbed towers are half as fast", C)
 static func throw(g: Node3D, f: Foe) -> void:
 	if g.quiet: return
-	g.sfx.play("mother_web", -4); var h := Great.part(f, "Hand"); var a := h.global_position if h else f.chest()
+	g.sfx.play("mother_web", -4); var h := Great.part(f, "Hand"); var a := h.global_position if h else f.breast()
 	for t: Variant in f.court.aims: if is_instance_valid(t): var b: Vector3 = t.position + Vector3(0, t.tall, 0); g.fx.streak([a, a.lerp(b, 0.5) + Vector3(0, 1.4, 0), b], Color(0.93, 0.92, 1.0, 0.95), 0.10, 0.34, 0.5)
 static var _net: ArrayMesh
 static var _silk: StandardMaterial3D
@@ -63,7 +63,7 @@ static func lay(g: Node3D, f: Foe) -> void:
 	f.court.sent = []; f.court.hold = SAC.secs
 	for k in SAC.many:
 		var o := Great.one(g, f, "brood_sac"); o.i = clampi(f.i + 2 + SAC.apart * k, 0, maxi(f.path.size() - 6, mini(f.i, f.path.size() - 2))); o.s = 0.5; o.cell = o.path[o.i]; o.lane = 0.0; o.on = -1; o.place(g); o.court = {"egg": SAC.first + SAC.then * k, "by": f}; f.court.sent.append([o, SAC.brood / 90.0, false]); if g.quiet: continue
-		var s := Great.part(f, "Sac%d" % (k + 1)); var a: Vector3 = (s.global_position if s else f.chest()) - o.position; if s: s.visible = false
+		var s := Great.part(f, "Sac%d" % (k + 1)); var a: Vector3 = (s.global_position if s else f.breast()) - o.position; if s: s.visible = false
 		o.model.position = a; o.create_tween().tween_method(func(q: float): o.model.position = a * (1.0 - q) + Vector3(0, 5.0 * q * (1.0 - q), 0), 0.0, 1.0, 0.7 + 0.12 * k); g.sfx.play("mother_sac", -6, 0.8 + 0.05 * k)
 ## She waits, legs drawn in, until her brood is gone, or not longer than she can.
 static func withdraw(g: Node3D, f: Foe, dt: float) -> void:
@@ -77,7 +77,7 @@ static func brood(g: Node3D, f: Foe, dt: float) -> void:
 		var by: Variant = o.court.by; var l: Array = by.court.get("sent", []) if is_instance_valid(by) else []; for x: Array in l.duplicate(): if is_same(x[0], o): l.erase(x)
 		for i in SAC.brood: var k := Great.one(g, o, "spiderling"); if is_instance_valid(by) and by.court.has("sent"): l.append([k, 1.0 / 90.0, false])
 		for i in SAC.brood: var k: Foe = g.foes[-1 - i]; k.lane = -0.36 + 0.18 * i; k.s = clampf(o.s + 0.08 * (i % 3) - 0.08, 0.0, 0.95); k.frozen = 0.3 + 0.12 * i; k.reels = true; k.place(g)
-		wither(g, o); if not g.quiet: g.fx.burst(o.chest(), g.fx.sphere, g.fx.matte(Color("e6e2f2")), 12, 3.4, 0.7, 0.3, 1.0, -3.0, 80.0, 0.3); g.sfx.play("mother_sac", -4)
+		wither(g, o); if not g.quiet: g.fx.burst(o.breast(), g.fx.sphere, g.fx.matte(Color("e6e2f2")), 12, 3.4, 0.7, 0.3, 1.0, -3.0, 80.0, 0.3); g.sfx.play("mother_sac", -4)
 ## An empty sac, or one whose mother has fallen: it is gone and nobody has killed it.
 static func wither(g: Node3D, o: Foe) -> void:
 	o.dead = true; g.foes.erase(o); g.total -= 1; if g.quiet: o.queue_free()

@@ -61,17 +61,21 @@ func mist() -> void:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.position = q[0]; m.set_meta("at", q[0]); add_child(m); mists.append(m)
 func lay() -> void:
 	var lists := {}; var rng := RandomNumberGenerator.new(); rng.seed = 4
-	var put := func(k: String, at: Vector3, yaw: float, tint: Color, extra := 0.0, tall := 1.0) -> void: lists.get_or_add(k, []).append([Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(1, tall, 1)), at), tint, extra])
-	var all := crag()
+	var put := func(k: String, at: Vector3, yaw: float, tint: Color, extra := 0.0, tall := 1.0, brow := 0.0, wide := 1.0) -> void: lists.get_or_add(k, []).append([Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(wide, tall, wide)), at), tint, extra, brow])
+	var all := crag(); var highs := {}; for q: Array in all: highs[FOOT + Vector2i(q[0], q[1])] = q[2]
 	for i in all.size():
-		var c := top(all[i]); put.call("core", Vector3(c.x, -2.7, c.z), 0.0, High.SEAM[1], 1.0, c.y + 2.7 - 0.095); var t := 0.93 + rng.randf() * 0.13; var tint := Color(t, t, t * 1.01); put.call("slab", c, 0.0, High.GRANITE.srgb_to_linear() * tint, 64.0)
+		var c := top(all[i]); var cell := FOOT + Vector2i(all[i][0], all[i][1]); var t := 0.93 + rng.randf() * 0.13; var tint := Color(t, t, t * 1.01); var code := 0
+		for d in 6: code |= (Brow.UP if highs.get(Hex.next(cell, d), -99.0) > all[i][2] else Brow.DEEP) << (3 * d)          # no two of these rocks are equally high: every side falls or rises
+		var round_ := float(Brow.MARK + code); var drop := func(d: int) -> int: return clampi(roundi((all[i][2] - highs.get(Hex.next(cell, posmod(d, 6)), -99.0)) / Hex.LEVEL), 0, 31)
+		put.call("core", Vector3(c.x, -2.7, c.z), 0.0, High.SEAM[1] * Color(0.30, 0.30, 0.38), 1.0, c.y + 2.7 - 0.15, round_, 0.84); put.call("slab_h", c, 0.0, High.GRANITE.srgb_to_linear() * tint, 64.0, 1.0, round_)
 		for d in 6:
-			var yaw := Hex.dir_yaw(d); var at := Hex.LEVEL; put.call("cliffcap_a", c, yaw, tint); var k := rng.randi() % 4
-			while at < c.y + 2.0: put.call("cliff3_" + "abcd"[k % 4], c - Vector3(0, at, 0), yaw, tint); at += 2.1; k += 1
+			if code >> (3 * d) & 7 != Brow.DEEP: continue
+			var yaw := Hex.dir_yaw(d); var at := Hex.LEVEL; var z := float(9 << 5 | drop.call(d - 1) << 10 | drop.call(d + 1) << 15); put.call("cliffrock_1", c, yaw, tint, z, 1.0, round_)
+			while at < c.y + 2.0: put.call("cliffrock_3", c - Vector3(0, at, 0), yaw, tint, z + roundi((at + 1.4) / 2.1), 1.0, round_); at += 2.1
 		if i > 4 and rng.randf() < 0.5: put.call("moss_" + "abcd"[rng.randi() % 4], c, rng.randf() * TAU, Color.WHITE)
 	for k: String in lists:
 		var l: Array = lists[k]; var mi := MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = Board.form(k); mm.instance_count = l.size()
-		for i in l.size(): mm.set_instance_transform(i, l[i][0]); mm.set_instance_color(i, l[i][1]); mm.set_instance_custom_data(i, Color(0, 0, l[i][2], High.KIND.get(k.get_slice("_", 0), 0.0)))
+		for i in l.size(): mm.set_instance_transform(i, l[i][0]); mm.set_instance_color(i, l[i][1]); mm.set_instance_custom_data(i, Color(0, l[i][3], l[i][2], High.KIND.get(k.get_slice("_", 0), 0.0)))
 		mi.multimesh = mm; mi.material_override = g.board.tile_mat; add_child(mi)
 ## The others stand in the shadow meanwhile.
 var dimmed: Node3D = null

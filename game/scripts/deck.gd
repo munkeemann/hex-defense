@@ -13,6 +13,8 @@ const LOOK := {          # what: [PC, Deck]
 	"lod": [2.5, 2.5],          ## a model may be this many dots coarser than it was made. At 3.5 the paved roads fall apart into brown earth
 	"ssao": [1, 0],          ## soft shade in the corners, only from very near
 	"carved": [100.0, 74.0],          ## land further from the eye than this is drawn in plain columns (grown.gd)
+	"woods_shade": [46.0, 28.0],         ## how far from the eye they still throw a shadow
+	"woods": [58.0, 44.0],          ## and the wild woods outside with plain trees (fill.gd)
 	"limbs": [1, 2],          ## seen from afar the enemies' arms and legs move in every so many-th frame (foe.gd)
 	"birds": [5, 3],          ## over the castle by day (life.gd)
 	"fireflies": [30, 15],

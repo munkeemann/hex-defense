@@ -15,6 +15,8 @@ func setup(game: Node) -> void:
 	for d in range(2, 11): jobs.append(World.rehearse.bind(d))
 	jobs.append(func(): effects())
 	jobs.append(func(): var t := Torches.rehearse(); add_child(t); t.global_position = spot())          # the torches on towers and their flames
+	jobs.append(func(): for m: MeshInstance3D in [g.ways.rehearse(), g.light.get_node("Shine").rehearse()]: add_child(m); m.global_position = spot())          # the signs of the ways, and sun and moon in the river
+	jobs.append(func(): for m: Node3D in g.marks.rehearse(): add_child(m); m.global_position = spot(); m.scale = Vector3.ONE * 0.002)          # the hexagons under the hand and round it
 	jobs.append(func(): words())
 	jobs.append(func(): Woes.of(g))
 	if g.life: jobs.append(func(): g.life.rehearse(g.board.over(Hex.at(spot().x, spot().z)) - Vector3(0, 1.3, 0)))          # smoke, birds and fireflies

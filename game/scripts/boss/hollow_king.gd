@@ -15,7 +15,7 @@ static func step(g: Node3D, f: Foe, dt: float) -> void:
 	if g.quiet: return
 	if was == 3: f.cloak(false)          # the crown that hid him is broken: he is iron again and no longer glass
 	for i in range(maxi(was, 0), f.court.crown): Great.drop(g, f, "Crown%d" % (i + 1), Vector3(1.9 if i % 2 else -1.9, 0, 0.6 - i * 0.4))
-	if f.court.has("open") and was < OPENS: Great.drop(g, f, "Plate", Vector3(0.4, 0, -2.4)); g.fx.light(f.chest(), C, 7.0, 11.0, 1.4); var l := f.get_node_or_null("Glow"); if l: l.light_energy = 2.6
+	if f.court.has("open") and was < OPENS: Great.drop(g, f, "Plate", Vector3(0.4, 0, -2.4)); g.fx.light(f.breast(), C, 7.0, 11.0, 1.4); var l := f.get_node_or_null("Glow"); if l: l.light_energy = 2.6
 	if was >= 0: g.sfx.play("hollow_crown", -1); g.fx.shake = maxf(g.fx.shake, 0.24); var b: Node = g.hud.root.get_node_or_null("GreatBar"); if b: b.blink = 1.0
 	wear(f, f.court.crown + 1)
 ## The next crown sinks from the ring over his head to his brow. The crowns have no motion of their own, so nothing pulls it back.

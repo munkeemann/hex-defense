@@ -17,7 +17,9 @@ uniform float sun_on = 1.0;
 uniform vec3 sun_tint = vec3(1.0, 0.8, 0.5);
 uniform float low = 0.0;                             // 1 = the sun stands in the notch: gold, rose and violet
 uniform float moon_on = 0.0;
-const float MOON = 4.0;
+#include "moon.gdshaderinc"
+const float MOON = 5.4;                                // half as wide as the picture is high in forty steps: a great disc, far away behind the last ridge
+uniform float moon_shine = 1.0;                       // how much light it spills round itself: a sickle less than a full moon
 uniform float stars = 0.0;
 uniform float front = 0.0;                           // the end of the valley; the seam of the clouds and mountains lies opposite
 uniform float peaks_on = 1.0;                        // painted snow mountains left and right of the notch; 0 when real ones stand there
@@ -32,7 +34,6 @@ float n1(float x){ float i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f); return
 float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
 float peaks(float a, float s){ float t = abs(fract(a) - 0.5) * 2.0; return (1.0 - t) * mix(0.55, 1.0, h1(floor(a) + s)); }
 float far_peaks(float w){ float a = abs(w); return mix(1.6, 11.5, smoothstep(9.0, 34.0, a)) * (max(peaks(w * 0.060 + 0.31, 2.0), peaks(w * 0.093 + 0.70, 7.0) * 0.86) * 0.92 + n1(w * 0.9) * 0.10 + n1(w * 2.7) * 0.03); }
-float crater(vec2 q, vec2 at, float r){ float d = length(q - at) / r; return smoothstep(1.0, 0.72, d) * (0.75 + 0.35 * smoothstep(-0.6, 0.8, dot(q - at, vec2(-0.6, 0.8)) / r)) - 0.5 * smoothstep(1.28, 1.04, d) * smoothstep(0.86, 1.04, d) * smoothstep(0.2, -0.8, dot(q - at, vec2(-0.6, 0.8)) / r); }      // darker toward the light, a bright lip on the far side
 // one long bank of evening cloud: x = how thick, y = how near its lit lower edge
 vec2 long_bank(vec2 q, vec2 at, vec2 size, float tilt, float salt){ q -= at; q.y += q.x * tilt; float w = (n2(vec2(q.x * 0.16 + salt, q.y * 0.5)) - 0.5) * 1.5 + (n2(vec2(q.x * 0.45 - salt, q.y * 1.4)) - 0.5) * 0.6; q /= size; float d = length(q) + w * 0.62; return vec2(smoothstep(1.0, 0.42, d), smoothstep(0.15, -0.75, q.y + w * 0.35)); }
 void sky(){
@@ -56,18 +57,17 @@ void sky(){
 		}
 		// the sun: a clear disc in a wide warm glow
 		float wide = sun_on * (mix(0.42, 0.60, low) * exp(-d * d / mix(70.0, 130.0, low)) + 0.30 * exp(-length(q * vec2(0.42, 1.2)) / 8.0));
-		c = mix(c, sun_tint * mix(vec3(1.12, 1.18, 1.15), vec3(1.46, 1.46, 1.52), low), clamp(wide * 1.25, 0.0, 0.92)) + sun_tint * sun_on * mix(0.55, 0.80, low) * exp(-max(d - sun_size, 0.0) / mix(1.3, 1.7, low));
-		c = mix(c, mix(vec3(1.85, 1.55, 0.95), mix(vec3(1.75, 1.22, 0.34), vec3(1.95, 1.75, 1.05), smoothstep(sun_size + 0.3, sun_size - 1.0, d)), low), smoothstep(sun_size + mix(0.55, 0.80, low), sun_size - mix(0.45, 0.75, low), d) * min(sun_on * 2.0, 1.0));          // in the evening its rim is soft and golden
+		c = mix(c, sun_tint * mix(vec3(1.12, 1.18, 1.15), vec3(1.46, 1.46, 1.52), low), clamp(wide * 1.15, 0.0, mix(0.92, 0.80, low))) + sun_tint * sun_on * mix(0.45, 0.30, low) * exp(-max(d - sun_size, 0.0) / mix(1.3, 1.7, low));
+		c = mix(c, mix(vec3(1.60, 1.34, 0.80), mix(vec3(1.42, 0.88, 0.30), vec3(1.46, 1.20, 0.62), smoothstep(sun_size + 0.2, sun_size - 1.6, d)), low), smoothstep(sun_size + mix(0.55, 0.80, low), sun_size - mix(0.45, 0.75, low), d) * min(sun_on * 2.0, 1.0));          // in the evening its rim is soft and golden
 		if (low > 0.0) c = mix(c, mix(vec3(0.71, 0.55, 0.66), vec3(0.90, 0.60, 0.52), smoothstep(1.5, 4.5, el)) * (1.0 - 0.12 * smoothstep(4.0, 9.0, el)), low * smoothstep(15.0, 38.0, abs(off)) * 0.62);          // away from the sun the evening is pale lilac
-		// the moon: big, soft craters, a halo and one thin ring
-		q = vec2(mod(az - sky_moon.x + 180.0, 360.0) - 180.0, el - sky_moon.y); d = length(q);
-		c += vec3(0.42, 0.60, 1.0) * moon_on * (0.34 * exp(-d * d / 90.0) + 0.05 * smoothstep(0.6, 0.0, abs(d - MOON * 1.9)));
-		q /= MOON;
-		vec2 sway = (vec2(n2(q * 2.3 + 4.0), n2(q * 2.3 + 11.0)) - 0.5) * 0.45;          // two wide faint seas with ragged shores, a few small craters: a calm old face
-		float seas = smoothstep(0.62, 0.20, length((q + sway - vec2(-0.26, 0.24)) * vec2(1.0, 1.25))) + 0.8 * smoothstep(0.46, 0.12, length((q + sway - vec2(0.34, -0.22)) * vec2(1.2, 1.0))) + 0.35 * smoothstep(0.45, 0.75, n2(q * 3.1 + vec2(3.3, 8.1)));
-		float pits = 0.95 * clamp(seas, 0.0, 1.0) + 0.45 * (crater(q, vec2(0.40, 0.46), 0.12) + crater(q, vec2(-0.50, -0.42), 0.15) + crater(q, vec2(0.02, -0.70), 0.10));
-		vec3 face = mix(vec3(0.95, 0.97, 1.0), vec3(0.40, 0.53, 0.82), clamp(pits * 0.95 + smoothstep(0.50, 1.08, length(q - vec2(-0.12, 0.14))) * 0.60, 0.0, 1.0));
-		c = mix(c, face * 0.88, smoothstep(1.02, 0.97, length(q)) * min(moon_on * 1.6, 1.0));
+		// the moon: a great disc with tonight's phase (moon.gdshaderinc), a wide halo and one thin ring
+		q = vec2(mod(az - sky_moon.x + 180.0, 360.0) - 180.0, el - sky_moon.y); d = length(q); float spill = moon_on * moon_shine;
+		c += vec3(0.42, 0.60, 1.0) * spill * (0.30 * exp(-d * d / (MOON * MOON * 5.0)) + 0.030 * smoothstep(0.8, 0.0, abs(d - MOON * 1.75)));
+		q /= MOON; d /= MOON;
+		if (d < 1.03 && moon_on > 0.0) {
+			vec3 face = moon_face(q); float sunny = moon_lit(q); vec3 dark = c * 0.72 + face * vec3(0.055, 0.085, 0.16);          // the dark part has a breath of light from the earth, and no star shines through it
+			c = mix(c, mix(dark, face * mix(0.80, 1.0, sunny), sunny), smoothstep(1.008, 0.992, d) * min(moon_on * 1.6, 1.0));
+		}
 		// long thin clouds, bright toward whichever light is up (near the seam behind the player they turn into their own mirror image)
 		float seam = smoothstep(150.0, 176.0, abs(way)), bank = 0.0; vec2 grain = mix(vec2(0.055, 0.26), vec2(0.030, 0.30), low);
 		for (int k = 0; k < 2; k++) { if (k == 1 && seam <= 0.0) break; vec2 u = vec2((k == 0 ? way : abs(way)) * grain.x + day_clock * 0.004, el * grain.y); bank += (n2(u) * 0.6 + n2(u * 2.3 + 5.0) * 0.28 + n2(u * 5.1 + 9.0) * 0.12) * (k == 0 ? 1.0 - seam : seam); }
@@ -98,6 +98,7 @@ void sky(){
 		// below the mountains: a sea of mist in long slow banks
 		float sea = n2(vec2(way * 0.10 + day_clock * 0.006, el * 0.55)) * 0.7 + n2(vec2(way * 0.27 - day_clock * 0.01, el * 1.3 + 4.0)) * 0.3, glow = sun_on * low * exp(-abs(mod(az - sky_sun.x + 180.0, 360.0) - 180.0) / 13.0);
 		vec3 deep = mix(mist * (1.0 + 0.20 * (sea - 0.45) * smoothstep(-11.0, -3.0, el)), sun_tint * vec3(1.05, 1.0, 0.95), glow * 0.75 * smoothstep(-14.0, 0.0, el)) + (sun_tint * lit * 0.10 * (1.0 - low) + vec3(0.35, 0.48, 0.75) * lun * 0.10) * smoothstep(-7.0, 0.0, el) * sea;
+		deep += vec3(0.30, 0.44, 0.78) * spill * (0.42 * exp(-d * d / 2.6) + 0.12 * exp(-d * d / 9.0)) * (0.75 + 0.5 * sea) * smoothstep(-15.0, -1.0, el);          // the moon shines in the mist: the first one sees of it when one lifts one's head
 		COLOR = mix(deep, c, smoothstep(-1.2, 0.8, el + (sea - 0.5) * 1.6));
 	}
 }

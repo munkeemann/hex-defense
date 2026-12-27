@@ -186,7 +186,7 @@ func flush(_ch: Vector3i, _group: int) -> void:
 		for q: Array in l:
 			var tr: Transform3D = q[0]; var x := tr.basis.x; var y := tr.basis.y; var z := tr.basis.z; var p := tr.origin; var c: Color = q[1]
 			a[o] = x.x; a[o + 1] = y.x; a[o + 2] = z.x; a[o + 3] = p.x; a[o + 4] = x.y; a[o + 5] = y.y; a[o + 6] = z.y; a[o + 7] = p.y; a[o + 8] = x.z; a[o + 9] = y.z; a[o + 10] = z.z; a[o + 11] = p.z
-			a[o + 12] = c.r; a[o + 13] = c.g; a[o + 14] = c.b; a[o + 15] = c.a; a[o + 16] = q[3]; a[o + 17] = way; a[o + 18] = q[4]; a[o + 19] = kind; o += 20
+			a[o + 12] = c.r; a[o + 13] = c.g; a[o + 14] = c.b; a[o + 15] = c.a; a[o + 16] = q[3]; a[o + 17] = way if k == "stairs" or k == "ford_stones" else browed(q[5] if q.size() > 5 else q[2], head); a[o + 18] = q[4]; a[o + 19] = kind; o += 20
 		packs.append([k, l.size(), a])
 	_lists = {}
 func upload(q: Array) -> void:

@@ -1,9 +1,9 @@
 extends "res://scripts/hitshow.gd"
 ## What the crowd does, from where one plays: tools/antics.sh antics_blow,antics_dead@mangonel       every kind side by side, one moment below the other (out/hex_antics_<scene>.png).
-## antics_blow = a boulder, antics_hit = an arrow, antics_dead@<tower> = felled by it, antics_enter, antics_mood, antics_strike, antics_crowd = forty who march side by side, antics_road = a road full of them and what that takes to draw. "+air" behind it: those who fly and swim, "+wet": rafts and swimmers in the water (which is not drawn), "+near": closer, "+large": everybody drawn 1.35 times as large, "+torch": everybody bears one, "+day". --parts --still: as it was before.
+## antics_blow = a boulder, antics_hit = an arrow, antics_dead@<tower> = felled by it, antics_enter, antics_mood, antics_strike, antics_crowd = forty who march side by side, antics_lead = each kind as the captain of the night, antics_road = a road full of them and what that takes to draw. "+air" behind it: those who fly and swim, "+wet": rafts and swimmers in the water (which is not drawn), "+near": closer, "+large": everybody drawn 1.35 times as large, "+torch": everybody bears one, "+day". --parts --still: as it was before.
 const ROW := ["goblin", "goblin", "orc", "wolf_rider", "ironclad", "skeleton", "shaman", "necromancer", "troll", "juggernaut"]
 const REST := ["harpy", "harpy", "wyvern", "sneak", "newtling", "spiderling", "shade", "lich", "champion", "river_troll"]
-const AT := {"blow": [-0.1, 0.05, 0.12, 0.20, 0.30, 0.42, 0.55, 0.80], "hit": [-0.1, 0.05, 0.10, 0.16, 0.24, 0.34, 0.46, 0.60], "dead": [-0.1, 0.08, 0.20, 0.34, 0.50, 0.70, 0.95, 1.30], "enter": [0.04, 0.15, 0.28, 0.42, 0.56, 0.75, 1.0, 1.4], "mood": [0.1, 0.7, 1.0, 1.3, 1.6, 1.9, 2.3, 3.0], "crowd": [0.1, 0.45, 0.8, 1.15], "strike": [0.03, 0.14, 0.26, 0.34, 0.41, 0.50, 0.64, 0.80]}
+const AT := {"blow": [-0.1, 0.05, 0.12, 0.20, 0.30, 0.42, 0.55, 0.80], "hit": [-0.1, 0.05, 0.10, 0.16, 0.24, 0.34, 0.46, 0.60], "dead": [-0.1, 0.08, 0.20, 0.34, 0.50, 0.70, 0.95, 1.30], "enter": [0.04, 0.15, 0.28, 0.42, 0.56, 0.75, 1.0, 1.4], "mood": [0.1, 0.7, 1.0, 1.3, 1.6, 1.9, 2.3, 3.0], "crowd": [0.1, 0.45, 0.8, 1.15], "lead": [0.1, 0.6], "strike": [0.03, 0.14, 0.26, 0.34, 0.41, 0.50, 0.64, 0.80]}
 const TOP := 3.0
 var table := Node3D.new()
 var large := 1.0
@@ -30,16 +30,18 @@ func scene(s: String) -> void:
 	table.visible = false; if what == "road": await many(s); return
 	var kinds: Array = REST if "+air" in s else ["orc_raft", "orc_raft", "newtling", "river_troll", "newtling"] if "+wet" in s else ROW; if "+near" in s: kinds = kinds.slice(0, 5) if not "+big" in s else kinds.slice(5)
 	if what == "crowd": kinds = []; for i in 40: kinds.append(["goblin", "orc", "skeleton", "goblin", "orc", "goblin", "sneak", "goblin", "skeleton", "orc"][(i * 7) % 10])
+	if what == "lead": kinds = ["goblin", "orc", "skeleton", "ironclad", "wolf_rider", "shaman", "necromancer", "troll", "juggernaut", "champion"]
 	var o := Hex.centre(heart); var top := TOP + 0.03; var t := raise(tower, ground(tower)); for x in g.get_children(): if x is Node3D and not x is Camera3D and x != g.light and x != g.fx and not x is MultiMeshInstance3D: x.visible = x == table
-	fight(); g.set_process(false); var l: Array[Foe] = []; var gap := 1.75 if not "+wet" in s else 3.2
+	fight(); g.set_process(false); var l: Array[Foe] = []; var gap := 1.75 if not "+wet" in s and what != "lead" else 3.2
 	g.want = Vector3(o.x, top, o.y); g.want_zoom = 13.0 if "+near" in s else 25.0; g.look = g.want; g.zoom = g.want_zoom; g.want_yaw = 0.0; g.yaw = 0.0; g.aim_camera(1.0)
-	for i in kinds.size(): l.append(stand(kinds[i], Vector3(o.x + (i - (kinds.size() - 1) * 0.5) * gap, top, o.y + 0.5 * (i % 2)) if what != "crowd" else Vector3(o.x + (i / 4 - 4.5) * 1.15 + 0.3 * (i % 2), top, o.y + (i % 4 - 1.5) * 0.85))); g.foes.append(l[-1]); l[-1].wet = "+wet" in s; l[-1].torch = 1.0 if "+torch" in s else l[-1].torch; if what == "enter": l[-1].visible = false
+	for i in kinds.size(): l.append(stand(kinds[i], Vector3(o.x + (i - (kinds.size() - 1) * 0.5) * gap, top, o.y + 0.5 * (i % 2)) if what != "crowd" else Vector3(o.x + (i / 4 - 4.5) * 1.15 + 0.3 * (i % 2), top, o.y + (i % 4 - 1.5) * 0.85))); g.foes.append(l[-1]); l[-1].wet = "+wet" in s; l[-1].torch = 1.0 if "+torch" in s else l[-1].torch; l[-1].visible = what != "enter"
+	if what == "lead": for f in l: Horde.first = [0.0, f.kind, 0]; Horde.heads(f, Horde.first); print("LEAD %s %.2f high, was %.2f" % [f.kind, f.size * f.drawn, f.size * f.kin])
 	on = true; await frames(30); var pics: Array[Image] = []; var drew := []; var when: Array = AT[what]; var gone := 0.0
 	for k in when.size():
 		if k == 1 or when[0] > 0.0 and k == 0: gone = 0.0; for i in l.size(): start(what, l[i], t)
 		if k > 0 or when[0] > 0.0: while gone < when[k]: Antics.of(g).feel(); await frames(1); gone += get_process_delta_time()
 		pics.append(await shot()); drew.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
-	var w := pics[0].get_width(); var h := int(pics[0].get_height() * 0.27); var y := clampi(int(g.cam.unproject_position(Vector3(o.x, top + 0.7, o.y)).y * pics[0].get_height() / get_viewport().get_visible_rect().size.y) - h / 2, 0, pics[0].get_height() - h); var all := Image.create(w, (h + 3) * pics.size(), false, pics[0].get_format()); all.fill(Color.WHITE)
+	var w := pics[0].get_width(); var h := int(pics[0].get_height() * (0.27 if what != "lead" else 0.42)); var y := clampi(int(g.cam.unproject_position(Vector3(o.x, top + 0.7, o.y)).y * pics[0].get_height() / get_viewport().get_visible_rect().size.y) - h / 2, 0, pics[0].get_height() - h); var all := Image.create(w, (h + 3) * pics.size(), false, pics[0].get_format()); all.fill(Color.WHITE)
 	for k in pics.size(): all.blit_rect(pics[k], Rect2i(0, y, w, h), Vector2i(0, k * (h + 3)))
 	all.save_png("%s/hex_antics_%s%s.png" % [out, s.replace("@", "_").replace("+", "_"), "_before" if "--parts" in OS.get_cmdline_user_args() else ""]); print("SHOT %s, things drawn in each moment: %s" % [s, drew])
 	on = false

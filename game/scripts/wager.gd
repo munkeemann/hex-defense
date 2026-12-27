@@ -1,5 +1,5 @@
 class_name Wager
-## The wager at dusk: on some evenings of a run a plaque lies above the horn. More of one kind of enemy tonight, something good tomorrow. Whoever does nothing has said no; whoever takes it may lay it down again until the horn sounds. The table: Data.WAGERS, the numbers: Data.WAGER.
+## The wager at dusk: on some evenings of a run a face looks out of the sign under the enemies. More of one kind of enemy tonight, something good tomorrow. Whoever does nothing has said no; whoever takes it may lay it down again until the horn sounds. The table: Data.WAGERS, the numbers: Data.WAGER.
 ## The rule is one anybody can see: at most so many OF THAT KIND may reach the castle tonight, whether they are the extra ones or not. Then all of the reward comes at dawn, else none of it.
 ## What was offered is written down in the morning (Run.luck.wager), so nobody loads himself another one: {night, id, foe, many, let, gate, on}. What was won holds for one day (Run.luck.boon): {day, won, foe, through, gain}.
 static func rules(r: Run) -> Dictionary: var x: Variant = r.get("R"); return x if x is Dictionary else Data.RUN
@@ -80,26 +80,22 @@ static func name_of(foe: String, n: int) -> String: return Data.FOES[foe].name i
 static func news(g: Node3D) -> String: var b := boon(g.run); return "" if b.is_empty() else "Wager won: " + words(b.gain) if b.won else "Wager lost"
 static func horn(g: Node3D) -> void: var w := now(g.run); if w: Diary.say("wager", {"id": w.id, "foe": w.foe, "many": w.many, "let": w.let, "taken": w.on})
 
-# ------------------------------------------------------------------ the plaque above the horn
+# ------------------------------------------------------------------ its place under the words of the night, behind the sign at the upper right (Hud.note_b)
+const TITLE := "A wager"
 static func plaque(h: Hud) -> void:
-	var g := h.g; var w := now(g.run) if g.run else {}; var b := boon(g.run) if g.run else {}; var on: bool = g.state == g.BUILD and h.horn.visible and not h.info.visible and not (w.is_empty() and b.is_empty())
+	var g := h.g; var w := now(g.run) if g.run else {}; var b := boon(g.run) if g.run else {}; var on: bool = g.state == g.BUILD and not (w.is_empty() and b.is_empty())
 	if not on:
 		if is_instance_valid(h.wager): h.wager.visible = false
 		return
-	var key := [w.duplicate(), b, g.day, h.small]; if not is_instance_valid(h.wager) or h.wager.get_meta("key") != key: draw(h, w, b); h.wager.set_meta("key", key)
+	var key := [w.duplicate(), b, g.day, h.small]; if not is_instance_valid(h.wager) or h.wager.get_meta("key") != key: draw(h, w, b); h.wager.set_meta("key", key); h.tell()
 	h.wager.visible = true
-## It makes room for the panel of a tower and comes back after it.
-static func tick(h: Hud) -> void:
-	var on: bool = h.g.state == h.g.BUILD and not h.info.visible; if is_instance_valid(h.wager) and h.wager.visible != on: h.wager.visible = false; if on: plaque(h)
 static func draw(h: Hud, w: Dictionary, b: Dictionary) -> void:
-	var new: bool = not is_instance_valid(h.wager); if not new: h.root.remove_child(h.wager); h.wager.queue_free()
-	var s := StyleBoxFlat.new(); s.bg_color = Color(h.NAVY, 0.88); s.set_corner_radius_all(9); s.corner_detail = 1; s.border_color = Color(h.GOLD, 0.95 if w.get("on", false) else 0.45); s.set_border_width_all(2 if w.get("on", false) else 1); s.content_margin_left = 14; s.content_margin_right = 14; s.content_margin_top = 6; s.content_margin_bottom = 10
-	var p := h.panel(h.root, s); h.wager = p; h.wager_b = null; h.root.move_child(p, h.horn.get_index()); p.mouse_filter = Control.MOUSE_FILTER_STOP; var c := h.col(p, 2)
+	if is_instance_valid(h.wager): h.bets.remove_child(h.wager); h.wager.queue_free()
+	var s := StyleBoxEmpty.new(); s.content_margin_top = 8; var p := h.panel(h.bets, s); h.wager = p; h.wager_b = null; p.mouse_filter = Control.MOUSE_FILTER_IGNORE; var c := h.col(p, 2); h.strip(c, [[0.0, Color(h.GOLD, 0.0)], [0.5, Color(h.GOLD, 0.7)], [1.0, Color(h.GOLD, 0.0)]], 2)
 	if b and w.is_empty():
 		h.text(c, "Wager won" if b.won else "Wager lost", 22, h.GOLD if b.won else h.BAD, h.serif); h.text(c, words(b.gain) + (" today" if not goods(h.g) else "") if b.won else "%d %s through" % [b.through, name_of(b.foe, b.through)], 18, h.PALE, h.light_)
 	else:
-		h.text(c, "A wager", 22, h.GOLD, h.serif); var f := h.sprite(h.space(p, 0, 0), "foe_" + w.foe, Vector2.ZERO, 0.78); h.framed.append(f); var big := f.size; f.set_anchors_preset(Control.PRESET_TOP_RIGHT); f.offset_left = 4 - big.x; f.offset_right = 4; f.offset_top = -50; f.offset_bottom = big.y - 50          # his face looks over the rim
+		h.text(c, TITLE, 22, h.GOLD, h.serif); var f := h.sprite(h.space(p, 0, 0), "foe_" + w.foe, Vector2.ZERO, 0.58); h.framed.append(f); var big := f.size; f.set_anchors_preset(Control.PRESET_TOP_RIGHT); f.offset_left = 4 - big.x; f.offset_right = 4; f.offset_top = -25; f.offset_bottom = big.y - 25
 		h.text(c, "+%d %s tonight" % [w.many, name_of(w.foe, w.many)], 19, Color("ffb3a2")); h.text(c, "At most %d through:" % w.let if w.let else "None through:" , 17, h.DIM, h.light_)
 		h.text(c, words(gain(w.id, w.night)) + " tomorrow", 19, Color("a6dc8c")); h.space(c, 0, 3)
 		var a := h.button(c, "Taken" if w.on else "Take it", 20, "slim"); h.wager_b = a; a.custom_minimum_size.x = 196; h.key_on(a, "O"); h.key_signs[-1][2] = "wager"; h.dress_sign(h.key_signs[-1]); a.add_theme_color_override("font_color", h.GOLD if w.on else h.PALE); a.add_theme_color_override("font_hover_color", h.GOLD if w.on else h.PALE); a.pressed.connect(press.bind(h.g))
-	h.fix(p, Control.PRESET_BOTTOM_RIGHT, Vector2(-12, -168)); h.fix.call_deferred(p, Control.PRESET_BOTTOM_RIGHT, Vector2(-12, -168)); if new and not h.still: h.appear(p, Vector2(40, 0), 0.3)

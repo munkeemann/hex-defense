@@ -49,6 +49,7 @@ var crag_mat: ShaderMaterial
 var billows := MultiMeshInstance3D.new()
 var under: MeshInstance3D
 var sheets: Array[MeshInstance3D] = []
+var wild := Fill.new()                  ## woods, old walls and falling water on the land nobody needs
 var ran := []                           ## steps of the last frames, for the tests
 var slow := [0, ""]                     ## the dearest single step of handing over so far, for the tests
 static var _mesh := {}
@@ -79,6 +80,11 @@ class Ground extends Board:
 	var torrents: Array = []            # all falls as they are drawn: {top, foot, wide}
 	var brink := {}                     # wet cell -> the edges (one bit each) where it falls down
 	var fars := {}                      # chunk -> its plain columns (Grown.fars)
+	var wild := {}                      # crags nobody needs: trees may stand there (fill.gd)
+	var home := {}                      # cell outside -> the nearest one inside, whose kind of land it takes after
+	var old := {}                       # cell -> [[model, turn, size, moved by], ...]: old walls and stones there
+	var spills: Array = []              # water that falls there, as in land.falls
+	var dry: Array = []                 # hexagons that were dug since: what fell there falls no more
 	const POCKET := 0.15
 	var tones: Array[Color] = []
 	func _init() -> void: land.queue_free(); land = HighMap.new(); waves.queue_free(); waves = Crests.new()
@@ -115,8 +121,8 @@ class Ground extends Board:
 		return all[ch]
 	func batch(ch: Vector3i, set_: Dictionary, k: String) -> MultiMesh:
 		if set_.has(k): set_[k].visible = true; return set_[k].multimesh
-		var head := k.get_slice("_", 0); var mi := MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = Grown.model(k); mi.multimesh = mm; mi.material_override = plant_mat if head in PLANTS else tile_mat
-		if not head in SHADOW or ch.z == 1: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var head := k.get_slice("_", 0); var mi := MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = Fill.model(k); mi.multimesh = mm; mi.material_override = plant_mat if head in PLANTS or head in Fill.OLD else tile_mat
+		if not head in SHADOW and not head in Fill.OLD or ch.z == 1: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif k == "mass": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		if head in PAVED: mi.lod_bias = 4.0          # its simpler forms have holes, and grown land is seen from further away
 		if SMALL.has(head): mi.visibility_range_end = SMALL[head]; mi.visibility_range_end_margin = 2.0
@@ -142,7 +148,7 @@ class Ground extends Board:
 			var u := Hex.next(v, d)
 			if not known(u) or wet.get(u, -9) == wet[v]: continue
 			var lu := level(u); var yaw := Hex.dir_yaw(d); var dry := func(e: int) -> bool: return wet.get(Hex.next(v, e % 6), -9) != wet[v]
-			for k in maxi(l - mini(lu, was.get(u, 99)) + int(was.has(u)), 0): put("wall_" + ("clay" if (l - k) % 2 == 0 else "loam") + "_" + "ab"[(chunk_of(v).x + chunk_of(v).y) & 1], v, yaw, tone, NAN, Vector3(0, -k * Hex.LEVEL, 0))
+			for k in maxi(l - mini(lu, was.get(u, 99)) + int(was.has(u)), 0): if k % 3 == 0: put("cliffrock_3", v, yaw, Color.WHITE, NAN, Vector3(0, -k * Hex.LEVEL, 0), Vector2i(-99, -99), side_code(v, d, l - lu) + 1 + k / 3)
 			if brink.get(v, 0) >> d & 1: put("bank_a", v, yaw, tone, y - 0.33); continue          # here it falls: only a sill under the water
 			put("shore_%s%s_%s" % ["i" if dry.call(d + 5) else "o", "i" if dry.call(d + 1) else "o", "ab"[turn(v, 60 + d) % 2]], v, yaw, Color.WHITE, y, Vector3.ZERO, u if lu >= wet[v] else Vector2i(-99, -99), high)
 			if lu < wet[v] or was.has(u): put("lip_" + look3(v, t), v, yaw, tints[World.look(wet[v])] if World.look(wet[v]) < 3 else tints[0], y); put("bank_" + look3(v, t), v, yaw, tone, y)
@@ -151,12 +157,16 @@ class Ground extends Board:
 		for d in dirs: if (wet[Hex.next(v, d)] if wet.has(Hex.next(v, d)) else level(Hex.next(v, d))) == wet[v] + 1: put("stairs", v, Hex.dir_yaw(d), Color.WHITE, wet[v] * Hex.LEVEL - 0.05)
 		if dirs: put("ford_stones", v, Hex.dir_yaw(dirs[0]), Color.WHITE, wet[v] * Hex.LEVEL + Grown.STONES)
 	func nature_in(v: Vector2i) -> void:
-		if not aloft(v): super(v); return
+		if not bh.has(v): return          # the land outside is the business of fill.gd
+		if not aloft(v):
+			if High.sort(self, v) in [1, 2, 3] and not w.occ.has(v) and not w.feat.has(v) and not ways.has(v) and not Wonders.coated(w, v): Fill.rock(self, v)
+			super(v); return
 		if ways.has(v) or w.occ.has(v): return
 		for d in 6:
 			var u := Hex.next(v, d)
 			if not wet.has(u) and level(u) >= wet[v] and (d in [5, 0, 1] or level(u) == wet[v]) and turn(v, 80 + d) % 100 < 26: put("reeds_" + "ab"[turn(v, 81 + d) % 2], v, Hex.dir_yaw(d), Color.WHITE, (wet[v] - 1) * Hex.LEVEL); break
 	func soaked(v: Vector2i) -> bool: return wet.has(v) or super(v)
+	func pond(v: Vector2i) -> int: return maxi(wet[v], 0) if wet.has(v) else super(v)
 	func surface(v: Vector2i) -> float: return Hex.WATER + maxf(wet.get(v, 0), 0.0) * Hex.LEVEL          # how high the water stands there
 	func flag(_v: Vector2i, m: float) -> float: return minf(m, 0.98)
 	## All water, river and lakes, as one list for the card.
@@ -169,11 +179,10 @@ class Ground extends Board:
 		var a := waters(); Grown.fill(water_mi.multimesh, a, a.size() / 16, a.size() / 16)
 	## One hexagon as it is seen from afar: a plain column. 20 numbers for the card.
 	func column(v: Vector2i) -> PackedFloat32Array:
-		var a := PackedFloat32Array(); a.resize(20); var h := level(v); var c := Hex.centre(v); var s := High.sort(self, v); var f := 0 if v in w.land.lawn else World.look(h); var up := aloft(v); var what: int = 6 if h < 0 or up else [0, 2, 3, 4, 5, 0][s] if s else 1 if f == 3 else 0; var tint := tones[what] * shade(v, 3, 0.04); var brown := -9.0; var top: float = h * Hex.LEVEL + lift.get(v, 0.0)
+		var a := PackedFloat32Array(); a.resize(20); var h := level(v); var c := Hex.centre(v); var s := High.sort(self, v); var f := 0 if v in w.land.lawn else World.look(h); var up := aloft(v); var what: int = 6 if h < 0 or up else [0, 2, 3, 4, 5, 0][s] if s else 1 if f == 3 else 0; var tint := tones[what] * shade(v, 3, 0.04); var top: float = h * Hex.LEVEL + lift.get(v, 0.0)
 		if what == 0 and s == 0: tint *= tints[f]
-		if what == 2 or what == 3: for d in 6: var u := Hex.next(v, d); if known(u) and level(u) >= 0 and level(u) < h - 1 and High.sort(self, u) == 0: brown = maxf(brown, (level(u) + mini(2, h - level(u) - 1)) * Hex.LEVEL)
 		if up: for d in 6: var u := Hex.next(v, d); if known(u) and level(u) < h: top = wet[v] * Hex.LEVEL + Hex.WATER - 0.16; break          # the bank that holds the water
-		a[0] = 1.0; a[3] = c.x; a[5] = top + 2.66; a[7] = -2.7; a[10] = 1.0; a[11] = c.y; a[12] = tint.r; a[13] = tint.g; a[14] = tint.b; a[15] = 1.0; a[16] = flag(v, mist.get(v, 0.0)); a[17] = what; a[18] = brown; if ways.has(v): a[19] = 2.0; for d: int in ways[v]: a[19] += float(4 << d)
+		a[0] = 1.0; a[3] = c.x; a[5] = top + 2.66; a[7] = -2.7; a[10] = 1.0; a[11] = c.y; a[12] = tint.r; a[13] = tint.g; a[14] = tint.b; a[15] = 1.0; a[16] = flag(v, mist.get(v, 0.0)); a[17] = what; a[18] = float(brow(v) & (Brow.BUILT - 1)); if ways.has(v): a[19] = 2.0; for d: int in ways[v]: a[19] += float(4 << d)
 		return a
 	## The player has changed these hexagons: their plain columns too.
 	func recolumn(cells: Array) -> void:
@@ -184,7 +193,7 @@ class Ground extends Board:
 			if i >= 0 and i < mm.instance_count: mm.set_instance_transform(i, Transform3D(Basis(Vector3(a[0], 0, 0), Vector3(0, a[5], 0), Vector3(0, 0, a[10])), Vector3(a[3], a[7], a[11]))); mm.set_instance_color(i, Color(a[12], a[13], a[14])); mm.set_instance_custom_data(i, Color(a[16], a[17], a[18], a[19]))
 	## A dug lake or brook bed is water still, at its new height, and dry land once it is raised above the height it was made with; all water beside a hole keeps its height behind a bank.
 	func shift(v: Vector2i, done: Callable) -> void:
-		if wet.has(v) or w.brook.has(v): wet[v] = w.h[v]; sunk[v] = w.h[v] - 1; if w.h[v] < 0 or w.h[v] > w.land.h[v]: wet.erase(v); sunk.erase(v)
+		dry.append(v); if wet.has(v) or w.brook.has(v): wet[v] = w.h[v]; sunk[v] = w.h[v] - 1; if w.h[v] < 0 or w.h[v] > w.land.h[v]: wet.erase(v); sunk.erase(v)
 		super(v, done); if wet.has(v): water()
 		recolumn(around([v]))
 	func ride(v: Vector2i, x: float) -> void: super(v, x); recolumn([v])
@@ -259,7 +268,7 @@ class Draft extends Ground:
 			for i in n:
 				var q: Array = l[i]; var tr: Transform3D = q[0]; var x := tr.basis.x; var y := tr.basis.y; var z := tr.basis.z; var p := tr.origin; var c: Color = q[1]; var own: Vector2i = q[5] if q.size() > 5 else q[2]
 				a[o] = x.x; a[o + 1] = y.x; a[o + 2] = z.x; a[o + 3] = p.x; a[o + 4] = x.y; a[o + 5] = y.y; a[o + 6] = z.y; a[o + 7] = p.y; a[o + 8] = x.z; a[o + 9] = y.z; a[o + 10] = z.z; a[o + 11] = p.z
-				a[o + 12] = c.r; a[o + 13] = c.g; a[o + 14] = c.b; a[o + 15] = c.a; a[o + 16] = flag(own, q[3]); a[o + 17] = paved_; a[o + 18] = q[4]; a[o + 19] = kind; owners[i] = Board.key_of(own); o += 20
+				a[o + 12] = c.r; a[o + 13] = c.g; a[o + 14] = c.b; a[o + 15] = c.a; a[o + 16] = flag(own, q[3]); a[o + 17] = paved_ if k == "stairs" or k == "ford_stones" else browed(own, head); a[o + 18] = q[4]; a[o + 19] = kind; owners[i] = Board.key_of(own); o += 20
 			set_[k] = [a, owners, room]
 		packs.append([ch, group, set_]); _lists = {}
 	## The same chunk seen from afar: one column for each hexagon, a few plain trees.
@@ -269,14 +278,14 @@ class Draft extends Ground:
 			var h := level(v); var r := turn(v, 7)
 			if bh.has(v) or mist.get(v, 0.0) < Grown.CARVED: a.append_array(column(v))
 			else: x.append_array(column(v))
-			if w.feat.get(v, "") == "forest" if bh.has(v) else h >= 0 and World.look(h) <= 3 and r % 100 < 42 and mist.get(v, 0.0) < 0.85:
+			if bh.has(v) and (w.feat.get(v, "") == "forest" or wild.has(v) and not w.occ.has(v) and not old.has(v) and Fill.woody(self, v) > Fill.edge_of(Fill.kind_of(w, v), h >= 10) and Fill.tall(self, v) > 1.5):
 				var c := Hex.centre(v); var k := Basis(Vector3.UP, r % 6 * PI / 3.0); t.append_array([k.x.x, k.y.x, k.z.x, c.x, k.x.y, k.y.y, k.z.y, h * Hex.LEVEL, k.x.z, k.y.z, k.z.z, c.y, 1.0, 1.0, 1.0, 1.0, flag(v, mist.get(v, 0.0)), -1.0 if bh.has(v) or mist.get(v, 0.0) < Grown.CARVED else -2.0, 0.0, 0.0])
 		plain[ch] = [a, a.size() / 20, t, t.size() / 20, x, x.size() / 20]
 
 # ==================================================================== a run from its beginning
 ## Everything a run needs to be shown: {grow, world, extra}. from: a new Grow, or what Grow.save() gave (then all pieces are laid again).
 static func open(from: Variant) -> Dictionary:
-	var g: Grow = from if from is Grow else Grow.begin(from); var w := World.new(g.first.land); var x := {}; note(x, g.first)
+	var g: Grow = from if from is Grow else Grow.begin(from); Fill.salt = g.seed_; var w := World.new(g.first.land); var x := {}; note(x, g.first)
 	if not from is Grow:
 		for c: Array in from.log:
 			var p := g.add(c[0], int(c[1]), int(c[2]), int(c[3])); if p == null: return {}
@@ -306,6 +315,7 @@ func setup(board: Board, lamps: Node3D = null) -> void:
 	for k in ResourceLoader.list_directory("res://assets/terrain"): if k.ends_with(".glb"): model(k.get_basename())          # nothing may be read from the disk while land rises
 	for k in SHAPES: stone(k)
 	slopes()
+	wild.g = b as Ground; add_child(wild); b.plant_mat.set_shader_parameter("wood_reach", Deck.look("woods"))
 	_bursts = [_burst(), _burst()]
 	_start(null, Callable()); _work(job); b.water_mi = null; b.water(); mats.append(b.water_mi.material_override)
 	for m in mats: m.set_shader_parameter("grown", 1.0)
@@ -353,7 +363,7 @@ func finish_now() -> void:
 	_done()
 func _start(piece: Grow.Piece, roads: Callable) -> void:
 	var d := Draft.new(); d.num = num; d.tones = tones; d.tints = b.tints; d.noise = b.noise; d.heaps = b.heaps.duplicate(); d.road = b.road.duplicate()
-	job = {"draft": d, "piece": piece, "roads": roads, "land": b.w.land, "h": b.w.h.duplicate(), "coat": b.w.get_meta("coat", {}).duplicate(), "lands": b.w.get_meta("lands", {}).duplicate(), "occ": b.w.occ.duplicate(), "feat": b.w.feat.duplicate(), "bh": b.bh.duplicate(), "outer": b.outer.duplicate(), "sunk": b.sunk.duplicate(), "mist": b.mist.duplicate(), "brink": (b as Ground).brink.duplicate(), "torrents": {}, "push": b.land.push.duplicate(), "old_stones": b.land.stones.duplicate(true), "laid": b.w.laid.duplicate(), "brook": (extra.get("brook", []) as Array).duplicate(), "hills": hills.keys(), "crags_": crags_, "all": piece == null, "took": {}, "pieces": maxi((extra.get("pieces", []) as Array).size() - int(piece == null), 0)}
+	job = {"draft": d, "piece": piece, "roads": roads, "land": b.w.land, "h": b.w.h.duplicate(), "coat": b.w.get_meta("coat", {}).duplicate(), "lands": b.w.get_meta("lands", {}).duplicate(), "occ": b.w.occ.duplicate(), "feat": b.w.feat.duplicate(), "bh": b.bh.duplicate(), "outer": b.outer.duplicate(), "sunk": b.sunk.duplicate(), "mist": b.mist.duplicate(), "brink": (b as Ground).brink.duplicate(), "torrents": {}, "push": b.land.push.duplicate(), "old_stones": b.land.stones.duplicate(true), "laid": b.w.laid.duplicate(), "brook": (extra.get("brook", []) as Array).duplicate(), "hills": hills.keys(), "crags_": crags_, "wild": (b as Ground).wild.duplicate(), "old": (b as Ground).old.duplicate(), "all": piece == null, "took": {}, "pieces": maxi((extra.get("pieces", []) as Array).size() - int(piece == null), 0)}
 	for g in torrents: job.torrents[g] = torrents[g][0]
 
 # ==================================================================== on the thread: reads only what _start() copied
@@ -365,7 +375,7 @@ func _work(j: Dictionary) -> void:
 	if j.roads.is_valid(): d.road = j.roads.call(w)
 	for v in l.tarn: d.wet[v] = l.tarn_level[v]
 	for v in j.brook: if d.bh.has(v) and d.bh[v] >= 0 and d.bh[v] <= l.h[v]: d.wet[v] = d.bh[v]
-	j.world = w; note_.call("world"); d.outline(); d.trace(); _brinks(d); var dirty := {}
+	j.world = w; note_.call("world"); d.outline(); d.trace(); Fill.plan(d); _brinks(d); var dirty := {}
 	if j.all: for ch in d.chunks: dirty[ch] = true
 	else:
 		for v: Vector2i in d.bh.keys() + d.outer.keys():
@@ -377,11 +387,13 @@ func _work(j: Dictionary) -> void:
 		for v: Vector2i in j.piece.land.h: if j.outer.has(v): dirty[Vector3i(floori(v.x / (Board.CHUNK * 2.0)), floori(v.y / (Board.CHUNK * 2.0)), 1)] = true          # mist that has become land
 		for v: Vector2i in d.outer: if (d.mist[v] < CARVED) != (j.mist.get(v, 1.0) < CARVED) or absf(d.mist[v] - j.mist.get(v, d.mist[v])) > 0.30: dirty[d.chunk_of(v)] = true
 		for pair in [[d.brink, j.brink], [j.brink, d.brink]]: for v in pair[0]: if pair[1].get(v) != pair[0][v] and d.known(v): dirty[d.chunk_of(v)] = true
+		for pair in [[d.wild, j.wild], [j.wild, d.wild]]: for v in pair[0]: if not pair[1].has(v) and d.known(v): dirty[d.chunk_of(v)] = true          # a road comes near: its trees go
+		for pair in [[d.old, j.old], [j.old, d.old]]: for v in pair[0]: if d.bh.has(v) and pair[1].get(v) != pair[0][v]: dirty[d.chunk_of(v)] = true
 		j.leaving = _leaving(j, d)
 	var list := dirty.keys().filter(func(ch): return d.chunks.has(ch)); j.gone = dirty.keys().filter(func(ch): return not d.chunks.has(ch)); note_.call("outline")
 	for g in [Board.GROUND, Board.PAVING, Board.NATURE]: d.lay(g, list)
 	for ch in list: d.columns(ch)
-	note_.call("hexagons"); _water_list(j, d); _map(j, d); note_.call("river"); _falls(j, d); _country(j, d); note_.call("country")
+	note_.call("hexagons"); j.patches = Fill.patches(d); note_.call("wild"); note_.call("hexagons"); _water_list(j, d); _map(j, d); note_.call("river"); _falls(j, d); _country(j, d); note_.call("country")
 static func _copy(l: Land) -> Land:
 	var o := Land.new()
 	for p in l.get_property_list(): if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE: var v: Variant = l.get(p.name); o.set(p.name, v.duplicate() if v is Array or v is Dictionary else v)
@@ -473,8 +485,8 @@ class Spots extends LandMap.StoneSpots:
 ## Where the water really falls. A fall that would come down on the road, or beside it on the same step, moves along its brook to a clear edge; if there is none the water stands in two steps there, with a bank between.
 static func _brinks(d: Draft) -> void:
 	d.torrents = []; d.brink = {}
-	for f: Dictionary in d.w.land.falls:
-		var g := {"top": f.top, "foot": f.foot, "wide": f.get("wide", 1.0)}
+	for f: Dictionary in d.w.land.falls + d.spills:
+		var g := {"top": f.top, "foot": f.foot, "wide": f.get("wide", 1.0)}; if f.has("wild"): g.wild = true; g.thin = f.thin
 		if d.wet.has(f.top) and _crossed(d, f.top, f.foot, g.wide): g = _aside(d, f)
 		if g.is_empty() or d.torrents.any(func(o): return o.top == g.top and o.foot == g.foot): continue
 		d.torrents.append(g)
@@ -506,7 +518,7 @@ static func _aside(d: Draft, f: Dictionary) -> Dictionary:
 ## The falls of one place together: two sheets of water, rings, puffs, spray. Only what has changed is made again.
 func _falls(j: Dictionary, d: Draft) -> void:
 	var by := {}; j.falls = {}
-	for f: Dictionary in d.torrents: var c := flat(f.top); (by.get_or_add(Vector2i(floori(c.x / 20.0), floori(c.y / 20.0)), []) as Array).append(f)
+	for f: Dictionary in d.torrents: var c := flat(f.top); (by.get_or_add(Vector2i(floori(c.x / 20.0) + (4096 if f.has("wild") else 0), floori(c.y / 20.0)), []) as Array).append(f)
 	for g in j.torrents: if not by.has(g): j.falls[g] = {}
 	for g in by: if j.torrents.get(g) != by[g]: j.falls[g] = _torrent(j, d, by[g])
 func _torrent(_j: Dictionary, d: Draft, list: Array) -> Dictionary:
@@ -527,7 +539,7 @@ func _torrent(_j: Dictionary, d: Draft, list: Array) -> Dictionary:
 				elif y > y1 + 0.05: end = maxf(end, t)
 				t += 0.05
 			lip = maxf(lip, here); near = minf(near, here)
-		y0 += 0.012; lip += 0.04; end = maxf(end + 0.25, lip + 0.50 + 0.06 * drop); var way: Array[Vector2] = [Vector2(near - 0.42, y0), Vector2(near - 0.16, y0), Vector2(lip - 0.08, y0)]
+		y0 += 0.012; lip += 0.04; end = maxf(end + 0.25, lip + 0.50 + 0.06 * drop) if not f.get("thin", false) else maxf(end + 0.1, lip + 0.24); var way: Array[Vector2] = [Vector2(near - 0.42, y0), Vector2(near - 0.16, y0), Vector2(lip - 0.08, y0)]
 		for i in range(1, 19): var s := i / 18.0; way.append(Vector2(lip - 0.08 + (end - lip + 0.08) * sqrt(s), y0 - drop * pow(s, 1.25)))
 		var n := 10
 		for layer in 2:
@@ -699,6 +711,7 @@ func _hand_over() -> void:
 		for k in set_: if not p[2].has(k): todo.append([_hide, p[0], p[1], k])
 		for k in p[2]: todo.append([_batch, p[0], p[1], k, p[2][k]])
 	for ch in d.plain: todo.append([_columns, ch, d.plain[ch]])
+	for p in wild.signs.keys() + job.patches.keys(): if wild.signs.get(p) != (job.patches[p][0] if job.patches.has(p) else null): if not todo.any(func(q): return q[0] == wild.take and q[1] == p): todo.append([wild.take, p, job.patches.get(p)])
 	todo.append([_river]); todo.append([_picture])
 	for g in job.falls: todo.append([_cascade, g, job.falls[g]])
 	todo.append([_marks]); todo.append([_country_now])
@@ -717,7 +730,7 @@ func _swap() -> void:
 	var d: Draft = job.draft; var w: World = job.world
 	for p in w.get_property_list(): if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE: b.w.set(p.name, w.get(p.name))
 	b.w.set_meta("coat", w.get_meta("coat")); b.w.set_meta("lands", w.get_meta("lands"))
-	b.bh = d.bh; b.outer = d.outer; b.mist = d.mist; b.chunks = d.chunks; b.sunk = d.sunk; b.ways = d.ways; b.over_ways = d.over_ways; b.heaps = d.heaps; b.inland = {}; b.damp = d.damp; (b as Ground).wet = d.wet; (b as Ground).brink = d.brink; (b as Ground).torrents = d.torrents; b.road = d.road; b.built = b.w.occ.duplicate(); b.late = {}
+	b.bh = d.bh; b.outer = d.outer; b.mist = d.mist; b.chunks = d.chunks; b.sunk = d.sunk; b.ways = d.ways; b.over_ways = d.over_ways; b.heaps = d.heaps; b.brows = d.brows; b.inland = {}; b.damp = d.damp; (b as Ground).wet = d.wet; (b as Ground).brink = d.brink; (b as Ground).torrents = d.torrents; (b as Ground).wild = d.wild; (b as Ground).home = d.home; (b as Ground).old = d.old; (b as Ground).dry.clear(); b.road = d.road; b.built = b.w.occ.duplicate(); b.late = {}
 	ground = Rect2(b.w.land.box.position - Vector2(1.0, 0.9), b.w.land.box.size + Vector2(2.0, 1.8))
 func _drop(ch: Vector3i) -> void:
 	for g in [Board.GROUND, Board.PAVING, Board.NATURE]: for mi in b.layers.get([ch, g], {}).values(): b.who.erase(mi.multimesh); mi.queue_free()
@@ -757,6 +770,11 @@ func _picture() -> void:
 	m._sheet.visible = false; parts.plain.visible = true; parts.take(job.parts, job.draft.damp); m.last.clear(); var fresh: Array = job.draft.fresh.keys(); for i in range(0, fresh.size(), maxi(1, fresh.size() / 12)): m.last.append(Hex.centre(fresh[i]))
 	m._show()
 	if job.piece: for i in clampi(roundi(b.waves.spots.size() / 9.0) - b.waves.groups.size(), 0, 6): b.waves.groups.append({"at": Vector2(-99, -99), "until": b.waves.clock + 2.5, "waves": []})
+## Where one has dug the brow or the foot of a wild fall away, no water falls any more.
+func _parch() -> void:
+	var l: Array = (b as Ground).dry
+	for g: Vector2i in torrents.keys(): if g.x > 2048 and torrents[g][0].any(func(f): return f.top in l or f.foot in l): _cascade(g, {})
+	l.clear()
 func _cascade(g: Vector2i, f: Dictionary) -> void:
 	for n in torrents.get(g, [[], []])[1]: n.queue_free()
 	if f.is_empty(): torrents.erase(g); return
@@ -821,6 +839,7 @@ func shine(dt: float) -> void:
 		var home := Vector2(Daylight.STAND.x, Daylight.STAND.z + Daylight.STAND.w * cos(deg_to_rad(Daylight.LOW))); light.notch = (sun_eye + Vector2.from_angle(sun_now.x) * 1800.0 + home * 1.6) / 2.6; light.set_night(light.n)
 	var r: float = light.hour; light.disc[0] = Daylight.along(Daylight.SUN_WAY, r) + Vector2(0, (sun_now.y - 2.8) * smoothstep(0.20, 0.42, r)); light.disc[1] = Daylight.along(Daylight.MOON_WAY, r) + Vector2(0, sun_now.y - 2.8); light.stand_discs()
 func _process(dt: float) -> void:
+	if b and (b as Ground).dry: _parch()
 	super(dt); see(); shine(dt); var step := minf(dt, 0.034)
 	if stage_ == 1:
 		clock += step; _from = job.mouth; tell(Vector4(_from.x, _from.y, -1.0, num), Vector4(job.mid.x, job.mid.y, job.far, 0.82 * smoothstep(0.0, GATHER, clock)))
@@ -861,6 +880,7 @@ func see(all := false) -> void:
 	under.position.x = snappedf(eye.x, 8.0); under.position.z = snappedf(eye.z - 60.0, 8.0)
 	for i in 3: sheets[i].position.x = snappedf(eye.x, 8.0); sheets[i].position.z = snappedf(eye.z - 60.0, 8.0)
 	var reach: float = 9999.0 if all else Deck.look("carved"); for m in [b.tile_mat, b.plant_mat, far_mat]: m.set_shader_parameter("edge_at", Vector4(eye.x, eye.z, eye.y * 0.8, reach))
+	wild.see(eye)
 	for ch: Vector3i in fars:
 		var n := float(Board.CHUNK * (2 if ch.z else 1)); var mid := Vector2((ch.x + 0.5) * n * 1.5, (ch.y + 0.5) * n * Hex.S3); var h: Node3D = (b as Ground).holder(ch); var f: MultiMeshInstance3D = fars[ch]; var away := Vector2(mid.x - eye.x, mid.y - eye.z).abs(); var half := Vector2(n * 0.75 + 1.0, n * 0.866 + 1.0)
 		var near := Vector3(maxf(away.x - half.x, 0.0), eye.y * 0.8, maxf(away.y - half.y, 0.0)).length() < reach + 4.6; var far := Vector3(away.x + half.x, eye.y * 0.8, away.y + half.y).length() > reach - 4.6          # at the border both are there, and the shaders decide for each hexagon (far_off)

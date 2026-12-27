@@ -317,7 +317,7 @@ func lanterns() -> void:
 			var best := -1
 			for d in 6: if d != into and d != outof and posmod(d - into, 6) in [1, 2, 4, 5] and b.level(Hex.next(v, d)) == b.level(v) and (best < 0 or (d + n) % 2 == 0): best = d
 			if best >= 0:
-				var c := b.spot(v) + Vector3(Hex.DIRS[best].x, 0, Hex.DIRS[best].y) * 0.70; var l := Models.make("landmarks", "lantern"); add_child(l); l.position = c; l.rotation.y = Hex.dir_yaw(posmod(best + 3, 6)); l.scale = Vector3.ONE * 1.12; n += 1
+				var c := b.spot(v) + Vector3(Hex.DIRS[best].x, 0, Hex.DIRS[best].y) * 0.70; c.y = b.ground_at(Vector2(c.x, c.z)); var l := Models.make("landmarks", "lantern"); add_child(l); l.position = c; l.rotation.y = Hex.dir_yaw(posmod(best + 3, 6)); l.scale = Vector3.ONE * 1.12; n += 1
 				if light and light.has_method("lamp") and _lamps < 4: _lamps += 1; light.lamp(c + Vector3(-Hex.DIRS[best].x * 0.35, 1.05, -Hex.DIRS[best].y * 0.35), Color("ffb45a"), 0.9, 3.4)
 				i -= 1
 		i -= 1

@@ -119,8 +119,8 @@ func seen_() -> void:
 func warned() -> void:
 	clear(); var day: int = g.day; g.day = 2; g.state = g.BUILD; g.hud.foes_panel(); var text_ := func() -> String: return " ".join(g.hud.says_box.get_children().map(func(c): return c.text if c is Label else ""))
 	var first: String = text_.call()
-	ok(g.hud.says.visible and first == "No answer yet: Armored, Stealthed", "the first valley, third day: %s" % first); raise("mangonel", ground("mangonel")); g.hud.changed(); var then: String = text_.call(); raise("pikes", ground("pikes")); g.hud.changed()
-	ok(then == "No tower sees stealthed" and not g.hud.says.visible, "a mangonel: %s; pikes as well: nothing" % then)
+	ok(g.hud.note_b.visible and g.hud.note_l.text == first and first == "No answer yet: Armored, Stealthed", "the first valley, third day: %s" % first); raise("mangonel", ground("mangonel")); g.hud.changed(); var then: String = text_.call(); raise("pikes", ground("pikes")); g.hud.changed()
+	ok(then == "No tower sees stealthed" and not g.hud.note_b.visible, "a mangonel: %s; pikes as well: nothing" % then)
 	for who: String in Commanders.ORDER:
 		Commanders.now = who; var names: Array = Commanders.towers().map(Data.short); var wrong := []; var none := []
 		for k: String in Data.FOES:

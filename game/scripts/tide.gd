@@ -33,7 +33,7 @@ static func throw_back(g: Node3D, f: Foe, far: float) -> float:
 	if f.woes.has("wet"): far = minf(far * (WET.far + f.woes.get("slick", 0.0)), far + WET.most)
 	Blows.shove(f, far); f.woes.throws = n + 1; f.woes.lands = true
 	if Skills.number(g, "spray", 0.0) > 0.0: soak(f, Skills.number(g, "spray", 0.0))
-	salt(g, f); if not g.quiet: g.fx.dust(f.position, 5, 0.22, Color("cfe9ec")); g.fx.sparks(f.chest(), Color("8fe6ea"), 6, 3.0, 0.18)
+	salt(g, f); if not g.quiet: g.fx.dust(f.position, 5, 0.22, Color("cfe9ec")); g.fx.sparks(f.breast(), Color("8fe6ea"), 6, 3.0, 0.18)
 	return far
 static func soak(f: Foe, secs: float) -> void: f.woes.wet = maxf(f.woes.get("wet", 0.0), secs)
 static func salt(g: Node3D, f: Foe) -> void: if Skills.number(g, "salt", 0.0) > 0.0: Deed.crack(f, Skills.number(g, "salt", 0.0))
@@ -64,7 +64,7 @@ func step(g: Node3D, dt: float) -> void:
 static func catch_(g: Node3D, f: Foe) -> void:
 	var w := f.woes; if w.has("paid") or not (w.has("throws") or w.has("times") or w.has("went")): return
 	w.paid = true; if w.has("times"): salt(g, f)
-	if f.kind != "skeleton": g.give("mana", CATCH.big if big(f) else CATCH.one, f.chest() + Vector3(0, 0.6, 0))
+	if f.kind != "skeleton": g.give("mana", CATCH.big if big(f) else CATCH.one, f.breast() + Vector3(0, 0.6, 0))
 static func fell(g: Node3D, f: Foe) -> void: if here(g): catch_(g, f)
 ## What the morning brings him: asked twice, so it only reckons.
 static func dawn(g: Node3D) -> Dictionary: var n := int(Skills.number(g, "pearls", 0.0)); return {"mana": n} if n and here(g) else {}
@@ -96,7 +96,7 @@ func change(g: Node3D) -> void:
 	var f := Deed.strongest(g.foes.filter(func(q: Foe) -> bool: return not q.dead and not q.hidden and not q.air and not q.woes.has("crabbed"))); if f == null: crab_in = 0.5; return
 	crab_in = CRAB.every; var secs: float = CRAB.lasts * (0.5 if f.tag == "boss" else 1.0); f.woes.crab = secs; f.woes.crabbed = true; f.chant = -secs
 	f.bare_for = maxf(f.bare_for, secs); Deed.mark(f, CRAB.more, secs); Deed.slow(f, CRAB.slow, secs)
-	if not g.quiet: Shell.put(g, f); g.fx.flash(f.chest(), Color("9ff0e6"), 1.8 * f.size, 0.25); g.sfx.play("spit", -8, 0.7)
+	if not g.quiet: Shell.put(g, f); g.fx.flash(f.breast(), Color("9ff0e6"), 1.8 * f.size, 0.25); g.sfx.play("spit", -8, 0.7)
 
 # ------------------------------------------------------------------ what one sees
 static var _teal := {}
@@ -159,9 +159,9 @@ class Grip extends Node3D:
 	static func put(game: Node3D, f_: Foe, secs_: float) -> void:
 		if not Toll.is_there("units", "kraken_arm"): return
 		var n := Grip.new(); n.f = f_; n.secs = secs_; game.add_child(n); n.m = Models.make("units", "kraken_arm"); n.add_child(n.m); n.global_position = f_.global_position; n.rotation.y = f_.face
-		var tall := maxf(1.0, (f_.chest().y - f_.global_position.y) / 0.62); n.wide = 0.8 + 0.3 * f_.size; n.m.scale = Vector3(n.wide, tall, n.wide); n._process(0.0)
+		var tall := maxf(1.0, (f_.breast().y - f_.global_position.y) / 0.62); n.wide = 0.8 + 0.3 * f_.size; n.m.scale = Vector3(n.wide, tall, n.wide); n._process(0.0)
 	func _process(dt: float) -> void:
 		t += dt; if not is_instance_valid(f) or f.dead: secs = minf(secs, t)
-		else: global_position = f.global_position
+		else: global_position = f.global_position + f.aside
 		var up := minf(ease(minf(t / 0.25, 1.0), 0.4), 1.0 - clampf((t - secs) / 0.35, 0.0, 1.0)); m.position.y = -1.5 * m.scale.y * (1.0 - up); var hug := 1.0 - 0.16 * exp(-5.0 * fmod(t, 1.0)) * float(t >= 1.0 and t < secs); m.scale.x = wide * hug; m.scale.z = wide * hug          # it squeezes once a second
 		if t > secs + 0.35: queue_free()

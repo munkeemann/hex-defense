@@ -29,6 +29,8 @@ void fragment(){
 		c *= mix(vec3(1.0), mix(vec3(0.95, 0.97, 1.0), vec3(1.05, 1.03, 1.0), high), depths) * mix(vec3(1.0), vec3(1.24, 1.06, 0.80), eve * 0.8);          // the last hour before the horn is golden
 		if (depths > 0.0) {          // by day the light lies on the road, the castle and what is built; away from them the land is calmer, cooler and a step darker, and what is pale there (snow, bare rock) steps back
 			float busy = max(here.x, 0.7 * here.y), lit = dot(c, vec3(0.3, 0.5, 0.2)); vec3 quiet = mix(vec3(lit), c, 0.88) * vec3(0.72, 0.81, 0.90) / (1.0 + 2.4 * max(lit - 0.36, 0.0));
+			c = mix(c, vec3(lit) * vec3(0.86, 0.99, 1.24), 0.80 * (1.0 - busy) * smoothstep(0.24, 0.48, lit) * smoothstep(0.80, 0.42, (max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))) / lit));          // snow is cool and white, not the colour of sand
+			quiet = mix(vec3(lit), c, 0.88) * vec3(0.72, 0.81, 0.90) / (1.0 + 2.0 * max(lit - 0.40, 0.0));
 			c = mix(c, mix(quiet, c * vec3(1.22, 1.13, 0.98) / (1.0 + 0.35 * max(lit - 0.75, 0.0)), busy), depths);
 		}
 		if (moon > 0.0) {          // deep teal shade low down, moonlight on what is high; grass gives up its green, pale snow and ice step back
@@ -51,5 +53,10 @@ void fragment(){
 	vec2 u = (SCREEN_UV - vec2(0.5, 0.30)) * vec2(1.0, 0.92); c *= 1.0 - corners * smoothstep(0.42, 0.80, length(u)) * step(0.30, SCREEN_UV.y);
 	c = mix(c, mix(far_tint, veil_tint * mix(vec3(1.0), vec3(1.22, 1.75, 0.95), eve * smoothstep(5.0, 0.0, y)), clamp(wide * 1.15, 0.0, 1.0)), a);
 	c = mix(c, air_fog.rgb, fog_at(wp, CAMERA_POSITION_WORLD) * solid * clear_);
+	if (moon > 0.0) {          // the shadows of the night are blue violet and all colours a little stronger, but nothing gets lighter for it
+		vec3 Y = vec3(0.2126, 0.7152, 0.0722), v = vec3(0.60, 0.40, 1.90); float l_ = dot(c, Y); float shade = smoothstep(0.17, 0.03, l_) * smoothstep(0.9, 0.0, (c.r - c.b) / max(c.r, 1e-3)); c = mix(c, v / dot(v, Y) * l_, 0.42 * shade * moon);
+		c.rg *= mix(vec2(1.0), vec2(1.10, 0.93), moon * smoothstep(0.3, 0.8, (c.g - c.b) / max(c.g, 1e-3)));          // lit grass is amber, not olive
+		c = max(mix(vec3(l_), c, 1.0 + 0.10 * moon), vec3(0.0)); c *= l_ / max(dot(c, Y), 1e-4);
+	}
 	ALBEDO = c + glow_tint * bloom * (0.20 * near + 0.10 * wide * wide) * mix(0.35, 1.0, smoothstep(24.0, 80.0, far)); ALPHA = 1.0;
 }

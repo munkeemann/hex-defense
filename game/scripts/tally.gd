@@ -9,7 +9,7 @@ const HEAD := 33.0
 const CHIP := 38.0               ## one of the helpers
 const BEAT := 0.5                ## so often it is looked at anew, in seconds
 const LEAD := 1.05               ## by night a row only goes past another one with so much more: two that are level do not change places all the time
-static var open := true          ## the player's choice, kept with the view (Game.keep_view)
+static var open := false         ## one small line until he opens it: the player's choice, kept with the view (Game.keep_view)
 var g: Node3D
 var h: Hud
 var back: Panel
@@ -61,7 +61,7 @@ static func rank(l: Array, before: Array, calm: bool) -> Array:
 
 # ------------------------------------------------------------------ the board
 func setup(hud: Hud) -> void:
-	h = hud; g = hud.g; name = "Tally"; wide = 262.0 if Hud.small else 236.0; mouse_filter = Control.MOUSE_FILTER_IGNORE; visible = false; position = Vector2(14, 190)
+	h = hud; g = hud.g; name = "Tally"; wide = 262.0 if Hud.small else 236.0; mouse_filter = Control.MOUSE_FILTER_IGNORE; visible = false; position = Vector2(8, Hud.LINE + 54)
 	back = Panel.new(); var b := StyleBoxFlat.new(); b.bg_color = Color(Hud.NAVY, 0.80); b.set_corner_radius_all(9); b.corner_detail = 1; b.border_color = Color(Hud.GOLD, 0.35); b.set_border_width_all(1); back.add_theme_stylebox_override("panel", b); add_child(back); h.framed.append(back)          # as the words about tonight, over on the right
 	head = plain(self); head.size = Vector2(wide, HEAD); name_l = h.text(head, "Damage", 20, Hud.PALE, h.serif); name_l.position = Vector2(12, 3); when_l = h.text(head, "", 16, Hud.DIM, h.light_); when_l.position = Vector2(12 + h.wide_of("Damage", 20, h.serif) + 8, 7)
 	key_ = h.sprite(head, "key", Vector2.ZERO, 0.74); var l := h.centred(h.text(key_, "N", 15)); l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.offset_top = 2; h.sign_on(key_, l, "N")
@@ -190,7 +190,7 @@ func tick(dt: float) -> void:
 		for x: Variant in spare.values(): (x.b if x is Row else x).queue_free()
 		spare.clear()
 	var away := out; out = float(not here) if h.still else move_toward(out, float(not here), dt * 3.0); if out >= 1.0: visible = false; drop(); h.seat_decrees(); return
-	if out != away or h.still: position.x = 14.0 - (wide + 40.0) * smoothstep(0.0, 1.0, out)
+	if out != away or h.still: position.x = 8.0 - (wide + 40.0) * smoothstep(0.0, 1.0, out)
 	if not here: return          # as the night ended it slides away, and comes back in its final order
 	beat -= dt; if beat <= 0.0: beat = BEAT; var tall_ := back.size; look(g.state == g.NIGHT); if back.size != tall_ or away == 1.0: h.seat_decrees()
 	if moving: glide(1.0 if h.still else 1.0 - exp(-dt * 9.0))

@@ -24,6 +24,7 @@ var only: Array = []              ## paths: while an enemy is looked at, only it
 var tint: Variant = null          ## then all of them in this one colour, not in those of the routes,
 var slim := 1.0                   ## and so large: a road somebody only may take is thinner
 var mat := ShaderMaterial.new()
+var line_mat := ShaderMaterial.new()          ## the same for a line round many hexagons
 var glow := ShaderMaterial.new()
 var hover_at := Vector2i(-999, -999)
 var hover_c := Color.BLACK
@@ -34,6 +35,7 @@ var gain := MeshInstance3D.new()  ## the hexagons an upgrade would add, with a g
 var veil := MultiMeshInstance3D.new()
 var dressed: Node                 ## the preview that already wears its see-through copy of its own colours
 var gowns: Array[ShaderMaterial] = []
+var patch := GridPatch.new()     ## the hexagons round the hand, while it holds something
 var on := []                      ## the hexagons that are ringed now: what a hint about them must not cover
 var seen := 0                     ## the last frame with a ring
 
@@ -46,18 +48,33 @@ static func name_of(c: Color) -> String:
 func setup(b: Board) -> void:
 	board = b; mat.shader = load("res://shaders/mark.gdshader"); glow.shader = mat.shader; glow.set_shader_parameter("pulse", 1.0); var ar := ShaderMaterial.new(); ar.shader = mat.shader; ar.set_shader_parameter("arrow", 1.0); ar.render_priority = 2; glow.render_priority = 3
 	var under := Shader.new(); under.code = mat.shader.code.replace("depth_draw_never;", "depth_draw_never, depth_test_inverted;").replace("ALPHA = a;", "ALPHA = a * 0.36;")          # roads and the edge of a reach shine faintly through the land that hides them
-	var rim := ShaderMaterial.new(); rim.shader = mat.shader
-	for m in [ar, rim]: var u := ShaderMaterial.new(); u.shader = under; u.set_shader_parameter("arrow", 1.0 if m == ar else 0.0); u.render_priority = 2; m.next_pass = u
-	edge.set_meta("mat", rim)
+	var rim := ShaderMaterial.new(); rim.shader = mat.shader; mat.set_shader_parameter("lies", 1); glow.set_shader_parameter("lies", 3); rim.set_shader_parameter("lies", 2)          # each kind of mark learns in its own way how the land lies there
+	for m in [ar, rim]: var u := ShaderMaterial.new(); u.shader = under; u.set_shader_parameter("arrow", 1.0 if m == ar else 0.0); u.set_shader_parameter("lies", 0 if m == ar else 2); u.render_priority = 2; m.next_pass = u
+	edge.set_meta("mat", rim); line_mat.shader = mat.shader; line_mat.set_shader_parameter("lies", 2)
 	var quad := PlaneMesh.new(); quad.size = Vector2(0.62, 0.56)
 	for m in [[fills, inlay(), mat], [veil, inlay(), mat], [arrows, quad, ar]]:
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = m[0] == arrows; mm.mesh = m[1]; m[0].multimesh = mm; m[0].material_override = m[2]; m[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m[0])
-	for m in [edge, gain, hover]: m.material_override = m.get_meta("mat", mat); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
-	hover.material_override = glow; hover.visible = false; setup_aim()
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = m[1]; m[0].multimesh = mm; m[0].material_override = m[2]; m[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m[0])
+	for m in [edge, gain, hover]: m.material_override = m.get_meta("mat", line_mat); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
+	hover.material_override = glow; hover.visible = false; setup_aim(); add_child(patch); patch.setup(self)
+## A little of each kind, for the title (Warm): the card meets rings, lines and the grid there and not when the first tower is taken in the hand.
+func rehearse() -> Array:
+	var out := []; var one := {Vector2i.ZERO: Color(1, 1, 1, 0.004)}; var ring_ := MeshInstance3D.new(); ring_.mesh = ring(Color(1, 1, 1, 0.004)); ring_.material_override = glow; out.append(ring_)
+	for m in [edge.material_override, line_mat]: var l := MeshInstance3D.new(); l.mesh = outline(one, Color(1, 1, 1, 0.004)); l.material_override = m; out.append(l)
+	for q: Array in [[inlay(), mat, true], [strike_mesh(), strikes.material_override, false], [GridPatch.tile(), patch.paint, false]]:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = q[2]; mm.use_custom_data = true; mm.mesh = q[0]; mm.instance_count = 1; mm.set_instance_transform(0, Transform3D()); mm.set_instance_custom_data(0, Color(1, 0, 0, 0)); if q[2]: mm.set_instance_color(0, Color(1, 1, 1, 0.004))
+		var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = q[1]; out.append(n)
+	for n: GeometryInstance3D in out: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return out
 static func corner(i: float) -> Vector3: return Vector3(cos(i * PI / 3), 0, sin(i * PI / 3))
-static func band(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float, c0: Color, c1: Color, o := Vector3.ZERO) -> void:
+const PARTS := 3                  ## a side of a hexagon is painted in so many pieces, so that it can go round a brow
+static func band(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float, c0: Color, c1: Color, o := Vector3.ZERO, parts := PARTS) -> void:
 	## one side of a hexagon between two sizes of it, from one colour (inside) to the other
-	for q in [[a * r0, c0], [a * r1, c1], [b * r1, c1], [a * r0, c0], [b * r1, c1], [b * r0, c0]]: st.set_color(q[1]); st.add_vertex(o + q[0])
+	var rows := 2 if r1 - r0 > 0.2 else 1
+	for i in parts:
+		var p := a.lerp(b, i / float(parts)); var q := a.lerp(b, (i + 1) / float(parts))
+		for k in rows:
+			var s0 := lerpf(r0, r1, k / float(rows)); var s1 := lerpf(r0, r1, (k + 1) / float(rows)); var d0 := c0.lerp(c1, k / float(rows)); var d1 := c0.lerp(c1, (k + 1) / float(rows))
+			for x in [[p * s0, d0], [p * s1, d1], [q * s1, d1], [p * s0, d0], [q * s1, d1], [q * s0, d0]]: st.set_color(x[1]); st.add_vertex(o + x[0])
 static func inlay() -> ArrayMesh:
 	## a hexagon of light that is thin in the middle, so the ground's detail stays clean, and stronger toward its rim
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var w := Color.WHITE
@@ -71,15 +88,25 @@ static func ring(col: Color, broad := false) -> ArrayMesh:
 		var a := corner(i); var b := corner(i + 1); if broad: band(st, a, b, 0.0, 0.58, Color(col, fill_ * 0.8), Color(col, fill_))
 		band(st, a, b, 0.58, 0.88, Color(col, fill_), Color(col, maxf(fill_, 0.34 * col.a))); band(st, a, b, at - 0.025, 0.985, ink, ink); band(st, a, b, at, 0.955, lit, lit)
 		for k in [[0.0, 0.24], [0.76, 1.0]]:
-			var p := a.lerp(b, k[0]); var q := a.lerp(b, k[1]); band(st, p, q, 0.795, 0.985, ink, ink); band(st, p.lerp(q, 0.0 if k[0] == 0.0 else 0.10), p.lerp(q, 0.90 if k[0] == 0.0 else 1.0), 0.822, 0.960, col, lit)
+			var p := a.lerp(b, k[0]); var q := a.lerp(b, k[1]); band(st, p, q, 0.795, 0.985, ink, ink, Vector3.ZERO, 1); band(st, p.lerp(q, 0.0 if k[0] == 0.0 else 0.10), p.lerp(q, 0.90 if k[0] == 0.0 else 1.0), 0.822, 0.960, col, lit, Vector3.ZERO, 1)
+	return st.commit()
+## The same while there is nothing in the hand: one thin line with a soft dark seam, no brackets. firm: on stone and snow, where the seam has to hold it.
+static func thin(col: Color, firm := false) -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var ink := Color(0.03, 0.04, 0.10, (0.62 if firm else 0.34) * col.a); var no := Color(ink, 0.0); var lit := col.lerp(Color(1, 1, 0.94, col.a), 0.45)
+	for i in 6:
+		var a := corner(i); var b := corner(i + 1); band(st, a, b, 0.58, 0.88, Color(col, 0.0), Color(col, 0.26 * col.a)); band(st, a, b, 0.80, 0.90, no, ink); band(st, a, b, 0.90, 0.952, ink, ink); band(st, a, b, 0.952, 0.995, ink, no); band(st, a, b, 0.904, 0.946, lit, lit)
 	return st.commit()
 ## Is this the building that has just been ordered, whichever of its hexagons that is?
 func is_fresh(v: Vector2i) -> bool: return fresh.x > -900 and (v == fresh or board.w.occ.has(v) and board.w.occ[v] == board.w.occ.get(fresh))
 func top(v: Vector2i) -> Vector3: return board.over(v) + Vector3(0, 0.15 if board.w.paved(v) else 0.0, 0)          ## where a mark lies: on the ground, or on the paving of a big tower
-func paint(cells: Dictionary, line: Color) -> void:
+## The number by which the paint on this hexagon knows how the land falls away round it (Brow.code); on the paving of a big tower it lies flat.
+func lie(v: Vector2i) -> int: return 0 if board.w.paved(v) else board.brow(v)
+func tag(v: Vector2i, x := 0.0, z := 0.0) -> Color: return Color(x, Brow.MARK + lie(v), z, 0)
+func paint(cells: Dictionary, line: Color, bare := false) -> void:
 	## cells: cell -> colour. A bright line runs round the whole area, dark outside and with a soft light inside.
 	## On the river blue light would drown in blue water, so there the reach is pale light with a broader, warm line. By night every line is stronger.
-	fill(fills.multimesh, cells); edge.mesh = outline(cells, line) if cells and line.a > 0 else null
+	## bare: the line alone, the ground inside keeps its colours (nothing is being built).
+	fill(fills.multimesh, {} if bare else cells); edge.mesh = outline(cells, line) if cells and line.a > 0 else null
 func also(cells: Dictionary) -> void:
 	## what an upgrade would add to the reach: pale green light inside a green line (gold is what a tower owes to its height). {} takes it away.
 	fill(veil.multimesh, cells); gain.mesh = outline(cells, Color(0.66, 1.0, 0.72, 1.0)) if cells else null
@@ -90,23 +117,34 @@ func wet(v: Vector2i, c: Color) -> bool: return board.w.h.get(v, 0) < 0 and c.b 
 func fill(mm: MultiMesh, cells: Dictionary) -> void:
 	mm.instance_count = cells.size(); var i := 0; var dim := lerpf(1.0, 0.75, dusk()) * clampf(far(), 1.0, 1.5)
 	for v in cells:
-		var c: Color = cells[v]; mm.set_instance_transform(i, Transform3D(Basis(), top(v) + Vector3(0, 0.07, 0))); mm.set_instance_color(i, Color(1.0, 0.99, 0.93, 0.27 * smoothstep(0.0, 0.26, c.a) * dim) if wet(v, c) else Color(c.lerp(Color.WHITE, 0.42 if c.a < 0.95 else 0.04), minf(1.0, c.a * 0.9 * clampf(far(), 1.0, 1.5)))); i += 1
+		var c: Color = cells[v]; mm.set_instance_transform(i, Transform3D(Basis(), top(v) + Vector3(0, 0.07, 0))); mm.set_instance_color(i, Color(1.0, 0.99, 0.93, 0.27 * smoothstep(0.0, 0.26, c.a) * dim) if wet(v, c) else Color(c.lerp(Color.WHITE, 0.42 if c.a < 0.95 else 0.04), minf(1.0, c.a * 0.9 * clampf(far(), 1.0, 1.5)))); mm.set_instance_custom_data(i, tag(v)); i += 1
 func outline(cells: Dictionary, line: Color) -> ArrayMesh:
 	if sides.is_empty(): for d in 6: var m := atan2(Hex.DIRS[d].y, Hex.DIRS[d].x); sides.append([Vector3(cos(m - PI / 6), 0, sin(m - PI / 6)), Vector3(cos(m + PI / 6), 0, sin(m + PI / 6))])
-	var pts := PackedVector3Array(); var cols := PackedColorArray(); var hue_: Color = cells.values()[0].lerp(line, 0.5); var bright := lerpf(1.0, 1.4, dusk()); var a1 := minf(1.0, line.a * bright); var soft := minf(1.0, 0.50 * line.a * bright)
+	var pts := PackedVector3Array(); var cols := PackedColorArray(); var mids := PackedVector2Array(); var lies := PackedVector2Array(); var gives := PackedVector3Array(); var hue_: Color = cells.values()[0].lerp(line, 0.5); var bright := lerpf(1.0, 1.4, dusk()); var a1 := minf(1.0, line.a * bright); var soft := minf(1.0, 0.50 * line.a * bright)
 	var w := 0.962 - 0.072 * clampf(far(), 1.0, 2.0); var d0 := w - 0.025          # seen from afar the lines are broader, or they would be thinner than a dot of the screen
 	# [inner size, outer size, inner colour, outer colour, height]: first over land, then over water
 	var dry := [[0.62, 0.90, Color(hue_, 0), Color(hue_, soft), 0.0], [d0, 0.992, Color(0.02, 0.04, 0.13, 0.62 * line.a), Color(0.02, 0.04, 0.13, 0.62 * line.a), 0.004], [w, 0.962, Color(line, a1), Color(line, a1).lerp(Color(1, 1, 1, a1), 0.4), 0.008]]
 	var gold := Color(1.0, 0.95, 0.76, a1); var ink := Color(0.02, 0.04, 0.13, minf(1.0, 0.85 * line.a)); var deep := [[0.62, 0.90, Color(1.0, 0.90, 0.60, 0), Color(1.0, 0.90, 0.60, soft), 0.0], [d0 - 0.025, 0.992, ink, ink, 0.004], [w - 0.025, 0.962, gold, gold.lerp(Color(1, 1, 1, a1), 0.4), 0.008]]
 	for v: Vector2i in cells:
-		var o := Vector3.INF; var bands: Array = deep if wet(v, cells[v]) else dry
+		var o := Vector3.INF; var bands: Array = deep if wet(v, cells[v]) else dry; var code := 0; var c := Hex.centre(v)
 		for d in 6:
 			if cells.has(Hex.next(v, d)): continue
-			if o == Vector3.INF: o = top(v) + Vector3(0, 0.09, 0)
+			if o == Vector3.INF: o = top(v) + Vector3(0, 0.09, 0); code = lie(v)
+			var a: Vector3 = sides[d][0]; var b: Vector3 = sides[d][1]; var parts := 4 if code else 1; var to_a := gives_way(code, d, -1) if code else Vector3.ZERO; var to_b := gives_way(code, d, 1) if code else Vector3.ZERO
 			for q: Array in bands:
-				var u := o + Vector3(0, q[4], 0); var a: Vector3 = sides[d][0]; var b: Vector3 = sides[d][1]
-				pts.append_array([u + a * q[0], u + a * q[1], u + b * q[1], u + a * q[0], u + b * q[1], u + b * q[0]]); cols.append_array([q[2], q[3], q[3], q[2], q[3], q[2]])
-	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = pts; arr[Mesh.ARRAY_COLOR] = cols; var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return mesh
+				var u := o + Vector3(0, q[4], 0); var small := Vector2(code, q[0]); var large := Vector2(code, q[1])
+				for k in parts:
+					var a_ := a; var b_ := b; var n := to_a; var m := to_b
+					if parts > 1: a_ = a.lerp(b, k / 4.0); b_ = a.lerp(b, (k + 1) / 4.0); n = to_a.lerp(to_b, k / 4.0).normalized(); m = to_a.lerp(to_b, (k + 1) / 4.0).normalized()
+					pts.append_array([u + a_ * q[0], u + a_ * q[1], u + b_ * q[1], u + a_ * q[0], u + b_ * q[1], u + b_ * q[0]]); cols.append_array([q[2], q[3], q[3], q[2], q[3], q[2]])
+					mids.append_array([c, c, c, c, c, c]); lies.append_array([small, large, large, small, large, small]); gives.append_array([n, n, m, n, m, m])
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = pts; arr[Mesh.ARRAY_COLOR] = cols; arr[Mesh.ARRAY_NORMAL] = gives; arr[Mesh.ARRAY_TEX_UV] = mids; arr[Mesh.ARRAY_TEX_UV2] = lies; var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return mesh
+## Which way a line along edge d gives where the land falls away: at each of its two ends (by: -1 or 1) along the next edge if the ground goes on there, so that it meets the line of its neighbour, else towards the middle.
+func gives_way(code: int, d: int, by: int) -> Vector3:
+	if not falling.has(code): var bits := 0; for k in 6: bits |= int(Brow.dip(code, Hex.DIRS[k] * 0.86, Vector2.ZERO) < -0.05) << k; falling[code] = bits
+	var e := posmod(d + by, 6); var down: bool = falling[code] >> d & 1; var near: Vector3 = sides[d][0 if by < 0 else 1]; if down == bool(falling[code] >> e & 1): return -near
+	var ends: Array = sides[e if down else d]; var far_: Vector3 = ends[0] if ends[1].distance_squared_to(near) < 0.01 else ends[1]; return (far_ - near).normalized()
+static var falling := {}          ## number of a hexagon -> the edges at which it falls away, one bit each
 # ------------------------------------------------------------------ the aim of a tower
 ## What the reach alone does not tell: strong blue on every hexagon of their road it hits, small golden steps on every hexagon it reaches only because it stands high (as many as the hexagons it owes to that), stripes where it is blind, a ray along the row of a ballista, a golden rim round their road where only the height makes it hit, and an arrow of light at its front.
 var steps := MultiMeshInstance3D.new()
@@ -121,7 +159,7 @@ var climbs := {}                 ## cell beside their road -> how many hexagons 
 var climbs_yaw := 99.0
 func setup_aim() -> void:
 	for k in [[steps, step_mesh(), 4], [stripes, stripe_mesh(), 1], [rays, ray_mesh(), 1], [rims, rim_mesh(), 1], [strikes, strike_mesh(), 0]]:
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = k[1]; k[0].multimesh = mm; var u := ShaderMaterial.new(); u.shader = mat.shader; u.render_priority = k[2]; k[0].material_override = u; k[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(k[0])
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = k[1]; k[0].multimesh = mm; var u := ShaderMaterial.new(); u.shader = mat.shader; u.render_priority = k[2]; u.set_shader_parameter("lies", 1); u.set_shader_parameter("hold", 0.0 if k[0] in [rays, steps] else 1.0); k[0].material_override = u; k[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(k[0])
 	var b := ShaderMaterial.new(); b.shader = mat.shader; b.render_priority = 4; beam.mesh = beam_mesh(); beam.material_override = b; beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; beam.visible = false; add_child(beam)
 static func flat(st: SurfaceTool, p: Array, c: Array) -> void: for i in range(1, p.size() - 1): for k in [0, i, i + 1]: st.set_color(c[k]); st.add_vertex(Vector3(p[k].x, 0, p[k].y))
 ## One step up: a golden angle with a dark edge, its tip away from the player.
@@ -136,8 +174,9 @@ static func stripe_mesh() -> ArrayMesh:
 	var way := Vector2(1, -1.35).normalized(); var by := way.orthogonal()
 	for i in range(-3, 4):
 		for q in [[0.105, Color(0.02, 0.03, 0.10, 0.50)], [0.040, Color(0.80, 0.86, 1.0, 0.50)]]:
-			var o := by * i * 0.31; var bar := PackedVector2Array([o - way * 2 - by * q[0], o + way * 2 - by * q[0], o + way * 2 + by * q[0], o - way * 2 + by * q[0]])
-			for p in Geometry2D.intersect_polygons(hexa, bar): flat(st, Array(p), range(p.size()).map(func(_k): return q[1]))
+			for k in range(-4, 4):          # in pieces, so that they can go round a brow
+				var o := by * i * 0.31 + way * (k + 0.5) * 0.28; var l := way * 0.14; var bar := PackedVector2Array([o - l - by * q[0], o + l - by * q[0], o + l + by * q[0], o - l + by * q[0]])
+				for p in Geometry2D.intersect_polygons(hexa, bar): flat(st, Array(p), range(p.size()).map(func(_k): return q[1]))
 	for i in 6: var a := corner(i); var b := corner(i + 1); band(st, a, b, 0.90, 0.955, Color(0.02, 0.03, 0.10, 0.45), Color(0.02, 0.03, 0.10, 0.45))
 	return st.commit()
 static func strike_mesh() -> ArrayMesh:
@@ -151,7 +190,7 @@ static func rim_mesh() -> ArrayMesh:
 ## A stretch of the ballista's line, one hexagon long.
 static func ray_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for q in [[0.12, Color(0.02, 0.05, 0.16, 0.45)], [0.055, Color(0.88, 0.97, 1.0, 0.95)]]: var c: Color = q[1]; flat(st, [Vector2(-q[0], -0.866), Vector2(q[0], -0.866), Vector2(q[0], 0.866), Vector2(-q[0], 0.866)], [c, c, c, c])
+	for q in [[0.12, Color(0.02, 0.05, 0.16, 0.45)], [0.055, Color(0.88, 0.97, 1.0, 0.95)]]: var c: Color = q[1]; for i in 8: var y0 := -0.866 + i * 0.2165; flat(st, [Vector2(-q[0], y0), Vector2(q[0], y0), Vector2(q[0], y0 + 0.2165), Vector2(-q[0], y0 + 0.2165)], [c, c, c, c])
 	return st.commit()
 ## The arrow at its front: it grows out of the ground before the tower and points where it looks (-Z).
 static func beam_mesh() -> ArrayMesh:
@@ -162,12 +201,12 @@ static func beam_mesh() -> ArrayMesh:
 func aim(on_: Array[Vector2i] = [], sees := {}, blind := {}, way := Vector2.ZERO, arc := 360, road_ := {}) -> void:
 	climbs = {}; var edged := []; var hit := sees.keys().filter(func(v): return road_.has(v)); for v in sees: if sees[v] > 0: if road_.has(v): edged.append(v)
 	else: climbs[v] = sees[v]
-	strikes.multimesh.instance_count = hit.size(); for k in hit.size(): strikes.multimesh.set_instance_transform(k, Transform3D(Basis(), top(hit[k]) + Vector3(0, 0.08, 0)))
-	rims.multimesh.instance_count = edged.size(); for k in edged.size(): rims.multimesh.set_instance_transform(k, Transform3D(Basis(), top(edged[k]) + Vector3(0, 0.10, 0)))
+	strikes.multimesh.instance_count = hit.size(); for k in hit.size(): strikes.multimesh.set_instance_transform(k, Transform3D(Basis(), top(hit[k]) + Vector3(0, 0.08, 0))); strikes.multimesh.set_instance_custom_data(k, tag(hit[k]))
+	rims.multimesh.instance_count = edged.size(); for k in edged.size(): rims.multimesh.set_instance_transform(k, Transform3D(Basis(), top(edged[k]) + Vector3(0, 0.10, 0))); rims.multimesh.set_instance_custom_data(k, tag(edged[k]))
 	climbs_yaw = 99.0; stand_steps(); var i := 0; stripes.multimesh.instance_count = blind.size()
-	for v in blind: stripes.multimesh.set_instance_transform(i, Transform3D(Basis(), top(v) + Vector3(0, 0.08, 0))); i += 1
+	for v in blind: stripes.multimesh.set_instance_transform(i, Transform3D(Basis(), top(v) + Vector3(0, 0.08, 0))); stripes.multimesh.set_instance_custom_data(i, tag(v)); i += 1
 	var row_: Array = sees.keys() if arc == 0 else []; rays.multimesh.instance_count = row_.size(); i = 0
-	for v in row_: rays.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, Hex.yaw(way)), top(v) + Vector3(0, 0.12, 0))); i += 1
+	for v in row_: rays.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, Hex.yaw(way)), top(v) + Vector3(0, 0.12, 0))); rays.multimesh.set_instance_custom_data(i, tag(v)); i += 1
 	beam.visible = on_.size() > 0 and arc < 360; if not beam.visible: return
 	var m := Hex.middle(on_); var out := 0.0; for v in on_: for k in 6: out = maxf(out, (Hex.centre(v) + Vector2.from_angle(k * PI / 3) * 0.95 - m).dot(way))
 	var p := m + way * (out + 0.50); var y := top(on_[0]).y; for far_ in [0.2, 0.9, 1.5]: var u := Hex.at(m.x + way.x * (out + far_), m.y + way.y * (out + far_)); if board.w.h.has(u) and board.w.h[u] - board.w.h[on_[0]] < 3: y = maxf(y, top(u).y)          # it lies on whatever is higher there: its own ground or the next
@@ -179,15 +218,16 @@ func stand_steps() -> void:
 	climbs_yaw = turn; var n := 0; for v in climbs: n += climbs[v]
 	if steps.multimesh.instance_count != n: steps.multimesh.instance_count = n
 	n = 0; var b := Basis(Vector3.UP, turn)
-	for v in climbs: for k in climbs[v]: steps.multimesh.set_instance_transform(n, Transform3D(b, top(v) + Vector3(0, 0.125, 0) + b * Vector3(0, 0, ((climbs[v] - 1) / 2.0 - k) * 0.27))); n += 1
+	for v in climbs: for k in climbs[v]: steps.multimesh.set_instance_custom_data(n, Color(0, 0, 0, 0)); steps.multimesh.set_instance_transform(n, Transform3D(b, top(v) + Vector3(0, 0.125, 0) + b * Vector3(0, 0, ((climbs[v] - 1) / 2.0 - k) * 0.27))); n += 1
 func point(v: Vector2i, c: Color) -> void:
 	dress(get_parent().get("ghost"), not bad(c), false); on = [v]; clasp(v, Color(1.0, 0.84, 0.40, 1) if bad(c) and v == fresh else c)
 static func bad(c: Color) -> bool: return c.r > 0.9 and c.g < 0.5          # the game rings a refused hexagon in red
 func clasp(v: Vector2i, c: Color) -> void:
 	if hover_at != v or Engine.get_process_frames() - seen > 3: born = 0.0
-	var rock: bool = not bad(c) and board.w.skin(v) >= 3; if rock: c = Color(0.55, 0.93, 1.0, c.a)
-	hover.visible = true; hover_at = v; hover.position = top(v) + Vector3(0, 0.11, 0)
-	if c != hover_c or not hover.mesh: hover_c = c; hover.mesh = ring(c, rock)
+	var rock: bool = not bad(c) and board.w.skin(v) >= 3; var bare: bool = minf(c.r, minf(c.g, c.b)) > 0.99; if bare: c.a = 0.86 if rock else 0.85          # white: the empty hand
+	elif rock: c = Color(0.55, 0.93, 1.0, c.a)
+	hover.visible = true; hover_at = v; hover.position = top(v) + Vector3(0, 0.11, 0); hover.set_instance_shader_parameter(&"ground", float(lie(v)))
+	if c != hover_c or not hover.mesh: hover_c = c; hover.mesh = thin(c, rock) if bare else ring(c, rock)
 ## The same ring on several hexagons at once, {cell: colour}: the ground of a big tower. {} takes every ring away.
 var more: Array[MeshInstance3D] = []
 func points(cells: Dictionary) -> void:
@@ -199,7 +239,7 @@ func points(cells: Dictionary) -> void:
 		clasp(v, Color(1.0, 0.84, 0.40, 1) if bad(cells[v]) and cells.has(fresh) else cells[v]); if up and cells.has(was): born = age          # still the same ground: the clasp does not close again
 		if i == cells.size() - 1: break          # the last one is the ring itself, the others are copies of it
 		if more.size() <= i: var n := hover.duplicate() as MeshInstance3D; add_child(n); more.append(n)
-		more[i].mesh = hover.mesh; more[i].position = hover.position; more[i].visible = true; i += 1
+		more[i].mesh = hover.mesh; more[i].position = hover.position; more[i].set_instance_shader_parameter(&"ground", float(lie(v))); more[i].visible = true; i += 1
 func dress(n: Node3D, ok: bool, wide: bool) -> void:
 	## the preview of a building keeps its own colours, so one sees which it is and where its front lies: a third of blue-white and a bright edge, or pale grey-red where it may not stand
 	if not n or not n.visible: return
@@ -224,7 +264,8 @@ func _process(dt: float) -> void:
 	if climbs: stand_steps()
 	if beam.visible: var t := fmod(Time.get_ticks_msec() / 1000.0, 1.1) / 1.1; beam.position = beam_at + beam_way * 0.20 * smoothstep(0.0, 0.55, t) * (1.0 - smoothstep(0.7, 1.0, t))          # it nudges forward, again and again
 	if hover.visible: seen = Engine.get_process_frames()
-	var show := range(routes.size()).filter(func(j): return only.is_empty() and routes[j].size() < 4 or routes[j][0] in only)
+	if not Ways.arrows: arrows.visible = false; return          # (the land shows it: Ways)
+	arrows.visible = true; var show := range(routes.size()).filter(func(j): return only.is_empty() and routes[j].size() < 4 or routes[j][0] in only)
 	var one: bool = tint != null and not only.is_empty() and not show.is_empty(); if one: show.append(-1)          # -1: all in one colour
 	if show and not plans.has(show): plans[show] = plan(show)
 	var many: int = plans[show].hues if show else 1
@@ -301,12 +342,14 @@ func spot(j: int, n: int) -> Array:
 	if not known.has(i): known[i] = [leg(p, i), board.on_road(p[i]), p[i]]
 	return known[i]
 func leg(p: Array[Vector2i], i: int) -> Array:
-	## the way over one hexagon of a road. Kept for good: it only depends on the hexagon, its two neighbours on the road and their heights
-	var last := p.size() - 1; var key := [p[i - 1] if i > 0 else null, p[i], p[i + 1] if i < last else null, high(p, maxi(i - 1, 0)), high(p, i), high(p, mini(i + 1, last))]
+	## the way over one hexagon of a road. Kept for good: it only depends on the hexagon, its two neighbours on the road, their heights and what lies round them
+	var last := p.size() - 1; var key := [p[i - 1] if i > 0 else null, p[i], p[i + 1] if i < last else null, high(p, maxi(i - 1, 0)), high(p, i), high(p, mini(i + 1, last)), board.brow(p[maxi(i - 1, 0)]), board.brow(p[i]), board.brow(p[mini(i + 1, last)])]
 	if legs.has(key): return legs[key]
 	if legs.size() > 3000: legs.clear()
 	var out: Array[Transform3D] = []
-	for m in LEG: var s := m / float(LEG); var q := board.w.along(p, i, s); var u := board.w.along(p, i, minf(s + 0.08, 1.0)); out.append(Transform3D(Basis(Vector3.UP, Hex.yaw(q[1])) * Basis(Vector3.RIGHT, clampf(atan2(u[0].y - q[0].y, 0.14), -1.1, 1.1)), q[0] + Vector3(0, 0.11, 0)))
+	var y := Tread.rows(board, p, i).slice(Tread.ROW, 2 * Tread.ROW); var at := []; for m in LEG + 1: at.append(board.w.along(p, i, m / float(LEG)))
+	if y.is_empty(): for q in at: y.append(q[0].y)          # (else over the brows and banks of the land)
+	for m in LEG: var q: Array = at[m]; out.append(Transform3D(Basis(Vector3.UP, Hex.yaw(q[1])) * Basis(Vector3.RIGHT, clampf(atan2(y[m + 1] - y[m], STEP), -1.1, 1.1)), Vector3(q[0].x, y[m] + 0.11, q[0].z)))
 	legs[key] = out; return out
 func walked(p: Array[Vector2i]) -> void: for i in p.size(): leg(p, i)          ## the game may have a road looked up before it shows it
 func high(p: Array[Vector2i], i: int) -> int: return board.w.level_on(p, i)          # where a road can run under a bridge the land knows how high it is there

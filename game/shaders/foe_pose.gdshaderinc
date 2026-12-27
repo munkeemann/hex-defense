@@ -13,6 +13,7 @@ const int SHEET = 1024;
 const int HEAD = 2;
 const int WEAPON = 4;
 const int HULL = 8;          // the skin round him that makes his light edge (Horde.hull): only foe_whole draws it
+const int CLOTH = 16;          // the banner of the captain (Horde.bear): UV.y = half of how freely it hangs
 mat4 dots(int k) { vec4 a = texelFetch(poses, ivec2(k % SHEET, k / SHEET), 0), b = texelFetch(poses, ivec2((k + 1) % SHEET, (k + 1) / SHEET), 0), c = texelFetch(poses, ivec2((k + 2) % SHEET, (k + 2) / SHEET), 0); return mat4(vec4(a.x, b.x, c.x, 0.0), vec4(a.y, b.y, c.y, 0.0), vec4(a.z, b.z, c.z, 0.0), vec4(a.w, b.w, c.w, 1.0)); }
 vec3 spun(vec3 v, vec3 axis, float a) { float c = cos(a), s = sin(a); return v * c + cross(axis, v) * s + axis * dot(axis, v) * (1.0 - c); }
 float ease(float k) { return 1.0 - (1.0 - k) * (1.0 - k); }
@@ -52,5 +53,6 @@ void carried(inout vec3 v, inout vec3 n, float tall) {
 void settle(inout vec3 v, inout vec3 n, vec2 uv, vec2 uv2, bool rough) {
 	if (uv2.y < 0.5) return;
 	int bits = int(uv.x + 0.5); if ((bits & HULL) != 0) { v = vec3(0.0); return; }
+	if (bits >= CLOTH) { float far = fract(uv.y) * 2.2, w = clock * 3.1 + own.z * 40.0; v.z += far * (0.10 * sin(w + v.x * 5.0) + 0.05 * sin(w * 1.9 + v.y * 9.0) + 0.07) * fract(uv2.y) * 16.0 * 0.6; v.x += far * 0.03 * sin(w * 0.7) * fract(uv2.y) * 16.0; }          // the banner of the captain in the wind
 	mat4 m = joint(uv2, rough); limb(v, n, bits); v = (m * vec4(v, 1.0)).xyz; n = mat3(m) * n; carried(v, n, fract(uv2.y) * 16.0);
 }

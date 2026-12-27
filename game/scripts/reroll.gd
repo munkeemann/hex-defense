@@ -54,4 +54,5 @@ static func pay(r: Run) -> void:
 # ------------------------------------------------------------------ the button: at the decrees in the window, at the land beside the cards (Choose)
 static func button(h: Hud, par: Node, what: Callable) -> Button:
 	var r: Run = h.g.run; var b := h.button(par, "", 20, "slim"); var q := h.row(b, 7); q.name = "Row"; h.text(q, "Three others", 20, h.PALE, h.serif); var l := h.price(q, "gold", price(r), 20, 24); l.name = "Price"
-	b.custom_minimum_size.x = q.get_combined_minimum_size().x + 76; q.position = Vector2(52, 7); b.disabled = r.g.res.gold < price(r); h.afford(l, not b.disabled); b.pressed.connect(what); return b
+	b.custom_minimum_size.x = q.get_combined_minimum_size().x + 76; q.position = Vector2(52, 7); b.disabled = r.g.res.gold < price(r); h.afford(l, not b.disabled); var since := Time.get_ticks_msec()
+	b.pressed.connect(func(): if Time.get_ticks_msec() - since > 600: what.call()); return b          # the window opens while he plays: an N that was meant for the board of damage must not cost him gold

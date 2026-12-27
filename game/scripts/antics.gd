@@ -60,9 +60,20 @@ func tick(dt: float) -> void:
 	Horde.tell(); quake = maxf(quake - dt * 0.35, 0.0); if bodies: burn_out()
 	if lands: for x: Array in lands.duplicate(): if Horde.clock >= x[0]: lands.erase(x); if is_instance_valid(x[1]) and not x[1].dead and x[1].seen: puff(x[1].at, 3, x[1].size * x[1].drawn)
 	if moods: mind()
+	if Horde.chiefs: treads()
 	if g.foes.is_empty(): saw.clear(); return
 	next_look -= dt; if saw: glance()
 	next_mood -= dt; if next_mood <= 0.0: next_mood = dice.randf_range(0.25, 0.8); fancy()
+
+## The captain and the bosses tread heavily: dust springs up under each foot as it comes down.
+var trod := {}
+func treads() -> void:
+	for x: Variant in Horde.chiefs.duplicate():
+		if not is_instance_valid(x) or x.dead: Horde.chiefs.erase(x); trod.clear(); continue
+		var f: Foe = x; if f.whole == null or not f.seen or f.air or f.wet or f.hidden or f.now != "walk" or f.shown != "walk" or f.frozen > 0.0: continue
+		var k := int(f.frame() * 2.0 / f.clip[3]); if trod.get(f, k) == k: trod[f] = k; continue
+		trod[f] = k; var h := f.size * f.drawn; var fwd := Vector3(-sin(f.face), 0.0, -cos(f.face)); var foot := f.at + f.aside + fwd * 0.16 * h + Vector3(-fwd.z, 0.0, fwd.x) * (0.13 * h if k % 2 else -0.13 * h) + Vector3(0, 0.08, 0)
+		g.fx.blaze.fling(Blaze.PUFF, foot, 4, 0.55 * h, 0.35, 0.75, 0.16 * h, Color("cfc0a2", 0.62), -0.15, 2.4); g.fx.blaze.add(Blaze.RING, foot, Vector3.ZERO, 0.38, 0.62 * h, Color(0.86, 0.76, 0.58, 0.30))
 
 ## The ground shakes under a great one who falls or stamps. Not Fx.shake: that throws three of the dice of the match in every frame, and the next one out of the gate would walk elsewhere.
 var quake := 0.0

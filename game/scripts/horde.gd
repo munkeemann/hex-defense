@@ -24,6 +24,7 @@ const GATE := 1.22           ## and the enemies' gates: a troll still fits under
 ##     --parts: everybody of parts, as it was, to compare
 class Sewn:
 	var mesh: ArrayMesh
+	var led: ArrayMesh       ## the same with a war banner on his back: the captain of a night (Horde.heads)
 	var clips := {}          ## name: [its first dot, its frames (below nought: it ends and stays), frames a second, frames of one round of his walk in it]
 	var stride := 0          ## dots a frame: three for each part
 	var tall := 1.0
@@ -119,9 +120,11 @@ static func sew(kind: String, t: Node3D, ap: AnimationPlayer) -> Sewn:
 	var l := []; l.resize(Mesh.ARRAY_MAX); l[Mesh.ARRAY_VERTEX] = vs; l[Mesh.ARRAY_NORMAL] = ns; l[Mesh.ARRAY_COLOR] = cs; l[Mesh.ARRAY_TEX_UV] = uv; l[Mesh.ARRAY_TEX_UV2] = uv2; l[Mesh.ARRAY_INDEX] = ix
 	var far := l.duplicate(); far[Mesh.ARRAY_VERTEX] = apart; far[Mesh.ARRAY_TEX_UV] = null; far[Mesh.ARRAY_TEX_UV2] = null; var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, far); im.generate_lods(25.0, 60.0, []); var lods := {}
 	for k in im.get_surface_lod_count(0): lods[im.get_surface_lod_size(0, k)] = im.get_surface_lod_indices(0, k)
-	hull(l, lods)
+	hull(l, lods); var back := -1
+	for k: String in ["Rider", "Body"]: if r.at.has(k) and r.own.has(r.at[k]): back = r.own.find(r.at[k])
+	if back >= 0: o.led = bear(l, lods, back, r.all[r.own[back]], (nodes[r.own[back]] as MeshInstance3D).mesh.get_aabb(), o)
 	o.tris = [ix.size() / 3] + lods.values().map(func(x): return x.size() / 3); o.mesh = ArrayMesh.new(); o.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, l, [], lods); o.mesh.surface_set_material(0, paint)
-	var wide := maxf(maxf(absf(box.position.x), box.end.x), maxf(absf(box.position.z), box.end.z)) + 0.35 * o.tall + 0.3; o.mesh.custom_aabb = AABB(Vector3(-wide, box.position.y - 0.3 * o.tall, -wide), Vector3(wide * 2.0, box.size.y + 1.0 * o.tall, wide * 2.0))          # he may jump out of it a little: better than a shadow map full of those who are not there
+	var wide := maxf(maxf(absf(box.position.x), box.end.x), maxf(absf(box.position.z), box.end.z)) + 0.35 * o.tall + 0.3; o.mesh.custom_aabb = AABB(Vector3(-wide, box.position.y - 0.3 * o.tall, -wide), Vector3(wide * 2.0, box.size.y + 1.0 * o.tall, wide * 2.0)); if o.led: o.led.custom_aabb = o.mesh.custom_aabb.grow(0.3 * o.tall)          # he may jump out of it a little: better than a shadow map full of those who are not there
 	# and how the parts stand
 	for k: String in ["Rider", "Body"]: if r.at.has(k): r.trunk = r.at[k]
 	for k: String in ap.get_animation_list(): if k != "idle": o.clips[k] = clip(r, tracks(r, ap, k), ap.get_animation(k), k, o.tall)
@@ -137,7 +140,7 @@ static func hull(l: Array, lods: Dictionary) -> void:
 	var had := {}; var to := PackedInt32Array(); to.resize(vs.size()); var many := vs.size(); var out_ := PackedVector3Array()
 	for i in many:
 		var key := Vector4i(roundi(vs[i].x * 500.0), roundi(vs[i].y * 500.0), roundi(vs[i].z * 500.0), int(uv2[i].x + 0.5))
-		if not had.has(key): had[key] = vs.size(); vs.append(vs[i]); out_.append(Vector3.ZERO); cs.append(cs[i]); uv.append(Vector2(int(uv[i].x + 0.5) + 8, 0)); uv2.append(uv2[i])
+		if not had.has(key): had[key] = vs.size(); vs.append(vs[i]); out_.append(Vector3.ZERO); cs.append(cs[i]); var bits := int(uv[i].x + 0.5); uv.append(Vector2(bits + 8, uv[i].y if bits & CLOTH else 0.0)); uv2.append(uv2[i])
 		to[i] = had[key]
 	for t in range(0, ix.size(), 3):          # each face pulls with its size: a finely cut corner has no more say than a plain one
 		var a := vs[ix[t]]; var n := (vs[ix[t + 2]] - a).cross(vs[ix[t + 1]] - a); for q in 3: out_[to[ix[t + q]] - many] += n
@@ -146,6 +149,93 @@ static func hull(l: Array, lods: Dictionary) -> void:
 		var o := x.duplicate(); for t in range(0, x.size(), 3): o.append(to[x[t]]); o.append(to[x[t + 2]]); o.append(to[x[t + 1]])
 		return o
 	l[Mesh.ARRAY_VERTEX] = vs; l[Mesh.ARRAY_NORMAL] = ns; l[Mesh.ARRAY_COLOR] = cs; l[Mesh.ARRAY_TEX_UV] = uv; l[Mesh.ARRAY_TEX_UV2] = uv2; l[Mesh.ARRAY_INDEX] = inside.call(ix); for k in lods: lods[k] = inside.call(lods[k])
+## What the captain bears: the banner (art/captain.py), sewn to his trunk, so that it leans, leaps and falls with him and is still one thing to draw. Its cloth hangs in the wind: UV.x + 16, and UV.y = half of how freely.
+const CLOTH := 16
+static var banner := []          ## its two parts, each with its light edge: [all arrays, whose nought is where the pole sits in his belt]
+static func bear(l: Array, lods: Dictionary, part: int, at: Transform3D, box: AABB, o: Sewn) -> ArrayMesh:
+	if banner.is_empty():
+		var s := Models.scene("units", "captain_banner"); if s == null: return null
+		var t := s.instantiate()
+		for n: MeshInstance3D in t.find_children("*", "MeshInstance3D", true, false): for i in n.mesh.get_surface_count():
+			var a := n.mesh.surface_get_arrays(i); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var u := PackedVector2Array(); var u2 := PackedVector2Array(); u2.resize(v.size()); var flies := n.name == "Cloth"; var steel := float(n.mesh.surface_get_material(i) == Models.mat("unit_metal"))
+			for p in v: u.append(Vector2(CLOTH, clampf((1.12 - p.y) / 0.60, 0.0, 1.0) * 0.45) if flies else Vector2(steel, 0.0))
+			var q := []; q.resize(Mesh.ARRAY_MAX); q[Mesh.ARRAY_VERTEX] = v; q[Mesh.ARRAY_NORMAL] = a[Mesh.ARRAY_NORMAL]; q[Mesh.ARRAY_COLOR] = a[Mesh.ARRAY_COLOR]; q[Mesh.ARRAY_TEX_UV] = u; q[Mesh.ARRAY_TEX_UV2] = u2; q[Mesh.ARRAY_INDEX] = a[Mesh.ARRAY_INDEX]; hull(q, {}); banner.append(q)
+		t.free()
+	var b := at * box; var k := b.end.y if part >= 0 else o.tall; k = clampf(k, 0.55 * o.tall, o.tall); var to := at.affine_inverse() * Transform3D(Basis.from_scale(Vector3.ONE * k * 0.82), Vector3(0.0, lerpf(b.position.y, b.end.y, 0.35), b.end.z - 0.04 * k)); var m := l.duplicate(); var many := lods.duplicate()
+	for q: Array in banner:
+		var first: int = m[Mesh.ARRAY_VERTEX].size(); var u2 := PackedVector2Array(); u2.resize(q[Mesh.ARRAY_VERTEX].size()); u2.fill(Vector2(part, o.stride + o.tall / 16.0)); var ix := PackedInt32Array(); for i: int in q[Mesh.ARRAY_INDEX]: ix.append(i + first)
+		m[Mesh.ARRAY_VERTEX] = m[Mesh.ARRAY_VERTEX] + to * (q[Mesh.ARRAY_VERTEX] as PackedVector3Array); m[Mesh.ARRAY_NORMAL] = m[Mesh.ARRAY_NORMAL] + Transform3D(at.basis.orthonormalized().inverse(), Vector3.ZERO) * (q[Mesh.ARRAY_NORMAL] as PackedVector3Array); m[Mesh.ARRAY_COLOR] = m[Mesh.ARRAY_COLOR] + q[Mesh.ARRAY_COLOR]; m[Mesh.ARRAY_TEX_UV] = m[Mesh.ARRAY_TEX_UV] + q[Mesh.ARRAY_TEX_UV]; m[Mesh.ARRAY_TEX_UV2] = m[Mesh.ARRAY_TEX_UV2] + u2; m[Mesh.ARRAY_INDEX] = m[Mesh.ARRAY_INDEX] + ix; for j in many: many[j] = many[j] + ix
+	var a := ArrayMesh.new(); a.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, m, [], many); a.surface_set_material(0, paint); return a
+
+# ------------------------------------------------------------------ the captain
+## One great figure a night, so that a crowd is not just a crowd: the strongest who walks leads the others, drawn much larger, with the banner on his back, and the ground feels his steps (Antics.treads). Looks only: health, pace, reach, blows and his place among the others are those of his kind.
+const LEAD := 2.45           ## so tall he is drawn, and in any case so much larger than others of his kind,
+const OVER := 1.22
+const BOSS := 2.95           ## and a boss who has no model of his own size
+static var first: Array       ## who leads tonight: his line of Game.queue
+static var chiefs := []       ## he and the bosses, as long as they are on the land
+## Before the first of them comes out (Game.start_night). A boss, if there is one; else the first of the strongest kind on foot, for one who flies or swims bears no banner, and one nobody sees leads nobody.
+static func choose(queue: Array) -> void:
+	first = []; chiefs.clear(); var best := 0.0
+	for q: Array in queue:
+		var d: Dictionary = Data.FOES[q[1]]; var on: bool = d.climb < 90 and not "stealth" in d.get("traits", []); var k: float = d.hp + (1e5 if on else 0.0) + (1e6 if on and q.size() > 5 and q[5] == "boss" else 0.0)
+		if k > best: best = k; first = q
+static func heads(f: Foe, q: Array) -> void:
+	if f.whole == null or not (is_same(q, first) or f.tag == "boss"): return
+	var k := f.whole.tall * f.bulk * f.grown; var to := maxf((BOSS if f.tag == "boss" else LEAD) / k, f.drawn * OVER); if f.air or f.wet: to = minf(to, f.drawn * 1.45)
+	chiefs.append(f); f.kin = f.drawn; f.gait *= to / f.drawn; f.drawn = to; f.leads = is_same(q, first); f.model.scale = Vector3.ONE * f.bulk * f.grown * to; if f.shade: f.shade.scale *= 1.3
+	if f.whole.led and not f.air and not f.wet: f.body.mesh = f.whole.led; f.torch = 0.0
+
+# ------------------------------------------------------------------ each in a file of his own
+## The rules let a crowd walk in one narrow track (Foe.lane); drawn like that they melt into a lump. So each of them is drawn in a file of his own, over the whole width of the road. Twice on every hexagon he looks round: as long as nobody will be in his way he keeps his place, else he takes the nearest that is free, beside it or on level ground a step before or behind, and goes over to it on the way (Foe.place). The rules know nothing of it: they ask Foe.at, and the shots one sees fly to Foe.breast.
+const OUT := 0.70            ## so far from the middle on open ground,
+const RIM := 0.40            ## and where a wall, a drop or a building stands beside the road: the rim between two hexagons is only one long
+const OFF := 0.48            ## so far at most from where the rules have him: towers, blows and stones reach him there, too
+const BODY := 0.6            ## how wide a body is, of his height
+const GAP := 0.42            ## so much of the two widths should lie between two of them
+const TRIES := 6
+const FORE := 0.40           ## the step he may be drawn before or behind his place, where the ground is level
+const NEAR := 0.06           ## so little in his way is no reason for it,
+const WORTH := 0.75          ## and nobody moves unless it gets so much better: in a jam they would only push to and fro
+static var none := []
+static var stands := {}      ## hexagon: who is on it
+static func leave(f: Foe) -> void: if stands.has(f.stood): var l: Array = stands[f.stood]; l.erase(f); if l.is_empty(): stands.erase(f.stood)
+static func open(w: World, h: int, c: Vector2i) -> bool: return w.h.get(c, -99) == h and not w.occ.has(c)
+static func file(f: Foe, w: World) -> void:
+	var p := f.path; var i := f.i; var v := p[i]; var n := p.size() - 1; var wide := f.size * f.drawn * BODY
+	if f.stood != v: f.broad = GAP * wide; leave(f); f.stood = v; (stands.get_or_add(v, []) as Array).append(f); f.room.x = -1.0
+	if not f.seen: return          # far outside the picture nobody needs a file: he has time to find one before he comes into it
+	if f.room.x < 0.0:          # how much room there is here, only once
+		f.room = Vector2(RIM, RIM); var y := f.road.y; f.level = i < n - 1 and y[i] == y[i + 1] and y[i] == y[i + 2] and (i == 0 or y[i] == y[i - 1])
+		if i < n:
+			var d := Hex.dir_to(v, p[i + 1]); var h: int = w.h.get(v, -99)
+			if d >= 0 and w.h.get(p[i + 1], -99) == h: f.room = Vector2(OUT if open(w, h, Hex.next(v, (d + 5) % 6)) else RIM, OUT if open(w, h, Hex.next(v, (d + 1) % 6)) else RIM)
+	var fits := maxf(1.0 - 0.5 * wide, 0.30); var low := maxf(-minf(f.room.x, fits), f.lane - OFF); var high := minf(minf(f.room.y, fits), f.lane + OFF)
+	# who will be beside him on the next stretch, four numbers each: how far before him he is now, and then, how far apart they should be, his file
+	var l := PackedFloat32Array(); var mine := f.speed * f.quick; var secs := 1.5 / maxf(mine, 0.1); var fore := FORE if f.level else 0.0; var at_s := f.s
+	var own := f.broad + fore          # (all of this is asked of every neighbour of everybody: each word counts)
+	for k in range(maxi(-1, -i), mini(2, n - i + 1)):
+		var here: Array = stands.get(p[i + k], none); var on := k - at_s
+		for o: Foe in here:
+			var a := (on + o.s) * 1.732 + o.fored; var need := own + o.broad; if a > need + 1.5 or o == f or o.dead: continue          # nobody runs into him so soon
+			var b := a + (o.pace * o.gait - mine) * secs          # (that is how fast he goes just now, whatever holds him up)
+			if a * b <= 0.0 or minf(absf(a), absf(b)) < need: l.append(a); l.append(b); l.append(need - fore); l.append(o.filed)
+	var at := clampf(f.filed, low, high); var step := f.fored if f.level else 0.0; f.filed = at; f.fored = step; var many := l.size(); if many == 0: return
+	if many > 32: f.half = true          # in a jam of more than eight a second look finds nothing better
+	var best := 1e9; var luck := fposmod(f.phase * 7.3, 1.0); var free := (high - low) / TRIES; var to := at; var ahead := step
+	for t in (4 if fore > 0.0 else 1):
+		var y := step if t == 0 else 0.0 if t == 1 else fore if t == 2 else -fore; if t > 0 and y == step: continue
+		for k in range(-1, TRIES):
+			var x := at if k < 0 else low + free * (k + luck); var bad := 0.10 * absf(x - at) + 0.08 * absf(y); var j := 0
+			while j < many and bad < best:
+				var a := l[j] - y; var b := l[j + 1] - y; var m := 0.0 if a * b <= 0.0 else minf(absf(a), absf(b)); var d := x - l[j + 3]; var need := l[j + 2]; d = m * m + d * d; if d < need * need: var e := 1.0 - sqrt(d) / need; bad += e * e
+				j += 4
+			if t == 0 and k < 0:
+				if bad <= 0.0: return
+				best = bad * WORTH
+			elif bad < best: best = bad; to = x; ahead = y
+		if best < NEAR * WORTH: break
+	f.filed = to; f.fored = ahead
 ## A clip as his trunk feels it, seen from the plain walk (or from how he began). Nothing, if it hardly moves.
 static func bent(l: Array[Transform3D], c: Array, plain: Array) -> PackedVector3Array:
 	var o := PackedVector3Array(); var most := 0.0; var round_: int = plain[1] if plain[1] > 0 else 1

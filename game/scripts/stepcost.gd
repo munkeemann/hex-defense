@@ -92,11 +92,33 @@ func trace(n: int) -> void:
 		for f: Foe in g.foes: now[f] = [f.kind, f.cell, snappedf(f.hp, 0.001)]; way = hash([way, f.position, f.hp, f.slow > 0.0, f.frozen > 0.0, f.now])
 		for f in was: if not now.has(f): log_.append("%d %s %s" % [k, was[f], "through" if is_instance_valid(f) and f.at_gate else "slain"])
 		was = now; if arg("peek", "") == "1": log_.append("%d dice %d: %d foes, %d shots, shaking %.3f, %d bursts, eye %s" % [k, randi() % 1000, g.foes.size(), g.shots.size(), g.fx.shake, g.fx.live.size(), g.cam.position])
+		if k % 30 == 0 and arg("near", "") == "1": nearest()
 		if k % 60 == 0: log_.append("%d hash %d shots %d gold %d castle %.3f" % [k, way, g.shots.size(), g.res.gold, g.hp])
+	if crowds: say_near(n)
 	for t: Tower in g.towers.values(): log_.append("%s %s level %d: %.4f" % [t.id, t.cell, t.lvl, t.dealt])
 	print("TRACE seed %d day %d dice %d%s: %d frames, slain %d of %d, through %d, castle %.2f, gold %d, damage %.3f, sum %d" % [g.run.seed_, n, r, " uneven" if arg("jitter", "") == "1" else "", k, g.slain, g.total, g.through, g.hp, g.res.gold, g.towers.values().reduce(func(a, t): return a + t.dealt, 0.0), hash("\n".join(log_))])
 	if arg("into", ""): FileAccess.open(arg("into", ""), FileAccess.WRITE).store_string("\n".join(log_))
+## --near=1: how close together the crowd is drawn, every half second of the night: how many stand nearer to somebody than half a body is wide, on the ground and in the picture (seen 52 degrees from above), walkers, swimmers and flyers each by themselves. How wide a body is: 0.6 of the height he is drawn with (demo.gd, where).
+var crowds := {}
+func nearest() -> void:
+	for who in 3:
+		var l: Array = g.foes.filter(func(f: Foe): return not f.dead and not f.hidden and g.cam.is_position_in_frustum(f.at + f.aside) and f.whole != null and (2 if f.air else 1 if f.wet else 0) == who); if l.size() < 8: continue
+		var c: Dictionary = crowds.get_or_add(["walkers", "swimmers", "flyers"][who], {"all": 0, "ground": 0, "seen": 0, "plain": 0, "leader": 0, "led": 0, "aside": 0.0, "most": 0, "sum": 0.0}); c.most = maxi(c.most, l.size())
+		var at := l.map(func(f: Foe): return f.at + f.aside); var wide := l.map(func(f: Foe): return f.size * f.drawn * 0.6)
+		for i in l.size():
+			var on := false; var seen := false; var plain := false; var least := 9.0
+			for j in l.size():
+				if i == j: continue
+				var d: Vector3 = at[j] - at[i]; var w: float = (wide[i] + wide[j]) * 0.25; var ground := Vector2(d.x, d.z).length(); on = on or ground < w; least = minf(least, ground / w)
+				var away := Vector2(d.x, d.z * 0.788 - d.y * 0.616).length(); seen = seen or away < w; plain = plain or away < (l[i].size + l[j].size) * 0.15
+			c.all += 1; c.ground += int(on); c.seen += int(seen); c.plain += int(plain); c.sum += minf(least, 3.0); c.aside = maxf(c.aside, Vector2(l[i].aside.x, l[i].aside.z).length())
+			if l[i].get("leads"): c.led += 1; c.leader += int(seen)
+func say_near(n: int) -> void:
+	for k in crowds: var c: Dictionary = crowds[k]; print("TRACE near, night %d, %s: %d looked at, at most %d at once. Nearer than half a body: %.1f of 100 on the ground, %.1f in the picture (%.1f, if a body is as wide as the rules have him). The next one is %.2f such halves away. Drawn at most %.2f beside where the rules have him%s" % [n, k, c.all, c.most, 100.0 * c.ground / c.all, 100.0 * c.seen / c.all, 100.0 * c.plain / c.all, c.sum / c.all, c.aside, ". The captain: %d of %d times" % [c.leader, c.led] if c.led else ""])
 ## What a day costs whoever looks for a place. Each number: us on average / in the middle / 95 of 100 / worst.
+## How they come tonight, for one frame: the signs of the land, or with --arrows=1 the arrows, dots and arrowheads.
+func signs() -> void:
+	Ways.arrows = arg("arrows", "") != ""; for x: Node in [g.marks, g.flight, g.swim, g.ways]: x._process(0.01)
 func hand(n: int) -> void:
 	await arm(n, int(arg("towers", "16"))); g.set_process(false); g.rank = 4; g.workers = 99; for r in Data.RES: g.res[r] = 99999
 	g.want = g.home_view(); g.want_zoom = Daylight.PLAY; g.aim_camera(1.0); g.aim_camera(1.0); await frames(3); var on := {}; for p: Array in g.roads(): for v: Vector2i in p: on[v] = true
@@ -114,12 +136,13 @@ func hand(n: int) -> void:
 		for i in few.size():
 			g.side = i % 6; var v: Vector2i = few[i]; g.at_mouse = Hex.centre(v); g.hover = v; var t := Time.get_ticks_usec(); if id != "picked" or not g.has_method("ring_alone") or not g.ring_alone(): g.refresh_marks()
 			var a := Time.get_ticks_usec() - t; var worst := a
-			t = Time.get_ticks_usec(); g.marks._process(0.01); var b := Time.get_ticks_usec() - t; g.hud.rest = 1.0; g.hud.nudge_t = 0.0; t = Time.get_ticks_usec(); g.hud.tick(0.0); var c := Time.get_ticks_usec() - t; took.call(name_, worst); took.call(name_ + "Arrows", b); took.call(name_ + "Hud", c)
+			t = Time.get_ticks_usec(); signs(); var b := Time.get_ticks_usec() - t; g.hud.rest = 1.0; g.hud.nudge_t = 0.0; t = Time.get_ticks_usec(); g.hud.tick(0.0); var c := Time.get_ticks_usec() - t; took.call(name_, worst); took.call(name_ + "Arrows", b); took.call(name_ + "Hud", c)
 			seen = hash([seen, g.why, g.red.keys(), g.hits, g.lifted, g.hud.hint.text, g.hud.spot, g.hud.spot_side, g.marks.routes.map(func(r): return [r[0], r[1]]), g.marks.strikes.multimesh.instance_count, g.marks.stripes.multimesh.instance_count, g.marks.rims.multimesh.instance_count, g.marks.steps.multimesh.instance_count, g.marks.fills.multimesh.instance_count, g.marks.beam_at if g.marks.beam.visible else null]); if "--say" in OS.get_cmdline_user_args(): print("SEEN ", name_, " ", i, " ", v, " ", seen)
 			if i % 10 == 0: await frames(1)
+	if arg("arrows", "") == "": for k: String in ["laidFirst", "laidAgain", "laidThird"]: var w: Ways = g.ways; w.begin(); var t := Time.get_ticks_usec(); w.finish(); took.call(k, Time.get_ticks_usec() - t); if k == "laidFirst": print("   the signs: %d ways, %d corners" % [w.whose.size(), w.at.size()])
 	g.hold("trebuchet"); g.side = 0; g.hover = few[0]; g.refresh_marks(); g.hud.tick(0.0)          # the view moves, the tower stays over its hexagon
-	for i in 120: g.want.x += 0.1 if i / 30 % 2 else -0.1; g.aim_camera(1.0); var t := Time.get_ticks_usec(); g.hud.tick(0.0); took.call("moving", Time.get_ticks_usec() - t); t = Time.get_ticks_usec(); g.marks._process(0.01); took.call("arrows", Time.get_ticks_usec() - t); if i % 10 == 0: await frames(1)
-	for i in 120: var t := Time.get_ticks_usec(); g.marks._process(0.01); took.call("still", Time.get_ticks_usec() - t); if i % 10 == 0: await frames(1)          # nobody moves anything: the arrows alone
+	for i in 120: g.want.x += 0.1 if i / 30 % 2 else -0.1; g.aim_camera(1.0); var t := Time.get_ticks_usec(); g.hud.tick(0.0); took.call("moving", Time.get_ticks_usec() - t); t = Time.get_ticks_usec(); signs(); took.call("arrows", Time.get_ticks_usec() - t); if i % 10 == 0: await frames(1)
+	for i in 120: var t := Time.get_ticks_usec(); signs(); took.call("still", Time.get_ticks_usec() - t); if i % 10 == 0: await frames(1)          # nobody moves anything: the arrows alone
 	g.hold(""); g.pick(g.NOWHERE); var q := []; for i in 5: var t := Time.get_ticks_usec(); q = g.run.muster(n); took.call("horn", Time.get_ticks_usec() - t)
 	for k: String in order: var l: Array = out[k]; l.sort(); print("   %-18s %6d %6d %6d %6d" % [k, l.reduce(func(x, y): return x + y, 0) / l.size(), l[l.size() / 2], l[l.size() * 95 / 100], l[-1]])
 	print("STEP seen %d, the night %d" % [seen, hash(q)])

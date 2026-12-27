@@ -35,10 +35,14 @@ func grow() -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var stand := []; var hang := []; var dice := RandomNumberGenerator.new()
 	for v: Vector2i in far:
 		var o := Hex.centre(far[v]); var c := Hex.centre(v); var y := b.over(v).y + 0.07; var here := float(road.has(v)); var with_ := []; for k in 6: with_.append(far.has(Hex.next(v, k)) and w.h[Hex.next(v, k)] == w.h[v])
-		var tone := func(p: Vector2, in_: float) -> void: st.set_normal(Vector3.UP); st.set_color(Color(p.distance_to(o) * 0.1, in_, here)); st.add_vertex(Vector3(p.x, y, p.y))
+		var code: int = g.marks.lie(v); var tone := func(p: Vector2, in_: float) -> void: st.set_normal(Vector3.UP); st.set_uv(c); st.set_uv2(Vector2(code, 0)); st.set_color(Color(p.distance_to(o) * 0.1, in_, here)); st.add_vertex(Vector3(p.x, y, p.y))
 		for k in 6:          # the side k lies between the corners k and k + 1, seen in direction DIRS[k]
 			var a := c + Vector2.from_angle(-PI * 2 / 3 + k * PI / 3); var e := c + Vector2.from_angle(-PI / 3 + k * PI / 3); var side := float(with_[k]); var ka := minf(side, float(with_[(k + 5) % 6])); var ke := minf(side, float(with_[(k + 1) % 6]))
-			tone.call(c, 1.0); tone.call(a, ka); tone.call(c.lerp((a + e) * 0.5, 1.0), side); tone.call(c, 1.0); tone.call((a + e) * 0.5, side); tone.call(e, ke)
+			for h: Array in [[a, ka, (a + e) * 0.5, side], [(a + e) * 0.5, side, e, ke]]:
+				var rows := [0.0, 0.55, 0.80, 1.0] if code else [0.0, 1.0]          # where the land is not flat it is finer, to go up and down with it
+				for j in rows.size() - 1:
+					var r0: float = rows[j]; var r1: float = rows[j + 1]; var q := [[c.lerp(h[0], r0), lerpf(1.0, h[1], r0)], [c.lerp(h[0], r1), lerpf(1.0, h[1], r1)], [c.lerp(h[2], r1), lerpf(1.0, h[3], r1)], [c.lerp(h[2], r0), lerpf(1.0, h[3], r0)]]
+					for t: int in [0, 1, 2] if j == 0 else [0, 1, 2, 0, 2, 3]: tone.call(q[t][0], q[t][1])
 		dice.seed = v.x * 7919 + v.y * 104729; var d := c.distance_to(o)
 		if dice.randf() < 0.42 or v == far[v]: hang.append([Vector3(c.x, y + 0.5, c.y), d, dice.randf(), dice.randf_range(3.2, 5.0)])
 		if road.has(v) or w.occ.has(v) or w.feat.has(v) or v == far[v] or w.land.spawn.has(v): continue

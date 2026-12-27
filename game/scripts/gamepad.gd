@@ -296,7 +296,7 @@ func tier(by: int) -> void:
 	else: g.hold("")
 ## X with empty hands: the orders of the castle, one after the other. A gives them.
 func orders() -> void:
-	var l := [hud.rank_b, hud.hire_b, hud.trade_b, hud.tree_b, hud.list_b, hud.wager_b, hud.tally.head].filter(func(q): return is_instance_valid(q) and q.is_visible_in_tree()); if l.is_empty(): return
+	var l := [hud.rank_b, hud.hire_b, hud.trade_b, hud.tree_b, hud.list_b, hud.note_b, hud.wager_b, hud.tally.head].filter(func(q): return is_instance_valid(q) and q.is_visible_in_tree()); if l.is_empty(): return
 	var i := l.find(over()); if land_pos == Vector2.INF: land_pos = pos
 	move_to((l[(i + 1) % l.size()] as Control).get_global_rect().get_center()); g.sfx.play("click", -14, 1.2)
 

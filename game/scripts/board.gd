@@ -5,12 +5,14 @@ extends Node3D
 const RING := 7                         ## rings of misty land outside the valley
 const CHUNK := 12                       ## hexagons along each side of a piece of the map: larger = fewer draw calls, but more to lay again after digging
 const EARTH := Color("86614a")          ## the brown rock below the grey one; everything higher is laid by High
+static var TURF_ := Color("97b950").srgb_to_linear()
 const TURF := ["97b950", "6d9943", "98a046"]        ## light valley floor, deep green, olive gold: tints of the one turf
 const GREEN := ["a", "b", "c", "d", "a", "c", "f", "b", "g", "e"]
 enum {GROUND, PAVING, NATURE}
 const PLANTS := ["fringe", "green", "straw", "dry", "reeds", "wood", "floor", "rocks", "snag", "tip", "blossom", "hedge", "fallen", "relic", "log", "thorn"]      ## moved by the wind
 const SHADOW := ["mass", "wood", "rocks", "stairs", "snag"]        ## the land itself throws the shadow of plain columns ("mass"), its hundred pieces need not
 const GRASSY := ["turf", "lip"]        ## painted with grass, whatever the tint
+const LOOSE := ["shore", "slope", "bed", "deep"]        ## lies under water, or comes down to it: knows no brow
 const PAVED := ["road", "stairs", "ford"]        ## the way of the foes: it keeps a little light at night
 const SMALL := {"fringe": 46.0, "green": 44.0, "straw": 44.0, "dry": 42.0, "floor": 40.0, "scree": 52.0, "tip": 56.0, "blossom": 60.0, "hedge": 70.0, "fallen": 70.0, "relic": 80.0, "log": 60.0, "thorn": 60.0, "yard": 50.0}        ## gone beyond this distance
 var w: World
@@ -97,6 +99,13 @@ func grow() -> Array:
 func level(v: Vector2i) -> int: return sunk[v] if sunk.has(v) else bh[v] if bh.has(v) else outer.get(v, 0)
 func bed(v: Vector2i) -> float: return level(v) * Hex.LEVEL + lift.get(v, 0.0)
 func y_of(v: Vector2i) -> float: return (bh[v] if bh.has(v) else outer.get(v, 0)) * Hex.LEVEL + lift.get(v, 0.0)
+var brows := {}                         ## hexagon -> its Brow.code, reckoned when somebody asks and forgotten when the ground there is laid again
+func brow(v: Vector2i) -> int:
+	if not brows.has(v): brows[v] = Brow.code(self, v)
+	return brows[v]
+## The ground at any place (x, z) of the world, with its round brows: for whatever does not stand in the middle of a hexagon.
+func ground_at(p: Vector2) -> float:
+	var v := Hex.at(p.x, p.y); var mid := Hex.centre(v); return y_of(v) + Brow.dip(brow(v), p - mid, mid)
 ## Where things stand in a cell, following land that is still moving.
 func spot(v: Vector2i) -> Vector3:
 	var c := Hex.centre(v); return Vector3(c.x, y_of(v), c.y)
@@ -135,11 +144,15 @@ func flush(ch: Vector3i, group: int) -> void:
 func piece(key: Array, mm: MultiMesh, i: int, l: Array, k: String) -> void:
 	var tr: Transform3D = l[0]; var v: Vector2i = l[2]; var own: Vector2i = l[5] if l.size() > 5 else v; var head := k.get_slice("_", 0)
 	if lift.has(v): movers.get_or_add(v, {}).get_or_add(key, []).append([mm, i, tr, own]); tr.origin.y += lift[v]
-	who[mm][i] = key_of(own); mm.set_instance_transform(i, tr); mm.set_instance_color(i, l[1]); mm.set_instance_custom_data(i, Color(l[3], 2.6 if head in PAVED else 0.0, l[4], 1.0 if head in GRASSY else High.KIND.get(head, 0.0)))
+	who[mm][i] = key_of(own); mm.set_instance_transform(i, tr); mm.set_instance_color(i, l[1]); mm.set_instance_custom_data(i, Color(l[3], browed(own, head), l[4], 1.0 if head in GRASSY else High.KIND.get(head, 0.0)))
+## What the shaders learn about the ground a piece lies on (Brow), and whether it is paved.
+func browed(v: Vector2i, head: String) -> float:
+	var c := brow(v) if known(v) and not head in LOOSE else 0
+	return float(Brow.MARK + c + (Brow.PAVED if head in PAVED else 0)) if c else 2.6 if head in PAVED else 0.0
 ## Lays only these hexagons again, inside the big batches: what they had leaves gaps, what they get now fills them. A few milliseconds, where a whole chunk takes fifty.
 func relay(group: int, cells: Array) -> void:
 	var by := {}
-	if group == GROUND: inland.clear(); for v in cells: heaps.erase(v)
+	if group == GROUND: inland.clear(); for v in cells: heaps.erase(v); brows.erase(v)
 	for v: Vector2i in cells: if known(v) and (group != PAVING or bh.has(v)): by.get_or_add(chunk_of(v), []).append(v)
 	for ch: Vector3i in by:
 		var key := [ch, group]; var set_: Dictionary = layers.get_or_add(key, {}); var mid := Hex.centre(by[ch][0]); var gap := Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(mid.x, 0, mid.y))
@@ -166,6 +179,9 @@ func into(group: int, v: Vector2i) -> void:
 	if group == GROUND: ground_in(v)
 	elif group == PAVING: paving_in(v)
 	else: nature_in(v)
+## A road or a building there: the brow of these hexagons may look different now.
+func rebrow(cells: Array) -> void:
+	var l := cells.filter(func(v): var c: int = brows.get(v, -1); brows.erase(v); return known(v) and c != 0 and c != brow(v)); if l: relay(GROUND, l)
 ## These hexagons and all that touch them.
 func around(cells: Array) -> Array:
 	var on := {}
@@ -181,12 +197,12 @@ func drifts(cells: Array) -> Array:
 	return on.keys()
 
 func rebuild() -> void:
-	ground(); trace(); lay(PAVING, inner()); nature(chunks.keys())
+	trace(); ground(); lay(PAVING, inner()); nature(chunks.keys())          # the road first: the brow is flat where it crosses an edge
 func ground() -> void:
 	lay(GROUND, chunks.keys()); water(); land.changed(); drawn = bh.hash()
 func lay(group: int, where: Array) -> void:
 	inland.clear()
-	if group == GROUND: for ch in where: for v in chunks[ch]: heaps.erase(v)
+	if group == GROUND: for ch in where: for v in chunks[ch]: brows.erase(v); heaps.erase(v)
 	for ch in where:
 		for v: Vector2i in chunks[ch]: into(group, v)
 		flush(ch, group)
@@ -200,32 +216,41 @@ func ground_in(v: Vector2i) -> void:
 	var f := 0 if v in w.land.lawn else World.look(l); var tint := shade(v, 3) if l < 0 or f > 2 else tints[f] * shade(v, 3, 0.035) * (Color.WHITE if out else Regions.breath(w, v))
 	if l < 0:
 		put(("deep_" + ab) if l < -1 else ("bed_" + abc), v, t % 6 * PI / 3.0); banks(v, l, out); return
-	var c := Hex.centre(v); var tall := l * Hex.LEVEL + 2.7 - (0.095 if f > 3 else 0.06 if f > 2 else 0.03); var high := High.sort(self, v)
-	if not (high in [2, 4] and High.inland(self, v, 2) > 1) and not ((high in [1, 3] or high == 0 and f == 3) and High.joined(self, v, l, high) == 63): _lists.get_or_add("core", []).append([Transform3D(Basis.from_scale(Vector3(1, tall, 1)), Vector3(c.x, -2.7, c.y)), High.SEAM[high] if high or f > 2 else Color(7.4, 24.0, 7.8) * tint, v, mist.get(v, 0.0), 1.0])          # the seam in the turf: its own dark green
+	var c := Hex.centre(v); var high := High.sort(self, v); var round_ := brow(v) != 0; var look := "_h" if round_ else "_f"
+	var wide := 0.98 if high == 4 else 0.84
+	if round_ or high == 4: _lists.get_or_add("core", []).append([Transform3D(Basis.from_scale(Vector3(wide, l * Hex.LEVEL + 2.55, wide)), Vector3(c.x, -2.7, c.y)), High.SEAM[high] if high or f > 2 else Color(7.4, 24.0, 7.8) * tint, v, mist.get(v, 0.0), 1.0])          # nothing shines through where two sides meet
 	if not out: _lists.get_or_add("mass", []).append([Transform3D(Basis.from_scale(Vector3(1, l * Hex.LEVEL + (2.62 if high else 2.66), 1)), Vector3(c.x, -2.7, c.y)), Color.WHITE, v, 0.0, 0.0])
-	if high: High.lay(self, v, l, high, out); return
-	var sandy := not out and f < 2 and sandbank(v); if sandy: tint = shade(v, 3, 0.03)
-	if f == 3: High.slab(self, v, l, 0, EARTH)
-	else: put("sand_" + ab if sandy else "turf_" + abc, v, t % 6 * PI / 3.0, tint)
-	var tone := shade(v, 5, 0.04); var top := maxi(l, was.get(v, l))
+	var sandy := high == 0 and not out and f < 2 and sandbank(v); var cap := 0          # what hangs over the brow: 0 grass, 1 moss on grey rock, 2 on a table top or brown earth, 3 snow
+	match high:
+		0:
+			if f == 3: High.slab(self, v, l, 0, EARTH, look); cap = 2
+			elif sandy: put("sand" + look, v, 0.0, shade(v, 3, 0.03))
+			else: put("turf" + look, v, 0.0, tint)
+		1: High.slab(self, v, l, 1, High.GRANITE, look); cap = 1
+		2: put("snowflat" + look, v, 0.0, Color.WHITE, NAN, Vector3.ZERO, Vector2i.ZERO, High.corners(self, v, l, 2)); cap = 3
+		3: High.slab(self, v, l, 3, High.SAND, look); cap = 2
+		4: put("ice_a", v, 0.0, Color.WHITE, NAN, Vector3.ZERO, Vector2i.ZERO, High.corners(self, v, l, 4))
+		5: tint = tints[0] * shade(v, 3, 0.02); put("turf" + look, v, 0.0, tint)
+	var top := maxi(l, was.get(v, l))
 	for d in 6:
 		var u := Hex.next(v, d)
 		if not known(u): continue
-		if not out and level(u) > l: put("foot_%s_%s" % ["rock" if f > 2 else "turf", "ab"[turn(v, 50 + d) % 2]], v, Hex.dir_yaw(d), [Color(1.0, 0.70, 0.48), Color.WHITE, Color(1.2, 1.2, 1.25)][f - 3] if f > 2 else Color(1.9, 0.95, 1.9) if sandy else tint)
 		var n := top - mini(level(u), was.get(u, 99))          # how many levels of this side can be seen
 		if was.has(v): n = maxi(n, 0) + 1
 		elif was.has(u) and n > 0: n += 1
 		if n <= 0: continue
-		var yaw := Hex.dir_yaw(d); var h := turn(v, 40 + d)
-		if f < 3: put("lip_" + ("a" if out else "s" if sandy else look3(v, h)), v, yaw, tint)
-		for k in n:
-			var a := l - k; var side: String; var q := h / (k + 3); var low := World.look(a)
-			if k == 0 and f < 3: side = "bank_" + ("a" if out else look3(v, q))
-			else: side = "wall_" + ("cap" if k == 0 and f == 3 else "clay" if a % 2 == 0 else "loam") + ("_a" if out else "_c" if a > 0 and turn(v, 80 + d) % 100 < 42 else "_" + "ab"[(chunk_of(v).x + chunk_of(v).y) & 1])
-			put(side, v, yaw, tone, NAN, Vector3(0, -k * Hex.LEVEL, 0))
-			if out or not side.begins_with("wall"): continue
-			if k == n - 1 and low < 3 and h / 100 % 100 < 60: put("roots_" + "ab"[h % 2], v, yaw, Color.WHITE, NAN, Vector3(0, -k * Hex.LEVEL, 0))
-			elif h / 1000 % 100 < 34 and (k > 0 or f > 3) and k < 5: put("moss_" + "cd"[h / 7 % 2], v, yaw, shade(v, 60 + k, 0.08), NAN, Vector3(0, -k * Hex.LEVEL, 0))
+		if high == 4: High.side(self, v, d, u, n, high, Color.WHITE, out); continue
+		side(v, d, n, cap, tint)
+## One side of a raised hexagon: hangs from its brow (tile.gdshader, Brow), n levels high and a little more, for the ground at its foot may dip. A step of one level is a bank of grass and needs hardly any points.
+func side(v: Vector2i, d: int, n: int, cap: int, tint: Color) -> void:
+	var yaw := Hex.dir_yaw(d); var c := tint * TURF_ if cap == 0 else Color.WHITE; var name_: String = ["cliffturf", "cliffrock", "cliffmoor", "cliffsnow"][cap]; var z := side_code(v, d, n)
+	if n == 1: put(name_ + "_s", v, yaw, c, NAN, Vector3.ZERO, Vector2i(-99, -99), z); return
+	put(name_ + "_1", v, yaw, c, NAN, Vector3.ZERO, Vector2i(-99, -99), z); var at := Hex.LEVEL; var part := 1
+	while at < n * Hex.LEVEL + 0.45: put(name_ + "_3", v, yaw, c, NAN, Vector3(0, -at, 0), Vector2i(-99, -99), z + part); at += 2.1; part += 1
+## What the ground shader wants to know about it, in one number: bits 0-4 which piece from above (0 the first level, then three levels each), 5-9 how many levels high, 10-14 and 15-19 how many levels below this top the hexagons beside its two ends lie (d - 1, d + 1): down to there the corner turns away, below it is a nook.
+func side_code(v: Vector2i, d: int, n: int) -> float:
+	var l := level(v); var a := Hex.next(v, posmod(d - 1, 6)); var b := Hex.next(v, (d + 1) % 6)
+	return float(clampi(n, 0, 31) << 5 | clampi(l - level(a) if known(a) else 31, 0, 31) << 10 | clampi(l - level(b) if known(b) else 31, 0, 31) << 15)
 ## Low land with the river on four sides or more is a bank of sand.
 func sandbank(v: Vector2i) -> bool:
 	var n := 0
@@ -248,6 +273,8 @@ func water() -> void:
 	water_mi.multimesh.instance_count = list.size()
 	for i in list.size(): var c := Hex.centre(list[i]); water_mi.multimesh.set_instance_transform(i, Transform3D(Basis(), Vector3(c.x, Hex.WATER, c.y))); water_mi.multimesh.set_instance_custom_data(i, Color(mist.get(list[i], 0.0), 0, 0, 0))
 func soaked(v: Vector2i) -> bool: return level(v) < 0 or bed(v) < Hex.WATER
+## For the brow: how high the water stands that lies there, -9 = none.
+func pond(v: Vector2i) -> int: return 0 if level(v) < 0 else -9
 ## The dark earth inside each column, so nothing shines through the seams and grooves.
 static func core_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_color(Color("2b1c14").srgb_to_linear())
@@ -260,35 +287,22 @@ static func core_mesh() -> ArrayMesh:
 	return st.commit()
 ## What the light sees of a column: a plain prism a little inside its carved sides.
 static func mass_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_normal(Vector3.UP)
-	for i in 6:
-		var a := i * PI / 3.0; var b := (i + 1) * PI / 3.0; var p := Vector3(cos(a), 0, sin(a)) * 0.945; var q := Vector3(cos(b), 0, sin(b)) * 0.945; var up := Vector3.UP
-		for v in [p, q + up, q, p, p + up, q + up, up, q + up, p + up]: st.add_vertex(v)
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_normal(Vector3.UP); var up := Vector3.UP; var rim: Array = []          # corners and the middles of the edges, so that its top can bend with the brow
+	for i in 6: var p := Vector3(cos(i * PI / 3.0), 0, sin(i * PI / 3.0)); var q := Vector3(cos((i + 1) * PI / 3.0), 0, sin((i + 1) * PI / 3.0)); rim += [p * 0.945, (p + q) * 0.4725]
+	for i in 12:
+		var p: Vector3 = rim[i]; var q: Vector3 = rim[(i + 1) % 12]
+		for v in [p, q + up, q, p, p + up, q + up, p * 0.55 + up, q + up, p + up, p * 0.55 + up, q * 0.55 + up, q + up, up, q * 0.55 + up, p * 0.55 + up]: st.add_vertex(v)
 	return st.commit()
-## The top of rock, whatever its kind: a flat slab without any mark of its own, with a bevelled rim. The ground shader paints cracks and layers by the place in the world, and draws the
-## rim up flush where a neighbour of the same kind and height goes on (High.joined). UV: the edges (0 to 5) that must all be joined for a corner to come up, UV2.x = 1 for the lower ones.
-static func slab_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_color(Color.WHITE); var at := [0.0, 0.05, 0.5, 0.95, 1.0]
-	for k in 6:
-		var a := Vector3(cos(k * PI / 3.0), 0, sin(k * PI / 3.0)); var b := Vector3(cos((k + 1) * PI / 3.0), 0, sin((k + 1) * PI / 3.0)); var out := (a + b).normalized()
-		var set_ := func(t: float, r: float, y: float, up: Vector3, low: float) -> void: st.set_normal(up); st.set_uv(Vector2(k, (k + 5) % 6 if t == 0.0 else (k + 1) % 6 if t == 1.0 else k)); st.set_uv2(Vector2(low, 0)); st.add_vertex(a.lerp(b, t) * r + Vector3(0, y, 0))
-		for i in 4:
-			var t: float = at[i]; var u: float = at[i + 1]; var up := Vector3.UP; var lean := (out * 0.55 + up).normalized(); var side := (out + up * 0.1).normalized()
-			set_.call(0.5, 0.0, 0.0, up, 0.0); set_.call(t, 0.955, 0.0, up, 0.0); set_.call(u, 0.955, 0.0, up, 0.0)
-			for q in [[t, 0.955, 0.0, 0.0], [t, 0.995, -0.036, 1.0], [u, 0.995, -0.036, 1.0], [t, 0.955, 0.0, 0.0], [u, 0.995, -0.036, 1.0], [u, 0.955, 0.0, 0.0]]: set_.call(q[0], q[1], q[2], lean, q[3])
-			for q in [[t, 0.995, -0.036], [t, 0.965, -0.10], [u, 0.965, -0.10], [t, 0.995, -0.036], [u, 0.965, -0.10], [u, 0.995, -0.036]]: set_.call(q[0], q[1], q[2], side, 1.0)
-	st.index(); return st.commit()
 ## The form of one kind of piece.
-static func form(k: String) -> Mesh: return core_mesh() if k == "core" else mass_mesh() if k == "mass" else slab_mesh() if k.begins_with("slab") else crag_mesh(1 if k.begins_with("cliffc") or k.begins_with("cliffm") else 3) if k.begins_with("cliff") else Models.mesh("terrain", k)
-## One side of a pillar of grey rock, so many levels high: a plain net of points, along an edge, looking to -z. The ground shader gives it its shape by its place in the world (tile.gdshader, crag).
-## UV.y = 1 where a course may stand out, UV2.x = 1 for the piece under the rim.
-static func crag_mesh(levels: int) -> ArrayMesh:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_color(Color.WHITE); var xs := [-0.5, -0.32, 0.03, 0.32, 0.5]; var rows := []; var cap := 1.0 if levels == 1 else 0.0
-	for l in levels: rows += [[-l * Hex.LEVEL - (0.05 if cap else 0.0), 0.0], [-(l + (0.16 if cap else 0.09)) * Hex.LEVEL, 1.0], [-(l + 0.90) * Hex.LEVEL, 0.35]]
-	rows.append([-levels * Hex.LEVEL, 0.0])
-	for r: Array in rows: for x: float in xs: st.set_normal(Vector3(x * 0.9, 0.0, -1.0).normalized()); st.set_uv(Vector2(x, r[1])); st.set_uv2(Vector2(cap, 0)); st.add_vertex(Vector3(x, r[0], -Hex.S3 * 0.5))
-	for i in rows.size() - 1: for k in 4: var a := i * 5 + k; for q in [a, a + 5, a + 1, a + 1, a + 5, a + 6]: st.add_index(q)
-	return st.commit()
+static func form(k: String) -> Mesh:
+	if k == "core": return core_mesh()
+	if k == "mass": return mass_mesh()
+	var head := k.get_slice("_", 0); var last := k.get_slice("_", 1)
+	var small := Deck.light()          # fewer triangles on a Deck; along the rims every shape has the same points, so all of it closes
+	if last in ["h", "f"] and TOPS.has(head): var c: Color = TOPS[head]; return Brow.top_mesh(last == "h", c, Brow.RINGS_SMALL if small else Brow.RINGS)
+	if head.begins_with("cliff"): return Brow.side_mesh(3, 2 if small else 3) if last == "3" else Brow.side_mesh(1, 1 if last == "s" else 3 if small else 4)
+	return Models.mesh("terrain", k)
+static var TOPS := {"turf": TURF_, "sand": Color(0.80, 0.58, 0.32), "slab": Color.WHITE, "slabearth": Color.WHITE, "snowflat": Color(0.93, 0.95, 0.98)}
 static func hexagon(r: float) -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_normal(Vector3.UP)
 	for i in 6:
@@ -309,12 +323,12 @@ func trace() -> void:
 				if d >= 0 and not d in l: l.append(d)
 ## Call after the road, or what stands on the land, may have changed: only the hexagons that look different now are laid again.
 func paving() -> void:
-	if lift.is_empty() and drawn != bh.hash(): stop(); ground(); trace(); lay(PAVING, inner()); lay(NATURE, inner()); return          # a day was started again: the land goes back too
+	if lift.is_empty() and drawn != bh.hash(): stop(); trace(); ground(); lay(PAVING, inner()); lay(NATURE, inner()); return          # a day was started again: the land goes back too
 	var a := ways; var b := over_ways; trace(); var fresh := {}
 	for pair in [[a, ways], [b, over_ways]]:
 		for v in pair[0]: if pair[1].get(v) != pair[0][v]: fresh[v] = true
 		for v in pair[1]: if not pair[0].has(v): fresh[v] = true
-	if fresh: relay(PAVING, fresh.keys()); land.touch(fresh.keys(), true)
+	if fresh: rebrow(fresh.keys()); relay(PAVING, fresh.keys()); land.touch(fresh.keys(), true)
 	var first := late.is_empty(); for v in around(fresh.keys()): late[v] = true
 	if first and fresh: nature.call_deferred()          # grass and pebbles make way for the road
 func paving_in(v: Vector2i) -> void:
@@ -342,7 +356,7 @@ func nature(where: Array = []) -> void:
 	for v in w.occ: if not built.has(v): fresh[v] = true
 	for v in built: if not w.occ.has(v): fresh[v] = true
 	var snowy := fresh.keys().filter(func(u): return heaps.has(u)); if snowy: relay(GROUND, around(snowy))          # the drifts lie flat under a building
-	if where: lay(NATURE, where)
+	rebrow(fresh.keys()); if where: lay(NATURE, where)
 	else:
 		for v in around(fresh.keys()): late[v] = true
 		if late: relay(NATURE, late.keys()); land.touch(late.keys(), true)
@@ -435,10 +449,6 @@ func verge(v: Vector2i, l: int, way: Array, f: String) -> void:
 		if lu < l: drops.append(d)
 		elif World.look(lu) >= 3 and lu - l >= 2 and turn(v, 90 + d) % 100 < (20 if High.sort(self, u) else 55) and High.sort(self, v) != 2 and f == "" and not d in way: put("scree_" + ("cd" if High.sort(self, u) > 0 and lu - l > 2 else "ab")[turn(v, 91 + d) % 2], v, Hex.dir_yaw(d))
 	l = 0 if v in w.land.lawn else World.look(l)
-	if l == 3 and f != "marshal" and not drops.is_empty():             # moss grown over the rim, on one edge or two
-		var near := drops.filter(func(e): return e in [2, 3, 4]); var from := near if near else drops; var d: int = from[h / 7 % from.size()]
-		if h % 100 < 66: put("moss_" + "ab"[h / 100 % 2], v, Hex.dir_yaw(d), shade(v, 8, 0.08))
-		if h % 100 < 34 and from.size() > 1: put("moss_" + "ba"[h / 100 % 2], v, Hex.dir_yaw(from[(h / 7 + 1) % from.size()]), shade(v, 9, 0.08))
 	if l > 2 or drops.is_empty() or f == "marshal" or h % 100 > 80 or (l < 2 and sandbank(v)): return
 	drops.sort_custom(func(a, b): return (a + 1) % 6 < (b + 1) % 6)              # far edges first (5, 0, 1): there the grass hides nothing
 	var most := 1 + h / 100 % 2 if l == 2 else 2 + h / 100 % 2; var tint := tints[l] * shade(v, 3, 0.05) if l < 2 else shade(v, 3, 0.06)

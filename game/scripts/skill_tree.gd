@@ -55,17 +55,16 @@ static func buy(h: Hud, q: Card) -> void:
 	for t: Tower in g.towers.values(): if not t.d.has("seat") and Skills.FOR_TOWERS.any(func(k): return q.s.does.has(k)): if t.id in q.s.does.who if q.s.does.has("who") else Data.tier(t.id) <= q.s.does.get("tier", 9): g.fx.ring(t.position, Color(1, 0.85, 0.4), 1.8 * t.wide(), 0.9)          # one sees whom it helps
 ## Is there something to buy right now? Then a gentle light runs over the button from time to time, and a gold plate on it says how many. As long as none was ever learnt in this game its rim glows as well, until the window was opened that day (the owner bought his first one on day 9 of 12): but only when one can be paid and the gold for a tower is still there, or nobody is left to build one. Bots that bought skills instead of their first towers lost more often.
 static func dress(h: Hud) -> void:
-	var b := h.tree_b; b.visible = can_open(h); b.position.y = 164 if h.trade_b.visible else 116 if h.hire_b.visible else 68
+	var b := h.tree_b; b.visible = can_open(h)
 	var n := Skills.can_learn(h.g).size() if b.visible else 0; (b.get_node("Glint") as Control).visible = n > 0; var tag: Control = b.get_node("Many"); tag.visible = n > 0; (tag.get_child(0) as Label).text = str(n)
 	var rim: Control = b.get_node("Rim"); var on: bool = n > 0 and h.g.skills.is_empty() and Skills.to_spare(h.g) and h.get_meta("skills_seen", -1) != h.g.day; if on and not rim.visible and h.g.state == h.g.BUILD: h.pop(b, 1.1)
 	rim.visible = on
 static func button(h: Hud, par: Control) -> Button:
-	var b := h.button(par, "Skills", 18, "slim"); b.position = Vector2(404, 116); b.custom_minimum_size = Vector2(150, 46); h.key_on(b, "B"); b.pressed.connect(func(): open(h)); b.visible = false
-	for s in ["normal", "hover", "pressed", "disabled"]: b.get_theme_stylebox(s).content_margin_left = 44
-	var r := ColorRect.new(); r.name = "Glint"; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(r); r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); r.offset_left = 6; r.offset_right = -6; r.offset_top = 6; r.offset_bottom = -8
+	var b := h.order(par, "Skills", "B", 36.0); b.pressed.connect(func(): open(h)); b.visible = false
+	var r := ColorRect.new(); r.name = "Glint"; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(r); r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); r.offset_left = 2; r.offset_right = -2; r.offset_top = 2; r.offset_bottom = -2
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/sheen.gdshader"); r.material = m
 	var rim := h.panel(b, halo()); rim.name = "Rim"; rim.show_behind_parent = true; rim.mouse_filter = Control.MOUSE_FILTER_IGNORE; rim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); rim.visible = false; var t := rim.create_tween().set_loops(); t.tween_property(rim, "modulate:a", 0.8, 1.3).set_trans(Tween.TRANS_SINE); t.tween_property(rim, "modulate:a", 1.0, 1.3).set_trans(Tween.TRANS_SINE)
-	var tag := h.panel(b, plate()); tag.name = "Many"; tag.mouse_filter = Control.MOUSE_FILTER_IGNORE; tag.position = Vector2(112, 8); tag.custom_minimum_size = Vector2(28, 28); tag.visible = false; var n := h.centred(h.text(tag, "1", 18, h.INK)); n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; n.add_theme_constant_override("outline_size", 0); n.add_theme_color_override("font_shadow_color", Color(1, 0.93, 0.66, 0.5))
+	var tag := h.panel(b, plate()); tag.name = "Many"; tag.mouse_filter = Control.MOUSE_FILTER_IGNORE; tag.custom_minimum_size = Vector2(26, 26); tag.set_anchors_preset(Control.PRESET_CENTER_RIGHT); tag.offset_left = -31; tag.offset_right = -5; tag.offset_top = -13; tag.offset_bottom = 13; tag.visible = false; var n := h.centred(h.text(tag, "1", 18, h.INK)); n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; n.add_theme_constant_override("outline_size", 0); n.add_theme_color_override("font_shadow_color", Color(1, 0.93, 0.66, 0.5))
 	return b
 ## Gold light round the slim button, with its cut corners.
 static func halo() -> StyleBoxFlat: var s := StyleBoxFlat.new(); s.bg_color = Color("ffd257"); s.set_corner_radius_all(11); s.corner_detail = 1; s.set_expand_margin_all(2.5); s.shadow_size = 11; s.shadow_color = Color(1.0, 0.80, 0.32, 0.75); return s

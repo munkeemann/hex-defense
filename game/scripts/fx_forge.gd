@@ -119,7 +119,7 @@ func launches(x: Variant) -> void:
 		"vent": catches(x, ForgeShots.PACE.vent, c, 0.80); b.fireball(x.from + Vector3(0, 1.0, 0), 0.8 * k, c, 6)
 ## And where it strikes.
 func strikes(x: Variant, lives: bool) -> void:
-	var b := fx.blaze; var k := Blaze.grade(x.tower); var at: Vector3 = x.to
+	var b := fx.blaze; var k := Blaze.grade(x.tower); var at: Vector3 = x.to + x.off
 	match x.kind:
 		"axe": if lives: b.matter = Blaze.made_of(x.foe); b.prick(at, x.to - x.from, Blaze.of(x.tower), 1.15 * k)
 		"rocket": b.fireball(at, 0.55 * k, GOLD if x.nr % 2 else RED, 4)
@@ -135,10 +135,10 @@ func carries(x: Variant, k: float, dt: float) -> void:
 	var p: Vector3; var body: Node3D = n.get_node("Body")
 	match x.kind:
 		"axe":
-			p = x.from.lerp(x.to, k) + Vector3(0, sin(k * PI) * x.from.distance_to(x.to) * x.arc, 0); var to: Vector3 = x.to - x.from; n.position = p; n.rotation.y = atan2(-to.x, -to.z); body.rotation.x = -x.t * 21.0
+			var d: Vector3 = x.to + x.off; p = x.from.lerp(d, k) + Vector3(0, sin(k * PI) * x.from.distance_to(d) * x.arc, 0); var to: Vector3 = d - x.from; n.position = p; n.rotation.y = atan2(-to.x, -to.z); body.rotation.x = -x.t * 21.0
 			return
 		"rocket":          # up, over, and down on him
-			var u := lerpf(k, k * k, 0.55); var a: Vector3 = x.from; var b: Vector3 = a + Vector3(0, x.arc, 0) + x.axis; var d: Vector3 = x.to; var c: Vector3 = d + Vector3(0, x.arc * 1.15, 0) + x.axis * 0.7 + (a - d) * 0.18; var o := 1.0 - u
+			var u := lerpf(k, k * k, 0.55); var a: Vector3 = x.from; var b: Vector3 = a + Vector3(0, x.arc, 0) + x.axis; var d: Vector3 = x.to + x.off; var c: Vector3 = d + Vector3(0, x.arc * 1.15, 0) + x.axis * 0.7 + (a - d) * 0.18; var o := 1.0 - u
 			p = a * o * o * o + b * 3.0 * o * o * u + c * 3.0 * o * u * u + d * u * u * u; g.face_way(n, p, p + (b - a) * o * o + (c - b) * 2.0 * o * u + (d - c) * u * u)
 			trail(x, p, dt, 0.017, func(q: Vector3): smoke.add(q, any(0.12) + Vector3(0, 0.1, 0), 0.70, 0.34, -0.2, 1.0, 0.16, Color(0.60, 0.56, 0.53, 0.62)); sparks.add(q, any(0.9), 0.28, 0.12, 3.0, 1.0, 0.20, FIRE))
 		"lava":
@@ -152,7 +152,7 @@ func trail(x: Variant, p: Vector3, dt: float, every: float, drop: Callable) -> v
 	x.way = left - dt
 ## It is there.
 func lands(x: Variant, lives: bool) -> void:
-	var at: Vector3 = x.to; var n: Node3D = x.node; strikes(x, lives)
+	var at: Vector3 = x.to + x.off; var n: Node3D = x.node; strikes(x, lives)
 	match x.kind:
 		"pour":
 			n.queue_free(); if not is_instance_valid(x.tower): return
@@ -285,6 +285,8 @@ class Breath extends MultiMeshInstance3D:
 	var lamp: Glow.Spot          ## painted light, no real lamp
 	var to := Vector3.ZERO
 	var end := Vector3.ZERO
+	var sure := Vector3.ZERO          ## the same two for where the rules have him (Foe.known): its sparks throw the dice of the match, and when they begin must not hang on where he is drawn
+	var sure_end := Vector3.ZERO
 	var head := 0.0
 	var tail := 1.0
 	var flow := 0.0
@@ -294,18 +296,21 @@ class Breath extends MultiMeshInstance3D:
 		var l := []; var r := RandomNumberGenerator.new(); r.seed = 7; for i in 150: l.append([Vector3.ZERO, (i + r.randf()) / 150.0, r.randf(), r.randf_range(0.28, 0.74), r.randf()])
 		multimesh = f.fx.batch(l, Vector3.ZERO); material_override = f.fx.paint("breath"); custom_aabb = AABB(Vector3(-900, -30, -900), Vector3(1800, 90, 1800)); lamp = Glow.spot(global_position, Color(1.0, 0.5, 0.18), 5.2, 0.0, self); set_process(false)
 	func burn() -> void:
-		pulse = 0.0; tail = 0.0; if not visible: head = 0.0; to = t.held.breast() if is_instance_valid(t.held) else t.eye(); end = to; visible = true; set_process(true)
-	func _process(dt: float) -> void:
-		if not is_instance_valid(t): set_process(false); return
-		var g := f.g; pulse += dt; var from := t.eye(); var live: bool = g.state == g.NIGHT and pulse < t.wait() + 0.25          # one of them falls: it burns on where he stood until the next blow finds another, or it would go out with everyone it fells
-		if is_instance_valid(t.held) and not t.held.dead and t.cells.has(t.held.cell): to = to.lerp(t.held.breast(), 1.0 - exp(-dt * 16.0))
-		var way := Vector3(to.x - from.x, 0, to.z - from.z); var near := way.length(); way = way / maxf(near, 0.01); var far := near          # on along the ground to the last of his hexagons on this line
+		pulse = 0.0; tail = 0.0; if not visible: head = 0.0; to = t.held.breast() if is_instance_valid(t.held) else t.eye(); end = to; sure = t.held.known() if is_instance_valid(t.held) else to; sure_end = sure; visible = true; set_process(true)
+	## On along the ground to the last of his hexagons on this line (its last fifth is thin: whom it burns stands in the thick of it).
+	func beyond(from: Vector3, at_: Vector3) -> Vector3:
+		var g := f.g; var way := Vector3(at_.x - from.x, 0, at_.z - from.z); var near := way.length(); way = way / maxf(near, 0.01); var far := near
 		for i in 24:
 			var q := from + way * (near + (i + 1) * 0.5); if not t.cells.has(Hex.at(q.x, q.z)): break
 			far = near + (i + 1) * 0.5
-		var over := 0.4 + 0.13 * far; var last := from + way * (far + over); var v := Hex.at(from.x + way.x * far, from.z + way.z * far); last.y = g.board.over(v).y + 0.4 if g.board.known(v) else to.y; if far <= near + 0.01: last = to + way * (0.2 + over)          # (its last fifth is thin: whom it burns stands in the thick of it)
-		end = end.lerp(last, 1.0 - exp(-dt * 14.0)) if head > 0.0 else last
-		var step_ := dt * ForgeShots.PACE.flame / maxf(from.distance_to(to) + to.distance_to(end), 1.0); flow = fmod(flow + step_, 1.0); head = minf(head + step_, 1.06); if not live: tail += step_
+		var over := 0.4 + 0.13 * far; if far <= near + 0.01: return at_ + way * (0.2 + over)
+		var last := from + way * (far + over); var v := Hex.at(from.x + way.x * far, from.z + way.z * far); last.y = g.board.over(v).y + 0.4 if g.board.known(v) else at_.y; return last
+	func _process(dt: float) -> void:
+		if not is_instance_valid(t): set_process(false); return
+		var g := f.g; pulse += dt; var from := t.eye(); var live: bool = g.state == g.NIGHT and pulse < t.wait() + 0.25          # one of them falls: it burns on where he stood until the next blow finds another, or it would go out with everyone it fells
+		if is_instance_valid(t.held) and not t.held.dead and t.cells.has(t.held.cell): var k := 1.0 - exp(-dt * 16.0); to = to.lerp(t.held.breast(), k); sure = sure.lerp(t.held.known(), k)
+		var way := Vector3(to.x - from.x, 0, to.z - from.z); way = way / maxf(way.length(), 0.01); var on := 1.0 - exp(-dt * 14.0); var last := beyond(from, to); var sure_ := beyond(from, sure); end = end.lerp(last, on) if head > 0.0 else last; sure_end = sure_end.lerp(sure_, on) if head > 0.0 else sure_
+		var step_ := dt * ForgeShots.PACE.flame / maxf(from.distance_to(sure) + sure.distance_to(sure_end), 1.0); flow = fmod(flow + step_, 1.0); head = minf(head + step_, 1.06); if not live: tail += step_
 		if tail >= 1.0: visible = false; lamp.strength = 0.0; set_process(false); return
 		Fx.tell(self, {"a": from, "b": to, "e": end, "head": head, "tail": tail, "flow": flow}); lamp.at = from.lerp(to, 0.75) + Vector3(0, 0.6, 0); lamp.strength = lerpf(lamp.strength, (1.5 + 0.25 * sin(flow * 40.0)) * (1.0 - tail) * minf(head * 1.5, 1.0), 1.0 - exp(-dt * 10.0))
 		if spark - dt <= 0.0 and head > 0.9 and tail <= 0.0: ground_burns(g)

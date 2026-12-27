@@ -33,6 +33,6 @@ func lay() -> void:
 	feet = at; for s in spots: s.end()
 	spots.clear(); mm.instance_count = at.size(); var i := 0
 	for v: Vector2i in at:
-		var d: int = at[v]; var out_: Vector2 = Hex.DIRS[d]; var pos := b.spot(v) + Vector3(out_.x, 0, out_.y) * SIDE; var yaw := atan2(-out_.x, -out_.y); var turn := Basis(Vector3.UP, yaw)          # the arm (+Z) hangs over the road
+		var d: int = at[v]; var out_: Vector2 = Hex.DIRS[d]; var pos := b.spot(v) + Vector3(out_.x, 0, out_.y) * SIDE; pos.y = b.ground_at(Vector2(pos.x, pos.z)); var yaw := atan2(-out_.x, -out_.y); var turn := Basis(Vector3.UP, yaw)          # the arm (+Z) hangs over the road
 		var from := 0.43 + 0.13 * clampf(pos.distance_to(home) / 70.0, 0.0, 1.0); mm.set_instance_transform(i, Transform3D(turn.scaled(Vector3.ONE * 1.3), pos)); mm.set_instance_custom_data(i, Color(from, 0, 0, 0)); i += 1
 		var s := Glow.spot(pos + turn * Vector3(0, 1.45, 0.5), Color("ff9640"), 4.4, 1.4); s.from = from; spots.append(s)

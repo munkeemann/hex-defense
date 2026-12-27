@@ -72,7 +72,7 @@ const AT := {
 	"stone_terrace": {"poles": [Vector3(-1.41, 0.71, -1.49), Vector3(2.00, 0.72, 0.48)], "lamp": Vector3(0.78, 0.72, -1.34), "lit": false},
 	"swinging_log": {"poles": [Vector3(1.90, 0.14, 1.56), Vector3(-1.90, 0.14, -1.56)], "lamp": Vector3(1.85, 0.13, 0.26), "lit": false},
 	"thorn_hedge": {"poles": [Vector3(1.90, 0.47, 1.56), Vector3(0.00, 0.67, 0.69)], "lamp": Vector3(-2.10, 0.74, -1.21), "lit": false},
-	"toll_house": {"poles": [Vector3(-1.40, 0.13, -2.08), Vector3(-2.20, 0.14, -0.69)], "lamp": Vector3(3.50, 0.14, 1.21), "lit": true},
+	"toll_house": {"poles": [Vector3(-2.20, 0.14, -0.69), Vector3(-1.40, 0.13, -2.08)], "lamp": Vector3(2.18, 0.12, 0.91), "lit": true},
 	"trebuchet": {"poles": [Vector3(1.12, 0.35, 1.47), Vector3(-0.77, 0.71, 1.78)], "lamp": Vector3(0.22, 0.14, -2.73), "lit": false},
 	"twin_turrets": {"poles": [Vector3(-0.20, 0.00, -2.08), Vector3(1.70, 0.00, 1.21)], "lamp": Vector3(0.10, 0.00, 1.21), "lit": false},
 	"vine_serpent": {"poles": [Vector3(-4.15, 0.00, -3.72), Vector3(-4.15, 0.00, -2.34)], "lamp": Vector3(4.15, 0.00, 3.72), "lit": false},

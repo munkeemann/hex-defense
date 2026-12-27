@@ -6,42 +6,61 @@ const PALE := Color("f6eed8"); const DIM := Color("aebbdc"); const GOLD := Color
 ## Five sizes of type: 18 words, 20 numbers, 24 buttons, 28 names of things, 40 windows. (Round and big announcements stand above them.)
 const KIND := {"gold": Color("ffd169"), "wood": Color("eab27a"), "stone": Color("dde1ec"), "mana": Color("86cbff"), "silver": Color("dfe3f4"), "worker": PALE}
 const SUN := Color(1.0, 0.78, 0.30)
+const BIG := [22, 24]            ## the numbers on the line, on the desk and on a small screen; from a thousand on 20
+const HANG := 0.86               ## how large the cloth in its middle is
+const ORB := 54.0                ## sun and moon at its left end: larger than the line is high
+const BESIDE := 24.0             ## so much further to the right the words begin
+var orb: Moon.Sign
+const NOTE := 32.0               ## how high the sign under the faces is
 const ROMAN := ["", "I", "II", "III", "IV"]
 const Shelf := preload("res://scripts/shelf.gd")
 const TowerList := preload("res://scripts/towerlist.gd")
 const Front := preload("res://scripts/front.gd")
 const Tally := preload("res://scripts/tally.gd")
+const TopLine := preload("res://scripts/top_line.gd")
 var tally: Tally                 ## which tower has done how much tonight, at the left edge
 var front: Node                  ## the screens round the game (front.gd)
 var g: Node3D
 var root := Control.new()
 var serif: Font
 var bold: Font
-var stores: Control
+static var LINE := 43.0          ## how high the line along the top is (setup)
+var top: Control                 ## that line: the castle and its stores at the left, the night in the middle, who comes at the right
+var stores: Control              ## its left part with the orders under it
+var lead: HBoxContainer
+var orders: PanelContainer       ## what the castle can be told: one strip, no frame round each
 var purse: Control               ## grave silver
 var nums := {}
 var worker_num: Label
 var hire_b: Button
 var trade_b: Button
 var tree_b: Button               ## the commander's skills (skill_tree.gd)
-var says: PanelContainer          ## what tonight will be like, under the faces, all day long
+var says: PanelContainer          ## what tonight will be like and the wager: opens from the small sign under the faces (note_b)
 var says_box: VBoxContainer
+var bets: VBoxContainer          ## the wager's place in it
+var note_b: Button               ## that sign: the one line that matters most, all day long
+var note_l: Label
+var note_row: HBoxContainer
+var note_face: Control
+var note_key: Control            ## O, while a wager lies there
+var note_pin := false            ## a click keeps it open
+var note_shut := false           ## and a second one closes it, though the pointer is still there
+var note_t := 0.0                ## so long yet it stays open
 var scouts := Scouts.new()       ## signs at the edge for enemies out of sight
 var shown := {}
 var had := {}
 var banner: Control
-var banner_pic: TextureRect
+var banner_pic: PanelContainer
 var banner_title: Label
 var banner_sub: Label
 var wave_bar: ProgressBar
-var wave_ends: Control
+var wave_ends := []
 var pips := []
 var hp_bar: ProgressBar
 var hp_num: Label
 var hp_medal: Control
 var tonight: PanelContainer
 var tonight_row: HBoxContainer
-var tonight_name: Label
 var faces := {}                  ## enemy -> its face, number, tick and road arrows at the top right
 var left_at := -1
 var deck: Control
@@ -57,6 +76,7 @@ var tabs := []                   ## the four little hexagons that choose it
 var tier_name: Label
 var rank_b: Button               ## raises the castle
 var rank_words: Label
+var rank_in: HBoxContainer
 var rank_row: HBoxContainer
 var glyphs := []                 ## every picture of a tower's ground on the screen: [Glyph, how far its tower is turned, -1 = as the hand turns it]
 var glyph_turn := -1
@@ -174,7 +194,7 @@ func fix(c: Control, a: Control.LayoutPreset, off: Vector2) -> void:
 func bar(par: Node, fill: String, w: float) -> ProgressBar:
 	var b := ProgressBar.new(); b.show_percentage = false; b.custom_minimum_size = Vector2(w, 28); b.size = b.custom_minimum_size; b.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.step = 0.01; par.add_child(b)
 	b.add_theme_stylebox_override("background", Nine.make("bar")); paint_bar(b, fill); framed.append(b); return b
-func paint_bar(b: ProgressBar, fill: String) -> void: var s := Nine.make("fill_" + fill); s.inset = Vector2(8, 6.5); b.add_theme_stylebox_override("fill", s)
+func paint_bar(b: ProgressBar, fill: String) -> void: var s := Nine.make("fill_" + fill); s.inset = Vector2(8, 6.5) * b.custom_minimum_size.y / 28.0; b.add_theme_stylebox_override("fill", s)
 func strip(par: Node, stops: Array, h := 1) -> TextureRect:
 	## a ribbon of colour that changes from left to right: [[place 0..1, colour], ...]
 	var t := TextureRect.new(); var gt := GradientTexture2D.new(); gt.width = 256; gt.height = 1; var gr := Gradient.new(); gr.offsets = stops.map(func(q): return q[0]); gr.colors = stops.map(func(q): return q[1]); gt.gradient = gr; t.texture = gt; t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.custom_minimum_size.y = h; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; par.add_child(t); return t
@@ -187,6 +207,16 @@ func key_on(b: Button, t: String, dark := false) -> void:
 	var wide_ := t.length() > 1; var k := sprite(b, "key2" if wide_ else "key", Vector2.ZERO, 0.92); k.set_anchors_preset(Control.PRESET_CENTER_LEFT); k.offset_left = 9 if not dark else 20; k.offset_right = k.offset_left + k.texture.get_width() * 0.46; k.offset_top = -k.texture.get_height() * 0.23 - (1 if not dark else 2); k.offset_bottom = k.offset_top + k.texture.get_height() * 0.46
 	var l := centred(text(k, t, 18)); l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.offset_top = 3; l.add_theme_constant_override("shadow_offset_y", 1); sign_on(k, l, t)
 	if wide_: for s in ["normal", "hover", "pressed", "disabled"]: b.get_theme_stylebox(s).content_margin_left = 66; b.get_theme_stylebox(s).content_margin_right = 12
+## The calm dark plate with cut corners and a thin golden rim that lies on the land without a frame of stone. m = how far what is in it keeps from the rim.
+static func sheet(m: Array, rim := 0.35) -> StyleBoxFlat:
+	var b := StyleBoxFlat.new(); b.bg_color = Color(NAVY, 0.80); b.set_corner_radius_all(9); b.corner_detail = 1; b.border_color = Color(GOLD, rim); b.set_border_width_all(1 if rim < 0.9 else 2); b.content_margin_left = m[0]; b.content_margin_top = m[1]; b.content_margin_right = m[2]; b.content_margin_bottom = m[3]; return b
+## An order on the strip under the line: its key and its word. It has no frame of its own and lights up under the hand.
+func order(par: Node, t: String, key: String, right := 10.0) -> Button:
+	var b := Button.new(); b.text = t; b.focus_mode = Control.FOCUS_NONE; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_override("font", serif); b.add_theme_font_size_override("font_size", px(18)); b.custom_minimum_size.y = 34; par.add_child(b)
+	for s in ["normal", "hover", "pressed", "disabled"]: var e := StyleBoxFlat.new(); e.bg_color = Color("2c478f") if s == "hover" else Color("223a85") if s == "pressed" else Color(0, 0, 0, 0); e.set_corner_radius_all(6); e.corner_detail = 1; e.content_margin_left = 36; e.content_margin_right = right; e.content_margin_bottom = 1; b.add_theme_stylebox_override(s, e)
+	for k in ["font_color", "font_hover_color", "font_pressed_color"]: b.add_theme_color_override(k, PALE)
+	b.add_theme_color_override("font_disabled_color", Color("98a2c0")); b.pressed.connect(func(): g.sfx.play("click", -9))
+	var k := sprite(b, "key", Vector2(1, 1), 0.82); var l := centred(text(k, key, 16)); l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.offset_top = 3; sign_on(k, l, key); return b
 func helps(c: Control, id: String) -> void: c.mouse_filter = Control.MOUSE_FILTER_STOP; c.mouse_entered.connect(say.bind(id, c)); c.mouse_exited.connect(unsay)
 func tw() -> Tween:
 	## the interface moves at its own pace, whatever the speed of the night
@@ -206,51 +236,50 @@ func setup(game: Node3D) -> void:
 	var f := FontVariation.new(); f.base_font = load("res://assets/fonts/Alegreya.ttf"); var ts := TextServerManager.get_primary_interface(); f.variation_opentype = {ts.name_to_tag("wght"): 800}; f.opentype_features = {ts.name_to_tag("lnum"): 1}; f.set_spacing(TextServer.SPACING_SPACE, 3); serif = f; bold = load("res://assets/fonts/FiraSans-Bold.ttf"); var th := FontVariation.new(); th.base_font = bold; th.variation_embolden = -0.32; light_ = th; home = [g.want, g.want_zoom]
 	root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; add_child(root)
 	hurt_rect = TextureRect.new(); var gt := GradientTexture2D.new(); gt.fill = GradientTexture2D.FILL_RADIAL; gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(1.05, 1.05); var gr := Gradient.new(); gr.offsets = [0.55, 1.0]; gr.colors = [Color(0.9, 0.05, 0.02, 0), Color(0.9, 0.05, 0.02, 0.85)]; gt.gradient = gr; hurt_rect.texture = gt; hurt_rect.set_anchors_preset(Control.PRESET_FULL_RECT); hurt_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; hurt_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE; hurt_rect.modulate.a = 0; root.add_child(hurt_rect)
-	# --- top left: the castle, its stores and workers, its health
-	stores = space(root, 560, 150); fix(stores, Control.PRESET_TOP_LEFT, Vector2.ZERO)
-	var sp := panel(stores, Nine.make("plaque", [52, 0, 16, 0])); sp.position = Vector2(52, 12); sp.custom_minimum_size.y = 52; framed.append(sp); var sr := row(sp, 0)
-	purse = panel(stores, Nine.make("plaque", [14, 0, 14, 0])); purse.position = Vector2(562, 74); purse.custom_minimum_size = Vector2(96, 44); framed.append(purse); purse.visible = Deed.silver(g)          # grave silver, only for whoever deals in it: a small plaque of its own beside the orders, in the row it would push the workers under the banner
+	# --- the line along the top. At the left the castle, its health, its stores and workers
+	LINE = 44.0 if small else 43.0; MODEL = 0.75 if small else 0.80; FORT = Vector2(60, 80) if small else Vector2(66, 88); ROOM = 535.0 if small else 490.0; NUM = 20 if small else 18; PIECE = 21.0 if small else 18.0; top = TopLine.new(); root.add_child(top); top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE); top.offset_bottom = LINE; framed.append(top)
+	stores = space(root, 560, LINE); fix(stores, Control.PRESET_TOP_LEFT, Vector2.ZERO); lead = row(stores, 5); lead.position = Vector2(5, 0); lead.size.y = LINE - 8; lead.minimum_size_changed.connect(func(): seat_line.call_deferred())
+	var fort := space(lead, FORT.x - 2, LINE); fort_pic = sprite(fort, castle_pic(), Vector2.ZERO); stand_fort(); framed.append(fort_pic); helps(fort, "castle")
+	hp_bar = bar(lead, "life", 84 if small else 108); hp_bar.custom_minimum_size.y = 22; hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER; paint_bar(hp_bar, "life"); hp_bar.max_value = Data.CASTLE_HP; helps(hp_bar, "castle")
+	hp_medal = space(lead, 40, 30); hp_num = text(hp_medal, "100", 20); hp_num.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); hp_num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; helps(hp_medal, "castle")
 	for k in Data.RES + ["silver"]:
-		var r := row(purse if k == "silver" else sr, 6); r.custom_minimum_size.x = 80 if small else 87; r.alignment = BoxContainer.ALIGNMENT_CENTER; coin(r, k, 28); nums[k] = text(r, "0", 24, KIND[k]); shown[k] = g.res.get(k, 0); had[k] = g.res.get(k, 0); helps(r, k)
-	var sep := ColorRect.new(); sep.color = Color(GOLD, 0.45); sep.custom_minimum_size = Vector2(2, 26); sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER; sr.add_child(sep)
-	var wr := row(sr, 4); wr.custom_minimum_size.x = 92 if small else 98; wr.alignment = BoxContainer.ALIGNMENT_CENTER; coin(wr, "worker", 32); worker_num = text(wr, "4/4", 24, PALE); worker_num.set_meta("kind", "worker"); helps(wr, "worker")
-	hp_bar = bar(stores, "life", 262); hp_bar.position = Vector2(84, 74); hp_bar.max_value = Data.CASTLE_HP; helps(hp_bar, "castle")
-	hp_medal = space(stores, 64, 56); hp_medal.position = Vector2(326, 60); framed.append(sprite(hp_medal, "medal", Vector2(-25.4, -25.4), 1.08)); hp_num = centred(text(hp_medal, "100", 18)); hp_num.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); hp_num.offset_top = 6; hp_num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; helps(hp_medal, "castle")
-	hire_b = button(stores, "Hire: 80", 18, "slim"); hire_b.position = Vector2(404, 68); hire_b.custom_minimum_size = Vector2(150, 46); key_on(hire_b, "H"); for s in ["normal", "hover", "pressed", "disabled"]: hire_b.get_theme_stylebox(s).content_margin_left = 48 if small else 44; hire_b.get_theme_stylebox(s).content_margin_right = 8
-	helps(hire_b, "hire"); hire_b.pressed.connect(func(): unsay(); g.hire())
-	trade_b = button(stores, "Trader", 18, "slim"); trade_b.position = Vector2(404, 116); trade_b.custom_minimum_size = Vector2(150, 46); key_on(trade_b, "T"); for s in ["normal", "hover", "pressed", "disabled"]: trade_b.get_theme_stylebox(s).content_margin_left = 44
-	helps(trade_b, "trader"); trade_b.pressed.connect(trader); trade_b.visible = false
-	tree_b = SkillTree.button(self, stores)
-	rank_b = button(stores, "", 20, "blue"); rank_b.position = Vector2(106, 104); rank_b.custom_minimum_size = Vector2(292, 74); var ru := sprite(rank_b, "key", Vector2(14, 5), 0.92); var rl := centred(text(ru, "K", 18)); rl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); rl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; rl.offset_top = 3; sign_on(ru, rl, "K")
-	rank_b.gui_input.connect(func(e): asleep(e, rank_b, g.raise_rank))
-	rank_words = text(rank_b, "", 18, PALE, serif); rank_words.position = Vector2(58, 11); rank_row = row(rank_b, 4 if small else 9); rank_row.position = Vector2(14 if small else 22, 38); rank_row.size = Vector2(264 if small else 248, 26); rank_row.alignment = BoxContainer.ALIGNMENT_CENTER; helps(rank_b, "rank"); rank_b.pressed.connect(func(): unsay(); g.raise_rank()); rank_b.visible = false
-	var fort := space(stores, 100, 132); fort.position = Vector2(2, 14); fort_pic = sprite(fort, castle_pic(), Vector2(-3, -35), 0.52); framed.append(fort_pic); helps(fort, "castle")
-	# --- top middle: which round it is, hanging from the edge of the screen
-	# flat and wide, so that the crowns of the two kings stand free below it
-	banner = space(root, 430, 66); fix(banner, Control.PRESET_CENTER_TOP, Vector2(38 if small else 0, 0)); helps(banner, "banner"); banner_pic = sprite(banner, "hang_day", Vector2(-24, 0)); framed.append(banner_pic)
-	var words := row(banner, 14); words.alignment = BoxContainer.ALIGNMENT_CENTER; words.position = Vector2(0, 1); words.custom_minimum_size = Vector2(430, 38); banner_title = text(words, "", 28, PALE, serif); banner_sub = text(words, "", 18, DIM); for l in [banner_title, banner_sub]: l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	wave_bar = bar(banner, "wave", 332); wave_bar.position = Vector2(49, 40); wave_bar.custom_minimum_size.y = 11; wave_bar.size.y = 11; wave_bar.add_theme_stylebox_override("background", StyleBoxEmpty.new()); wave_bar.add_theme_stylebox_override("fill", Nine.make("fill_wave"))      # it runs in the groove of the banner's own lower rail, from stone to stone
-	wave_ends = space(banner, 0, 0); for x in [42.5, 387.5]: framed.append(sprite(wave_ends, "stone_night", Vector2(x - 25.2, 47 - 23.4), 0.9))
+		var r := row(lead, 5); r.custom_minimum_size.x = 76; coin(r, k, 24); nums[k] = text(r, "0", BIG[int(small)], KIND[k]); shown[k] = g.res.get(k, 0); had[k] = g.res.get(k, 0); helps(r, k)
+	purse = nums.silver.get_parent(); purse.custom_minimum_size.x = 56; purse.visible = Deed.silver(g)          # grave silver, only for whoever deals in it
+	var sep := ColorRect.new(); sep.color = Color(GOLD, 0.45); sep.custom_minimum_size = Vector2(2, 22); sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER; lead.add_child(sep)
+	var wr := row(lead, 3); wr.custom_minimum_size.x = 88; coin(wr, "worker", 28); worker_num = text(wr, "4/4", BIG[int(small)], PALE); worker_num.set_meta("kind", "worker"); helps(wr, "worker")
+	orders = panel(stores, sheet([3, 2, 3, 2])); orders.position = Vector2(FORT.x + 10, LINE + 8); orders.mouse_filter = Control.MOUSE_FILTER_IGNORE; var told_ := row(orders, 3); framed.append(orders)
+	rank_b = order(told_, "", "K"); rank_b.gui_input.connect(func(e): asleep(e, rank_b, g.raise_rank)); helps(rank_b, "rank"); rank_b.pressed.connect(func(): unsay(); g.raise_rank()); rank_b.visible = false
+	rank_in = row(rank_b, 7); rank_in.position = Vector2(36, 0); rank_in.size.y = 34; var up := space(rank_in, 13, 16); up.size_flags_vertical = Control.SIZE_SHRINK_CENTER; up.draw.connect(func(): up.draw_colored_polygon(PackedVector2Array([Vector2(6.5, 0), Vector2(13, 8), Vector2(9, 8), Vector2(9, 16), Vector2(4, 16), Vector2(4, 8), Vector2(0, 8)]), GOLD))
+	rank_words = text(rank_in, "", 18, PALE, serif); rank_row = row(rank_in, 7)
+	hire_b = order(told_, "Hire: 80", "H"); helps(hire_b, "hire"); hire_b.pressed.connect(func(): unsay(); g.hire())
+	trade_b = order(told_, "Trader", "T"); helps(trade_b, "trader"); trade_b.pressed.connect(trader); trade_b.visible = false
+	tree_b = SkillTree.button(self, told_)
+	# --- in its middle which round it is, on a cloth of stone that hangs a little deeper
+	banner = space(root, 300, LINE); fix(banner, Control.PRESET_CENTER_TOP, Vector2.ZERO); helps(banner, "banner"); banner_pic = panel(banner, Nine.make("hang_day")); banner_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE; framed.append(banner_pic)
+	var words := row(banner, 12); words.alignment = BoxContainer.ALIGNMENT_CENTER; banner_title = text(words, "", 28 if small else 24, PALE, serif); banner_sub = text(words, "", 18, DIM); for l in [banner_title, banner_sub]: l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	wave_bar = bar(banner, "wave", 100); wave_bar.custom_minimum_size = Vector2(0, 9.5); wave_bar.add_theme_stylebox_override("background", StyleBoxEmpty.new()); wave_bar.add_theme_stylebox_override("fill", Nine.make("fill_wave"))      # it runs in the groove of the cloth's own lower rail, from stone to stone
+	for i in 2: wave_ends.append(sprite(banner, "stone_night", Vector2.ZERO, 0.9 * HANG)); framed.append(wave_ends[i])
 	for i in (Long.LONG if g.run and g.run.long else g.nights()): pips.append(sprite(banner, "pip_later", Vector2.ZERO))
-	place_pips()
-	# --- top right: who is coming
-	tonight = panel(root, Nine.make("plaque", [30, 0, 22, 0])); tonight.custom_minimum_size.y = 52; tonight_row = row(tonight, 11); framed.append(tonight)
-	var sb := StyleBoxFlat.new(); sb.bg_color = Color(NAVY, 0.80); sb.set_corner_radius_all(9); sb.corner_detail = 1; sb.border_color = Color(GOLD, 0.35); sb.set_border_width_all(1); sb.content_margin_left = 14; sb.content_margin_right = 14; sb.content_margin_top = 5; sb.content_margin_bottom = 7; says = panel(root, sb); says.mouse_filter = Control.MOUSE_FILTER_IGNORE; says_box = col(says, 1); says.visible = false; framed.append(says); scouts.setup(g, self); root.add_child(scouts)
+	orb = Moon.Sign.new(ORB); banner.add_child(orb); orb.position = Vector2(-3, LINE - 43.0)          # by day the sun, by night tonight's moon: it hangs over the left end of the cloth
+	# --- at its right who is coming, and under them a sign that opens into the rest
+	tonight = panel(root, StyleBoxEmpty.new()); tonight.mouse_filter = Control.MOUSE_FILTER_IGNORE; tonight.custom_minimum_size.y = LINE - 8; tonight_row = row(tonight, 8)
+	note_b = Button.new(); note_b.focus_mode = Control.FOCUS_NONE; root.add_child(note_b); note_b.visible = false; note_b.pressed.connect(click_note); note_row = row(note_b, 6); note_row.position = Vector2(10, 0); note_row.size.y = NOTE
+	note_face = space(note_row, 34, NOTE); note_l = text(note_row, "", 18, PALE, light_); note_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; note_key = sprite(space(note_row, 24, 25), "key", Vector2.ZERO, 0.74); note_key.get_parent().size_flags_vertical = Control.SIZE_SHRINK_CENTER; var kl_ := centred(text(note_key, "O", 15)); kl_.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); kl_.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; kl_.offset_top = 2; sign_on(note_key, kl_, "wager"); var ar := space(note_row, 11, 11); ar.name = "More"; ar.size_flags_vertical = Control.SIZE_SHRINK_CENTER; ar.draw.connect(func(): ar.draw_colored_polygon(PackedVector2Array([Vector2(0, 2), Vector2(11, 2), Vector2(5.5, 9)]), DIM)); framed.append(note_b)
+	says = panel(root, sheet([14, 6, 14, 9])); var both := col(says, 7); says_box = col(both, 1); bets = col(both, 0); says.visible = false; framed.append(says); scouts.setup(g, self); root.add_child(scouts)
 	# --- bottom
-	portrait = space(root, 178, 172); fix(portrait, Control.PRESET_BOTTOM_LEFT, Vector2(6, -6)); framed.append(sprite(portrait, portrait_of(g.commander), Vector2(-16, -48))); helps(portrait, "marshal")
+	portrait = space(root, 92, 88); fix(portrait, Control.PRESET_BOTTOM_LEFT, Vector2(8, -8)); framed.append(sprite(portrait, portrait_of(g.commander), Vector2(-11.6, -21.6), 0.54)); helps(portrait, "marshal")          # his name stands in his help
 	portrait.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	portrait.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: SkillTree.open(self))
-	var np := panel(portrait, Nine.make("nameplate", [0, 4, 0, 0])); np.position = Vector2(14, 138); np.custom_minimum_size = Vector2(154, 34); np.mouse_filter = Control.MOUSE_FILTER_IGNORE; framed.append(np); centred(text(np, Commanders.ALL[g.commander].short, 20, PALE, serif))
 	deck = Control.new(); deck.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(deck)
 	tally = Tally.new(); root.add_child(tally); tally.setup(self)
-	horn = button(root, ""); horn.custom_minimum_size = Vector2(164, 92); fix(horn, Control.PRESET_BOTTOM_RIGHT, Vector2(-10, -12)); horn.pressed.connect(func(): g.start_night()); horn.mouse_entered.connect(say.bind("horn", horn)); horn.mouse_exited.connect(unsay)
+	horn = button(root, ""); horn.custom_minimum_size = Vector2(136, 68); fix(horn, Control.PRESET_BOTTOM_RIGHT, Vector2(-9, -9)); horn.pressed.connect(func(): g.start_night()); horn.mouse_entered.connect(say.bind("horn", horn)); horn.mouse_exited.connect(unsay)
 	horn_glow = panel(horn, Nine.make("glow")); horn_glow.show_behind_parent = true; horn_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE; horn_glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); horn_glow.modulate.a = 0
-	var hl := centred(text(horn, "Sound\nthe Horn", 23, INK, serif)); hl.add_theme_constant_override("line_spacing", -9); hl.add_theme_color_override("font_shadow_color", Color(1, 0.93, 0.66, 0.6)); hl.add_theme_constant_override("shadow_offset_y", 1); hl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); hl.offset_top = 1; hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	horn_pic = sprite(horn, "horn", Vector2(6, -84), 0.98); horn_pic.pivot_offset = Vector2(70, 90); pad_sign(horn, "Y", Vector2(-10, -17)); var ho := panel(horn, Nine.make("tag", [6, 0, 6, 1], Color("26345c"))); ho.position = Vector2(20, -15); ho.mouse_filter = Control.MOUSE_FILTER_IGNORE; text(ho, "hold", 18); ho.visible = is_pad; pad_only.append(ho); horn_signs = pad_only.slice(-2)
+	var hl := centred(text(horn, "Sound\nthe Horn", 20, INK, serif)); hl.add_theme_constant_override("line_spacing", -9); hl.add_theme_color_override("font_shadow_color", Color(1, 0.93, 0.66, 0.6)); hl.add_theme_constant_override("shadow_offset_y", 1); hl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); hl.offset_top = 1; hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	horn_pic = sprite(horn, "horn", Vector2(12, -62), 0.72); horn_pic.pivot_offset = Vector2(51, 66); pad_sign(horn, "Y", Vector2(-10, -17)); var ho := panel(horn, Nine.make("tag", [6, 0, 6, 1], Color("26345c"))); ho.position = Vector2(20, -15); ho.mouse_filter = Control.MOUSE_FILTER_IGNORE; text(ho, "hold", 18); ho.visible = is_pad; pad_only.append(ho); horn_signs = pad_only.slice(-2)
 	horn_idle = panel(horn, Nine.make("tag", [4, 0, 8, 1], Color("26345c"))); horn_idle.mouse_filter = Control.MOUSE_FILTER_IGNORE; var hi := row(horn_idle, 2); coin(hi, "worker", 28); horn_free = text(hi, "", 24, GOLD); horn_idle.visible = false; horn.button_down.connect(horn_pops)
-	speed_b = button(root, "", 24, "blue"); speed_b.custom_minimum_size = Vector2(166, 72); fix(speed_b, Control.PRESET_BOTTOM_RIGHT, Vector2(-10, -12)); speed_b.pressed.connect(cycle_speed); speed_b.mouse_entered.connect(say.bind("speed", speed_b)); speed_b.mouse_exited.connect(unsay)
-	framed.append(speed_b); for i in 3: speed_arrows.append(sprite(speed_b, "fast", Vector2(18 + i * 21, 17), 0.74)); framed.append(speed_arrows[i])
-	speed_num = centred(text(speed_b, "1×", 28)); speed_num.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); speed_num.offset_left = 92; speed_num.offset_right = -16; speed_num.offset_top = -4; speed_num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; pad_sign(speed_b, "LB", Vector2(38, -18)); pad_sign(speed_b, "RB", Vector2(84, -18))
+	speed_b = button(root, "", 24, "blue"); speed_b.custom_minimum_size = Vector2(126, 50); fix(speed_b, Control.PRESET_BOTTOM_RIGHT, Vector2(-9, -9)); speed_b.pressed.connect(cycle_speed); speed_b.mouse_entered.connect(say.bind("speed", speed_b)); speed_b.mouse_exited.connect(unsay)
+	framed.append(speed_b); for i in 3: speed_arrows.append(sprite(speed_b, "fast", Vector2(14 + i * 15, 11), 0.55)); framed.append(speed_arrows[i])
+	speed_num = centred(text(speed_b, "1×", 28 if small else 24)); speed_num.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); speed_num.offset_left = 66; speed_num.offset_right = -12; speed_num.offset_top = -3; speed_num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; pad_sign(speed_b, "LB", Vector2(17, -20)); pad_sign(speed_b, "RB", Vector2(65, -20))
 	thread.mouse_filter = Control.MOUSE_FILTER_IGNORE; thread.draw.connect(draw_thread); thread.visible = false; root.add_child(thread)
 	hint_bg = panel(root, Nine.make("hint", [34, 4, 34, 7])); hint_bg.custom_minimum_size.y = 36; hint_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; hint = centred(text(hint_bg, "", 18)); hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	info = panel(root, Nine.make("panel", [27, 22, 27, 27])); info_box = col(info, 9); info.visible = false; framed.append(info)
@@ -306,8 +335,8 @@ func para(par: Node, t: String, size := 20, c := PALE) -> Label:
 	var l := text(par, t, size, c, light_); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.add_theme_constant_override("line_spacing", 1); return l
 func line_of_gold(par: Node, w: float) -> void: strip(par, [[0.0, Color(GOLD, 0.8)], [1.0, Color(GOLD, 0)]], 2).custom_minimum_size.x = w
 func show_play(on: bool) -> void:
-	for c in [stores, banner, tonight, deck, portrait, horn, speed_b, hint_bg]: c.visible = on
-	if not on: tally.visible = false; tally.out = 1.0
+	for c in [top, stores, banner, tonight, deck, portrait, horn, speed_b, hint_bg]: c.visible = on
+	if not on: tally.visible = false; tally.out = 1.0; note_b.visible = false; says.visible = false
 	if small: portrait.visible = false
 func title() -> void: front.title()
 ## On the title at the lower right, only when GitHub has a newer version (updater.gd): one line and one button.
@@ -325,11 +354,16 @@ func tell_news() -> void:
 static func portrait_of(id: String) -> String: return "portrait" if id == "marshal" or not Nine.pic("portrait_" + id) else "portrait_" + id
 ## His castle in small: in the corner and on the card at the end.
 func castle_pic() -> String: return Castle.pic(g.commander, g.rank)
+## It stands at the head of the line and is larger than that is high: its foot hangs over the land.
+static var FORT := Vector2(66, 88)
+func stand_fort() -> void:
+	fort_pic.texture = Nine.pic(castle_pic()); var s := fort_pic.texture.get_size(); var top_ := float(fort_pic.texture.get_image().get_used_rect().position.y); var k := minf(FORT.x / s.x, (FORT.y - 3.0) / (s.y - top_))
+	fort_pic.size = s * k; fort_pic.position = Vector2((FORT.x - 2 - s.x * k) / 2, FORT.y - s.y * k)
 var fort_pic: TextureRect         ## the one in the corner: it changes with the rank
 func begin() -> void:
 	if g.state != 0: return
 	close(); Front.page = ""; Castle.rise(g.castle, 4, g.rank); g.marshal.visible = true; show_play(true); g.want_yaw = 0.0; g.yaw = fposmod(g.yaw + PI, TAU) - PI; g.want = home[0]; g.want_zoom = home[1]; g.begin_day(false); announce("Day %d" % (g.day + 1), "Build before nightfall" if g.day == 0 else tonight_says(true)); g.sfx.play("horn", -12, 1.2)
-	slide(stores, Vector2(0, -170)); slide(tonight, Vector2(0, -90), 0.08); slide(portrait, Vector2(0, 220), 0.1); slide(horn, Vector2(0, 140), 0.25)
+	slide(top, Vector2(0, -70)); slide(stores, Vector2(0, -170)); slide(tonight, Vector2(0, -90), 0.08); slide(portrait, Vector2(0, 220), 0.1); slide(horn, Vector2(0, 140), 0.25)
 ## The golden line with its star, on the middle of n.
 func golden(n: Control, big_: float) -> void:
 	for k in [[Vector2(0, 3), Color(0.03, 0.04, 0.12, 0.6)], [Vector2.ZERO, Color(1.12, 1.08, 1.0)]]: var ru := sprite(n, "rule", Vector2.ZERO, big_); ru.set_anchors_preset(Control.PRESET_CENTER_TOP, true); ru.position = Vector2(-ru.size.x / 2, 6 - ru.size.y / 2) + k[0]; ru.modulate = k[1]
@@ -431,16 +465,27 @@ func below(t: String, c: Color) -> void:
 func shout(t: String, c: Color) -> void: announce("", t); big_sub.add_theme_color_override("font_color", c.lightened(0.3))
 func turn_banner(night: bool) -> void:
 	## the banner is drawn up out of sight and comes down again in the other colour
-	var want := "hang_night" if night else "hang_day"; var swap := func(): banner_pic.texture = Nine.pic(want); wave_bar.visible = night; wave_ends.visible = night; banner_sub.add_theme_color_override("font_color", Color("ffcfae") if night else DIM); round_words()
+	var want := "hang_night" if night else "hang_day"; var swap := dye.bind(want, night)
 	var at: int = g.day % Long.LONG if g.run and g.run.long else g.day          # fifty would not fit: the ten of this chapter
 	for i in pips.size(): pips[i].visible = not night; pips[i].texture = Nine.pic("pip_done" if i < at else ("pip_now" if i == at else "pip_later"))
 	if g.run and g.run.long: place_pips()
 	var now := "%s %d" % [want, g.day]
 	if still or now == banner_is: banner.offset_transform_position = Vector2.ZERO; swap.call(); return
 	banner_is = now; banner.offset_transform_enabled = true; var t := tw(); t.tween_property(banner, "offset_transform_position", Vector2(0, -140), 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN); t.tween_callback(swap); t.tween_interval(0.35); t.tween_property(banner, "offset_transform_position", Vector2.ZERO, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+func dye(want: String, night: bool) -> void:
+	banner_pic.add_theme_stylebox_override("panel", Nine.make(want)); wave_bar.visible = night; for e: Control in wave_ends: e.visible = night
+	banner_sub.add_theme_color_override("font_color", Color("ffcfae") if night else DIM); banner_wide = 0.0; round_words()
 func slain() -> String: return "%d of %d slain%s" % [g.slain, g.total, ", %d through" % g.through if g.through else ""] if g.total > 0 else "Incoming"
 func round_words() -> void:
-	var night: bool = g.state in [g.DUSK, g.NIGHT]; banner_title.text = "%s %s" % ["Night" if night else "Day", day_of()]; banner_sub.text = slain() if night else "New land" if g.state == g.LAND else "Build round"
+	var night: bool = g.state in [g.DUSK, g.NIGHT]; banner_title.text = "%s %s" % ["Night" if night else "Day", day_of()]; banner_sub.text = slain() if night else "New land" if g.state == g.LAND else "Build round"; orb.tell(night, Moon.tonight(g)); size_banner()
+## As wide as its words need. Through a night it only grows, or every fallen enemy would make it twitch.
+var banner_wide := 0.0
+func size_banner() -> void:
+	var words: HBoxContainer = banner_title.get_parent(); var w := ceilf((words.get_combined_minimum_size().x + 88.0 + BESIDE) / 20.0) * 20.0; if w <= banner_wide: return
+	banner_wide = w; banner.custom_minimum_size.x = w; banner.size = Vector2(w, LINE); var y := LINE - 52.0          # (y: where the cloth begins, above the edge of the picture)
+	banner_pic.position = Vector2(-22, y); banner_pic.size = Vector2(w + 44, 79.5 * HANG); words.position = Vector2(BESIDE, -3); words.size = Vector2(w - BESIDE, LINE - 10)
+	wave_bar.position = Vector2(41, y + 45.5 * HANG - 4.75); wave_bar.size = Vector2(w - 82, 9.5); for i in 2: wave_ends[i].position = Vector2(35.2 if i == 0 else w - 35.2, y + 47.0 * HANG) - wave_ends[i].size / 2
+	place_pips(); seat_line()
 func day_begins(news: bool) -> void: for j: Callable in day_jobs(news): j.call()
 func day_jobs(news: bool) -> Array:
 	return [func() -> void: if g.tool != "": g.hold("")
@@ -480,20 +525,20 @@ func alarm_over() -> void: show_speed(); pop(speed_b, 1.08)
 func foes_panel(gates := 0) -> void:
 	## by day who is coming and by which arrows, by night how many of each are left
 	for c in tonight_row.get_children(): tonight_row.remove_child(c); c.queue_free()
-	var night: bool = g.state in [g.DUSK, g.NIGHT]; tonight_name = text(tonight_row, "Left" if night else "Tonight", 24, PALE, serif); var n: Dictionary = g.count(g.day, gates); if night and g.risen > 0: n.skeleton = 0
+	var night: bool = g.state in [g.DUSK, g.NIGHT]; var n: Dictionary = g.count(g.day, gates); if night and g.risen > 0: n.skeleton = 0
 	if night and g.landed > 0 and not n.has("orc"): n.orc = 0
-	faces.clear(); looking = ""; left_at = -1; says.visible = not night and (g.run != null or lacking().size() > 0)
-	var many: bool = n.size() > 5; tonight_name.visible = not many and not small; tonight_row.add_theme_constant_override("separation", 6 if many else 11)          # six faces: the word makes room, or they would reach the banner
-	if says.visible: tell(gates)
+	faces.clear(); looking = ""; left_at = -1; note_b.visible = not night and (g.run != null or lacking().size() > 0); if night: says.visible = false; note_pin = false
+	tonight_row.add_theme_constant_override("separation", 6 if small else 14); var sign_ := 23.0 if small else 20.0; var under := LINE - 9.0          # under = where the stone of the line begins
+	if note_b.visible: tell(gates)
 	for k in n:
-		var wide_: float = {"goblin": 70.0, "wolf_rider": 58.0}.get(k, 56.0); var r := row(tonight_row, 5); r.custom_minimum_size.y = 52; var h := space(r, wide_, 52); var f := sprite(h, face_of(k), Vector2(wide_ / 2 - 42.5, -25), 0.76); framed.append(f); var l := text(r, "%d" % n[k], 20); var t := sprite(h, "tick", Vector2(wide_ / 2 - 13, 14), 0.85); t.visible = false; if k == "boss" and f.texture == Nine.pic("foe_" + who(k)): crown(h, Vector2(wide_ / 2, 1))
-		if k == "purse": sprite(h, "mini_gold", Vector2(wide_ / 2 + 6, 24), 0.62)
-		if not night and g.is_new(k): new_tag(h, wide_ / 2)
-		for t_: String in Data.traits(who(k)): if Data.TRAITS.has(t_): var s_ := TraitSign.of(t_); h.add_child(s_); s_.position = Vector2(wide_ / 2 + 4, 21)          # what it takes to strike him
-		var how: String = "" if night else g.tactic_of(k); if how: var s_ := TacticSign.of(how); h.add_child(s_); s_.position = Vector2(wide_ / 2 - 31, 21)          # which road it takes where it has the choice
-		var m := ShaderMaterial.new(); m.shader = card_shader; f.material = m; var a := row(h, -3); a.alignment = BoxContainer.ALIGNMENT_CENTER; a.position = Vector2(wide_ / 2 - 37, 48); a.size = Vector2(74, 22); faces[k] = {"m": m, "l": l, "t": t, "arrows": a, "n": n[k], "hues": []}; helps(r, k); answers_on_click(r, k)
+		var wide_: float = {"goblin": 50.0, "wolf_rider": 44.0}.get(k, 42.0); var r := row(tonight_row, 6); r.custom_minimum_size.y = LINE - 8; var h := space(r, wide_, LINE - 8); var f := sprite(h, face_of(k), Vector2.ZERO, 0.54); f.position = Vector2((wide_ - f.size.x) / 2, under + 3.0 - f.size.y); framed.append(f); var l := text(r, "%d" % n[k], 20); l.custom_minimum_size.x = ceilf(wide_of(l.text, 20)); var t := sprite(h, "tick", Vector2(wide_ / 2 - 10, under - 26), 0.62); t.visible = false; if k == "boss" and f.texture == Nine.pic("foe_" + who(k)): crown(h, Vector2(wide_ / 2, 11))
+		if k == "purse": sprite(h, "mini_gold", Vector2(wide_ / 2 + 4, under - 20), 0.5)
+		for t_: String in Data.traits(who(k)): if Data.TRAITS.has(t_): var s_ := TraitSign.of(t_, sign_); h.add_child(s_); s_.position = Vector2(wide_ - sign_ + 5, under - sign_ + 1)          # what it takes to strike him
+		var how: String = "" if night else g.tactic_of(k); if how: var s_ := TacticSign.of(how, sign_); h.add_child(s_); s_.position = Vector2(-4, under - sign_ + 1)          # which road it takes where it has the choice
+		var m := ShaderMaterial.new(); m.shader = card_shader; f.material = m; var a := row(h, -3); a.alignment = BoxContainer.ALIGNMENT_CENTER; a.position = Vector2(wide_ / 2 - 37, under + 1); a.size = Vector2(74, 20); faces[k] = {"m": m, "l": l, "t": t, "arrows": a, "n": n[k], "hues": []}; helps(r, k); answers_on_click(r, k)
+		if not night and g.is_new(k): new_tag(h, wide_ + 6 + l.custom_minimum_size.x / 2, LINE - 4, wide_ + 8 + l.custom_minimum_size.x)
 		if not night: r.mouse_entered.connect(look_at.bind(k)); r.mouse_exited.connect(look_at.bind(""))
-	show_roads(); fix(tonight, Control.PRESET_TOP_RIGHT, Vector2(-14, 18)); seat_tonight.call_deferred(); dark = -1.0
+	show_roads(); fix(tonight, Control.PRESET_TOP_RIGHT, Vector2(-8, 0)); seat_line.call_deferred(); dark = -1.0
 ## While one points at an enemy only its own roads show. Where they part, all in the colour of its tactic; for one who wanders all he may take, thinner.
 var looking := ""
 func look_at(k: String) -> void:
@@ -511,12 +556,12 @@ func who(k: String) -> String: return lone(k)[1] if not Data.FOES.has(k) else k
 func lone(k: String) -> Array:
 	for q in g.groups(): if q.size() > 7 and q[7] == k: return q
 	return [0.0, "troll", 1, 1.0, 0, 1.0, "", k]
-## Over the face of a kind that this run has not seen yet.
-func new_tag(par: Control, x: float) -> void:
+## Under the number of a kind that this run has not seen yet.
+func new_tag(par: Control, x: float, y: float, end: float) -> void:
 	var b := StyleBoxFlat.new(); b.bg_color = Color("ffcf55"); b.set_corner_radius_all(5); b.corner_detail = 1; b.border_color = Color("5a3208"); b.set_border_width_all(2); b.content_margin_left = 7; b.content_margin_right = 7; b.content_margin_top = 0; b.content_margin_bottom = 1          # the crown's gold: the carved tag is red and stays dark in any tint
-	var q := panel(par, b); q.mouse_filter = Control.MOUSE_FILTER_IGNORE; q.name = "New"; var l := text(q, "New", 15, INK); l.add_theme_constant_override("shadow_outline_size", 0); l.add_theme_color_override("font_shadow_color", Color(1, 1, 1, 0.35)); q.reset_size(); q.position = Vector2(x - q.size.x / 2, -15)
+	var q := panel(par, b); q.mouse_filter = Control.MOUSE_FILTER_IGNORE; q.name = "New"; var l := text(q, "New", 15, INK); l.add_theme_constant_override("shadow_outline_size", 0); l.add_theme_color_override("font_shadow_color", Color(1, 1, 1, 0.35)); q.reset_size(); q.position = Vector2(minf(x - q.size.x / 2, end - q.size.x), y)
 func crown(par: Control, at: Vector2) -> void:
-	var c := space(par, 0, 0); c.position = at; c.draw.connect(func():
+	var c := space(par, 0, 0); c.position = at; c.scale = Vector2(0.72, 0.72); c.draw.connect(func():
 		var p := PackedVector2Array([Vector2(-15, 6), Vector2(-18, -9), Vector2(-8, -2), Vector2(0, -13), Vector2(8, -2), Vector2(18, -9), Vector2(15, 6)]); var rim := p.duplicate(); rim.append(p[0]); c.draw_colored_polygon(p, Color("ffcf55")); c.draw_polyline(rim, Color("5a3208"), 2.0, true); c.draw_line(Vector2(-13, 3), Vector2(13, 3), Color("a8641a"), 2.0); for x in [-18, 0, 18]: c.draw_circle(Vector2(x, -13 if x == 0 else -9), 3.0, Color("fff0b8")))
 ## Which traits come tonight and no tower that stands has the answer to.
 const ANSWER := {"air": "air", "armor": "armor", "stealth": "sight", "water": "water"}
@@ -548,12 +593,40 @@ func tell(gates := 0) -> void:
 	var p: Dictionary = g.run.plan(g.day + 1, gates)
 	var last: String = g.last_says(); var red: bool = not g.leaks.is_empty(); var words := [["" if g.run.long and p.mood == "boss" else p.say, PALE], [p.twist_say, GOLD]].filter(func(q): return q[0] != ""); lacked = lacking(); if lacked: words = words.slice(1 if words.size() + int(last != "") > 2 else 0) + [[lacks_say(lacked), BAD]]          # what is missing takes the place of the name of the night if there is no room; never more than three lines: the night, its twist, the one before
 	if g.run.lost: words = [[NOT_KEPT, BAD]] + words.slice(maxi(0, words.size() + int(last != "") - 2))
+	note([NOT_KEPT, BAD] if g.run.lost else [lacks_say(lacked), BAD] if lacked else [last, BAD] if red else [Wager.TITLE, GOLD] if Wager.now(g.run) else [Wager.news(g), GOLD] if Wager.news(g) != "" else words[0] if words else [last, DIM])
 	for q in words: var l := para(says_box, q[0], 18, q[1]); l.custom_minimum_size.x = minf(wide_of(q[0], 18, light_) + 6, 600); l.size_flags_horizontal = Control.SIZE_SHRINK_END; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	if red or g.run.added() > 0 and words.size() + int(last != "") < 3:          # G: to where they came through, or, in a grown valley, to a gate that lies far off
 		var q := row(says_box, 12 if small else 6); q.size_flags_horizontal = Control.SIZE_SHRINK_END; var k := sprite(q, "key", Vector2.ZERO, 0.74); k.custom_minimum_size = k.size; k.size_flags_vertical = Control.SIZE_SHRINK_CENTER; var kl := centred(text(k, "G", 15)); kl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); kl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; kl.offset_top = 2; sign_on(k, kl, "G"); text(q, last if red else "Enemy gate", 18 if red else 17, BAD if red else GOLD if g.run.added() == 1 else DIM, light_)
 	if last != "" and not red: text(says_box, last, 18, DIM, light_).size_flags_horizontal = Control.SIZE_SHRINK_END
-	boss_row()
-	says.reset_size(); fix(says, Control.PRESET_TOP_RIGHT, Vector2(-16, 97)); fix.call_deferred(says, Control.PRESET_TOP_RIGHT, Vector2(-16, 97))
+	boss_row(); seat_says()
+## The sign itself: its one line, the face of whoever a wager is about, and an arrow if there is more to open.
+func note(q: Array) -> void:
+	note_l.text = q[0]; note_l.add_theme_color_override("font_color", q[1]); note_b.set_meta("more", g.run != null); dress_note()
+func dress_note() -> void:
+	var w := Wager.now(g.run) if g.run else {}; note_face.visible = not w.is_empty(); for c in note_face.get_children(): note_face.remove_child(c); c.queue_free()
+	if w: var f := sprite(note_face, "foe_" + w.foe, Vector2.ZERO, 0.44); f.position = Vector2(17 - f.size.x / 2, NOTE - 2 - f.size.y); framed.append(f); if w.on: sprite(note_face, "tick", Vector2(17, 10), 0.6)
+	note_key.get_parent().visible = not w.is_empty(); if w and note_b.get_meta("of", 0) != w.night: note_b.set_meta("of", w.night); if not still: pop(note_b, 1.2)
+	note_row.get_node("More").visible = note_b.get_meta("more", false); var taken: bool = w.get("on", false)
+	for s in ["normal", "hover", "pressed", "disabled"]: var b := sheet([0, 0, 0, 0], 0.95 if taken or s == "hover" else 0.45); b.bg_color = Color("223a85") if s == "hover" else Color(NAVY, 0.80); note_b.add_theme_stylebox_override(s, b)
+	note_row.size = Vector2(note_row.get_combined_minimum_size().x, NOTE); note_b.custom_minimum_size = Vector2(note_row.size.x + 20.0, NOTE); note_b.reset_size(); fix(note_b, Control.PRESET_TOP_RIGHT, Vector2(-10, LINE + 18)); seat_says()
+## Under its sign; with the panel of a tower open beside that.
+func seat_says() -> void:
+	says.reset_size(); fix(says, Control.PRESET_TOP_RIGHT, Vector2(-10 - (info.size.x + 14 if info.visible else 0.0), LINE + 18 + NOTE + 6)); fix.call_deferred(says, Control.PRESET_TOP_RIGHT, Vector2(-10 - (info.size.x + 14 if info.visible else 0.0), LINE + 18 + NOTE + 6))
+## A click keeps the sign open, the next one closes it.
+func click_note() -> void:
+	if note_pin: shut_note(); return
+	if note_b.visible and note_b.get_meta("more", false): g.sfx.play("click", -12); note_shut = false; note_pin = true; watch_note(0.0)
+func shut_note() -> void: g.sfx.play("click", -12); note_pin = false; note_shut = true; watch_note(0.0)
+## Its key: the first press opens it, so nobody takes a wager he has not read; the next one takes it. Without a wager it closes again.
+func ask_note() -> void:
+	if not says.visible: click_note()
+	elif Wager.now(g.run): note_pin = true; Wager.press(g)
+	else: shut_note()
+## It opens while one points at it or at what it has opened, and stays open after a click until the next one.
+func watch_note(dt: float) -> void:
+	var m := at_hand(); var near := note_b.is_visible_in_tree() and (note_b.get_global_rect().grow(5).has_point(m) or says.visible and says.get_global_rect().grow(9).has_point(m)); if not near: note_shut = false
+	note_t = 0.25 if near and not note_shut else 0.0 if note_shut else note_t - dt; var on: bool = note_b.visible and note_b.get_meta("more", false) and not modal() and (note_pin or note_t > 0.0)
+	if on != says.visible: says.visible = on; if on: seat_says(); if not still: appear(says, Vector2(0, -8), 0.15)
 ## The long run: from two days before, the boss who comes: his face, his name, what he can and what helps, and the arrow of his road.
 var boss_arrow: Control = null
 func boss_row() -> void:
@@ -565,16 +638,17 @@ func boss_row() -> void:
 func boss_road() -> void:
 	if not is_instance_valid(boss_arrow): return
 	for c in boss_arrow.get_children(): boss_arrow.remove_child(c); c.queue_free()
-	var gate: int = boss_arrow.get_meta("gate"); if gate < 0 or gate >= g.w.land.spawn.size(): return
+	var gate: int = boss_arrow.get_meta("gate"); if not Ways.arrows or gate < 0 or gate >= g.w.land.spawn.size(): return
 	for r in g.marks.routes: if r[0][0] == g.way(gate)[0]: var i := pic(boss_arrow, "chevron", 27); i.modulate = Color(Marks.hue(r[1]), 1.0); return
 ## The first valley has no moods: there only what is missing.
 func tell_lack() -> void:
-	lacked = lacking(); says.visible = lacked.size() > 0; if lacked: text(says_box, lacks_say(lacked), 18, BAD, light_)
-	says.reset_size(); fix(says, Control.PRESET_TOP_RIGHT, Vector2(-16, 97)); fix.call_deferred(says, Control.PRESET_TOP_RIGHT, Vector2(-16, 97))
-## In its corner; a night of many kinds stands closer together, or it would reach the banner.
-func seat_tonight() -> void:
-	fix(tonight, Control.PRESET_TOP_RIGHT, Vector2(-14, 18))
-	var w := tonight.get_combined_minimum_size().x; var free := root.size.x - 14 - banner.get_global_rect().end.x + 30; tonight.pivot_offset = Vector2(w, 0); tonight.scale = Vector2.ONE * clampf(free / w, 0.6, 1.0)
+	lacked = lacking(); note_b.visible = lacked.size() > 0; if lacked: text(says_box, lacks_say(lacked), 18, BAD, light_)
+	if lacked: note([lacks_say(lacked), BAD])
+## The three parts of the line: the middle one makes room for the others, and who is coming draws together, still standing on the stone, if even that is not enough.
+func seat_line() -> void:
+	if faces.is_empty() and tonight_row.get_child_count() == 0 or banner_wide == 0.0: return
+	var w := tonight.get_combined_minimum_size().x; var from := lead.position.x + lead.get_combined_minimum_size().x + 10.0; var mid := maxf(minf(root.size.x / 2, root.size.x - 18.0 - w - banner_wide / 2), from + banner_wide / 2)
+	fix(banner, Control.PRESET_CENTER_TOP, Vector2(roundf(mid - root.size.x / 2), 0)); fix(tonight, Control.PRESET_TOP_RIGHT, Vector2(-8, 0)); tonight.pivot_offset = Vector2(w, LINE - 9.0); tonight.scale = Vector2.ONE * clampf((root.size.x - 18.0 - mid - banner_wide / 2) / w, 0.6, 1.0)
 ## While a card of the choice is looked at: tonight with so many gates as it would bring. 0 = as it is.
 func foresee(gates := 0) -> void: if g.run and g.state == g.LAND: foes_panel(gates)
 func show_roads() -> void:
@@ -584,7 +658,7 @@ func show_roads() -> void:
 		var hues := []; if g.state == g.BUILD and Data.FOES[who(k)].climb == Flight.FLY: hues.append(Flight.HUE)          # the colour of the dots
 		elif g.state == g.BUILD and Data.FOES[who(k)].climb == Swim.SWIM: hues.append(Swim.HUE)
 		elif g.state == g.BUILD: for p in paths_of(k): for r in g.marks.routes: if r[0] == p and not Marks.hue(r[1]) in hues: hues.append(Marks.hue(r[1]))
-		var a: HBoxContainer = faces[k].arrows; if faces[k].hues == hues: continue
+		var a: HBoxContainer = faces[k].arrows; a.visible = Ways.arrows; if faces[k].hues == hues: continue          # (without the arrows on the land no colour means anything)
 		faces[k].hues = hues; for c in a.get_children(): a.remove_child(c); c.queue_free()
 		for h in hues: var i := pic(a, "chevron", 27); i.modulate = Color(h, 1.0)
 func count_left() -> void:
@@ -597,7 +671,7 @@ func count_left() -> void:
 	for k in faces:
 		var c: Dictionary = faces[k]; var m: int = n.get(k, 0); if m == c.n: continue
 		c.n = m; c.l.text = str(m); c.l.visible = m > 0; c.t.visible = m == 0; c.m.set_shader_parameter("grey", 1.0 if m == 0 else 0.0); pop(c.l if m > 0 else c.t, 1.3)
-	seat_tonight.call_deferred()
+	seat_line.call_deferred()
 func hurt() -> void: hurt_rect.modulate.a = 0.75; tw().tween_property(hurt_rect, "modulate:a", 0.0, 0.5); pop(hp_medal, 1.3)
 func bump(k: String) -> void: pop(nums[k], 1.3)
 
@@ -607,12 +681,17 @@ var unseen: Array = []           ## the cards of tiers and pages that are not op
 var dealt := 0
 ## Laying out the cards, one at a time: all at once they cost a frame of 30 ms (a run does one a frame, Game.later). By day the first sill holds the tier and its three towers; those of the other tiers are laid out last and wait unseen.
 const TAB := 118.0
+const SILL := 137.0              ## where the stone of the bar begins, in its own 200: what is above it are the models, and the land between them
+static var MODEL := 0.80         ## how large they are drawn (setup)
 func deal_jobs() -> Array:
 	unseen = []; sorted.clear(); if tier > g.rank: tier = maxi(1, g.rank); page = 0          # a new day never begins with a closed tier
 	page = mini(page, pages(tier).size() - 1)
-	var d := {"x": 0.0, "n": 0, "x0": 0.0}; dealt += 1; var mine := dealt; var out: Array = []          # a newer deal (the horn in the first moment of a day) puts an older one off
+	var d := {"x": 0.0, "n": 0}; dealt += 1; var mine := dealt; var out: Array = []          # a newer deal (the horn in the first moment of a day) puts an older one off
 	var job := func(f: Callable) -> void: out.append(func() -> void: if mine == dealt: f.call())
-	var sill := func() -> void: d.x += 13; var p := panel(d.sills, Nine.make("stand")); p.position = Vector2(d.x0, 122); p.custom_minimum_size = Vector2(d.x - d.x0, 128); framed.append(p); d.x += 4
+	var sill := func(last := false) -> void:          # one stone under all of it, that grows with every group; a golden line between them
+		if not d.has("sill"): d.sill = panel(d.sills, Nine.make("stand")); d.sill.position = Vector2(0, SILL); framed.append(d.sill)
+		if not last: var l := ColorRect.new(); l.color = Color(GOLD, 0.55); l.mouse_filter = Control.MOUSE_FILTER_IGNORE; d.front.add_child(l); l.position = Vector2(d.x + 5, SILL + 16); l.size = Vector2(2, 40); d.x += 12
+		d.sill.custom_minimum_size = Vector2(d.x + 13, 128); d.sill.size = d.sill.custom_minimum_size
 	job.call(func() -> void:
 		deck.visible = true; deck.set_meta("build", true); deck.offset_transform_position.y = 0.0; cards.clear(); tabs.clear(); leaves.clear(); unsay()
 		for c in deck.get_children(): deck.remove_child(c); c.queue_free()
@@ -623,17 +702,15 @@ func deal_jobs() -> Array:
 		d.t = d.x; d.room = tier_room())
 	var first := page_ids(); for id: String in first: job.call(tower_card.bind(id, d))
 	job.call(func() -> void:
-		if paged(): hue_line = strip(d.front, [[0.0, Color(1, 1, 1, 0)], [0.12, Color.WHITE], [0.88, Color.WHITE], [1.0, Color(1, 1, 1, 0)]], 3); hue_line.position = Vector2(d.t, 141); hue_line.size = Vector2(d.room, 3); d.front.move_child(hue_line, 0); paint_pages()
+		if paged(): hue_line = strip(d.front, [[0.0, Color(1, 1, 1, 0)], [0.12, Color.WHITE], [0.88, Color.WHITE], [1.0, Color(1, 1, 1, 0)]], 3); hue_line.position = Vector2(d.t, SILL + 7); hue_line.size = Vector2(d.room, 3); d.front.move_child(hue_line, 0); paint_pages()
 		d.x = d.t + d.room; sill.call())
 	var keys := "4567FV"
 	for ids: Array in [Data.WORK_IDS, ["raise", "lower"]]:
 		for id: String in ids: job.call(func() -> void:
-			if id == ids[0]: d.x0 = d.x; d.x += 13
 			var w := beside_width(id); card(id, keys[d.n], d.x, w, d.n + 3, d.back, d.front, id != ids[0]); d.x += w; d.n += 1
-			if id == ids[-1]: sill.call())
+			if id == ids[-1]: sill.call(id == "lower"))
 	job.call(func() -> void:
-		var s := panel(d.back, Nine.make("soft_up", [0, 0, 0, 0], Color(NAVY, 0.62))); s.position = Vector2(-70, 0); s.custom_minimum_size = Vector2(d.x + 136, 210); s.mouse_filter = Control.MOUSE_FILTER_IGNORE; d.back.move_child(s, 0)          # one soft shade behind all of them, down to the edge of the screen
-		deck.custom_minimum_size = Vector2(d.x - 4, 200); deck.reset_size(); place_deck(); dark = -1.0)
+		deck.custom_minimum_size = Vector2(d.x + 13, 200); deck.reset_size(); place_deck(); dark = -1.0)
 	var rest_: Array = []; for t in range(1, 5): for id: String in tower_ids(t): if not id in first: rest_.append(func() -> void: if mine == dealt: tower_card(id, d))
 	if g.growth: unseen = rest_          # those are spread over the frames anyway
 	else: job.call(func() -> void: g.later(rest_ + [changed]))
@@ -654,7 +731,9 @@ func pages(t: int) -> Array:
 func page_ids() -> Array: return pages(tier)[page].ids
 func paged() -> bool: return range(1, 5).any(func(t): return pages(t).size() > 1)
 ## All tiers get the same room, so nothing beside them moves when one looks from tier to tier. Never more than ROOM: a tier of four then makes its cards narrower, or the bar would no longer fit between the marshal and the horn.
-const ROOM := 535.0
+static var ROOM := 535.0          ## (setup: on the desk, where the prices are written a little smaller, less)
+static var NUM := 20             ## how large they are written
+static var PIECE := 21.0         ## and how high the coin beside them is
 func tier_room() -> float:
 	var most := 0.0; for t in range(1, 5): for q: Dictionary in pages(t): most = maxf(most, q.ids.reduce(func(a, id): return a + cell_width(id), 0.0))
 	if not paged(): return minf(ROOM, most)
@@ -680,29 +759,29 @@ func show_card(c: Dictionary, on: bool) -> void:
 	c.on = on; c.over = c.over and on; for n: Control in [c.im, c.b, c.cell]: n.visible = on
 ## The first cell of the bar: whose towers are shown, and the four tiers to choose from. A closed one wears a lock.
 func tier_cell(x: float, w: float, front: Control) -> void:
-	var cell := space(front, w, 80); cell.position = Vector2(x, 120); var kc := sprite(cell, "key2", Vector2(w / 2 - 36, -10)); var kl := centred(text(kc, "Tab", 18)); kl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); kl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; kl.offset_top = 3; kl.add_theme_constant_override("shadow_offset_y", 1); sign_on(kc, kl, "Tab"); pad_sign(cell, "LB", Vector2(w / 2 - 45, -48)); pad_sign(cell, "RB", Vector2(w / 2 + 3, -48))
-	tier_name = centred(text(cell, "", 18)); tier_name.position = Vector2(-10, 25); tier_name.size.x = w + 20; list_b = null
+	var cell := space(front, w, 80); cell.position = Vector2(x, 123); var kc := sprite(cell, "key2", Vector2(w / 2 - 36, -10)); var kl := centred(text(kc, "Tab", 18)); kl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); kl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; kl.offset_top = 3; kl.add_theme_constant_override("shadow_offset_y", 1); sign_on(kc, kl, "Tab"); pad_sign(cell, "LB", Vector2(w / 2 - 45, -48)); pad_sign(cell, "RB", Vector2(w / 2 + 3, -48))
+	tier_name = centred(text(cell, "", 18)); tier_name.position = Vector2(-10, 27); tier_name.size.x = w + 20; list_b = null
 	if paged():          # so many that one may want to see them all: the name opens the sheet
-		list_b = Button.new(); list_b.focus_mode = Control.FOCUS_NONE; front.add_child(list_b); list_b.position = Vector2(x - 6, 143); list_b.size = Vector2(w + 6, 24); for s in ["normal", "hover", "pressed", "disabled"]: var st := StyleBoxFlat.new(); st.set_corner_radius_all(6); st.bg_color = Color("2c478f") if s == "hover" else Color(0, 0, 0, 0); list_b.add_theme_stylebox_override(s, st)
+		list_b = Button.new(); list_b.focus_mode = Control.FOCUS_NONE; front.add_child(list_b); list_b.position = Vector2(x - 6, 146); list_b.size = Vector2(w + 6, 24); for s in ["normal", "hover", "pressed", "disabled"]: var st := StyleBoxFlat.new(); st.set_corner_radius_all(6); st.bg_color = Color("2c478f") if s == "hover" else Color(0, 0, 0, 0); list_b.add_theme_stylebox_override(s, st)
 		front.move_child(list_b, cell.get_index()); tier_name.position.x = -21; var sheet := space(cell, 15, 16); sheet.position = Vector2(w - 22, 28); sheet.draw.connect(func(): for i in 6: sheet.draw_colored_polygon(Glyph.hexagon(Vector2(2.5 + (i % 3) * 5.4, 4.0 + (i / 3) * 6.2 + (3.1 if i % 3 == 1 else 0.0)), 2.9), Color("d8b264")))
 		list_b.mouse_entered.connect(func(): say("towers", list_b)); list_b.mouse_exited.connect(unsay); list_b.pressed.connect(func(): g.sfx.play("click", -9); TowerList.open(self))
 	for i in range(1, 5):
-		var apart := 32.0 if w >= TAB else 27.0; var full := apart / 32.0; var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; front.add_child(b); b.size = Vector2(apart, 34); b.position = Vector2(x + w / 2 + (i - 3) * apart - (32.0 - apart) * 0.4, 164); for s in ["normal", "hover", "pressed", "disabled"]: b.add_theme_stylebox_override(s, StyleBoxEmpty.new())
+		var apart := 32.0 if w >= TAB else 27.0; var full := apart / 32.0; var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; front.add_child(b); b.size = Vector2(apart, 34); b.position = Vector2(x + w / 2 + (i - 3) * apart - (32.0 - apart) * 0.4, 165); for s in ["normal", "hover", "pressed", "disabled"]: b.add_theme_stylebox_override(s, StyleBoxEmpty.new())
 		var p := sprite(b, "key", Vector2(apart / 2 - 20.5 * full, -1.5 + 18.5 * (1.0 - full)), full); var l := centred(text(p, ROMAN[i], 16 if full == 1.0 else 14, PALE, serif)); l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.offset_top = 1; l.add_theme_constant_override("shadow_offset_y", 1); l.add_theme_constant_override("line_spacing", 0); var k := lock(p, p.size / 2, 11.0 * full)
 		b.mouse_entered.connect(func(): p.modulate = Color(1.3, 1.3, 1.35); say("tier%d" % i, b)); b.mouse_exited.connect(func(): p.modulate = Color.WHITE; unsay()); b.pressed.connect(func(): g.sfx.play("click", -9); show_tier(i)); tabs.append({"b": b, "p": p, "l": l, "k": k, "look": ""})
 	paint_tabs()
 ## Beside it, once some tier has more than fits: whose towers these are, his own or everybody's. One plate for each page.
 func page_cell(x: float, w: float, front: Control) -> void:
-	var cell := space(front, w, 80); cell.position = Vector2(x, 120); leaf_key = sprite(cell, "key", Vector2(w / 2 - 20.5, -10)); var kl := centred(text(leaf_key, "Z", 18)); kl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); kl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; kl.offset_top = 3; kl.add_theme_constant_override("shadow_offset_y", 1); sign_on(leaf_key, kl, "Z"); leaves = []
+	var cell := space(front, w, 80); cell.position = Vector2(x, 123); leaf_key = sprite(cell, "key", Vector2(w / 2 - 20.5, -10)); var kl := centred(text(leaf_key, "Z", 18)); kl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); kl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; kl.offset_top = 3; kl.add_theme_constant_override("shadow_offset_y", 1); sign_on(leaf_key, kl, "Z"); leaves = []
 	for i in range(1, 5).map(func(t): return pages(t).size()).max():
 		var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; front.add_child(b); var l := centred(text(b, "", 15)); l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.add_theme_constant_override("shadow_offset_y", 1)
-		b.mouse_entered.connect(func(): say("page%d" % i, b)); b.mouse_exited.connect(unsay); b.pressed.connect(func(): g.sfx.play("click", -9); show_tier(tier, i)); leaves.append({"b": b, "l": l, "at": Vector2(x, 145), "w": w})
+		b.mouse_entered.connect(func(): say("page%d" % i, b)); b.mouse_exited.connect(unsay); b.pressed.connect(func(): g.sfx.play("click", -9); show_tier(tier, i)); leaves.append({"b": b, "l": l, "at": Vector2(x, 151), "w": w})
 func paint_pages() -> void:
 	var l := pages(tier); var line_ := {}; for q: Dictionary in l: line_.get_or_add(q.shared, []).append(q)          # his own in the first line, everybody's in the second; what does not fit on one page has a small number behind it
 	for i in leaves.size():
 		var q: Dictionary = leaves[i]; q.b.visible = i < l.size() and l[i].ids.size() > 0; if not q.b.visible: continue
 		var on := i == page; var mates: Array = line_[l[i].shared]; var n := mates.find(l[i]); var small_: float = 0.0 if mates.size() < 2 else minf(13.0, 24.0 / (mates.size() - 1)); var first_: float = q.w - 2.0 - small_ * (mates.size() - 1)
-		q.b.size = Vector2(first_ if n == 0 else small_ + 1.0, 25); q.b.position = q.at + Vector2(1.0 if n == 0 else first_ + small_ * (n - 1), 27.0 if l[i].shared else 0.0); q.l.text = l[i].name if n == 0 else str(n + 1)
+		q.b.size = Vector2(first_ if n == 0 else small_ + 1.0, 22); q.b.position = q.at + Vector2(1.0 if n == 0 else first_ + small_ * (n - 1), 24.0 if l[i].shared else 0.0); q.l.text = l[i].name if n == 0 else str(n + 1)
 		var fs := px(15); while fs > 9 and bold.get_string_size(q.l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > q.b.size.x - (3 if mates.size() > 1 else 7): fs -= 1
 		q.l.add_theme_font_size_override("font_size", fs)
 		for s in ["normal", "hover", "pressed", "disabled"]:
@@ -769,13 +848,13 @@ func risen() -> void:
 	show_tier(g.rank); changed(); pop(tier_name, 1.4)
 func place_deck() -> void:
 	## in the middle of the screen, or as near to it as the portrait and the horn allow
-	var w: float = deck.custom_minimum_size.x; var mid := root.size.x / 2; size_was = root.size; var left := 10.0 if small else 182.0; var k := minf(1.0, (root.size.x - 178 - left) / w) if small or Commanders.lent or range(1, 5).any(func(t): return tower_ids(t).size() > 3) else 1.0; deck.scale = Vector2(k, k); deck.pivot_offset = Vector2(w / 2, 200)
-	fix(deck, Control.PRESET_CENTER_BOTTOM, Vector2(clampf(mid, left + w * k / 2, maxf(left + w * k / 2, root.size.x - 178 - w * k / 2)) - mid, 0))
+	var w: float = deck.custom_minimum_size.x; var mid := root.size.x / 2; size_was = root.size; var left := 10.0 if small else 176.0; var k := minf(1.0, (root.size.x - 156 - left) / w) if small or Commanders.lent or range(1, 5).any(func(t): return tower_ids(t).size() > 3) else 1.0; deck.scale = Vector2(k, k); deck.pivot_offset = Vector2(w / 2, 200)
+	fix(deck, Control.PRESET_CENTER_BOTTOM, Vector2(clampf(mid, left + w * k / 2, maxf(left + w * k / 2, root.size.x - 156 - w * k / 2)) - mid, 0))
 	seat_decrees()
 func cell_width(id: String, plain := false, least := 89.0) -> float:
 	## as wide as its price needs, so nothing touches a seam even when every number sits on a red plate. plain = by its first price: a page must not break elsewhere because something has become dearer
 	var c: Dictionary = Data.TOWERS[id].cost if plain else g.cost_of(id); var w := 0.0
-	for k in c: var t := Nine.pic("mini_" + k); w += roundf(21.0 * t.get_width() / t.get_height()) + 4 + wide_of(str(c[k]), 20) + 4
+	for k in c: var t := Nine.pic("mini_" + k); w += roundf(PIECE * t.get_width() / t.get_height()) + 4 + wide_of(str(c[k]), NUM) + 4
 	return ceilf(maxf(maxf(w - 4 + 11, wide_of(Data.short(id), 18) + 13), least))
 ## This size of type, that much smaller: on a small screen, too, where px() makes small type larger.
 static func less(n: int, k: float) -> int:
@@ -786,7 +865,7 @@ func squeeze(id: String, w: float) -> float:
 	var c: Dictionary = g.cost_of(id)
 	for q in range(19, 12, -1):
 		var k := q / 20.0 + 0.001; var all := 2.0 * c.size() - 2
-		for x: String in c: var t := Nine.pic("mini_" + x); all += roundf(COIN * k * t.get_width() / t.get_height()) + 6 + wide_of(str(c[x]), less(20, k))
+		for x: String in c: var t := Nine.pic("mini_" + x); all += roundf(COIN * k * t.get_width() / t.get_height()) + 6 + wide_of(str(c[x]), less(NUM, k))
 		if all <= w - 3.0: return k          # a little air at the seams, or two prices read as one
 	return 0.6
 const COIN := 16.5              ## how high a coin beside a number of 20 is on a narrow card (elsewhere 21): there the room belongs to the number
@@ -795,22 +874,22 @@ static var _highs := {}          ## where the picture of a card begins: looking 
 func card(id: String, key: String, x: float, w: float, n: int, back: Control, front: Control, seam := false) -> void:
 	## the land stands behind the marble sill and is slid up and down there; the words lie on the sill's calm face
 	var narrow: bool = w < cell_width(id) + maxi(0, 4 * g.cost_of(id).size() - 12); var tight := squeeze(id, w) if narrow else 1.0; var slim := clampf(w / 122.0, 0.75, 1.0) if Data.TOWERS.has(id) else 1.0; var pic := id if Nine.pic("card_" + id) else "scaffold"          # in a tier of four: how much smaller its price is, and its key and its ground
-	var u := 43.0; var mid := x + w / 2 - (27.0 * slim if Data.TOWERS.has(id) else 0.0); var ground := 97.0      # pixels per hexagon unit; height of the grass's middle
-	var im := sprite(back, "card_" + pic, Vector2(mid - 1.22 * u, ground - 2.40 * u)); var m := ShaderMaterial.new(); m.shader = card_shader; m.set_shader_parameter("top", Nine.pic("top_" + pic)); m.set_shader_parameter("rim", Nine.pic("rim")); House.card(m, pic); im.material = m
+	var u := 43.0 * MODEL; var mid := x + w / 2 - (22.0 * slim if Data.TOWERS.has(id) else 0.0); var ground := 107.0      # pixels per hexagon unit; height of the grass's middle
+	var im := sprite(back, "card_" + pic, Vector2(mid - 1.22 * u, ground - 2.40 * u), MODEL); var m := ShaderMaterial.new(); m.shader = card_shader; m.set_shader_parameter("top", Nine.pic("top_" + pic)); m.set_shader_parameter("rim", Nine.pic("rim")); House.card(m, pic); im.material = m
 	var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; front.add_child(b); for s in ["normal", "hover", "pressed", "disabled"]: b.add_theme_stylebox_override(s, StyleBoxEmpty.new())
 	if not _highs.has(id): _highs[id] = im.texture.get_image().get_used_rect().position.y / 2.0
-	var high: float = im.position.y + _highs[id]; b.position = Vector2(x, high); b.size = Vector2(w, 200 - high)
-	var cell := space(front, w, 80); cell.position = Vector2(x, 120)
+	var high: float = im.position.y + _highs[id] * MODEL; b.position = Vector2(x, high); b.size = Vector2(w, 200 - high)
+	var cell := space(front, w, 80); cell.position = Vector2(x, 123)
 	if seam: for k in [[24, 26, 0.32], [50, 26, 0.15]]: var se := ColorRect.new(); se.color = Color(GOLD, k[2]); se.size = Vector2(1.5, k[1]); se.position = Vector2(-0.75, k[0]); se.mouse_filter = Control.MOUSE_FILTER_IGNORE; cell.add_child(se)          # clear beside the names, fainter beside the prices
 	var tower: bool = Data.TOWERS.has(id); var kc := sprite(cell, "key", Vector2(w / 2 - (47.5 * slim if tower else 20.5), -10)); var kl := centred(text(kc, key, 18)); kl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); kl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; kl.offset_top = 3; kl.add_theme_constant_override("shadow_offset_y", 1); sign_on(kc, kl, key); var gl: Glyph = null; var shut: Control = null; var mark: Control = null
 	if tower:          # its ground, beside its key, as it is turned now
-		gl = Glyph.of(id, side_now(-1), Vector2(56, 48) * slim); gl.plate = true; gl.still = still; gl.position = Vector2(w / 2 + 11 * slim, 19 - 48 * slim); cell.add_child(gl); glyphs.append([gl, -1]); shut = lock(im, im.size * Vector2(0.5, 0.40), 27.0); shut.visible = false; mark = Shelf.Mark.of(Shelf.sign_of(id), 23.0 if slim > 0.9 else 21.0); cell.add_child(mark); mark.position = gl.position + Vector2(-5.0, -3.0)
+		gl = Glyph.of(id, side_now(-1), Vector2(56, 48) * slim); gl.plate = true; gl.still = still; gl.position = Vector2(w / 2 + 11 * slim, 19 - 48 * slim); cell.add_child(gl); glyphs.append([gl, -1]); shut = lock(im, im.size * Vector2(0.5, 0.40), 21.0); shut.visible = false; mark = Shelf.Mark.of(Shelf.sign_of(id), 23.0 if slim > 0.9 else 21.0); cell.add_child(mark); mark.position = gl.position + Vector2(-5.0, -3.0)
 		if Alliance.lender(id) != "": var fa := Alliance.Face.of(Alliance.lender(id), 23.0 if slim > 0.9 else 20.0); fa.name = "Lender"; cell.add_child(fa); fa.position = gl.position + Vector2(56.0 * slim - fa.size.x + 5.0, -3.0)          # whose tower it is
-	var l := centred(text(cell, Data.short(id), less(18, minf(1.0, (w - 13) / wide_of(Data.short(id), 18)) if tight < 1.0 else 1.0))); l.position = Vector2(-10, 25); l.size.x = w + 20; var chips := []; var cost: Dictionary = g.cost_of(id); var r: HBoxContainer = null; var none: HBoxContainer = null
+	var l := centred(text(cell, Data.short(id), less(18, minf(1.0, (w - 13) / wide_of(Data.short(id), 18)) if tight < 1.0 else 1.0))); l.position = Vector2(-10, 27); l.size.x = w + 20; var chips := []; var cost: Dictionary = g.cost_of(id); var r: HBoxContainer = null; var none: HBoxContainer = null
 	r = row(cell, 2 if narrow else 4); none = row(cell, 4)
-	for q in [r, none]: q.alignment = BoxContainer.ALIGNMENT_CENTER; q.position = Vector2(-10, 49); q.size.x = w + 20
-	for k in (cost if cost else {"worker": 1}): chips.append([k, cost.get(k, 1), price(r, k, cost.get(k, 1), less(20, tight), (COIN if tight < 1.0 else 21.0) * tight)]); if tight < 1.0: chips[-1][2].set_meta("thin", true)
-	price(none, "worker", 0, 20, 21).add_theme_color_override("font_color", DIM); none.modulate.a = 0.75; none.visible = false          # nobody left to do it: that is the reason, not the price
+	for q in [r, none]: q.alignment = BoxContainer.ALIGNMENT_CENTER; q.position = Vector2(-10, 50); q.size.x = w + 20
+	for k in (cost if cost else {"worker": 1}): chips.append([k, cost.get(k, 1), price(r, k, cost.get(k, 1), less(NUM, tight), (minf(COIN, PIECE) if tight < 1.0 else PIECE) * tight)]); if tight < 1.0: chips[-1][2].set_meta("thin", true)
+	price(none, "worker", 0, NUM, PIECE).add_theme_color_override("font_color", DIM); none.modulate.a = 0.75; none.visible = false          # nobody left to do it: that is the reason, not the price
 	var ct := centred(text(cell, "", 40)); ct.position = Vector2(-10, -78); ct.size.x = w + 20; ct.add_theme_constant_override("outline_size", 12); ct.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.12, 0.95))
 	cards[id] = {"b": b, "im": im, "chips": chips, "row": r, "none": none, "glyph": gl, "mark": mark, "lock": shut, "cell": cell, "tier": 0, "page": 0, "on": true, "label": l, "key": kc, "kl": kl, "code": OS.find_keycode_from_string(key), "m": m, "high": high, "at": im.position, "ground": ground, "up": 0.0 if still else -100.0, "v": 0.0, "wait": n * 0.035, "shake": 0.0, "over": false, "ok": true, "was": {}, "pose": -1}; var c: Dictionary = cards[id]
 	b.mouse_entered.connect(func(): c.over = true; say(id)); b.mouse_exited.connect(func(): c.over = false; unsay()); b.pressed.connect(func(): if id != g.tool or Time.get_ticks_msec() - took_at > 350: take(id))          # a double click takes it once; a key pressed twice still puts it away
@@ -851,8 +930,8 @@ func changed() -> void:
 	var wt := "%d/%d" % [g.workers, maxi(g.workers, g.worker_total())]
 	if wt != worker_num.text: worker_num.text = wt; pop(worker_num, 1.18)
 	hire_b.visible = g.can_hire(); hire_b.text = "Hire: %d" % (Data.HIRE[0] + Data.HIRE[1] * g.hired); hire_b.disabled = g.res.gold < Data.HIRE[0] + Data.HIRE[1] * g.hired; trade_b.visible = g.can_trade(); paint_tabs(); paint_rank()
-	SkillTree.dress(self)
-	if says and (says.visible or not g.run) and g.state == g.BUILD and lacking() != lacked: tell()
+	SkillTree.dress(self); orders.visible = [rank_b, hire_b, trade_b, tree_b].any(func(b): return b.visible); orders.reset_size()
+	if says and (note_b.visible or not g.run) and g.state == g.BUILD and lacking() != lacked: tell()
 	horn_tag()
 	afford(worker_num, g.workers > 0 or g.state != g.BUILD); if g.state == g.BUILD: show_roads()
 	for v: Vector2i in g.towers.keys() + g.works.keys():
@@ -872,14 +951,15 @@ func idle_says() -> String: return "" if not g.run else "\nIdle at the horn: +%d
 func horn_pops() -> void: if tagged(): pop(horn_idle, 1.15)
 func tagged() -> bool: return horn_idle != null and horn_idle.visible and horn.visible
 func paint_rank() -> void:
-	if fort_pic and fort_pic.get_meta("rank", 0) != g.rank: fort_pic.set_meta("rank", g.rank); fort_pic.texture = Nine.pic(castle_pic())
+	if fort_pic and fort_pic.get_meta("rank", 0) != g.rank: fort_pic.set_meta("rank", g.rank); stand_fort()
 	var c: Dictionary = g.rank_cost(); rank_b.visible = g.state == g.BUILD and not c.is_empty(); if not rank_b.visible: return
-	rank_b.disabled = g.why_not_rank() != ""; rank_words.text = "Raise the castle: %s" % Data.TIERS[g.rank + 1]; rank_words.add_theme_color_override("font_color", PALE if not rank_b.disabled else Color("d3d8e6"))
+	rank_b.disabled = g.why_not_rank() != ""; rank_words.text = Data.TIERS[g.rank + 1]; rank_words.add_theme_color_override("font_color", PALE if not rank_b.disabled else Color("d3d8e6"))
 	if rank_row.get_meta("rank", 0) != g.rank:
 		rank_row.set_meta("rank", g.rank); for x in rank_row.get_children(): rank_row.remove_child(x); x.queue_free()
 		var l := []; for k in c: l.append([k, c[k], price(rank_row, k, c[k], 18, 20)])
 		l.append(["worker", 1, price(rank_row, "worker", 1, 18, 22)]); rank_row.set_meta("chips", l)
 	for x in rank_row.get_meta("chips"): afford(x[2], g.workers > 0 if x[0] == "worker" else g.res[x[0]] >= x[1])
+	rank_b.custom_minimum_size.x = 46.0 + rank_in.get_combined_minimum_size().x
 ## How far a picture of a tower's ground must be turned to lie as it lies on the screen: the view turns too.
 func side_now(own: int) -> int: return posmod((g.side if own < 0 else own) + roundi(g.want_yaw / (PI / 3)), 6)
 func turn_glyphs() -> void:
@@ -887,17 +967,17 @@ func turn_glyphs() -> void:
 	glyph_turn = now; glyphs = glyphs.filter(func(q): return is_instance_valid(q[0]) and not q[0].is_queued_for_deletion()); for q in glyphs: q[0].face(side_now(q[1]))
 ## Something in the hand, the evening's wide view or the fall of night: then the ground behind the cards matters more than their models. They come up again under the pointer.
 func sink() -> void:
-	var m := at_hand(); var d := deck.get_global_rect(); var over: bool = m.x > d.position.x and m.x < d.end.x and m.y > root.size.y - (90 if low else 175) and m.y < root.size.y
+	var m := at_hand(); var d := deck.get_global_rect(); var over: bool = m.x > d.position.x and m.x < d.end.x and m.y > root.size.y - (74 if low else 148) and m.y < root.size.y
 	var want: bool = (g.tool != "" or g.zoom > 41.5 or g.state in [g.DUSK, g.DAWN]) and not over
 	if want == low and deck.get_meta("low", false) == low: return
 	low = want; deck.set_meta("low", low)
-	for id in cards: var c: Dictionary = cards[id]; var y: float = 108.0 if low else c.high; c.b.position.y = y; c.b.size.y = 200 - y          # what lies behind them can be clicked
+	for id in cards: var c: Dictionary = cards[id]; var y: float = SILL - 14.0 if low else c.high; c.b.position.y = y; c.b.size.y = 200 - y          # what lies behind them can be clicked
 func move_cards(dt: float) -> void:
 	sink()
 	for id in cards:
 		var c: Dictionary = cards[id]; if not c.on: continue
 		var on: bool = g.tool == id; var ok: bool = c.ok; c.wait -= dt
-		var want: float = c.high - 132.0 if low else 28.0 if on else (-10.0 if not ok else (8.0 if c.over else 0.0)); var pose := int(low) + 2 * int(ok) + 4 * int(c.over)
+		var want: float = c.high - SILL - 10.0 if low else 20.0 if on else (-6.0 if not ok else (8.0 if c.over else 0.0)); var pose := int(low) + 2 * int(ok) + 4 * int(c.over)
 		if c.pose == pose and c.v == 0.0 and c.up == want and c.shake == 0.0 and not on: continue          # it lies there as it lay in the last frame
 		c.pose = pose if not on else -1
 		if still: c.up = want
@@ -905,7 +985,7 @@ func move_cards(dt: float) -> void:
 			var t := minf(dt, 0.05)
 			for i in 3: c.v += ((want - c.up) * 420.0 - c.v * 24.0) * t / 3; c.up += c.v * t / 3
 			if absf(want - c.up) < 0.02 and absf(c.v) < 0.5: c.up = want; c.v = 0.0          # it has come to rest
-		c.shake = maxf(0.0, c.shake - dt); c.im.position = c.at - Vector2(sin(c.shake * 44.0) * 6.0 * minf(1.0, c.shake / 0.12), c.up); c.im.visible = not low or c.up > c.high - 128.0
+		c.shake = maxf(0.0, c.shake - dt); c.im.position = c.at - Vector2(sin(c.shake * 44.0) * 6.0 * minf(1.0, c.shake / 0.12), c.up); c.im.visible = not low or c.up > c.high - SILL - 6.0
 		var glow := 0.86 + 0.14 * sin(clock * 5.0); var light := Color(SUN, glow) if on else Color(0, 0, 0, 0)
 		put(c, "light", light); put(c, "grey", 0.0 if ok else 1.0); put(c, "lit", 1.14 if c.over and ok and not on else 1.0)
 		var look := "on" if on else ("off" if not ok else ("over" if c.over else "up"))
@@ -924,7 +1004,7 @@ func inspect() -> void:
 		return
 	info.visible = true; info_box.custom_minimum_size.x = 268 if not t else 336 if small else 316; if not open_: appear(info, Vector2(60, 0), 0.25)
 	if t and t.d.has("seat"):          # the house of an ally: who lives there, and what its next level opens
-		Alliance.panel(self, t); if info_at != v: info_at = v; ask_t = 0.0; info_top = clampf((root.size.y - info.get_combined_minimum_size().y) / 2 - 20, says.position.y + says.size.y + 8 if says.visible else 96.0, 400)
+		Alliance.panel(self, t); if info_at != v: info_at = v; ask_t = 0.0; info_top = clampf((root.size.y - info.get_combined_minimum_size().y) / 2 - 20, LINE + NOTE + 26.0 if note_b.visible else LINE + 20.0, 400)
 		settle_info(); settle_info.call_deferred(); return
 	var id: String = t.id if t else g.works[v].id; var d: Dictionary = t.d if t else Data.WORKS[id]
 	var r := row(info_box, 8); r.custom_minimum_size.y = 94; var h := space(r, 84, 94); sprite(h, "chip_" + (id if Nine.pic("chip_" + id) else "scaffold"), Vector2(-23, -58), 0.94); var c := col(r, 0); c.alignment = BoxContainer.ALIGNMENT_CENTER; c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var nm := para(c, d.name, 28); nm.add_theme_font_override("font", serif); nm.add_theme_constant_override("line_spacing", -6); para(c, "Level %d%s" % [t.lvl, height(v)] if t else "Working", 18, DIM)
@@ -956,7 +1036,7 @@ func inspect() -> void:
 	if g.state == g.BUILD:
 		var back := roundi(Skills.number(g, "scrap", 0.6) * 100)          # the Thane may get more (Scrap)
 		down_b = button(info_box, by("Undo (full refund)" if made == g.day else "Take down (%d%% back)" % back, "Hold: undo (all back)" if made == g.day else "Hold: take down (%d%%)" % back), 18, "slim"); key_on(down_b, "Del"); down_b.set_meta("sure", made == g.day and (not t or t.lvl == 1)); down_b.set_meta("words", down_b.text); down_b.pressed.connect(func(): once(take_down)); if ask_t > 0 and info_at == v: ask()
-	if info_at != v: info_at = v; ask_t = 0.0; info_top = clampf((root.size.y - info.get_combined_minimum_size().y) / 2 - 20, says.position.y + says.size.y + 8 if says.visible else 96.0, 400)
+	if info_at != v: info_at = v; ask_t = 0.0; info_top = clampf((root.size.y - info.get_combined_minimum_size().y) / 2 - 20, LINE + NOTE + 26.0 if note_b.visible else LINE + 20.0, 400)
 	for id_ in cards: if cards[id_].code in [KEY_1, KEY_2]: cards[id_].key.modulate.a = 0.25 if pick_b else 1.0          # while two cards lie in the panel 1 and 2 are theirs
 	settle_info(); settle_info.call_deferred()
 ## U, or Y on the pad: never picks by itself, it only shows where to pick, or says why nothing can be bought.
@@ -983,7 +1063,7 @@ func dress_down(n: String) -> void:
 ## Never over the horn, however much there is to say: rather over the words about tonight.
 func settle_info() -> void:
 	if not info.visible: return
-	var top := minf(info_top, maxf(root.size.y - 162.0 - info.get_combined_minimum_size().y, 62.0)); fix(info, Control.PRESET_TOP_RIGHT, Vector2(-14, top))
+	var top := minf(info_top, maxf(root.size.y - 142.0 - info.get_combined_minimum_size().y, 62.0)); fix(info, Control.PRESET_TOP_RIGHT, Vector2(-14, top))
 func stat(par: Node, a: String, b: String, next := "", unit := "") -> Label:
 	## a name and its number; next = what it would become, in gold
 	var r := row(par, 5); text(r, a, 18, DIM, light_).size_flags_horizontal = Control.SIZE_EXPAND_FILL; var n := text(r, b + (unit if next == "" else ""), 20)
@@ -998,8 +1078,8 @@ func day_of() -> String: return str(g.day + 1) if g.run and g.run.endless else "
 func boss_on(i: int) -> bool: return g.run != null and not g.run.king_of(i + 1 + (g.day / Long.LONG * Long.LONG if g.run.long else 0)).is_empty()
 ## One stone for each night, of the long run for each of this chapter; that of a boss is larger.
 func place_pips() -> void:
-	var many := pips.size(); var far_ := 40.0 if many < 4 else minf(40.0, 318.0 / (many - 1))
-	for i in many: var k := (0.85 if many < 4 else 0.62) * (1.32 if boss_on(i) else 1.0); pips[i].position = Vector2(215 + (i - (many - 1) / 2.0) * far_ - 18.0 * k, 47 - 17.06 * k); pips[i].size = pips[i].texture.get_size() / 2 * k
+	var many := pips.size(); var far_ := 34.0 if many < 4 else minf(34.0, (banner_wide - 92.0 - BESIDE) / (many - 1))
+	for i in many: var k := (0.75 if many < 4 else 0.56) * (1.32 if boss_on(i) else 1.0); pips[i].position = Vector2((banner_wide + BESIDE) / 2 + (i - (many - 1) / 2.0) * far_ - 18.0 * k, LINE - 52.0 + 47.0 * HANG - 17.06 * k); pips[i].size = pips[i].texture.get_size() / 2 * k
 ## short: only what matters most, for the cloth in the middle of the screen.
 func tonight_says(short := false) -> String:
 	if g.run: var p: Dictionary = g.run.plan(g.day + 1); return (p.twist_say if p.twist_say else p.say) if short else p.say + ("\n" + p.twist_say if p.twist_say else "")
@@ -1092,7 +1172,7 @@ func say(id: String, near: Control = null) -> void:
 	if shut != "": para(tip_box, shut, 18, GOLD)
 	if takes: var s_ := gifts_say(id); if s_: para(tip_box, s_, 17, GOLD)
 	if not takes: for k: String in decree_says(id): para(tip_box, k, 17, GOLD)
-	if faces.has(id) and faces[id].hues and (g.state != g.BUILD or not g.tactic_of(id)):          # (whoever has the choice: his road shines in the colour of his sign while one reads this)
+	if Ways.arrows and faces.has(id) and faces[id].hues and (g.state != g.BUILD or not g.tactic_of(id)):          # (whoever has the choice: his road shines in the colour of his sign while one reads this)
 		var q := row(tip_box, 3); for h in faces[id].hues: pic(q, "chevron", 24).modulate = Color(h, 1)
 		text(q, "  Dotted line" if Data.FOES[who(id)].climb == Flight.FLY else "  By water" if Data.FOES[who(id)].climb == Swim.SWIM else "  Road: %s" % ", ".join(faces[id].hues.map(func(h): return Marks.name_of(h))), 18, PALE, light_)
 	if cost and not (takes and shut != "") or Data.TOOLS.has(id):
@@ -1102,9 +1182,9 @@ func say(id: String, near: Control = null) -> void:
 	tip.modulate.a = 0; tip.visible = true; tip.reset_size(); await get_tree().process_frame
 	if tip_for != id: return
 	tip.reset_size(); var s := root.size; var at := at_hand() + Vector2(0, 30); var tail := false
-	if cards.has(id) or id.begins_with("tier") or id.begins_with("page"): var b: Button = cards[id].b if cards.has(id) else tabs[int(id.right(1)) - 1].b if id.begins_with("tier") else near; at = Vector2(b.global_position.x + b.size.x / 2, s.y - (238 if g.tool == id else 226) - tip.size.y); tail = true
+	if cards.has(id) or id.begins_with("tier") or id.begins_with("page"): var b: Button = cards[id].b if cards.has(id) else tabs[int(id.right(1)) - 1].b if id.begins_with("tier") else near; at = Vector2(b.global_position.x + b.size.x / 2, s.y - (188 if g.tool == id else 170) - tip.size.y); tail = true
 	elif near and is_instance_valid(near):
-		var b := near.get_global_rect(); tail = b.position.y > s.y / 2; at = Vector2(b.get_center().x, b.position.y - tip.size.y - (26 if near != horn else 78) if tail else maxf(b.end.y, 66) + 14)
+		var b := near.get_global_rect(); tail = b.position.y > s.y / 2; at = Vector2(b.get_center().x, b.position.y - tip.size.y - (26 if near != horn else 66) if tail else maxf(b.end.y, 66) + 14)
 	var x := clampf(at.x - tip.size.x / 2, 14, s.x - tip.size.x - 14); var open_ := Rect2(info.position, info.size)
 	if info.visible and Rect2(Vector2(x, at.y), tip.size).grow(6).intersects(open_): x = open_.position.x - tip.size.x - 12          # never one frame on top of the other
 	tip.position = Vector2(x, at.y); tip_tail.position = Vector2(clampf(at.x, 60, s.x - 60) - tip_tail.size.x / 2, at.y + tip.size.y - 13)
@@ -1153,7 +1233,7 @@ func put_hint(about: bool) -> void:
 	## what is said about one hexagon stands beside it where it hides least, a card's refusal above the card, everything else over the cards by day and at the lower edge by night
 	var s := root.size; var red := nudge_t > 0; about = about and (g.w.h.has(g.hover) or g.marks.on.size() > 1) and not (red and cards.has(hint_card)); wear(about, red); thread.visible = about
 	if not about: var box: Nine = hint_bg.get_theme_stylebox("panel"); var side := 52 if "\n" in hint.text else 34; if box.content_margin_left != side: box.content_margin_left = side; box.content_margin_right = side; box.content_margin_top = 4 if side == 34 else 8; box.content_margin_bottom = 7 if side == 34 else 12
-	var w := hint_bg.get_combined_minimum_size(); hint_bg.size = w; var at := Vector2(s.x / 2 - w.x / 2, s.y - 56) if g.state in [g.DUSK, g.NIGHT] else Vector2(deck.get_global_rect().get_center().x - w.x / 2, s.y - (104 if low else 222) - w.y)
+	var w := hint_bg.get_combined_minimum_size(); hint_bg.size = w; var at := Vector2(s.x / 2 - w.x / 2, s.y - 56) if g.state in [g.DUSK, g.NIGHT] else Vector2(deck.get_global_rect().get_center().x - w.x / 2, s.y - (94 if low else 160) - w.y)
 	if red and cards.has(hint_card): var b: Button = cards[hint_card].b; at = Vector2(b.global_position.x + b.size.x / 2 - w.x / 2, s.y - 200 + cards[hint_card].high - w.y - 10)
 	elif about: hint_bg.position = beside(w).round(); return
 	at.x = clampf(at.x, 12, s.x - w.x - 12)
@@ -1181,7 +1261,7 @@ func beside(w: Vector2) -> Vector2:
 	for t: Tower in g.towers.values(): for y in [0.1, 0.85]: keep.append([eye.unproject_position(t.position + Vector3(0, t.top * y, 0)), 3.0])
 	for v: Vector2i in g.works: keep.append([eye.unproject_position(g.board.over(v) + Vector3(0, 0.5, 0)), 2.0])
 	for q in [Vector3(0, 0.5, 0), Vector3(-1.6, 1.5, 0), Vector3(1.6, 1.5, 0), Vector3(0, 2.6, 0), Vector3(0, 4.2, 0), Vector3(1.2, 0.5, 2.4)]: keep.append([eye.unproject_position(g.castle.position + q), 5.0])
-	var taken: Array[Rect2] = [Rect2(0, 0, 575, 186 if rank_b.visible else 166 if g.run else 118), says.get_global_rect() if says.visible else Rect2(), tonight.get_global_rect(), banner.get_global_rect().grow(24), Rect2(0, s.y - 215, 196, 215), Rect2(s.x - 190, s.y - 160, 190, 160), Rect2(0, s.y - (98 if low else 190), s.x, 200)]
+	var taken: Array[Rect2] = [Rect2(0, 0, s.x, LINE + 14.0), orders.get_global_rect() if orders.is_visible_in_tree() else Rect2(), says.get_global_rect() if says.visible else Rect2(), note_b.get_global_rect() if note_b.visible else Rect2(), Rect2(0, s.y - 104, 108, 104), Rect2(s.x - 154, s.y - 142, 154, 142), Rect2(0, s.y - (94 if low else 158), s.x, 170)]
 	if info.visible: taken.append(info.get_global_rect())
 	taken.append(tally.box())
 	if seals.visible: for c: Control in seals.get_children(): if c.visible: taken.append(c.get_global_rect())
@@ -1231,11 +1311,15 @@ func line() -> Array:
 		if not g.run and g.day == 0 and first_words() != "": return [first_words(), GOLD, false]
 		if g.w.h.has(v) and rest > 0.35 and not g.w.occ.has(v): var tells: String = g.growth.about(v) if g.growth else ""; return [place(v) + (height(v) if g.w.feat.get(v, "") != "site" else "") + (". " + tells if tells else ""), PALE, true]          # with empty hands the land keeps quiet until one looks at it
 		if tier > reach_() and deck.get_meta("build", false): return [opens(tier), GOLD, false]
-		if g.workers <= 0 and not (g.towers.has(g.picked) or g.works.has(g.picked)): return ["No workers left today. " + by("Space: sound the horn", "Hold Y: sound the horn"), GOLD, false]
+		if g.workers <= 0 and knows("horn") < 3 and not (g.towers.has(g.picked) or g.works.has(g.picked)): return ["No workers left today. " + by("Space: sound the horn", "Hold Y: sound the horn"), GOLD, false]
 		return [swing_says(), GOLD, false] if not g.swung and g.day < 2 else ["", PALE, false]
 	if g.state == g.NIGHT and t == "" and g.day == 0 and g.night_t < 12.0 and not g.swung: return [swing_says(), GOLD, false]
-	if g.state == g.NIGHT and not g.stats.has("nightly") and not g.towers.has(g.picked) and could_better(): return [by("Click a tower: upgrade", "A on a tower: upgrade"), GOLD, false]
+	if g.state == g.NIGHT and not g.stats.has("nightly") and knows("nightly") < 2 and not g.towers.has(g.picked) and could_better(): return [by("Click a tower: upgrade", "A on a tower: upgrade"), GOLD, false]
 	return ["", PALE, false]
+## What the player has done by himself so often that no line has to say it any more. Kept with the view, so a new run does not begin with it again.
+static var learned := {}
+static func knows(k: String) -> int: return learned.get(k, 0)
+func learn(k: String) -> void: if not g.quiet and knows(k) < 9: learned[k] = knows(k) + 1; g.keep_view()
 ## The first day of all: what a newcomer has to know stands there with empty hands, one thing after the other, each until it was done or read. (How a tower is turned is said while one is in the hand.)
 const FIRST := [["A job takes a worker", 14.0], ["High ground: up to +3 reach", 9.0], ["Roads and water are fixed", 9.0]]
 var first_t := 0.0
@@ -1258,7 +1342,8 @@ func wake_picks() -> void:
 var bare_t := 0.0
 var dig_t := 0.0             ## so long yet the hint says it
 func dig_tells(dt: float) -> void:
-	dig_t -= dt; bare_t = bare_t + dt if g.run and g.state == g.BUILD and g.tool == "" and g.workers > 0 and not modal() else 0.0
+	dig_t -= dt; bare_t = bare_t + dt if g.run and knows("dug") < 2 and g.state == g.BUILD and g.tool == "" and g.workers > 0 and not modal() else 0.0
+	if g.tool == "raise": if not g.stats.has("dug"): learn("dug")
 	if g.tool == "raise": g.stats.dug = true
 	if bare_t >= 6.0 and not g.stats.has("dug"): g.stats.dug = true; dig_t = 9.0
 var told := {}               ## the numbers that stand there now: words are only made anew when they change
@@ -1270,11 +1355,11 @@ func tick(dt: float) -> void:
 	clock += dt; tier_t -= dt; var away: bool = g.state in [g.DUSK, g.DAWN, g.OVER]
 	if away != aside:
 		aside = away
-		for k in [[stores, -190.0], [tonight, -110.0]]: k[0].offset_transform_enabled = true; tw().tween_property(k[0], "offset_transform_position", Vector2(0, k[1] if away else 0.0), 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		for k in [[top, -70.0], [stores, -190.0], [tonight, -110.0]]: k[0].offset_transform_enabled = true; tw().tween_property(k[0], "offset_transform_position", Vector2(0, k[1] if away else 0.0), 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 		var gone: bool = g.state == g.OVER
 		for c: Control in [portrait, speed_b, horn, seals]: c.offset_transform_enabled = true; tw().tween_property(c, "offset_transform_position", Vector2(0, 280 if gone else 0), 0.6).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)          # the end window stands alone
 	sink_deck(dt); wake_picks(); if asks: decree_soon()
-	if root.size != size_was: place_deck()
+	if root.size != size_was: place_deck(); seat_line()
 	count_left(); band.modulate.a = maxf(big.modulate.a if big.visible and big.text != "" else 0.0, big_sub.modulate.a if big_sub.visible else 0.0)
 	band_age += dt
 	if band.modulate.a > 0:          # it unrolls from the middle, then the words stand on it
@@ -1283,14 +1368,14 @@ func tick(dt: float) -> void:
 		var has_: int = g.res.get(k, 0); shown[k] = move_toward(shown[k], has_, dt * maxf(60, absf(shown[k] - has_) * 6)); if still: shown[k] = float(has_)
 		var whole := roundi(shown[k]); if whole == told.get(k, -1): continue
 		told[k] = whole; nums[k].text = str(whole) if whole < 10000 else "%.1fk" % (whole / 1000.0)          # late in fifty nights: five figures would run into the next coin
-		if small and (whole >= 1000) != nums[k].get_meta("long", false): nums[k].set_meta("long", whole >= 1000); nums[k].add_theme_font_size_override("font_size", 20 if whole >= 1000 else 24)          # four figures would touch the next coin
+		if (whole >= 1000) != nums[k].get_meta("long", false): nums[k].set_meta("long", whole >= 1000); nums[k].add_theme_font_size_override("font_size", 20 if whole >= 1000 else BIG[int(small)])          # four figures would touch the next coin
 	follow(hp_bar, g.hp, 1.0 if still else minf(1, dt * 10)); if ceili(g.hp) != told.get("hp", -1): told.hp = ceili(g.hp); hp_num.text = str(told.hp)
 	var low: bool = g.hp <= 35.0
 	if low != hp_bar.get_meta("low", false): hp_bar.set_meta("low", low); paint_bar(hp_bar, "low" if low else "life"); hp_num.add_theme_color_override("font_color", Color("ffb3a2") if low else PALE)
 	if low and g.state == g.NIGHT: hp_medal.offset_transform_enabled = true; hp_medal.offset_transform_scale = Vector2.ONE * (1.06 + 0.06 * sin(clock * 7.0))
-	if g.state in [g.DUSK, g.NIGHT]: wave_bar.max_value = maxi(1, g.total); follow(wave_bar, g.slain + g.through, 1.0 if still else minf(1, dt * 8)); if wave_bar.visible: banner_sub.text = slain()
+	if g.state in [g.DUSK, g.NIGHT]: wave_bar.max_value = maxi(1, g.total); follow(wave_bar, g.slain + g.through, 1.0 if still else minf(1, dt * 8)); if wave_bar.visible and banner_sub.text != slain(): banner_sub.text = slain(); size_banner()
 	move_cards(dt); turn_glyphs(); tally.tick(dt); scouts.tick(dt)
-	says.modulate.a = 0.0 if info.visible and info.position.y < says.position.y + says.size.y else 1.0          # a tall panel takes their place whole, never half
+	watch_note(dt)
 	if absf(dark - g.night) > 0.01:
 		dark = g.night; var c := Color.WHITE.lerp(Color(0.80, 0.84, 0.96), dark); framed = framed.filter(func(x): return is_instance_valid(x) and not x.is_queued_for_deletion())
 		for x: Control in framed: x.self_modulate = c
@@ -1304,7 +1389,6 @@ func tick(dt: float) -> void:
 	if g.hover != rest_at: rest_at = g.hover; rest = 0.0; if not g.marks.is_fresh(g.hover): g.marks.fresh = Vector2i(-999, -999)
 	if nudge_t > 0 and (g.tool != nudge_at[0] or g.picked != nudge_at[1] or ((g.hover != nudge_at[2] or g.side != nudge_at[3]) and nudge_age > 0.4 and not (offer and g.tool == ""))): nudge_t = 0.0          # the player has moved on
 	info_wait -= dt
-	if g.run: Wager.tick(self)
 	if dealt_num and info.visible and g.towers.has(g.picked): var d := "%d" % g.towers[g.picked].dealt; if d != dealt_num.text: dealt_num.text = d
 	if ask_t > 0: ask_t -= dt; if ask_t <= 0 and is_instance_valid(down_b): down_b.text = down_b.get_meta("words"); dress_down("normal")
 	var about: bool = g.tool != ""
@@ -1380,9 +1464,9 @@ func seat_decrees() -> void:
 			else: e.position = Vector2(32, 36.5) - e.size * Vector2(0.5, 0.53)
 		if l.size() > 1: make_heap(l.size())
 	seals.visible = deck.get_meta("build", false)
-	var up := ROW; if tally and tally.visible and tally.out < 1.0: up = mini(up, maxi(1, floori((root.size.y - (200 if small else 156) - tally.position.y - tally.back.size.y - 6) / 66.0) + 1))          # so many fit under the board of damage, the others stand beside them
-	if tally and small and tally.back.size.x < 200 or not small and tally and tally.back.size.x < 174: up = ROW          # folded: it hides nothing
-	var at := func(i: int) -> Vector2: return Vector2(20 + 66 * (i / up), -200 - 66 * (i % up)) if small else Vector2(188 + 66 * (i / up), -156 - 66 * (i % up))
+	var foot := [182, 182] if small else [74, 218]; var up := [ROW, ROW]          # the first column begins beside the marshal, the others above the bar
+	if tally and tally.visible and tally.out < 1.0 and tally.back.size.x > (200.0 if small else 174.0): up = foot.map(func(f): return mini(ROW, maxi(1, floori((root.size.y - f - tally.position.y - tally.back.size.y - 6) / 66.0) + 1)))          # so many fit under the open board of damage, the others stand beside them
+	var at := func(i: int) -> Vector2: var j: int = i - up[0]; return Vector2(20.0 if small else 106.0, -foot[0]) + (Vector2(0, -66 * i) if j < 0 else Vector2(66 * (1 + j / up[1]), foot[0] - foot[1] - 66 * (j % up[1])))
 	var all := medals(); var loose := Alliance.homeless(g) != ""; seals.set_meta("loose", loose)          # an ally without a house waits for a click on his own medal: then none lies under another
 	var flat := heap != null and not spread and not loose; if heap: heap.visible = not loose; heap.position = at.call(0) + Vector2(0, -10); heap.get_node("Gather").visible = not flat; heap.get_node("Count").visible = flat
 	for i in all.size():

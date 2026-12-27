@@ -48,14 +48,14 @@ func lash(g: Node3D, x: Array) -> void:
 	var f := Deed.strongest(g.foes.filter(func(q: Foe) -> bool: return not q.dead and not q.hidden and not q.air and not q.wet and Hex.dist(q.cell, x[0]) <= WOODS.near)); if f == null: return
 	x[1] = maxf(x[1], -0.1) + WOODS.every; Deed.slow(f, WOODS.slow, WOODS.lasts); g.strike(f, WOODS.dmg * g.might(), null, true); if g.quiet: return
 	if boughs.has(x[0]) and is_instance_valid(boughs[x[0]]): boughs[x[0]].lash(f)
-	g.fx.chips(f.chest(), Color("7fae4a"), 6); g.fx.chips(f.chest(), Color("6b4a2c"), 4); g.fx.jolt(f, Vector2(f.at.x, f.at.z) - Hex.centre(x[0]), 0.10, 0.4, 0.3); g.sfx.play("maul", -15, 1.35)
+	g.fx.chips(f.breast(), Color("7fae4a"), 6); g.fx.chips(f.breast(), Color("6b4a2c"), 4); g.fx.jolt(f, Vector2(f.at.x, f.at.z) - Hex.centre(x[0]), 0.10, 0.4, 0.3); g.sfx.play("maul", -15, 1.35)
 ## The Brown Owl: she looks for whoever no tower has before it, for those who hide and fly as well; else for the strongest flyer; else for whoever is nearest to the gate.
 func hunt(g: Node3D, dt: float) -> void:
 	if prey != null:
 		falls -= dt; if falls > 0.0: return
 		var f := prey; prey = null; if not is_instance_valid(f) or f.dead: owl_in = OWL.again; return
 		Deed.reveal(f, OWL.shows); g.strike(f, OWL.dmg * g.might(), null, true); row = row + 1 if f.dead else 0; owl_in = OWL.again if f.dead and row < OWL.most else OWL.every - OWL.falls; if row >= OWL.most: row = 0
-		if not g.quiet: g.fx.burst(f.chest(), g.fx.sphere, g.fx.matte(Color("8a6238")), 7, 2.4, 0.8, 0.12, 1.0, -1.2); g.fx.flash(f.chest(), Color(1.0, 0.86, 0.6), 1.2, 0.14); Voices.struck(g, f, -10, 0.7)
+		if not g.quiet: g.fx.burst(f.breast(), g.fx.sphere, g.fx.matte(Color("8a6238")), 7, 2.4, 0.8, 0.12, 1.0, -1.2); g.fx.flash(f.breast(), Color(1.0, 0.86, 0.6), 1.2, 0.14); Voices.struck(g, f, -10, 0.7)
 		return
 	owl_in -= dt; if owl_in > 0.0: return
 	prey = quarry(g); if prey == null: owl_in = 0.25; return
@@ -123,7 +123,7 @@ class Owl extends Node3D:
 	func leave() -> void: own_owl(false); out = true; visible = true; global_position = perch(); spot = g.castle.position + Vector3(0, 5.0, 0); act("takeoff", "glide")
 	func dive(f: Foe) -> void:
 		if tw: tw.kill()
-		var to := f.chest(); var a := to - global_position; rotation.y = Hex.yaw(Vector2(a.x, a.z)); act("strike", "glide"); tw = create_tween(); tw.tween_property(self, "global_position", to, OWL.falls).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		var to := f.breast(); var a := to - global_position; rotation.y = Hex.yaw(Vector2(a.x, a.z)); act("strike", "glide"); tw = create_tween(); tw.tween_property(self, "global_position", to, OWL.falls).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 		spot = Vector3(to.x, to.y + 3.6, to.z)
 	func _process(dt: float) -> void:
 		if not out or tw and tw.is_running(): return
@@ -158,7 +158,7 @@ class Coil extends Node3D:
 		n._process(0.0)
 	func _process(dt: float) -> void:
 		t += dt; if not is_instance_valid(f) or f.dead: secs = minf(secs, t)
-		else: global_position = f.global_position
+		else: global_position = f.global_position + f.aside
 		var up := minf(ease(minf(t / 0.22, 1.0), 0.4), 1.0 - clampf((t - secs) / 0.35, 0.0, 1.0)); var hug := 1.0 - 0.14 * exp(-7.0 * fmod(t, 0.5)) * float(t >= 0.5 and t < secs)          # it squeezes twice a second
 		scale = Vector3(wide * hug, maxf(0.02, wide * up), wide * hug); if t > secs + 0.35: queue_free()
 ## A swarm of bees: a small dark cloud with golden glints that hangs round whom it hunts.
@@ -175,7 +175,7 @@ class Bees extends Node3D:
 		var q := StandardMaterial3D.new(); q.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; q.vertex_color_use_as_albedo = true; q.disable_fog = true; m.multimesh = b; m.material_override = q; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
 		for i in MANY: b.set_instance_color(i, Color("ffc936") if i % 3 else Color("3a2410"))
 		spot = global_position
-	func to(f: Foe, at: Vector2) -> void: off = false; spot = Vector3(at.x, f.chest().y, at.y); wide = 0.26 + 0.20 * f.size
+	func to(f: Foe, at: Vector2) -> void: off = false; spot = Vector3(at.x, f.breast().y, at.y); wide = 0.26 + 0.20 * f.size
 	func home(tower: Tower) -> void: off = true; spot = tower.eye(); wide = 0.2
 	func _process(dt: float) -> void:
 		t += dt; global_position = global_position.lerp(spot, 1.0 - exp(-14.0 * dt)) if not off else global_position.move_toward(spot, 7.0 * dt); if off and global_position.distance_to(spot) < 0.1: queue_free(); return
@@ -186,7 +186,7 @@ class Dive extends Node3D:
 		var n := Dive.new(); var g: Node3D = d.g; g.add_child(n); var k := d.t.blows % 2; var sits := d.t.model.find_child("Owl" + ("2" if k else ""), true, false) as Node3D; var from: Vector3 = sits.global_position if sits else d.t.eye(); if sits: sits.visible = false
 		var own := Toll.is_there("units", "owl"); var b := Models.make("units", "owl" if own else "harpy"); if not own: Grove.dye(b, true)
 		b.scale = Vector3.ONE * (1.25 if own else 0.45); n.add_child(b); var ap := Models.anim(b); if ap and ap.has_animation("strike"): ap.play("strike")
-		var to := f.chest(); var a := to - from; n.global_position = from; n.rotation.y = Hex.yaw(Vector2(a.x, a.z)); var w := n.create_tween(); w.tween_property(n, "global_position", to, secs).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		var to := f.breast(); var a := to - from; n.global_position = from; n.rotation.y = Hex.yaw(Vector2(a.x, a.z)); var w := n.create_tween(); w.tween_property(n, "global_position", to, secs).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		w.tween_callback(func(): n.rotation.y += PI; if ap and ap.has_animation("fly"): ap.play("fly", 0.15))
 		w.tween_property(n, "global_position", to.lerp(from, 0.5) + Vector3(0, 1.1, 0), 0.40).set_trans(Tween.TRANS_SINE); w.tween_property(n, "global_position", from, 0.40).set_trans(Tween.TRANS_SINE); w.tween_callback(func(): n.back(sits))
 	func back(sits: Variant) -> void:

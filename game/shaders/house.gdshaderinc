@@ -28,11 +28,11 @@ Made made_of(vec3 c){          // linear colours
 	m.sand = both;
 	return m;
 }
-vec3 dressed(vec3 c, Made m, float metal){
+vec3 dressed(vec3 c, Made m, float shiny){
 	c = mix(c, cloth * (c.b / 0.56), m.cloth); c = mix(c, cloth * (0.18 + m.g / 0.60), m.sand);
 	float green = smoothstep(1.0, 1.25, c.g / max(max(c.r, c.b), 0.001)); c = mix(c, leaf.rgb * (0.30 + m.g / 0.24), leaf.a * green);
 	c = mix(c, tip.rgb * (0.40 + m.g / 0.42), tip.a * green * m.crown * smoothstep(0.15, 0.27, m.g));
-	c = mix(c, stone.rgb * (m.g / 0.44), m.stone * stone.a * (1.0 - 0.7 * metal));
+	c = mix(c, stone.rgb * (m.g / 0.44), m.stone * stone.a * (1.0 - 0.7 * shiny));
 	c = mix(c, wood.rgb * (m.g / 0.155), m.wood * wood.a);
 	return mix(c, gold.rgb * (m.g / 0.50), m.gold * gold.a);
 }

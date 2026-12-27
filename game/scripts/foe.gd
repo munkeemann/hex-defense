@@ -78,6 +78,17 @@ var flash_t := 0.0
 var phase := randf() * TAU
 var drawn := 1.0:              ## the smallest are drawn a little larger than the rules know them (Horde.DRAWN)
 	set(v): drawn = v; said_for = -1
+var leads := false            ## the captain of this night (Horde.heads)
+var file := 0.0               ## how far beside the middle of the road he is drawn (Horde.file),
+var filed := 0.0              ## where he is going to,
+var fore := 0.0               ## the same along the road: how far before his place he is drawn,
+var fored := 0.0
+var room := Vector2.ZERO      ## how far beside the middle there is road here, left and right,
+var broad := 0.0              ## how much room he wants beside him,
+var level := false            ## whether it is level all round him,
+var half := false             ## whether he has looked round a second time on this hexagon,
+var stood := Vector2i(-999, -999)          ## and on which hexagon the others know him
+func _exit_tree() -> void: Horde.leave(self)
 var torch := 0.0:              ## 1: he has one on his back,
 	set(v): torch = v; said_for = -1
 var eyes := 0.0:               ## and what colour his eyes glow in (Horde.eyes)
@@ -93,7 +104,7 @@ static var long := false      ## the run of fifty nights
 
 static var none := false       ## one of a crowd (Kings.crowd): no model of its own
 func setup(k: String, p: Array[Vector2i], hp_scale := 1.0) -> void:
-	kind = k; d = Data.FOES[k]; hp = d.hp * hp_scale; full = hp; path = p; cell = p[0]; lane = randf_range(-0.27, 0.27) if d.size < 1.5 else 0.0; stop = randf_range(0.18, 0.55); size = d.size; speed = d.speed; gait = GAIT.get(kind, speed); bear(d.get("traits", [])); casts = d.has("heals") or d.has("raises"); if casts: chant = randf() * 1.0
+	kind = k; d = Data.FOES[k]; hp = d.hp * hp_scale; full = hp; path = p; cell = p[0]; lane = randf_range(-0.27, 0.27) if d.size < 1.5 else 0.0; filed = lane * Horde.SPREAD; file = filed; stop = randf_range(0.18, 0.55); size = d.size; speed = d.speed; gait = GAIT.get(kind, speed); bear(d.get("traits", [])); casts = d.has("heals") or d.has("raises"); if casts: chant = randf() * 1.0
 	if air: high = d.get("fly", 1.7); if d.size < 1.5: lane *= 3.0          # up there is room
 	if bare or none: model = Node3D.new(); add_child(model); return
 	drawn = Horde.DRAWN.get(k, 1.0); gait *= drawn; torch = Horde.torch(k); eyes = Horde.eyes(self); whole = Horde.whole(k); model = one_piece() if whole else Models.make("units", k); add_child(model); model.scale = Vector3.ONE * drawn
@@ -258,7 +269,7 @@ func step(dt: float, g: Node) -> void:
 	if dead: return
 	if colds: thaw(dt)
 	slow -= dt; frozen -= dt; flash_t -= dt; bare_for -= dt; seat -= dt
-	if armored and (bare_for > 0.0) != opened: opened = bare_for > 0.0; if opened: g.fx.chips(chest(), Color("c9d2de"), 8)          # plates fly off
+	if armored and (bare_for > 0.0) != opened: opened = bare_for > 0.0; if opened: g.fx.chips(breast(), Color("c9d2de"), 8)          # plates fly off
 	var r := 0.0; if frozen <= 0.0: reels = false; r = rate() if on != i else quick if slow <= 0.0 else quick * (chill if bulk == 1.0 else (1.0 + chill) / 2)          # (the next one who freezes him makes ice again)
 	var last := path.size() - 1; var stands := false
 	if i == last or duel != null or now != "walk" or g.walls:          # (most of them just walk most of the time: none of this is asked then)
@@ -318,6 +329,13 @@ func step_on(g: Node) -> void:
 	quick = haste[mini(i, haste.size() - 1)] if haste else 1.0
 	if hush: quick *= hush.get(path[i], 1.0)
 	if grass != 1.0 and not air and not wet: quick *= grass
+	half = false; if not trail: Horde.file(self, g.w)
+	if trail or court.has("down"): ground = Tread.NONE          # (who swims or digs has a height of his own)
+	else:
+		if not road.feet.has(i): road.feet[i] = Tread.feet(g.board, path, i)
+		ground = road.feet[i]
+var ground := Tread.NONE      ## how much higher than his place the round land is on this hexagon (Tread.feet); empty: nowhere
+var late := 0.0               ## time his turning has not had yet
 var turns := true             ## he is still turning, or was told something new: look closer,
 var looked := Vector2.ZERO    ## and the way he was to look then,
 var kept := 0.0               ## and his side of the road
@@ -326,21 +344,36 @@ func place(g: Node, dt := 0.0, r := -1.0) -> void:
 	if air: place_air(g, dt, r); return
 	if bare: place_bare(g); return
 	if on != i: step_on(g)
-	var q := come.lerp(mid, s).lerp(mid.lerp(go, s), s); var h := low; var up := back if s < 0.5 else ahead
+	var q := come.lerp(mid, s).lerp(mid.lerp(go, s), s); var h := low; var up := back
+	if s >= 0.5:
+		up = ahead; if not half: half = true; turns = true; if not trail: Horde.file(self, g.w)
 	if up > 0.01: var z0 := 0.23 if up < 0.75 else 0.66; h += up * clampf((absf(0.5 - s) * 2.0 - z0) / (0.97 - z0), 0, 1)
 	if not even: way = turn_in.lerp(turn_out, s); way = way.normalized() if way.length_squared() > 0.0001 else Vector2(0, 1); side = Vector2(-way.y, way.x) * lane          # as World.along() does it
 	elif lane != kept: side = Vector2(-way.y, way.x) * lane
 	var p := Vector3(q.x + side.x, h, q.y + side.y); if p != at: at = p; position = p
+	if ap or whole: var k := maxf(r if r >= 0.0 else rate(), 0.001) * (speed / gait) if now == "walk" else 1.0 if now == "thrown" or now == "shake" else maxf(r if r >= 0.0 else rate(), 0.001); if k != pace: beats(k)
+	if not seen and dt > 0.0 and not trail: return          # far outside the picture nobody asks which way he looks
+	if ground:          # his feet go over the brow and up the bank: only for the eye, as all of aside
+		var up_ := Tread.at(ground, s, file); if up_ != aside.y: aside.y = up_; model.position.y = up_
+	elif aside.y != 0.0 and not trail: aside.y = 0.0; model.position.y = 0.0
 	var fights := at_gate or duel != null; var dir := way
 	if at_gate: dir = (Hex.centre(g.w.land.castle) - Vector2(p.x, p.z)).normalized()
 	elif fights and is_instance_valid(duel): dir = Vector2(duel.at.x - p.x, duel.at.z - p.z)          # he looks at the soldier who holds him, even one he has already run past
 	if turns or lane != kept or dt <= 0.0 or not even and absf(dir.x - looked.x) + absf(dir.y - looked.y) > 0.0004:          # on a straight stretch all of this is as it was
-		looked = dir; kept = lane; turns = fights or trail != null
-		if not trail: var by := side * (Horde.SPREAD - 1.0); if absf(by.x - aside.x) + absf(by.y - aside.z) > 0.004: aside = Vector3(by.x, 0, by.y); model.position.x = by.x; model.position.z = by.y
-		var y := atan2(-dir.x, -dir.y)          # Hex.yaw
-		if dt <= 0.0: face = y; model.rotation.y = y
-		elif absf(angle_difference(face, y)) > 0.002: turns = true; face = lerp_angle(face, y, clampf(dt * 9.0, 0, 1)); model.rotation.y = face          # on a straight stretch it looks ahead already
-	if ap or whole: var k := maxf(r if r >= 0.0 else rate(), 0.001) * (speed / gait) if now == "walk" else 1.0 if now == "thrown" or now == "shake" else maxf(r if r >= 0.0 else rate(), 0.001); if k != pace: beats(k)
+		if dt <= 0.0: file = filed; fore = fored
+		if even and late <= 0.0 and dt > 0.0 and lane == kept and not fights and not trail: late = dt          # he only goes over to his file, or turns a little: every second frame is enough for that
+		else:
+			looked = dir; kept = lane; turns = fights or trail != null; var span := dt + late; late = 0.0
+			if duel != null: filed = lane; fored = 0.0          # who fights stands where the other one strikes
+			if file != filed:          # he goes over to it, his face a little that way
+				var to := move_toward(file, filed, span * (0.8 if duel != null else 0.5 * speed * (r if r >= 0.0 else rate()))); turns = true
+				if to != file and not fights: dir += Vector2(-way.y, way.x) * (0.36 * signf(to - file) * minf(absf(filed - to) * 8.0, 1.0))
+				file = to
+			if fore != fored: fore = move_toward(fore, fored, span * (0.6 if duel != null else 0.3 * speed * (r if r >= 0.0 else rate()))); turns = true
+			if not trail: var by := Vector2(-way.y, way.x) * (file - lane) + way * fore; if absf(by.x - aside.x) + absf(by.y - aside.z) > 0.012: aside = Vector3(by.x, aside.y, by.y); model.position = Vector3(by.x, model.position.y, by.y)
+			var y := atan2(-dir.x, -dir.y)          # Hex.yaw
+			if dt <= 0.0: face = y; model.rotation.y = y
+			elif absf(angle_difference(face, y)) > 0.002: turns = true; face = lerp_angle(face, y, clampf(span * 9.0, 0, 1)); model.rotation.y = face          # on a straight stretch it looks ahead already
 	var t := 1 if flash_t > 0.0 and not steady else 2 if slow > 0.0 and not woes.has("tar") or frozen > 0.0 and not reels else 0; if t != _tint: _tint = t; if not behind: wear(tint(t))          # (tint_changed)
 	if trail: Swim.look(self, dt); return
 	if hidden and dt > 0.0 and absf(i + s - step_at) > 0.35: step_at = i + s; var fx: Fx = g.fx; fx.dust(position + Vector3(0, 0.05, 0), 3, 0.20, Color("cfc6b2"))
@@ -431,6 +464,9 @@ func borne(soon: float) -> bool:
 	var out_ := mid * size_ * sin(lean); mid_by = Vector3(feet_by.x + way.x * out_, 0.0, feet_by.z + way.y * out_); lean = fposmod(lean, TAU); tips = 0.0 if lean < 0.001 else float(posmod(roundi(way.angle() * 256.0 / TAU), 256)) * 8.0 + lean; return true
 
 func chest() -> Vector3: return position + Vector3(0, size * 0.55, 0)
+## And that place of a body as large as others of his kind, half a step to his side of the road: for effects that throw the dice of the match. It knows nothing of files and captains, or a match would hang on looks (FxForge, the breath of a flame tower).
+func known() -> Vector3: return position + (aside if air else Vector3.ZERO if trail else Vector3(side.x, 0.0, side.y) * (Horde.SPREAD - 1.0)) + Vector3(0, size * (kin if kin > 0.0 else drawn) * 0.55, 0)
+var kin := 0.0                ## how large he would be drawn if he did not lead (Horde.heads)
 ## The same on the body one sees: chest() is for whatever counts, this for what only has to look right.
 func breast() -> Vector3: return position + aside + Vector3(0, size * drawn * 0.55, 0)
 var aside := Vector3.ZERO     ## how far beside his place he is drawn (Horde.SPREAD), and how much higher over a roof (Flight.lift)
@@ -450,11 +486,11 @@ func hurt(n: float, g: Node) -> void:
 	if trick: n = Kings.felt(self, g.by, n, g)
 	if where_on: where[cell] = where.get(cell, 0.0) + minf(n, maxf(hp, 0.0))
 	if shield > 0:
-		shield -= 1; g.fx.sparks(chest(), Color(1, 0.85, 0.5), 5, 2.6, 0.16)
-		if shield == 0 and board_: g.fx.chips(chest(), Color("8a5a2c"), 9); model.remove_child(board_); board_.queue_free(); board_ = null; skin.clear()
+		shield -= 1; g.fx.sparks(breast(), Color(1, 0.85, 0.5), 5, 2.6, 0.16)
+		if shield == 0 and board_: g.fx.chips(breast(), Color("8a5a2c"), 9); model.remove_child(board_); board_.queue_free(); board_ = null; skin.clear()
 		return
 	hp -= n; flash_t = 0.07; if whole and not g.quiet and n / full > struck: struck = n / full; struck_by = g.by.position if g.by else at + Vector3(0, 0, 1); Antics.hits.append(self)
-	if hp <= 0 and rises > 0 and not woes.has("shut"): rises -= 1; hp = full * Data.TWISTS.rise.health; frozen = 0.7; reels = true; g.fx.flash(chest(), Color(0.3, 1, 0.6), 1.8, 0.5); g.fx.ring(position, Color(0.35, 1, 0.65), 1.1, 0.6); return
+	if hp <= 0 and rises > 0 and not woes.has("shut"): rises -= 1; hp = full * Data.TWISTS.rise.health; frozen = 0.7; reels = true; g.fx.flash(breast(), Color(0.3, 1, 0.6), 1.8, 0.5); g.fx.ring(position + aside, Color(0.35, 1, 0.65), 1.1, 0.6); return
 	if hp <= 0:
 		dead = true; if wet: Swim.count(kind, 1)
 		g.foe_dies(self)

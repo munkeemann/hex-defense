@@ -1,6 +1,7 @@
 extends Deed
 ## Toll House: before everybody as big as an orc the beam drops across the road; goblins walk under it. They stop, search their pockets, pay once each, and only then begin to strike the beam. Broken, it takes a while until the next one hangs; if nobody is left before it, it just goes up again.
 const LEAST := 0.9            ## an orc has 0.95, a goblin 0.65, a skeleton 0.85
+const STOP := 0.08            ## there they stand, a good step before the beam
 const LOOK := 2               ## so many steps before it he is seen
 var beam: Deed.Wall
 var rest := 0.0               ## seconds until it can drop again
@@ -20,7 +21,7 @@ func ready() -> bool:
 	return t.target != null
 func fires(_f: Foe) -> void:
 	var l := road_before(); if l.is_empty() or beam: return
-	beam = stand_wall(l, num("beam"), 25.0, true); beam.least = LEAST; if not seen(): return
+	beam = stand_wall(l, num("beam"), 25.0, true); beam.least = LEAST; beam.before = STOP; beam.past = 0.5; if not seen(): return          # before the beam, which lies over the middle; whoever is under it already goes on
 	for v: Vector2i in l: g.fx.dust(g.w.pos(v), 7, 0.3)
 	g.sfx.play("clank", -8, 0.55)
 func step(dt: float) -> void:
@@ -30,7 +31,7 @@ func step(dt: float) -> void:
 		if f.dead or f.air or f.wet or asked.has(f.get_instance_id()): continue
 		if f.size < LEAST:
 			if fee and f.kind != "skeleton": asked[f.get_instance_id()] = true; small += 1
-		elif beam and beam.cells.has(f.cell) and f.s >= 0.35:
+		elif beam and beam.cells.has(f.cell) and f.s >= STOP and f.s <= 0.5:
 			asked[f.get_instance_id()] = true; Deed.hold(f, num("count")); var k: float = num("much") if f.size >= 1.5 else 1.0; var up := f.chest() + Vector3(0, f.size * 0.6, 0); if till[0] + till[1] == 0: till_in = TILL; till_at = up
 			till[0] += roundi(num("pays") * k); till[1] += roundi(num("gold") * k)
 			if seen(): toss(up, 3 if f.size >= 1.5 else 1); g.sfx.play("gold", -9, 1.15)

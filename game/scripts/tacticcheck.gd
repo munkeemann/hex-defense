@@ -169,7 +169,8 @@ func how_early() -> void:
 func point_at(p: Vector2) -> void:
 	var e := InputEventMouseMotion.new(); e.position = get_viewport().get_final_transform() * p; e.global_position = e.position; e.relative = e.position - lay; lay = e.position; Input.parse_input_event(e); await wait(0.12)
 func hue_now() -> Array:
-	var m: Marks = g.marks; var o := {}; for i in m.arrows.multimesh.visible_instance_count: o[Color(m.nums[i * 20 + 12], m.nums[i * 20 + 13], m.nums[i * 20 + 14]).to_html(false)] = true
+	var m: Marks = g.marks; if not Ways.arrows: Ways.arrows = true; m._process(0.0)          # (the arrows are a setting, off at first)
+	var o := {}; for i in m.arrows.multimesh.visible_instance_count: o[Color(m.nums[i * 20 + 12], m.nums[i * 20 + 13], m.nums[i * 20 + 14]).to_html(false)] = true
 	return o.keys()
 func size_now() -> float: var m: Marks = g.marks; return Vector3(m.nums[0], m.nums[4], m.nums[8]).length()
 func seen_() -> void:

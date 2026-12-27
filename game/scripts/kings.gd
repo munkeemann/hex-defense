@@ -146,13 +146,13 @@ const SORE := 4.0              ## so many seconds he feels such a blow: the Trol
 ## A golden flash, and in gold what it did, not oftener than one can read.
 static func gild(g: Node3D, f: Foe, n: float) -> void:
 	f.court.gilt = f.court.get("gilt", 0.0) + n; var t := Time.get_ticks_msec(); if t - f.court.get("told", 0) < 450 or crowd(f.court.key): return
-	g.fx.sparks(f.chest(), GOLD, 9, 4.2, 0.24); g.fx.label(f.position + Vector3(0, f.size + 0.5, 0), "%d" % f.court.gilt, GOLD, 34)
+	g.fx.sparks(f.breast(), GOLD, 9, 4.2, 0.24); g.fx.label(f.position + Vector3(0, f.size + 0.5, 0), "%d" % f.court.gilt, GOLD, 34)
 	f.court.told = t; f.court.gilt = 0.0
 static func hardened(f: Foe, t: Tower, n: float, g: Node3D) -> float:
 	var by: Dictionary = f.court.by; by[t.id] = by.get(t.id, 0.0) + n; var top: String = t.id; for k: String in by: if by[k] > by[top]: top = k
 	if by[top] < f.full * TRICKS.harden.after: return n
 	if f.court.hard != top:
-		f.court.hard = top; if not g.quiet: g.hud.shout("Hardened: %s" % Data.TOWERS[top].name, Color("c9d2de")); g.fx.sparks(f.chest(), Color("c9d2de"), 14, 4.0, 0.24); g.sfx.play("clank", -8, 0.7)
+		f.court.hard = top; if not g.quiet: g.hud.shout("Hardened: %s" % Data.TOWERS[top].name, Color("c9d2de")); g.fx.sparks(f.breast(), Color("c9d2de"), 14, 4.0, 0.24); g.sfx.play("clank", -8, 0.7)
 	return n * TRICKS.harden.left if t.id == top else n
 ## Once a step of the night, after everybody has walked and it is known who is seen (Traits.look).
 static func step(g: Node3D, dt: float) -> void:
@@ -178,7 +178,7 @@ static func fell(g: Node3D, f: Foe) -> void:
 static func heal(g: Node3D, f: Foe, dt: float) -> void:
 	var T: Dictionary = TRICKS.heal; f.court.calm += dt; f.court.sore = f.court.get("sore", 0.0) - dt; if (f.court.calm < T.wait if f.trick == "crowns" else f.court.sore > 0.0) or f.hp >= f.full or f.at_gate: return
 	var top: float = f.full * (1.0 if f.trick != "crowns" else 1.0 - f.court.crown / float(CROWNS.size())); f.hp = minf(maxf(top, f.hp), f.hp + f.full * T.share * dt)          # a broken crown stays broken
-	if not g.quiet and fmod(f.court.calm, 0.5) < dt: g.fx.sparks(f.chest(), Traits.GREEN, 5, 1.6, 0.18)
+	if not g.quiet and fmod(f.court.calm, 0.5) < dt: g.fx.sparks(f.breast(), Traits.GREEN, 5, 1.6, 0.18)
 static func mist(g: Node3D, f: Foe) -> void:
 	var T: Dictionary = TRICKS.mist; var low := maxi(g.w.h.get(f.cell, 0), 0); g.set_meta("mist", true)
 	for t: Tower in g.towers.values():
@@ -211,4 +211,4 @@ static func break_crowns(g: Node3D, f: Foe) -> void:
 	var n := mini(int((1.0 - f.hp / f.full) * CROWNS.size()), CROWNS.size() - 1); if n <= f.court.crown: return
 	f.court.crown = n; f.court.by = {}; f.court.hard = ""; f.court.dropped = 0; f.court.calm = 0.0; f.frozen = maxf(f.frozen, 1.6); f.reels = true; var bears: bool = CROWNS[n] == "cloak"
 	f.sneaks = bears; f.hidden = false; f.plain = not f.air and not bears; if g.quiet: return
-	g.hud.shout("A crown breaks. " + TRICKS[CROWNS[n]].say, GOLD); g.fx.burst(f.chest(), g.fx.quad, g.fx.additive(GOLD), 34, 4.6, 1.2, 0.28, 1.0, 1.0, 60.0, 1.2); g.fx.ring(f.position, Color(1, 0.85, 0.4), 3.2, 0.8); g.fx.shake = maxf(g.fx.shake, 0.14); g.sfx.play("crumble", -5)
+	g.hud.shout("A crown breaks. " + TRICKS[CROWNS[n]].say, GOLD); g.fx.burst(f.breast(), g.fx.quad, g.fx.additive(GOLD), 34, 4.6, 1.2, 0.28, 1.0, 1.0, 60.0, 1.2); g.fx.ring(f.position, Color(1, 0.85, 0.4), 3.2, 0.8); g.fx.shake = maxf(g.fx.shake, 0.14); g.sfx.play("crumble", -5)

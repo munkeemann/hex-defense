@@ -15,7 +15,7 @@ static func shut(f: Foe) -> bool: return f.frozen > 0.0
 static func felt(g: Node3D, f: Foe, t: Tower, n: float) -> float:
 	if t and Kings.is_so("heavy", t.id): return n * DEEP / Traits.through(t, f, 1.0)
 	if not shut(f): return n * GLANCE
-	if not g.quiet and f.court.get("rang", 0.0) <= 0.0: f.court.rang = 0.35; g.fx.sparks(f.chest(), Color(1.0, 0.9, 0.6), 5, 2.6, 0.16); g.sfx.play("clank", -14, 0.7)
+	if not g.quiet and f.court.get("rang", 0.0) <= 0.0: f.court.rang = 0.35; g.fx.sparks(f.breast(), Color(1.0, 0.9, 0.6), 5, 2.6, 0.16); g.sfx.play("clank", -14, 0.7)
 	return n * SHELL
 static func step(g: Node3D, f: Foe, dt: float) -> void:
 	f.court.rang = f.court.get("rang", 0.0) - dt

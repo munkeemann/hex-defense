@@ -6,6 +6,7 @@
 #   MATCHES=<folder> tools/start.sh    other matches to replay    RUNS=6 DAYS=6    SLOW=4: so many times as long for each match, for a computer that is busy
 cd "$(dirname "$0")/.."; O=$(mktemp -d); trap 'rm -rf "$O"' EXIT; R=${RUNS:-6}; S=${SLOW:-1}; C=""; [ "$1" = check ] && { C=1; shift; }
 L=$(ls "${MATCHES:-tools/starts}"/*.jsonl 2> /dev/null | while read f; do grep -q "the first valley" "$f" && cygpath -am "$f"; done | tail -n 8 | paste -sd,)
+SECS=5 bash tools/bot.sh --runs=0 --days=1 > "$O/read" 2>&1; grep -E "SCRIPT ERROR|BROKEN|Error at" "$O/read" && exit 1; rm -f "$O/read"; export READ=1          # the scripts are read once, not by each of the twenty side by side
 if [ "$1" != "--run" ] && [ -n "$L" ]; then
 	SECS=$((75*S)) bash tools/bot.sh "--replay=$L" --then=fair > "$O/0played" 2>&1 &
 	SECS=$((75*S)) bash tools/bot.sh "--replay=$L" --then=fair --but=farm > "$O/0played+farm" 2>&1 &

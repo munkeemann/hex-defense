@@ -19,17 +19,36 @@ func run() -> void:
 		if a.begins_with("--shot="): list = a.substr(7).split(",")
 		if a.begins_with("--out="): out = a.substr(6)
 		if a.begins_with("--size="): var win := get_window(); win.mode = Window.MODE_WINDOWED; win.size = Vector2i(int(a.get_slice("=", 1).get_slice("x", 0)), int(a.get_slice("x", 1))); await frames(3)
-	Sites.told = Array(arg("sites", "").split(",", false)); bot = load("res://scripts/bot.gd").new(); bot.g = g; bot.rng.seed = 3; bot._sees.clear()
+	Ways.arrows = arg("arrows", "") != ""; Sites.told = Array(arg("sites", "").split(",", false)); bot = load("res://scripts/bot.gd").new(); bot.g = g; bot.rng.seed = 3; bot._sees.clear()
 	for s in list:
 		var what := s.get_slice("_", 1); var x := RegEx.create_from_string("[0-9]+").search(what); var k := what.rstrip("0123456789"); var n: int = int(x.get_string()) if x else 0
 		if k in ["chosen", "rise", "after"]: await chosen(k, n); await snap(s); continue
 		if k == "live": await live(n); continue
+		if k == "start": g.hud.root.visible = true; g.want_zoom = maxf(g.opened, Daylight.PLAY); g.aim_camera(1.0); print("OPENED from ", g.want_zoom); if arg("tune", ""): g.hud.begin(); g.want_zoom = maxf(g.opened, Daylight.PLAY); await sleep(3.0); g.aim_camera(1.0); await snap(s)
+		if k == "start": await starts(n); continue
 		if k == "fall": await fall(n / 100.0); await snap(s); Engine.time_scale = 1.0; continue
 		if k == "cost": var c: Node = load("res://scripts/cost.gd").new(); c.g = g; c.bot = bot; add_child(c); await c.cost(n); continue
 		if k in ["step", "trace", "hand"]: var c: Node = load("res://scripts/stepcost.gd").new(); c.g = g; c.bot = bot; add_child(c); await c.call("measure_step" if k == "step" else k, n); continue
 		deciding = k.begins_with("decree") or k == "ally"; calling = k == "ally"; await day({"seat": 2, "climb": 2, "level": 7}.get(k, n) if n else g.day + 1, k == "choice"); g.light.pass_day(0.0); g.set_night(0.0); g.light.turning = false; g.light.morning = false
 		match k:
 			"choice": await until(func(): return g.growth.choice != null); var c: Choose = g.growth.choice; await until(func(): return not c.busy and c.fresh == [null, null, null]); await sleep(0.8); await spared(c); await snap(s); continue
+			"ways":          # how they come tonight, several pictures of one day: --sets=name/what/zoom/east/south/clock/kind/night;... what: signs or arrows; kind: that one is pointed at; night: 1 = in the dark
+				g.regrow(); await sleep(1.0); g.show_routes(); if arg("bare", ""): g.hud.root.visible = false
+				for l: String in arg("sets", "signs/signs/46;arrows/arrows/46").split(";"):
+					var q := l.split("/"); var num := func(i: int, none: float) -> float: return float(q[i]) if q.size() > i and q[i] != "" else none
+					Ways.arrows = q[1] == "arrows"; g.hud.show_roads(); g.set_night(num.call(7, 0.0)); g.fly_to(g.home_view() + Vector3(num.call(3, 0.0), 0, num.call(4, 0.0))); g.want_zoom = num.call(2, 46.0); g.hud.look_at(q[6] if q.size() > 6 else ""); await sleep(num.call(5, 1.5)); g.ways.finish(); await frames(2); await snap(s + "_" + q[0])
+				continue
+			"sought":          # on which of the next days do road, trail, river and wind lie close together? (nothing is drawn: godot --headless ... --shot=run7_sought4)
+				while g.day < int(arg("till", "12")):
+					g.day += 1; if g.run.grows(g.day): take()
+					g.regrow(); var routes: Array = g.routes_on(g.day).filter(func(r): return r[1] < Swim.SWIM).map(func(r): return g.way.callv(r)); var kinds := [[], [], [], []]
+					for p: Array in routes: for v in p: kinds[0 if g.board.on_road(v) else 1].append(Hex.centre(v))
+					for q: Array in Swim.rivers(g, g.day): for i in int(q[1]): kinds[2].append(Hex.centre(q[0][i]))
+					for p: Array in g.skies(g.day): for i in 60: kinds[3].append(Hex.centre(p[0]).lerp(Hex.centre(p[-1]), i / 59.0))
+					var best := [INF, Vector2.ZERO]
+					for a: Vector2 in kinds[1]: var far: float = kinds.map(func(l): return l.reduce(func(m, b): return minf(m, a.distance_to(b)), INF)).max(); best = [far, a] if far < best[0] else best
+					var h: Vector3 = g.home_view(); print("DAY ", g.day + 1, " ", kinds.map(func(l): return l.size()), " all within ", snappedf(best[0], 0.1), " east ", snappedf(best[1].x - h.x, 0.1), " south ", snappedf(best[1].y - h.z, 0.1))
+				continue
 			"wide": g.want_zoom = g.farthest(); g.want = g.w.pos(g.w.path(g.w.land.spawn[0], g.w.land.gate)[g.way(0).size() / 2])
 			"hero": g.workers = 0; g.want_zoom = g.w.land.stand.w; g.light.pass_day(1.0); g.hud.root.visible = false
 			"first": var v: Vector3 = g.home_view(); g.want = Vector3(v.x, 0, v.z + 6.0); g.want_zoom = g.w.land.stand.w          # Three Roads: as the first day opens
@@ -53,6 +72,8 @@ func run() -> void:
 				g.run.decrees = ["siege", "high"]; g.skills = ["ranks", "drill", "banner", "dawnstar"]; g.uphold(); g.hud.seat_decrees(); g.hud.changed(); var id_: String = arg("card", "mangonel"); g.hud.bring(id_); g.res = {"gold": 900, "wood": 900, "stone": 900, "mana": 900}; await sleep(1.5); g.hud.unsay(); await g.hud.say(id_, g.hud.cards[id_].b); await sleep(0.5); print("help over ", id_, ": ", g.hud.tip.visible, " ", g.hud.tip.get_global_rect(), " ", g.hud.tip.modulate.a)
 			"piece": var h: Vector2 = g.growth.wonders.heart(g.run.pieces[-1]); g.fly_to(Vector3(h.x, 0, h.y)); g.want_zoom = 24.0
 			"trail": await gives_way(s); continue
+			"tread": await load("res://scripts/gridshow.gd").measure(self, g); continue
+			"hexes": await load("res://scripts/gridshow.gd").play(self, g, s); continue          # the hexagons under the hand and round it, --views=... (gridshow.gd)
 			"site": await old_sites(s); continue
 			"split":          # the valley grows until its road parts
 				for i in 4:
@@ -78,7 +99,7 @@ func run() -> void:
 			"asked", "poor": var t: Tower = g.towers.values()[0]; t.lvl = 1; g.fly_to(t.position); g.pick(t.cell); g.workers = 3; g.res = {"gold": 900 if k == "asked" else 300, "wood": 900, "stone": 900, "mana": 900}; for q in arg("goods", "stone").split(","): g.res[q] = 5
 			"dig": g.workers = 3; g.pick(g.NOWHERE); g.stats.erase("dug"); g.hud.bare_t = 5.9
 			"decree": g.hud.decree()
-			"wager": var w_: Dictionary = Wager.now(g.run); if w_ and w_.on != (arg("taken", "") != ""): Wager.press(g)          # the plaque above the horn, --taken=1: she has said yes
+			"wager": g.hud.note_pin = true; var w_: Dictionary = Wager.now(g.run); if w_ and w_.on != (arg("taken", "") != ""): Wager.press(g)          # what the sign under the enemies opens into, --taken=1: she has said yes
 			"wagered": g.run.luck.boon = {"day": g.day, "won": arg("lost", "") == "", "foe": "troll", "through": 2, "gain": {"towers": 0.8}}; g.run.luck.erase("wager"); g.hud.changed()          # the morning after
 			"ally":
 				await sleep(0.3); if not g.hud.modal(): g.hud.decree()
@@ -102,6 +123,8 @@ func run() -> void:
 					while gone < float(at_): await get_tree().process_frame; gone += get_process_delta_time()
 					Engine.time_scale = 0.0; await snap(s + "_" + at_); Engine.time_scale = 1.0
 				continue
+			"heaven": await load("res://scripts/moonshow.gd").play(self, g, s); continue          # sun and moon in the sky and in the river, --views=... (moonshow.gd)
+			"horizon": await load("res://scripts/moonshow.gd").horizon(self, g); continue
 			"great": await load("res://scripts/greatshow.gd").play(self, g, s); continue          # the great foe of a long run, --boss=ash_wyrm --acts=... (greatshow.gd)
 			"angel", "wyrm", "shield", "owl", "woods": sky(k)
 			"foes": g.start_night(); g.light_tw.kill(); g.set_night(1.0); g.light.tilt = 0.0; load("res://scripts/foeshow.gd").stage(g, Array(arg("who", "").split(",", false)), arg("at", "0.55")); g.want_zoom = float(arg("zoom", "20"))          # the new enemies, --who=harpy,wyvern --zoom=30
@@ -164,6 +187,7 @@ func run() -> void:
 			elif there == "towers":
 				for t: Tower in g.towers.values(): var many_: int = g.towers.values().filter(func(o): return absf(o.position.x - t.position.x) < 19.0 and absf(o.position.z - t.position.z) < 13.0).size(); if many_ > most_: most_ = many_; spot_ = t.position
 			elif there == "crowd": spot_ = crowd()
+			elif there == "captain": spot_ = await captain()
 			elif there: spot_ = Vector3(float(there.get_slice("_", 0)), 0, float(there.get_slice("_", 1)))
 			g.fly_to(spot_); print("SPOT %s %.1f_%.1f %d towers in all, %d together" % [s, spot_.x, spot_.z, g.towers.size(), most_])
 			g.want_zoom = float(arg("zoom", "34"))
@@ -177,7 +201,7 @@ func run() -> void:
 		if k == "last": g.spawn([0.0, arg("kind", "orc"), 0, 1.0, "", ""]); var f: Foe = g.foes[-1]; f.i = f.path.size() - 9; f.cell = f.path[f.i]; f.place(g); await frames(1); g.queue.clear(); f.hurt(99999.0, g); await frames(int(arg("after", "5")))
 		if k in ["angel", "wyrm", "shield", "owl", "woods"]: await sky_now(k)
 		if k == "decreed": g.hud.decree(); g.hud.decreed(g.run.asked.filter(func(q): return g.towers.values().any(func(t): return Tower.touches(Data.DECREES[q], t.id, g.w.h[t.cell])))[0]); await sleep(0.3)          # the rings round the towers it helps are gone after a second
-		if k == "fight" and arg("tune", ""): await tune(float(arg("tune", ""))); continue
+		if k in ["fight", "day"] and arg("tune", ""): await tune(float(arg("tune", ""))); continue
 		await snap(s); for j in int(arg("more", "0")): await sleep(0.5); await snap("%s_m%d" % [s, j])          # --more=10: so many more moments of the same place, half a second apart (a fault that shows itself only now and then)
 		g.hud.root.visible = true
 	bot.free(); get_tree().quit()
@@ -286,20 +310,45 @@ func crowd() -> Vector3:
 		if best > 4.9: break
 		for q in 20: g.step(0.05)
 	print("CROWD ", said); return at
-## --tune=400: stays so many seconds and takes orders from <out>/live.txt, for tuning light: a line each "name place zoom": place = castle | crowd | here | x_z. Changed shaders are read anew before (from <out>/haze.gdshader and so on where these lie: the pack in Linux cannot change). Ends with "quit".
+## --spot=captain: the night goes on until its captain has gone --walked=8 hexagons, and says how tall he is.
+func captain() -> Vector3:
+	for q in 9000:
+		var l: Array = Horde.chiefs.filter(func(f): return is_instance_valid(f) and not f.dead and (f.leads or arg("spot", "") == "boss"))
+		if l and l[0].i >= int(arg("walked", "8")): print("CAPTAIN %s, %.2f high, %.2f to the top of his banner, health %d of %d, second %.1f" % [l[0].kind, l[0].size * l[0].drawn, l[0].body.mesh.get_aabb().end.y * l[0].model.scale.y if l[0].body and l[0].body.mesh else 0.0, l[0].hp, l[0].full, q * 0.05]); return l[0].position
+		g.step(0.05)
+		if q % 40 == 0: await get_tree().process_frame
+	print("CAPTAIN never came"); return crowd()
+## --tune=400: stays so many seconds and takes orders from <out>/live.txt, for tuning light: a line each "name place zoom": place = castle | crowd | here | x_z | old0, old1, ... (a ruin or a stone circle) | fall0, fall1, ...; "nohud" behind it: without the panels. Changed shaders are read anew before (from <out>/haze.gdshader and so on where these lie: the pack in Linux cannot change). Ends with "quit".
 func tune(secs: float) -> void:
 	var till := Time.get_ticks_msec() + int(secs * 1000.0); var file := out + "/live.txt"; print("LIVE")
 	while Time.get_ticks_msec() < till:
 		await sleep(0.2); if not FileAccess.file_exists(file): continue
 		await sleep(0.1); var said := FileAccess.get_file_as_string(file).strip_edges(); DirAccess.remove_absolute(file); if said == "quit": break
-		for n in ["haze", "tile", "plant", "built", "foe", "foe_whole", "feet", "water", "torchfire"]: var sh: Shader = load("res://shaders/%s.gdshader" % n); var own := "%s/%s.gdshader" % [out, n]; var code := FileAccess.get_file_as_string(own if FileAccess.file_exists(own) else "res://shaders/%s.gdshader" % n); if code != sh.code: sh.code = code
+		for n in ["haze", "tile", "plant", "built", "foe", "foe_whole", "feet", "water", "torchfire", "far"]: var sh: Shader = load("res://shaders/%s.gdshader" % n); var own := "%s/%s.gdshader" % [out, n]; var code := FileAccess.get_file_as_string(own if FileAccess.file_exists(own) else "res://shaders/%s.gdshader" % n); if code != sh.code: sh.code = code
 		for l in said.split("\n"):
 			var w := l.strip_edges().split(" "); if w.size() < 3: continue
 			if w[1] != "here":
-				g.set_process(true); var to: Vector3 = crowd() if w[1] == "crowd" else g.castle.position + Vector3(0, 0, -5) if w[1] == "castle" else Vector3(float(w[1].get_slice("_", 0)), 0, float(w[1].get_slice("_", 1))); print("PLACE %.1f_%.1f" % [to.x, to.z])
-				g.fly_to(to); g.want_zoom = float(w[2]); g.aim_camera(1.0); await frames(6); await sleep(1.0); g.aim_camera(1.0); await frames(2); g.set_process(false)
-			await frames(4); await snap(w[0])
+				g.set_process(true); var to: Vector3 = crowd() if w[1] == "crowd" else g.castle.position + Vector3(0, 0, -5) if w[1] == "castle" else old_place(w[1]) if w[1].begins_with("old") or w[1].begins_with("fall") else Vector3(float(w[1].get_slice("_", 0)), 0, float(w[1].get_slice("_", 1))); print("PLACE %.1f_%.1f" % [to.x, to.z])
+				Engine.time_scale = 0.0001; g.fly_to(to); g.want_zoom = float(w[2]); g.aim_camera(1.0); await frames(40); g.aim_camera(1.0); await frames(2); g.set_process(false)          # the fight stands still while the eye moves: the same moment from every place
+				print("SEEN from %s: %d enemies, %d towers" % [w[2], g.foes.filter(func(f): return not f.hidden and not f.dead and seen(f.position)).size(), g.towers.values().filter(func(t): return seen(t.position)).size()])
+			g.hud.scouts.wait_ = 0.0; g.set_process(true); Engine.time_scale = 0.0001; await frames(12); g.set_process(false); Engine.time_scale = 1.0
+			g.hud.hint_bg.visible = false; g.hud.visible = not "nohud" in w; await frames(4); await snap(w[0]); g.hud.visible = true
 		FileAccess.open(out + "/live_done.txt", FileAccess.WRITE).store_string("done")
+## start<n>: without a picture, what of the castle, the enemy's gates and the road lies in the picture as the first day opens, on two screens and from several distances.
+func starts(_n: int) -> void:
+	g.light.turning = false; g.light.tilt = 0.0; g.hud.big.visible = false; var home: Vector3 = g.want; var own: float = g.want_zoom
+	for size: Vector2i in [Vector2i(1600, 900), Vector2i(1280, 800)]:
+		get_window().size = size; await frames(3)
+		for z: float in [own, Daylight.PLAY, 28.0, 32.0]:
+			g.want = home; g.want_zoom = z; g.light.tilt = 0.0; g.aim_camera(1.0); g.aim_camera(1.0); var vp := get_viewport().get_visible_rect().size; var at := func(p: Vector3) -> String: var q: Vector2 = g.cam.unproject_position(p); return "%.2f %.2f%s" % [q.x / vp.x, q.y / vp.y, "" if q.x > 0 and q.y > 58.0 and q.x < vp.x and q.y < vp.y else " OUT"]
+			var way_: Array = g.way(0); print("START run %d %dx%d from %.1f: castle %s, its top %s, gates %s, the road %d of %d" % [g.run.grow.seed_, size.x, size.y, z, at.call(g.castle.position), at.call(g.castle.position + Vector3(0, 4.5, 0)), g.gates.map(func(o): return at.call(o.position + Vector3(0, 1.5, 0))), way_.filter(func(v): return seen(g.w.pos(v))).size(), way_.size()])
+func old_place(w: String) -> Vector3:
+	var all_ := []
+	for k in g.scenery.torrents: if k.x > 2000: all_.append_array(g.scenery.torrents[k][0])
+	if w.begins_with("fall"): var f_: Dictionary = all_[int(w.trim_prefix("fall")) % all_.size()] if all_ else {"foot": g.w.land.castle}; print("FALL ", f_, " of ", all_.size()); return Vector3(Hex.centre(f_.foot).x, 0, Hex.centre(f_.foot).y - 2.0)
+	var l: Array = g.board.old.keys().filter(func(v): return g.board.old[v].any(func(q): return q[0].begins_with("tomb") or q[0].begins_with("relic") or q[0].begins_with("fort_keep"))); l.sort_custom(func(a, b): return Hex.dist(a, g.w.land.castle) < Hex.dist(b, g.w.land.castle)); if l.is_empty(): return g.castle.position
+	var v: Vector2i = l[int(w.trim_prefix("old")) % l.size()]; print("OLD ", v, " level ", g.board.level(v), " ", g.board.old[v], " of ", l.size()); return Vector3(Hex.centre(v).x, 0, Hex.centre(v).y - g.board.level(v) * Hex.LEVEL * 0.78)
+func seen(p: Vector3) -> bool: return not g.cam.is_position_behind(p) and Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).has_point(g.cam.unproject_position(p))
 func arg(k: String, none: String) -> String:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--" + k + "="): return a.get_slice("=", 1)
 	return none

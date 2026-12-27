@@ -8,7 +8,8 @@ const LOW := 27.0             ## the picture's camera, also the title's and nigh
 const UP := 4.6               ## looking this far above the valley floor
 const WIDE := 40.0
 const STAND := Valley.STAND      ## what it looks at then, and from how far
-const PLAY := 32.0            ## how far away the game is played,
+const PLAY := 24.6            ## how far away the game is played,
+const FLY := 32.0             ## how near a flight brings somebody who has drawn back himself; who is nearer stays there,
 const HORN := 28.0            ## and how near the eye goes when the horn has sounded
 const REAL := 8               ## real lamps at a time
 const EVE := 0.42             ## the hour of the picture
@@ -22,14 +23,14 @@ const DUSK := [
 	[0.42, "ffb060", 2.35, "6a7cd0", "7c76b0", "5c5064", 0.37, "cc868c", "eea8a0", "f0b2b0", "8a628e", "dc7f92", 1.00, 1.05, 1.09, 0.60],
 	[0.50, "ff9a68", 1.40, "6e7ccc", "7a70b4", "584c68", 0.42, "9c6684", "cc7878", "54529c", "71528a", "e88a90", 1.00, 1.05, 1.00, 0.65],
 	[0.57, "ff6040", 0.00, "5270c4", "5a68ac", "3e4a70", 0.48, "66689c", "6a5c9c", "2a3278", "3c3a72", "9a78a8", 1.00, 1.05, 1.08, 0.60],
-	[0.72, "a4c4ff", 1.1, "3c6aa4", "3a5a88", "2c4260", 0.45, "2c4a6c", "2a4a74", "0f1f44", "22405f", "5476a0", 1.00, 1.05, 1.08, 0.60],
-	[1.00, "a0ccff", 1.05, "2a6690", "285474", "26465a", 0.36, "12303e", "163c54", "081a2e", "12303f", "3c6076", 1.00, 1.05, 1.06, 0.70]]
+	[0.72, "a4c4ff", 1.1, "3c6aa4", "3a5a88", "2c4260", 0.45, "2a4170", "294379", "0f1f4a", "223a66", "4e68a0", 1.00, 1.05, 1.08, 0.60],
+	[1.00, "a0ccff", 1.05, "2a6690", "285474", "26465a", 0.36, "12244a", "17315f", "081737", "12264a", "344c7c", 1.00, 1.05, 1.06, 0.70]]
 ## the same hours seen in the morning: rose and gold instead of red
 const DAWN := {0.32: ["ffc480", 2.0, "8ca8e8", "a498c4", "8a7460", 0.46, "e0b094", "f4c8a0", "8296d4", "9890ba", "ffe4cc"], 0.20: ["ffd08c", 1.8, "8cb0ee", "a8a4c8", "8c7c60", 0.46, "ccb8b0", "b4c8e0", "4a86d0", "9498bc", "fff0dc"], 0.42: ["ffb878", 2.2, "8c9cde", "a08cb8", "806458", 0.46, "f4c49c", "f7c2a0", "a08cc0", "9a80a8", "ffd2b8"], 0.50: ["ff9070", 1.3, "7886d0", "a884ac", "6c5a68", 0.48, "d69aa4", "d6869c", "5e68b0", "745f98", "f0a8b0"]}
 ## hour, across (0 = in the notch), up. The disc in the sky, and the lamp that lights the land: it always stands higher, so the shadows stay short enough to play in.
 const SUN_WAY := [[0.0, -58.0, 46.0], [0.20, -36.0, 26.0], [0.42, 0.0, 2.8], [0.50, 0.0, -0.6], [0.57, 0.0, -5.0]]
 const SUN_LAMP := [[0.0, -52.0, 36.0], [0.20, -34.0, 30.0], [0.42, 8.0, 22.0], [0.50, 6.0, 14.0], [0.57, 5.0, 11.0]]
-const MOON_WAY := [[0.50, 0.0, -6.0], [0.58, 0.0, -1.5], [0.74, 0.0, 3.0], [1.0, 0.0, 4.0]]
+const MOON_WAY := [[0.50, 0.0, -8.0], [0.58, 0.0, -2.0], [0.74, 0.0, 3.4], [1.0, 0.0, 5.6]]          # its foot stays behind the ridge: a great disc far away, the first thing one sees when one looks up
 const MOON_LAMP := [[0.57, 4.0, 18.0], [0.74, 12.0, 30.0], [1.0, 22.0, 44.0]]
 ## what shines beside a workplace of its own: colour, power, reach, height. For a tower: "lamp" in its row (Data.TOWERS). All others have torches (torches.gd)
 const HEARTHS := {"mana_well": ["3a8cff", 0.35, 2.8, 0.9]}
@@ -75,7 +76,7 @@ func setup(game: Node3D) -> void:
 	var q := QuadMesh.new(); q.size = Vector2(2, 2); haze.mesh = q; var hm := ShaderMaterial.new(); hm.shader = load("res://shaders/haze.gdshader"); hm.render_priority = -8; haze.material_override = hm; haze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; haze.custom_aabb = AABB(Vector3(-500, -500, -500), Vector3(1000, 1000, 1000)); add_child(haze)
 	notch = g.w.land.notch; sky.set_shader_parameter("front", 0.0)
 	if g.quiet: return
-	add_child(glow); glow.setup(self); torches = Torches.new(); add_child(torches); torches.setup(g)
+	add_child(glow); glow.setup(self); torches = Torches.new(); add_child(torches); torches.setup(g); add_child(Shine.new(self))          # both of them in the river, and the phase of the moon (shine.gd, moon.gd)
 	var t := cloud_picture()
 	for i in 2: var d := Decal.new(); d.texture_albedo = t; d.size = Vector3(46, 24, 34); d.modulate = Color(0.05, 0.08, 0.20); d.upper_fade = 0.01; d.lower_fade = 0.01; d.rotation.y = 0.5 + i * 2.6; add_child(d); clouds.append(d)
 	drift(0.0)
@@ -137,7 +138,7 @@ func set_night(x: float) -> void:
 	# the sky, and the air before it
 	for k in [["sky_mid", 8], ["sky_top", 9], ["ridge", 10], ["cloud", 11]]: sky.set_shader_parameter(k[0], lin(c.call(k[1])))
 	var tint := lin(Color("ffe2a8").lerp(Color("ffb050"), smoothstep(0.1, EVE, r)).lerp(Color("ff8450"), smoothstep(EVE, 0.52, r)))
-	sky.set_shader_parameter("sun_tint", tint); sky.set_shader_parameter("low", low); sky.set_shader_parameter("sun_size", lerpf(2.4, 2.6, low)); sky.set_shader_parameter("sun_on", smoothstep(0.60, 0.50, r))
+	sky.set_shader_parameter("sun_tint", tint); sky.set_shader_parameter("low", low); sky.set_shader_parameter("sun_size", lerpf(2.8, 3.0, low)); sky.set_shader_parameter("sun_on", smoothstep(0.60, 0.50, r))
 	sky.set_shader_parameter("moon_on", smoothstep(0.48, 0.60, r)); sky.set_shader_parameter("stars", smoothstep(0.55, 0.85, r))
 	var hm := haze.material_override as ShaderMaterial; var full := smoothstep(0.56, 0.8, r)
 	hm.set_shader_parameter("far_tint", lin(c.call(7)).lerp(lin(Color("c67e80")), low * 0.9)); hm.set_shader_parameter("glow_tint", (tint * Vector3(1.02, 0.70, 0.74)).lerp(Vector3(0.30, 0.44, 0.78), smoothstep(0.52, 0.62, r))); hm.set_shader_parameter("veil_tint", (tint * Vector3(1.12, 0.77, 0.81)).lerp(Vector3(0.78, 0.31, 0.22), low).lerp(Vector3(0.33, 0.48, 0.86), smoothstep(0.52, 0.62, r)))

@@ -229,6 +229,7 @@ var land: World              ## the land they were drawn for
 func show_ways(l: Array) -> void: lines = l; land = g.w; set_process(l.size() > 0); if l.is_empty(): marks.multimesh.instance_count = 0
 func _process(dt: float) -> void:
 	if g.state != g.BUILD or g.w != land: show_ways([]); return          # another land has none of these hexagons
+	marks.visible = Ways.arrows; if not Ways.arrows: return
 	var l := []; drift = fmod(drift + dt / maxf(Engine.time_scale, 0.01) * 0.8, GAP); var big := 0.36 * clampf(g.zoom / 27.0, 0.9, 1.9)
 	for q: Array in lines:
 		if not g.marks.only.is_empty() and not q[0] in g.marks.only: continue

@@ -126,6 +126,7 @@ func volumes() -> void:
 	ok(await go_to("Theme") and line() == "Theme: Mill Wheel", "below both of them: %s" % line()); var all_ := []; for i in Sfx.THEMES.size(): await tap(JOY_BUTTON_A); await frames(1); all_.append(line())
 	ok(all_ == ["Theme: Cloister", "Theme: Old", "Theme: Mill Wheel"], "A goes through the themes: %s" % [all_])
 	ok(await go_to("Screen shake"), "down to: %s" % line()); await tap(JOY_BUTTON_A); ok(not Screen.shakes and line() == "Screen shake: off", "no blow shakes the picture"); await tap(JOY_BUTTON_A); ok(Screen.shakes, "and again")
+	ok(await go_to("Path arrows") and line() == "Path arrows: off" and not Ways.arrows, "down to: %s, off at first" % line()); await tap(JOY_BUTTON_A); ok(Ways.arrows and line() == "Path arrows: on", "A: %s" % line()); var kept_ := "user://ways_test.cfg"; g.keep_view(kept_); Ways.arrows = false; g.recall_view(kept_); ok(Ways.arrows, "the next game knows it"); DirAccess.remove_absolute(ProjectSettings.globalize_path(kept_)); await tap(JOY_BUTTON_DPAD_LEFT); ok(not Ways.arrows, "the cross: %s" % line())
 func first_night() -> void:
 	ok(await until(func(): return g.state == g.NIGHT, 6.0), "night"); await wait(0.6)
 	await tap(JOY_BUTTON_X); ok(g.tool == "", "X takes nothing into the hand"); await tap(JOY_BUTTON_Y); ok(g.tool == "", "nor does Y")

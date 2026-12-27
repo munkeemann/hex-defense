@@ -20,13 +20,13 @@ func step(g: Node3D, dt: float) -> void:
 func serve(g: Node3D) -> void:
 	var f := Deed.strongest(g.foes.filter(func(q: Foe) -> bool: return not q.dead and not q.hidden and not q.woes.has("notice"))); if f == null: return
 	notice_in = NOTICE.every; Deed.mark(f, NOTICE.times, NOTICE.lasts); f.woes.notice = true
-	if not g.quiet: g.fx.label(f.chest() + Vector3(0, 0.8, 0), "Final notice", Color("d8c4ff"), 34); g.sfx.play("rune", -9, 0.6)
+	if not g.quiet: g.fx.label(f.breast() + Vector3(0, 0.8, 0), "Final notice", Color("d8c4ff"), 34); g.sfx.play("rune", -9, 0.6)
 ## A Murder of Ravens: the flyer nearest to the castle is pecked down.
 func peck(g: Node3D) -> void:
 	var o: Foe = null
 	for f: Foe in g.foes: if f.air and not f.dead and not f.pulled and (o == null or f.progress() < o.progress()): o = f
 	if o == null: return
-	ravens_in = RAVENS.every; Deed.pull_down(o, RAVENS.low); if not g.quiet: g.fx.sparks(o.chest(), Color("2c2740"), 14, 2.6, 0.24); g.sfx.play("volley", -14, 1.3)
+	ravens_in = RAVENS.every; Deed.pull_down(o, RAVENS.low); if not g.quiet: g.fx.sparks(o.breast(), Color("2c2740"), 14, 2.6, 0.24); g.sfx.play("volley", -14, 1.3)
 ## The Gate Gargoyle: whoever is nearest to the gate, on foot or in the air.
 func pounce(g: Node3D) -> void:
 	var o: Foe = null; var home: Vector2i = g.w.land.castle
@@ -42,7 +42,7 @@ static func fell(g: Node3D, f: Foe) -> void:
 	if Skills.number(g, "fee", 0.0) > 0.0 and me.slain % EVERY == 0: n += int(Skills.number(g, "fee", 0.0))
 	if "big" in Data.traits(f.kind) or f.tag == "boss": n += int(Skills.number(g, "grave", 0.0))
 	if f.woes.has("notice"): n += NOTICE.pays
-	if n > 0: g.give("silver", n, f.chest() + Vector3(0, 0.6, 0))
+	if n > 0: g.give("silver", n, f.breast() + Vector3(0, 0.6, 0))
 ## What the morning brings her: asked twice, so it only reckons.
 static func dawn(g: Node3D) -> Dictionary:
 	if not here(g): return {}

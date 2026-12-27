@@ -35,10 +35,10 @@ static func burn(g: Node3D, f: Foe, dt: float) -> void:
 	var m := f.court; if not m.has("burn"): return
 	m.burn -= dt; if f.slow > 0.0 or not f.air and g.w.h.get(f.cell, 0) < 0: m.cold += dt
 	var out: bool = m.cold >= BURN.cold; if not out and m.burn > 0.0:
-		if not g.quiet: m.lick = m.get("lick", 0.0) - dt; if m.lick <= 0.0: m.lick = 0.12; g.fx.burst(f.chest() + Vector3(0, 0.3, 0), g.fx.sphere, flame(1 + randi() % 2), 7, 2.0, 0.6, 0.6, 1.0, 2.0, 50.0, 1.3)
+		if not g.quiet: m.lick = m.get("lick", 0.0) - dt; if m.lick <= 0.0: m.lick = 0.12; g.fx.burst(f.breast() + Vector3(0, 0.3, 0), g.fx.sphere, flame(1 + randi() % 2), 7, 2.0, 0.6, 0.6, 1.0, 2.0, 50.0, 1.3)
 		return
 	m.erase("burn"); m.quenched = out; m.hint = "Quenched: every blow +75%" if out else "His fire is spent"; if g.quiet: return
-	g.hud.shout("The Wyrm is quenched!" if out else "His fire is spent", Color("ffd865") if out else C); g.sfx.play("wyrm_fire", -6, 1.6); g.fx.burst(f.chest(), g.fx.sphere, g.fx.matte(Color("dfe6ee")), 26, 3.4, 1.4, 0.8, 1.0, 1.4, 70.0, 1.4)
+	g.hud.shout("The Wyrm is quenched!" if out else "His fire is spent", Color("ffd865") if out else C); g.sfx.play("wyrm_fire", -6, 1.6); g.fx.burst(f.breast(), g.fx.sphere, g.fx.matte(Color("dfe6ee")), 26, 3.4, 1.4, 0.8, 1.0, 1.4, 70.0, 1.4)
 static func want(_g: Node3D, f: Foe) -> String: return "" if f.court.has("quenched") else "water" if f.court.has("hopped") else "air" if f.air else "armor"
 static func weak(g: Node3D, f: Foe, t: Tower) -> bool: return f.court.get("quenched", false) or not f.court.has("burn") and Great.good(g, f, t, want(g, f))
 static func felt(g: Node3D, f: Foe, t: Tower, n: float) -> float:

@@ -160,9 +160,10 @@ def hole(w, h, glow="window", round_=True):
     for a, z0, z1 in ((.010, 0, h*.96), (w*.48, h*.45-.010, h*.45+.010)): mb.face([V((x, .024, z)) for x, z in ((-a, z0), (a, z0), (a, z1), (-a, z1))], WOODD, (0, 1, 0))
     return [g.obj("glow_"+glow), mb.obj()]
 # ================================================================ 1 the Toll House
-# Made in a frame of its own: +X along the beam (30 degrees south of east in the world), the origin on the hexagon the beam leaves from.
+# Made in a frame of its own: +X along the beam (30 degrees south of east in the world), the origin on the hexagon of the house's end; its ground goes on to x = 4.33.
+# The beam turns at the very edge of that ground and lies, when it is down, across the two hexagons the tower reaches (x = 4.33 to 7.79): what it bars is what it covers. Open it stands up steeply.
 AT1 = V((-.3, .5196, 0)); W1 = lambda p: AT1+rot(-30, "Z") @ V(p); home = lambda L: put(L, AT1, (0, 0, -30))
-PIV = V((.70, 0, .70)); UPA = 17; JOINT = 2.42; END = 4.02
+PIV = V((3.94, 0, .84)); UPA = 54; JOINT = 5.66; END = 7.62
 def lifted(L, a=UPA):
     """What was made on the beam as it lies, turned up to where it waits."""
     m = Matrix.Translation(PIV) @ Matrix.Rotation(math.radians(-a), 4, "Y") @ Matrix.Translation(-PIV)
@@ -179,24 +180,30 @@ def toll_house():
     H += put(hole(.15, .20), (-.10, -w/2-.005, .33), (0, 0, 180))+put(hole(.15, .20), (-1.72, -w/2-.005, .33), (0, 0, 180))+put(hole(.16, .20), (.03, .30, .32), (0, 0, -90))
     # ---- a crooked chimney
     H += [hewn(.30-.02*i, .28-.02*i, .20, (-1.95+.035*i*(1 if i % 2 else -.4), .10, 1.00+.185*i), "8b90a6", (0, 0, 7*i-9), seed=i, ch=.02) for i in range(4)]+[cbox((.36, .34, .07), (-1.93, .10, 1.72), "9aa0b6", (4, 3, 8), ch=.015)]
-    # ---- the trestle the beam turns in, the fork it falls into
-    for s in (-1, 1): H += [rail((PIV.x+.04, s*.185, TOP-.02), (PIV.x, s*.185, PIV.z+.22), .12, .13, WOODD, s), rail((PIV.x+.34, s*.19, TOP), (PIV.x+.03, s*.185, .56), .075, .075, WOOD, s), rail((3.72, s*.19, TOP-.02), (3.72, s*.21, .86), .11, .11, WOODD, s), rail((3.44, s*.19, TOP), (3.70, s*.19, .44), .06, .06, WOOD, s), aim(cone(.075, .12, (0, 0, 0), SILVER, 4, bevel=0, kind="metal", spin=.5), (3.72, s*.21, .86), UP)]
-    H += [aim(lathe([(.045, 0), (.045, .52)], color=silver, sides=7, bevel=0, kind="metal"), (PIV.x, -.26, PIV.z), (0, 1, 0)), cbox((.12, .34, .09), (3.72, 0, .50), "iron", ch=.015, kind="metal"), cbox((.40, .60, .06), (3.70, 0, TOP-.02), WOODD, ch=.012)]
+    # ---- the two posts the beam turns between, at the edge of the road
+    px = PIV.x
+    for s in (-1, 1): H += [beam((px, s*.225, TOP-.02), (px, s*.225, PIV.z+.30), .17, .19, WOODD, V((1, 0, 0)), 1, True, 6+s), rail((px-.02, s*.56, TOP-.02), (px-.02, s*.24, .66), .085, .085, WOOD, s), rail((px-.56, s*.30, TOP-.02), (px-.03, s*.26, .74), .08, .08, WOOD, s), aim(cone(.10, .17, (0, 0, 0), SILVER, 4, bevel=0, kind="metal", spin=.5), (px, s*.225, PIV.z+.30), UP), strap((px, s*.225, PIV.z-.20), UP, .17, .19, .06, "iron", V((1, 0, 0)), True)]
+    H += [aim(lathe([(.05, 0), (.05, .64)], color=silver, sides=7, bevel=0, kind="metal"), (px, -.32, PIV.z), (0, 1, 0)), cbox((.62, 1.06, .06), (px-.08, 0, TOP-.02), WOODD, ch=.012)]
+    # ---- a low fence from the house to them, so that nobody walks round the bar; before it the table where one pays
+    for x in (1.02, 1.92, 2.80): H.append(rail((x, .62, TOP-.02), (x+.02, .63, .56), .10, .10, WOODD, x))
+    H += [rail((.60, .63, z), (3.36, .60, z+.02), .05, .085, WOOD, 3+z) for z in (.30, .47)]
     # ---- on the paving: a milestone, a sack of silver
-    H += [hewn(.20, .16, .36, (2.98, -.56, TOP-.02), "9aa0b6", (0, 0, 25), taper=.78, seed=5), hewn(.26, .22, .18, (2.72, .60, TOP-.02), "8b90a6", (0, 0, 10), seed=6)]
+    H += [hewn(.20, .16, .36, (3.98, -.66, TOP-.02), "9aa0b6", (0, 0, 25), taper=.78, seed=5)]
+    H += [rail((x, y, TOP-.02), (x, y, .44), .07, .07, WOODD, x+y) for x in (2.44, 2.98) for y in (-.60, -.40)]+[place(plank(.74, .34, .06, WOODL, 0, 1, 4), (2.71, -.50, .44))]+coins((2.60, -.50, .50), .12, .08, 7, 8)+[cbox((.20, .15, .05), (2.88, -.48, .50), VIOLET, (0, 0, 12), ch=.01)]
     base = strip_down(join(home(H), "Base"), -.8)
     # ---- the beam: two pieces, the outer one may snap off; a stone chest holds it up
-    B = [beam((.02, 0, PIV.z), (JOINT, 0, PIV.z), .23, .25, WOOD, UP, 2, True, 3), hewn(.36, .36, .36, (.20, 0, PIV.z-.18), "8f95ac", rough=.03, ch=.03, seed=4)]+[strap((x, 0, PIV.z), (1, 0, 0), .36, .36, .05, "iron", UP, True) for x in (.10, .27)]+[strap((x, 0, PIV.z), (1, 0, 0), .25, .23, .07, "iron", UP) for x in (.92, JOINT-.09)]
-    E = [beam((JOINT, 0, PIV.z), (END, 0, PIV.z), .22, .24, WOODL, UP, 2, True, 4), strap((JOINT+.02, 0, PIV.z), (1, 0, 0), .24, .22, .08, SILVERD, UP), strap((END-.12, 0, PIV.z), (1, 0, 0), .24, .22, .08, SILVERD, UP)]
+    bands = lambda a, b, first, n: [strap((a+(b-a)*(k+.5)/n-.13, 0, PIV.z), (1, 0, 0), .235, .255, .26, ("7d5cab", "a8a2ba")[(k+first) % 2], UP, False) for k in range(n)]
+    B = [beam((px-.76, 0, PIV.z), (JOINT, 0, PIV.z), .23, .25, WOOD, UP, 2, True, 3), hewn(.42, .34, .40, (px-.55, 0, PIV.z-.20), "8f95ac", rough=.03, ch=.03, seed=4)]+[strap((px+x, 0, PIV.z), (1, 0, 0), .37, .43, .05, "iron", UP, True) for x in (-.68, -.47)]+[strap((x, 0, PIV.z), (1, 0, 0), .25, .27, .07, "iron", UP) for x in (px+.24, JOINT-.09)]+bands(px+.40, JOINT-.12, 0, 3)
+    E = [beam((JOINT, 0, PIV.z), (END, 0, PIV.z), .22, .24, WOODL, UP, 2, True, 4), strap((JOINT+.02, 0, PIV.z), (1, 0, 0), .24, .26, .08, SILVERD, UP), strap((END-.12, 0, PIV.z), (1, 0, 0), .24, .26, .08, SILVERD, UP)]+bands(JOINT+.12, END-.16, 1, 4)+[tube([(JOINT+.62, 0, PIV.z-.02), (JOINT+.62, -.22, PIV.z-.02)], [.018, .016], "iron", 5, "metal")]
     bm_ = pivot(join(lifted(B), "Beam"), on_beam(PIV)); parent(bm_, base); tip = pivot(join(lifted(E), "BeamTip"), on_beam((JOINT, 0, PIV.z))); parent(tip, bm_); idle, fire, bro = {}, {}, {}
     # what hangs from it hangs straight down: a silver coin as its sign, a lantern at its end
-    p = on_beam((3.02, 0, PIV.z-.12)); sg = put([disc(.21, .045, SILVER, 12, field=VIOLET)], p-UP*.29, (0, 0, -12))+[tube([p-UP*.0, p-UP*.12], [.010, .010], "iron", 4, "metal")]; sg = pivot(join(sg, "Sign"), p); parent(sg, tip); q = on_beam((END-.05, 0, PIV.z-.12)); ln, k_ = lamp(q, tip, 1.7)
+    p = on_beam((JOINT+.62, -.21, PIV.z-.02)); sg = put([disc(.21, .045, SILVER, 12, field=VIOLET)], p-UP*.29, (0, 0, -30))+[tube([p-UP*.0, p-UP*.12], [.010, .010], "iron", 4, "metal")]; sg = pivot(join(sg, "Sign"), p); parent(sg, tip); q = on_beam((END-.05, 0, PIV.z-.12)); ln, k_ = lamp(q, tip, 1.7)
     # ---- the keeper: long violet coat, three-cornered hat, one hand out
-    me, yw = raven("Keeper", W1((1.62, -.52, TOP)), -58, base, 1.2, hat="tricorn", hands=((-.20, .16, .22), (.15, .30, .40)), hold=lambda s: [place(o, (0, .06, -.02)) for o in [lathe([(.03, -.02), (.085, .02), (.095, .05), (.075, .045), (0, .025)], color=silver, sides=9, bevel=0, kind="metal")]] if s > 0 else [ball(.075, (0, .02, -.09), "8a5a3c", (1, 1, 1.15), 1), tube([(0, .02, -.02), (0, .02, .02)], [.028, .045], "a8754a", 6)])
+    me, yw = raven("Keeper", W1((3.34, -.60, TOP)), -58, base, 1.2, hat="tricorn", hands=((-.20, .16, .22), (.15, .30, .40)), hold=lambda s: [place(o, (0, .06, -.02)) for o in [lathe([(.03, -.02), (.085, .02), (.095, .05), (.075, .045), (0, .025)], color=silver, sides=9, bevel=0, kind="metal")]] if s > 0 else [ball(.075, (0, .02, -.09), "8a5a3c", (1, 1, 1.15), 1), tube([(0, .02, -.02), (0, .02, .02)], [.028, .045], "a8754a", 6)])
     pn, kp = pennant(W1((-2.30, 0, 1.62)), .52, .22, 3, base, T=TI, c=VIOLET, trim=SILVER, ang=205); pole = join([tube([W1((-2.30, 0, 1.0)), W1((-2.30, 0, 1.78))], [.024, .018], lit(WOOD), 5), ball(.036, W1((-2.30, 0, 1.79)), SILVER, detail=1, kind="metal")], "Pole"); parent(pole, base)
     # ---- how it moves
     axis = lambda a: [math.degrees(x) for x in (rot(-30, "Z") @ rot(a, "Y") @ rot(30, "Z")).to_euler("XYZ")]; sm_ = lambda K, T: [(f/FPS, axis(float(smooth(K, f/FPS)[0]))) for f in range(round(T*FPS)+1)]; T = 2.4
-    DROP = [(0, 0), (.12, -2.5), (.35, UPA+.6), (.43, UPA-4.2), (.53, UPA), (.58, UPA-1.4), (.64, UPA), (1.70, UPA), (2.15, -1.5), (2.32, .4), (T, 0)]; HANG = lambda K: [(t, -a) for t, a in K]
+    DROP = [(0, 0), (.12, -2.5), (.35, UPA+.6), (.43, UPA-4.2), (.53, UPA), (.58, UPA-1.4), (.64, UPA), (1.42, UPA), (2.02, -2.5), (2.22, .8), (T, 0)]; HANG = lambda K: [(t, -a) for t, a in K]
     idle[bm_] = {"rot": sm_([(0, 0), (TI/2, .9), (TI, 0)], TI)}; fire[bm_] = {"rot": sm_(DROP, T)}
     sw = [(0, 0), (.12, 6), (.35, -22), (.50, 26), (.72, -20), (.98, 13), (1.3, -7), (1.7, 3), (1.95, 16), (2.2, -10), (T, 0)]; both_ = [(t, float(smooth(sw, t)[0])-float(smooth(DROP, t)[0])) for t in sorted({k[0] for k in sw+DROP})]
     for o, a in ((ln, 1), (sg, .8)): fire[o] = {"rot": sm_([(t, float(smooth(sw, t)[0])*a-float(smooth(DROP, t)[0])) for t in sorted({k[0] for k in sw+DROP})], T)}; idle[o] = {"rot": sm_([(0, 0), (.6, 5*a), (1.2, 0), (1.8, -5*a), (2.4, 0), (3.0, 4*a), (TI, 0)], TI)}
@@ -205,12 +212,12 @@ def toll_house():
     fire[me["Skull"]] = {"rot": turns(me["Skull"], yw, [(0, (0, 0, 0)), (.3, (10, 0, 20)), (.7, (-12, 0, 0)), (1.3, (-14, 0, 5)), (1.7, (0, 0, 0)), (1.85, (12, 0, 0)), (2.0, (-2, 0, 0)), (2.12, (10, 0, 0)), (T, (0, 0, 0))], T)}; fire[me["Body"]] = {"rot": turns(me["Body"], yw, [(0, (0, 0, 0)), (.2, (8, 0, 0)), (.38, (-12, 0, 0)), (.8, (-8, 0, 0)), (1.6, (-8, 0, 0)), (T, (0, 0, 0))], T), "loc": shifts(yw, [(0, (0, 0, 0)), (.35, (0, 0, 0)), (.43, (0, 0, .07)), (.52, (0, 0, 0)), (T, (0, 0, 0))], T, 1)}
     # the coins they pay: three fly in a bow into his bowl
     for i in range(3):
-        o = put([disc(.052, .016, SILVER, 8, mark=False)], W1((1.90, -.62, .58)), (90, 0, 0)); o = pivot(join(o, "Pay"+(str(i+1))), W1((1.90, -.62, .58))); parent(o, base); t0 = .62+.22*i; far = rot(-30, "Z") @ V((1.9, .10-.25*i, -.1)); K = [(0, 0), (t0-.05, 0), (t0, 1), (t0+.36, 1), (t0+.42, 0), (T, 0)]
+        o = put([disc(.052, .016, SILVER, 8, mark=False)], W1((3.62, -.70, .58)), (90, 0, 0)); o = pivot(join(o, "Pay"+(str(i+1))), W1((3.62, -.70, .58))); parent(o, base); t0 = .62+.22*i; far = rot(-30, "Z") @ V((1.9, .10-.25*i, -.1)); K = [(0, 0), (t0-.05, 0), (t0, 1), (t0+.36, 1), (t0+.42, 0), (T, 0)]
         fire[o] = {"loc": [(f/FPS, (lambda u: far*(1-u)+UP*(1.1*u*(1-u)*2))(max(0, min(1, (f/FPS-t0)/.36)))) for f in range(0, round(T*FPS)+1)], "rot": [(0, (0, 0, 0)), (t0, (0, 0, 0)), (t0+.18, (170, 0, 40)), (t0+.36, (350, 0, 60)), (T, (350, 0, 60))], "scale": [(f/FPS, 1 if t0 <= f/FPS <= t0+.38 else .001) for f in range(0, round(T*FPS)+1)]}; idle[o] = {"scale": [(0, .001), (TI, .001)]}; bro[o] = {"scale": [(0, .001), (1.2, .001)]}
     TB = 1.2; bro[bm_] = {"rot": sm_([(0, UPA), (.10, UPA), (.18, UPA-7), (.32, UPA+1), (.42, UPA), (TB, UPA)], TB)}; bro[tip] = {"rot": [(0, axis(0)), (.10, axis(0)), (.20, [a+b for a, b in zip(axis(-14), (0, 0, -10))]), (.45, [a+b for a, b in zip(axis(19), (6, 0, -22))]), (.55, [a+b for a, b in zip(axis(15), (4, 0, -21))]), (.66, [a+b for a, b in zip(axis(18), (6, 0, -22))]), (TB, [a+b for a, b in zip(axis(18), (6, 0, -22))])]}
     for o in (ln, sg): bro[o] = {"rot": sm_([(0, -UPA), (.2, -UPA+30), (.5, -UPA-30), (.8, -UPA-10), (TB, -UPA-16)], TB)}
     bro[me["Skull"]] = {"rot": turns(me["Skull"], yw, [(0, (0, 0, 0)), (.25, (18, 0, 0)), (.7, (-16, 0, 0)), (.85, (-12, 0, 16)), (1.0, (-12, 0, -16)), (TB, (-14, 0, 0))], TB)}; idle.update(kp); fire.update({o: {"rot": [(T*k/8, v) for k, (_, v) in enumerate(kp[o]["rot"])]} for o in kp}); bro.update({o: {"rot": [(TB*k/8, v) for k, (_, v) in enumerate(kp[o]["rot"])]} for o in kp})
-    empty("Muzzle", W1((3.72, 0, .75)), base)
+    empty("Muzzle", W1((5.20, 0, .80)), base)
     # ---- level 2: a dormer that keeps watch over the road, a strongbox by the beam, silver bands, a second light at the door
     L = put(walls(.40, .46, .34, bare=True)+[roof(.46, .46, TOP+.33, .27, 2, 2, 9, .07, lift=.03, sag=0, reach=.05, ends=(1, 0))], (0, 0, 0))
     L = put(L, (-.18, -.36, .56), (0, 0, 90))+put(hole(.17, .22), (-.18, -.575, .78), (0, 0, 180))
@@ -247,11 +254,11 @@ def toll_house_trim(T):
     m = {}; sk = Skin([T["Base"]]); IR = "6d748e"
     # A1: broad iron bands round the beam. B3: long spikes in it, between the bands
     band = lambda x, w=.16: [strap((x-w/2, 0, PIV.z), (1, 0, 0), .285, .265, w, IR, UP)]
-    m["A1_Beam"] = lifted(band(1.05)+band(1.53)+band(2.08)); m["A1_BeamTip"] = lifted(band(2.72)+band(3.42))
+    m["A1_Beam"] = lifted(band(PIV.x+.34)+band(PIV.x+.86)+band(PIV.x+1.36)); m["A1_BeamTip"] = lifted(band(JOINT+.35)+band(JOINT+1.26))
     spike = lambda x, a: aim(cone(.050, .24, (0, 0, 0), lambda p, n: mul(SILVER, 1.1 if n.z > 0 else .8), 4, bevel=0, kind="metal"), V((x, 0, PIV.z))+V((0, math.cos(math.radians(a))*.105, math.sin(math.radians(a))*.115)), (0, math.cos(math.radians(a)), math.sin(math.radians(a))))
-    m["B3_Beam"] = lifted([spike(x, a) for x in (1.17, 1.41, 1.64, 1.90, 2.22) for a in (90, 215, -35)]); m["B3_BeamTip"] = lifted([spike(x, a) for x in (2.56, 2.88, 3.17, 3.58, 3.80) for a in (90, 215, -35)])
+    m["B3_Beam"] = lifted([spike(x, a) for x in (PIV.x+.50, PIV.x+.69, PIV.x+1.03, PIV.x+1.19, PIV.x+1.52) for a in (90, 215, -35)]); m["B3_BeamTip"] = lifted([spike(x, a) for x in (JOINT+.20, JOINT+.64, JOINT+.92, JOINT+1.46, JOINT+1.72) for a in (90, 215, -35)])
     # B1: a bowl nobody could call modest
-    b = [lathe([(.12, 0), (.15, .02), (.27, .13), (.325, .27), (.345, .29), (.325, .30), (.29, .27), (0, .24)], color=lambda p, n: mul(SILVER, 1.15 if n.z > .3 else .72+.9*max(0, p.z)), sides=14, bevel=0), hoop(.285, .15, .035, 14, 0, VIOLET, .02, kind="vc")]+coins((0, 0, .24), .27, .20, 16, 3, big=.062); m["B1"] = home(put(b, (2.20, -.36, TOP)))
+    b = [lathe([(.12, 0), (.15, .02), (.27, .13), (.325, .27), (.345, .29), (.325, .30), (.29, .27), (0, .24)], color=lambda p, n: mul(SILVER, 1.15 if n.z > .3 else .72+.9*max(0, p.z)), sides=14, bevel=0), hoop(.285, .15, .035, 14, 0, VIOLET, .02, kind="vc")]+coins((0, 0, .24), .27, .20, 16, 3, big=.062); m["B1"] = home(put(b, (1.92, -.36, TOP)))
     # A2: the price list: from the ridge over the slates to the ground, where it is still rolled up
     y0, X = -1.28, [-.80, -.66, -.52, -.38, -.27]; P = [V((x, y0, sk.on(*W1((x, y0, 0)).xy)[0].z+.045)) for x in X]; P += [V((-.215, y0, P[-1].z-.10)), V((-.20, y0, .34)), V((-.17, y0, TOP+.03)), V((-.08, y0-.02, TOP+.02))]; mb = MB(); w = .20
     for p, q in zip(P, P[1:]):

@@ -32,7 +32,7 @@ static func enter(g: Node3D, f: Foe, words: String, c: Color, sound: String) -> 
 static func turn(g: Node3D, f: Foe, words: String, c: Color, sound: String) -> void:
 	act(f, "shake", TURN); f.court.erase("due"); if g.quiet: return
 	var b: Node = g.hud.root.get_node_or_null("GreatBar"); if b: b.blink = 1.0
-	g.hud.shout(words, c); g.sfx.play(sound, -2); g.fx.ring(f.position, Color(c, 0.9), 6.0, 1.1); g.fx.burst(f.chest(), g.fx.quad, g.fx.additive(c), 30, 5.0, 1.2, 0.34, 1.0, 1.0, 70.0, 1.4); g.fx.light(f.chest(), c, 6.0, 11.0, 0.9); g.fx.shake = maxf(g.fx.shake, 0.26)
+	g.hud.shout(words, c); g.sfx.play(sound, -2); g.fx.ring(f.position, Color(c, 0.9), 6.0, 1.1); g.fx.burst(f.breast(), g.fx.quad, g.fx.additive(c), 30, 5.0, 1.2, 0.34, 1.0, 1.0, 70.0, 1.4); g.fx.light(f.breast(), c, 6.0, 11.0, 0.9); g.fx.shake = maxf(g.fx.shake, 0.26)
 static func part(f: Foe, name_: String) -> Node3D: return f.model.find_child(name_, true, false) as Node3D
 ## A piece of him comes off and falls beside him. out = which way, in his own directions.
 static func drop(g: Node3D, f: Foe, name_: String, out: Vector3) -> void:
@@ -60,7 +60,7 @@ static func sent(g: Node3D, f: Foe, l: Array) -> bool:
 		if is_instance_valid(x[0]) and not x[0].dead: x[2] = x[0].i >= x[0].path.size() - 1 and x[0].at_gate; continue
 		l.erase(x); if x[2]: continue
 		f.hp = maxf(f.hp - f.full * x[1], 1.0); if g.quiet: continue
-		f.court.pain = f.court.get("pain", 0) + 1; if f.court.pain % 3 == 1: g.fx.sparks(f.chest(), Color("ffd865"), 9, 4.0, 0.26); g.fx.label(f.chest() + Vector3(0, f.size * 0.4, 0), "It wounds him!" if f.court.key == "hollow_king" else "It wounds her!", Color("ffd865"), 34)
+		f.court.pain = f.court.get("pain", 0) + 1; if f.court.pain % 3 == 1: g.fx.sparks(f.breast(), Color("ffd865"), 9, 4.0, 0.26); g.fx.label(f.breast() + Vector3(0, f.size * 0.4, 0), "It wounds him!" if f.court.key == "hollow_king" else "It wounds her!", Color("ffd865"), 34)
 	return not l.is_empty()
 
 # ------------------------------------------------------------------ his hand on the towers
@@ -107,7 +107,7 @@ static func fall(g: Node3D, f: Foe, key: String, c: Color, sound: String, hits: 
 	var l := f.get_node_or_null("Glow"); if l: l.reparent(n); n.glow = l
 	var m := f.model; f.remove_child(m); n.add_child(m); n.body = m; f.model = Node3D.new(); f.add_child(f.model); f.skin.clear()
 	if f.ap: f.ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE; f.ap.speed_scale = 1.0; f.ap.play("death", 0.15)
-	f.ap = null; f.by_hand = false; g.away.append([n, 999.0, 0]); g.sfx.play(sound, 0, 0.82); g.fx.light(f.chest(), c, 8.0, 13.0, 1.2); g.fx.shake = maxf(g.fx.shake, 0.3); Growth.Painting.foe = key
+	f.ap = null; f.by_hand = false; g.away.append([n, 999.0, 0]); g.sfx.play(sound, 0, 0.82); g.fx.light(f.breast(), c, 8.0, 13.0, 1.2); g.fx.shake = maxf(g.fx.shake, 0.3); Growth.Painting.foe = key
 	var b: Node = g.hud.root.get_node_or_null("GreatBar"); if b: b.gone = 1.0
 class Fall extends Node3D:
 	const LONG := 4.3          ## so long the night waits

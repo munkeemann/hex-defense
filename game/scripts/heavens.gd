@@ -48,7 +48,7 @@ class Angel extends Node3D:
 		for i in 2: var b := MeshInstance3D.new(); b.mesh = Heavens.strip(); b.material_override = g.fx.paint("ray"); b.top_level = true; b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; b.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 80, 800)); b.visible = false; add_child(b); beams.append(b)
 		visible = false
 	func smite(l: Array) -> void:
-		glow = 1.0; aims = l.map(func(f: Foe): return [f, f.chest()]); if ap: ap.stop(); ap.play("strike"); ap.queue("idle")
+		glow = 1.0; aims = l.map(func(f: Foe): return [f, f.breast()]); if ap: ap.stop(); ap.play("strike"); ap.queue("idle")
 		for q: Array in aims: g.fx.flash(q[1], Color(1.0, 0.92, 0.66), 2.2, 0.3); g.fx.sparks(q[1], Color(1.0, 0.9, 0.6), 9, 3.4, 0.2); g.fx.ring(q[0].position, Color(1.0, 0.9, 0.6), 1.1, 0.4)
 		g.fx.light(aims[0][1] + Vector3(0, 0.6, 0), Color(1.0, 0.88, 0.6), 4.0, 5.0, 0.35); g.sfx.play("orb", -12, 1.5)
 	func _process(dt: float) -> void:
@@ -60,7 +60,7 @@ class Angel extends Node3D:
 		body.rotation.y = lerp_angle(body.rotation.y, to, 1.0 - exp(-dt * 7.0)); body.scale = Vector3.ONE * lerpf(0.5, TALL, k); halo.scale = Vector3.ONE * (5.2 + 3.0 * glow) * k; glow = maxf(0.0, glow - dt / 0.75)
 		for i in 2:
 			var b := beams[i]; b.visible = i < aims.size() and glow > 0.0; if not b.visible: continue
-			if is_instance_valid(aims[i][0]) and not aims[i][0].dead: aims[i][1] = aims[i][0].chest()
+			if is_instance_valid(aims[i][0]) and not aims[i][0].dead: aims[i][1] = aims[i][0].breast()
 			Fx.tell(b, {"begin": hand.global_position if hand else global_position + Vector3(0, 1.2, 0), "end": aims[i][1], "heat": 0.75 * glow, "on": smoothstep(0.0, 0.55, glow)})
 
 class Wyrm extends Node3D:

@@ -140,7 +140,7 @@ func take_away(f: Foe, secs: float) -> bool:
 
 ## A gate or beam across the road: whoever walks into one of its hexagons stops and strikes it until it breaks or its time is up. big = it only stops trolls and all their size.
 class Wall:
-	var by: Deed; var cells := {}; var hp := 1.0; var full := 1.0; var secs := 10.0; var big := false; var least := 1.5; var met := {}          # least: whoever is smaller walks under it, if it is big
+	var by: Deed; var cells := {}; var hp := 1.0; var full := 1.0; var secs := 10.0; var big := false; var least := 1.5; var before := 0.35; var past := 9.0; var met := {}          # least: whoever is smaller walks under it, if it is big. before, past: he stops so far on his way over its hexagon (0.5 is the middle), and who is further than past goes on
 func stand_wall(cells: Array, hp: float, secs: float, big := false) -> Wall:
 	var x := Wall.new(); x.by = self; for v in cells: x.cells[v] = true
 	x.hp = hp; x.full = hp; x.secs = minf(secs, 25.0); x.big = big; g.walls.append(x); return x
@@ -188,11 +188,11 @@ static func night_over(game: Node3D) -> void:
 	game.away.clear()
 ## The wall he has run into, if there is one.
 static func stops(game: Node, f: Foe) -> Wall:
-	if f.air or f.wet or f.s < 0.35: return null
-	for x: Wall in game.walls: if x.cells.has(f.cell) and (not x.big or f.size >= x.least): return x
+	if f.air or f.wet: return null
+	for x: Wall in game.walls: if x.cells.has(f.cell) and f.s >= x.before and f.s <= x.past and (not x.big or f.size >= x.least): return x
 	return null
 static func batter(game: Node3D, f: Foe, x: Wall) -> void:
-	x.hp -= f.d.get("blow", 10.0) * Drill.fierce(game) * (1.5 if f.tag == "boss" else 1.0); if not game.quiet: game.fx.chips(f.chest(), Color("b9ab92"), 4); game.sfx.play("clank", -16, 0.8); Voices.say(game, f, "strike")
+	x.hp -= f.d.get("blow", 10.0) * Drill.fierce(game) * (1.5 if f.tag == "boss" else 1.0); if not game.quiet: game.fx.chips(f.breast(), Color("b9ab92"), 4); game.sfx.play("clank", -16, 0.8); Voices.say(game, f, "strike")
 	if x.hp <= 0.0 and x in game.walls: down(game, x)
 ## Who lends what to whom: counted when something is built, picked, taken down, and at dusk. First the touching ones, then those in reach, for a tower on a terrace sees further itself. Of two givers of one name the better one counts.
 static var ears := {}          ## tower -> the deeds that listen to it

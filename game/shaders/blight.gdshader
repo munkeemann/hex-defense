@@ -1,9 +1,14 @@
 shader_type spatial;
 render_mode blend_mix, cull_disabled, depth_draw_never, shadows_disabled, specular_disabled;
+#include "res://shaders/brow.gdshaderinc"
 // Dead ground round the gates of the enemy (blight.gd): creeps outwards at dusk, withdraws at dawn. COLOR.r = how far from the gate (tenths), .g = 0 at the rim of the land it can take, .b = a road runs here
 uniform float grown = 0.0;          // so far it has come, in units
 varying vec3 at;
-void vertex(){ at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+// UV: the middle of its hexagon, UV2.x: its number (Marks.lie): the sheet goes over the brows of the land
+void vertex(){
+	int code = int(UV2.x + 0.5);
+	if (code != 0) { vec2 p = VERTEX.xz - UV, x = vec2(0.05, 0.0), z = x.yx; VERTEX.y += brow_dip(code, p, UV); NORMAL = normalize(vec3(brow_dip(code, p - x, UV) - brow_dip(code, p + x, UV), 0.10, brow_dip(code, p - z, UV) - brow_dip(code, p + z, UV))); }
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 float dice(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float cloud(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(dice(i), dice(i + vec2(1, 0)), f.x), mix(dice(i + vec2(0, 1)), dice(i + vec2(1, 1)), f.x), f.y); }
 void fragment(){

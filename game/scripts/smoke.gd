@@ -41,7 +41,21 @@ func wheel() -> void:
 	press_.call(true); press_.call(false); press_.call(true, true); press_.call(false); await wait(1.2); ok(absf(steep.call() - g.LEAN) < 3.0 and absf(g.yaw) < 0.01, "two clicks: the usual view again")
 	g.want_lean = 67.0; g.keep_view("user://view_test.cfg"); g.want_lean = 30.0; g.swung = false; g.recall_view("user://view_test.cfg"); ok(g.want_lean == 67.0 and g.swung, "the chosen angle is there again in the next game"); DirAccess.remove_absolute(ProjectSettings.globalize_path("user://view_test.cfg")); g.want_lean = g.LEAN; g.lean = g.LEAN
 	await tap(KEY_F11); ok(not Screen.full and Screen.says().ends_with("off"), "F11 leaves full screen"); g.keep_view("user://view_test2.cfg"); await tap(KEY_F11); g.recall_view("user://view_test2.cfg"); ok(not Screen.full, "and the next game knows it"); Screen.fill(true); DirAccess.remove_absolute(ProjectSettings.globalize_path("user://view_test2.cfg"))
+	await wait(0.1); g.ways.finish(); g.ways._process(0.0); var land: MeshInstance3D = g.ways.sheet; ok(g.state == g.BUILD and land.visible and land.mesh.get_surface_count() == 1 and not g.marks.arrows.visible, "by day the land itself shows how they come"); Ways.arrows = true; await wait(0.1)
+	var whole := true
+	for i in mini(g.marks.routes.size(), 23):
+		var on := {}; for c: Color in g.ways.own: if int(c.g + 0.5) & Ways.bit(i): on[c] = true
+		whole = whole and on.size() >= (g.ways.whose[i].size() - 1) * 0.9
+	ok(whole, "the signs lie on every way from its gate to its end")
+	Ways.arrows = false; for same_age in [false, true]: exchanged(same_age)
+	var on_road: Array = g.marks.routes; g.ways.begin(); g.ways.step = 1; g.ways.todo[0].call(); g.marks.routes = on_road.slice(0, 1); g.ways._process(0.0); g.ways.finish(); ok(g.ways.whose.size() == 1 + g.swim.lines.size() + g.flight.lines.size() and is_same(g.ways.whose[0], on_road[0][0]), "other routes in the middle of the laying: only the new ones lie there"); g.show_routes(); g.ways.finish(); g.ways._process(0.0); ok(g.ways.whose.size() == on_road.size() + g.swim.lines.size() + g.flight.lines.size() and land.visible, "and then all of them again"); Ways.arrows = true; await wait(0.1)
+	ok(not land.visible and g.marks.arrows.visible and g.marks.arrows.multimesh.visible_instance_count > 0, "whoever wants arrows has them instead: %d" % g.marks.arrows.multimesh.visible_instance_count); Ways.arrows = false
 	ok(not FileAccess.file_exists(g.VIEW) or FileAccess.get_modified_time(g.VIEW) < Time.get_unix_time_from_system() - 20, "a test does not touch the player's view")
+## Another land takes the place of this one while the signs are being laid, one without a single hexagon of theirs: what is under way is dropped, and it begins anew when the routes fit again.
+func exchanged(same_age: bool) -> void:
+	var w: Ways = g.ways; var had: World = g.w; var other := World.new(); other.h = {}; other.age = had.age + (0 if same_age else 7); w.begin(); var many := w.todo.size(); w.step = 1; w.todo[0].call()
+	g.w = other; g.board.w = other; w._process(0.0); w.finish(); ok(many > 1 and w.todo.is_empty() and w.step == 0 and not w.sheet.visible, "another land in the middle of the laying%s: nothing is laid on it (%d of %d, %d left, seen: %s)" % [" with the same age" if same_age else "", w.step, many, w.todo.size(), w.sheet.visible])
+	g.w = had; g.board.w = had; w._process(0.0); ok(w.todo.size() >= many and w.step > 0, "back on its own land it begins anew"); w.finish(); w._process(0.0); ok(w.lies == had and w.sheet.visible and w.at.size() > 100, "and all of it lies there")
 ## What a night allows: a picked tower is made better with gold alone, by a click on its card or its key, as soon as the gold is there. Nothing else can be done.
 func by_night() -> void:
 	var h: Hud = g.hud; var rank_: int = g.rank; var had: Dictionary = g.res.duplicate(); g.rank = 4; g.workers = 0; g.pick(g.NOWHERE); await tap(KEY_1); ok(g.tool == "", "1 takes nothing into the hand"); await wait(0.6); ok(not h.deck.visible, "the bar has slid away")

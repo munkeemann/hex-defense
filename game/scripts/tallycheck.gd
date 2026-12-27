@@ -5,6 +5,7 @@ var seen_ := {}                  ## enemy -> health when last looked at
 var lost_ := 0.0
 func go() -> void:
 	g = get_parent(); for a in OS.get_cmdline_user_args(): if a.begins_with("--size="): get_window().size = Vector2i(int(a.get_slice("=", 1).get_slice("x", 0)), int(a.get_slice("x", 1)))
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--fps="): Engine.max_fps = int(a.get_slice("=", 1))          # as slow as a busy computer
 	await frames(3); if "sums" in OS.get_cmdline_user_args(): Commanders.drafts = true; Commanders._lists.clear()
 	g.hud.begin(); if g.run and g.run.asked: g.run.asked = []
 	g.begin_day(false); await frames(20); g.catch_up()
@@ -65,7 +66,7 @@ func rect(k: Variant) -> Rect2: return tl().rows[k].b.get_global_rect()
 func tl() -> Tally: return g.hud.tally
 ## Everything else on the screen that must stay free.
 func hits() -> Array:
-	var h: Hud = g.hud; var o := []; var b := tl().back.get_global_rect(); var l: Array = [h.banner, h.tonight, h.says, h.info, h.portrait, h.speed_b, h.horn, h.hp_bar, h.hp_medal, h.hire_b, h.trade_b, h.tree_b, h.rank_b, h.purse]
+	var h: Hud = g.hud; var o := []; var b := tl().back.get_global_rect(); var l: Array = [h.banner, h.tonight, h.note_b, h.says, h.info, h.portrait, h.speed_b, h.horn, h.hp_bar, h.hp_medal, h.hire_b, h.trade_b, h.tree_b, h.rank_b, h.purse]
 	if h.deck.visible and not g.state == g.NIGHT: for id in h.cards: if h.cards[id].on: l.append(h.cards[id].b)
 	if h.seals and h.seals.visible: l.append_array(h.seals.get_children())
 	for c: Control in l: if c and c.is_visible_in_tree() and c.get_global_rect().size.x > 1.0 and b.intersects(c.get_global_rect().grow(-1.0)): o.append("%s %s" % [c.name, c.get_global_rect()])
@@ -77,6 +78,7 @@ func crowded() -> Array:
 	var o := []; for x in tl().rows.values(): if not x.gone: if x.name_.get_minimum_size().y <= 0 or x.name_.position.x + x.name_.size.x > x.num.position.x + 1.0: o.append(x.name_.text)
 	return o
 func board_() -> void:
+	ok(not Tally.open, "a new player has it folded to one line"); Tally.open = true          # everything below is about the open one
 	var h: Hud = g.hud; var t0 := tl(); print("     %s on %s, laid out on %s%s" % [g.commander, get_window().size, h.root.size, ", small" if Hud.small else ""]); await wait(0.3); ok(not t0.visible and g.tally.is_empty(), "the first day has no board")
 	clear(); await frames(2); many(30); if g.run: g.run.decrees = ["siege", "high", "steel"].filter(func(k): return Data.DECREES.has(k)); g.uphold()
 	var seat := ""; if g.run: var who: String = "thane" if g.commander != "thane" else "marshal"; g.run.allies = [{"who": who, "branch": Alliance.LOAN[who].lend[0], "day": 6}]; Commanders.allies = g.run.allies; seat = "seat_" + who; var at := Alliance.place_for(g, seat); if at: raise(seat, at, 3)
@@ -95,7 +97,7 @@ func board_() -> void:
 	cost = []; for i in 600: g.towers.values()[i * 7 % g.towers.size()].dealt += 500.0 * (1 + i % 5); var c := Time.get_ticks_usec(); t0.tick(1.0 / 60); cost.append(Time.get_ticks_usec() - c)
 	sum = cost.reduce(func(a, b): return a + b, 0.0) / cost.size(); cost.sort(); ok(sum < 300.0, "and a storm no night has, each frame another of 31 towers far ahead, all rows made and moved within ten seconds: %.1f us a frame, the dearest %s us" % [sum, cost.slice(-6)]); g.set_process(true); await wait(1.0)
 	# the hand: a row, a click, the key
-	g.hp = 99999.0; var k: Vector2i = t0.order.filter(func(q): return q != g.NOWHERE)[1]; var t_: Tower = g.towers[k]; await mouse(rect(k).get_center()); ok(g.glance == k and g.marks.fills.multimesh.instance_count == t_.cells.size() and g.marks.on.size() >= 1 and t_.foot.all(func(v): return v in g.marks.on), "pointed at: %s is ringed and its %d hexagons are lit" % [t_.d.name, t_.cells.size()])
+	g.hp = 99999.0; var k: Vector2i = t0.order.filter(func(q): return q != g.NOWHERE and not g.towers[q].cells.is_empty())[1]; var t_: Tower = g.towers[k]; await mouse(rect(k).get_center()); ok(g.glance == k and g.marks.edge.mesh != null and g.marks.fills.multimesh.instance_count == 0 and g.marks.on.size() >= 1 and t_.foot.all(func(v): return v in g.marks.on), "pointed at: %s is ringed and a line runs round its %d hexagons" % [t_.d.name, t_.cells.size()])
 	ok(g.picked == g.NOWHERE and t0.rows[k].num.text.ends_with("%"), "nothing is picked by that, and the row says its share: %s" % t0.rows[k].num.text); var order: Array = t0.order.duplicate(); for x: Tower in g.towers.values(): x.dealt += 900.0 * (1 + x.cell.x % 4)
 	await wait(0.6); ok(t0.order.filter(func(q): return q in order).slice(0, 6) == order.slice(0, 6), "under the hand no row runs away"); await mouse(rect(k).get_center(), true); await wait(0.4); ok(g.picked == k and Vector2(g.want.x - t_.position.x, g.want.z - t_.position.z).length() < 0.6, "a click: the camera goes there and it is picked"); ok(hits().is_empty(), "its panel leaves the board free: %s" % [hits()])
 	await mouse(h.root.size * Vector2(0.5, 0.45)); ok(g.glance == g.NOWHERE, "the hand is gone, the light too"); g.pick(g.NOWHERE); await key(KEY_N); ok(not Tally.open and t0.back.size.y < 40.0 and t0.rows.values().all(func(x): return not x.b.visible), "N folds it"); g.keep_view("user://tally_test.cfg"); Tally.open = true; g.recall_view("user://tally_test.cfg"); ok(not Tally.open, "the next game knows it"); DirAccess.remove_absolute(ProjectSettings.globalize_path("user://tally_test.cfg"))
@@ -104,9 +106,8 @@ func board_() -> void:
 	# the morning
 	g.set_process(false); var night_ := live_(); var shown_: Array = night_.map(func(r): return [r.at, roundi(r.n)]); g.queue.clear(); for f in g.foes: f.queue_free()
 	g.foes.clear(); g.away.clear(); g.hp = 90.0; g.set_process(true); await until_(func(): return g.state in [g.BUILD, g.LAND], 15.0); if g.state == g.LAND: print("     (new land is to be chosen first)")
-	await until_(func(): return t0.visible and t0.out == 0.0, 5.0); await wait(0.8); ok(g.state == g.BUILD and t0.visible and t0.when_l.text == "last night" and g.tally.map(func(r): return [r.at, r.n]) == shown_, "by day it says last night, the same numbers, in exact order: %s" % [g.tally.slice(0, 3).map(func(r): return [r.id, r.n])])
-	ok(g.night_dealt.size() > 0 and g.tally.all(func(r): return r.id == "" or roundi(g.night_dealt[g.towers[r.at].get_instance_id()]) == r.n), "each number is the one its own panel and the match log say"); if h.modal(): h.close()
-	h.asks = false; if h.modal(): h.close()          # (the pick of this morning would open over it)
+	await until_(func(): return t0.visible and t0.out == 0.0 and not t0.moving, 8.0); ok(g.state == g.BUILD and t0.visible and t0.when_l.text == "last night" and g.tally.map(func(r): return [r.at, r.n]) == shown_, "by day it says last night, the same numbers, in exact order: %s" % [g.tally.slice(0, 3).map(func(r): return [r.id, r.n])])
+	ok(g.night_dealt.size() > 0 and g.tally.all(func(r): return r.id == "" or roundi(g.night_dealt[g.towers[r.at].get_instance_id()]) == r.n), "each number is the one its own panel and the match log say"); await settled()
 	for n in [3, 8, 13]:
 		Hud.spread = false; g.run.decrees = Data.DECREES.keys().slice(0, n); h.seat_decrees(); await frames(3); var all: Array = h.medals(); var seen := func() -> int: return all.filter(func(c): return c.is_visible_in_tree()).size()
 		ok(all.size() == n + 1 and seen.call() == 3 and h.heap.get_node("Count").get_child(0).text == str(n + 1) and hits().is_empty(), "by day, %d decrees and an ally: one stack that says %d: %s" % [n, n + 1, hits()])
@@ -117,9 +118,39 @@ func board_() -> void:
 		await mouse(Rect2(h.heap.global_position + Vector2(0, 10), Vector2(64, 60)).get_center(), true); await wait(0.5); ok(not Hud.spread and seen.call() == 3, "a click on the arrow stacks them again")
 	Hud.spread = true; g.keep_view("user://tally_test.cfg"); Hud.spread = false; g.recall_view("user://tally_test.cfg"); ok(Hud.spread, "the next game knows it"); DirAccess.remove_absolute("user://tally_test.cfg"); Hud.spread = false; await mouse(h.root.size * Vector2(0.5, 0.45))
 	var r0: Dictionary = g.tally.filter(func(r): return r.id != "")[0]; g.pick(r0.at); await frames(3); ok(hits().is_empty(), "with a panel open, by day: %s" % [hits()]); g.pick(g.NOWHERE); g.run.decrees = []; await wait(0.6); ok(t0.help_l.text.contains(" gold") and t0.help_l.get_minimum_size().x < t0.back.size.x - 16.0, "the helpers' line: %s" % t0.help_l.text); print("     brought: ", g.tally.filter(func(r): return r.got).map(func(r): return [r.id, r.got]))
+	await folds(); if not Tally.open: await key(KEY_N)
 	# kept, and an old file
-	var m: Dictionary = bytes_to_var(var_to_bytes(g.save())); g.tally = []; g.restore(m); await until_(func(): return g.state == g.BUILD, 5.0); await wait(0.8); ok(g.tally.map(func(r): return [r.at, r.n]) == shown_ and t0.rows.has(r0.at) and t0.visible, "kept with the run and there again"); m.erase("tally"); g.restore(m); await wait(0.9); ok(g.tally.is_empty() and not t0.visible and g.state == g.BUILD, "a file from before opens, without a board")
-	g.tally = [r0.duplicate(true)]; await wait(0.8); g.remove(r0.at); await wait(0.7); ok(t0.rows.has(r0.at) and t0.rows[r0.at].pic.modulate != Color.WHITE, "a tower taken down by day keeps its row, faint"); await mouse(rect(r0.at).get_center(), true); ok(g.picked == g.NOWHERE, "and a click on it does nothing")
+	var here := func() -> bool: return t0.visible and t0.out == 0.0
+	var m: Dictionary = bytes_to_var(var_to_bytes(g.save())); g.tally = []; g.restore(m); await settled(); await until_(here, 5.0); ok(g.tally.map(func(r): return [r.at, r.n]) == shown_ and t0.rows.has(r0.at) and t0.visible, "kept with the run and there again"); m.erase("tally"); g.restore(m); await settled(); await until_(func(): return not t0.visible, 5.0); ok(g.tally.is_empty() and not t0.visible and g.state == g.BUILD, "a file from before opens, without a board")
+	g.tally = [r0.duplicate(true)]; await until_(here, 5.0); g.remove(r0.at); await until_(func(): return t0.rows.has(r0.at) and t0.rows[r0.at].pic.modulate != Color.WHITE, 5.0); ok(t0.rows.has(r0.at) and t0.rows[r0.at].pic.modulate != Color.WHITE, "a tower taken down by day keeps its row, faint"); await mouse(rect(r0.at).get_center(), true); ok(g.picked == g.NOWHERE, "and a click on it does nothing")
+## The morning is over when its last job is done and the pick that comes last of all has opened its window. The jobs are done one a frame: a computer that is busy with other things needs long for them, so nothing here counts the seconds. Nothing is picked.
+func settled() -> void:
+	var h: Hud = g.hud; ok(await until_(func(): return g.soon.is_empty() and (h.modal() or not h.asks), 60.0), "the morning is laid out to its end")
+	g.run.asked = []; g.run.calls = []; h.asks = false; if h.modal(): h.close()
+	g.hold(""); await frames(3)
+## What is folded away by day, once open and once closed with the mouse, the key and the pad: the board and the sign under the enemies with the wager behind it. Then the run is taken up again.
+func folds() -> void:
+	var h: Hud = g.hud; var t0 := tl(); var mid := h.root.size * Vector2(0.5, 0.45)
+	if Tally.open: await key(KEY_N)
+	for how in ["N", "mouse", "pad"]: for open_ in [true, false]:
+		if how == "N": await key(KEY_N)
+		elif how == "mouse": await mouse(t0.head.get_global_rect().get_center(), true)
+		else: ok(await go_to(t0.head), "X goes round to the board"); await joy(JOY_BUTTON_A)
+		await wait(0.3); ok(Tally.open == open_ and (t0.back.size.y > 40.0) == open_ and h.root.get_rect().encloses(t0.back.get_global_rect()), "by day %s %s the board" % [how, "opens" if open_ else "folds"])
+	g.pad.sleep(); await mouse(mid); await wait(0.5); g.run.luck.erase("wager"); h.foes_panel(); h.changed(); await wait(0.2)
+	ok(h.note_b.visible and not h.says.visible and not h.note_key.is_visible_in_tree(), "one sign under the enemies, folded: %s" % h.note_l.text); await key(KEY_O); await wait(0.6); ok(h.says.visible and h.root.get_rect().encloses(h.says.get_global_rect()), "O opens it, and it stays"); await key(KEY_O); await wait(0.3); ok(not h.says.visible, "O closes it")
+	await mouse(h.note_b.get_global_rect().get_center()); await wait(0.2); ok(h.says.visible, "so does the hand on it"); await mouse(mid); await wait(0.6); ok(not h.says.visible, "gone with it"); await mouse(h.note_b.get_global_rect().get_center(), true); await mouse(mid); await wait(0.6); ok(h.says.visible, "a click: it stays"); await mouse(h.note_b.get_global_rect().get_center(), true); await wait(0.5); ok(not h.says.visible, "the next one closes it, though the hand is still there"); await mouse(mid)
+	var id: String = Data.WAGERS.keys()[0]; g.run.luck.wager = {"night": g.day + 1, "id": id, "foe": Data.WAGERS[id].foe, "many": 5, "let": 1, "gate": 0, "on": false}; h.foes_panel(); h.changed(); await wait(0.6)
+	ok(h.note_l.text == Wager.TITLE and h.note_key.is_visible_in_tree() and h.note_face.is_visible_in_tree(), "a wager: its face, its name and its key are on the sign"); await key(KEY_O); await wait(0.3); ok(h.says.visible and h.wager_b.is_visible_in_tree() and not Wager.now(g.run).on, "O shows it, nothing is taken yet"); await key(KEY_O); await wait(0.3); ok(Wager.now(g.run).on and h.says.visible, "O again takes it"); await key(KEY_O); await wait(0.3); ok(not Wager.now(g.run).on, "and lays it down"); await key(KEY_ESCAPE); await wait(0.3); ok(not h.says.visible and not h.modal(), "Esc closes the sign, not more")
+	ok(await go_to(h.note_b), "X goes round to the sign"); await wait(0.3); ok(h.says.visible, "there it is open"); await joy(JOY_BUTTON_X); await wait(0.2); ok(g.pad.over() == h.wager_b and h.says.visible, "X again: on its button"); await joy(JOY_BUTTON_A); await wait(0.3); ok(Wager.now(g.run).on, "A takes the wager"); g.pad.sleep(); await mouse(mid); await wait(0.6)
+	h.note_pin = false; await wait(0.4); for open_ in [false, true]:
+		if Tally.open != open_: await key(KEY_N)
+		g.restore(bytes_to_var(var_to_bytes(g.save()))); await until_(func(): return g.state == g.BUILD, 5.0); await settled(); await until_(func(): return t0.visible and t0.out == 0.0, 5.0)
+		ok(Tally.open == open_ and (t0.back.size.y > 40.0) == open_ and not h.says.visible, "the run is taken up again: the board is %s as it was, the sign folded: %s" % ["open" if open_ else "folded", [Tally.open, t0.visible, t0.back.size, g.tally.size(), h.says.visible, h.note_pin, h.modal()]])
+	g.run.luck.erase("wager"); h.foes_panel(); h.changed(); await frames(3)
+func go_to(b: Control) -> bool:
+	for i in 9: if g.pad.over() != b: await joy(JOY_BUTTON_X); await wait(0.15)
+	return g.pad.over() == b
 func live_() -> Array: var l := Tally.live(g); l.sort_custom(func(a, b): return a.n > b.n); return l
 func until_(f: Callable, secs: float) -> bool:
 	var t := Time.get_ticks_msec(); while not f.call(): if Time.get_ticks_msec() - t > secs * 1000: return false

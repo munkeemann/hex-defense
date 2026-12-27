@@ -136,7 +136,7 @@ static func act(g: Node3D, m: Man, dt: float, by: Dictionary) -> void:
 	if m.foe != null and not (m.fights() and near(m, m.foe, 0.6)): m.leave()
 	if m.foe == null: meet(g, m, by)
 	if m.foe != null: fight(g, m, dt); return
-	if m.model: m.step_aside(Vector3.ZERO, dt)
+	if m.model: m.step_aside(Vector3(0, rise(g, m), 0), dt)
 	if m.t.law.has("mends") and m.hp < m.full and calm(m, by): m.hp = minf(m.full, m.hp + m.full * m.t.law.mends * dt)
 	if m.x > m.stop: m.x = maxf(m.stop, m.x - go / 1.732); m.cell = m.path[int(m.x)]; m.play("walk", go / dt / GAIT)
 	else: m.play("idle")
@@ -144,6 +144,8 @@ static func act(g: Node3D, m: Man, dt: float, by: Dictionary) -> void:
 ## Where he is on the road, and which way they come along it.
 static func spot(g: Node3D, m: Man) -> Array:
 	var i := int(m.x); var a: Array = g.w.along(m.path, i, m.x - i); var d: Vector2 = a[1]; a[0] += Vector3(-d.y, 0.0, d.x) * m.lane; return a
+## How much higher the round land is there than the road says: only for the eye.
+static func rise(g: Node3D, m: Man) -> float: return Tread.lift(g.board, m.path, int(m.x), m.x - int(m.x), m.lane)
 static func put(m: Man, p: Vector3) -> void: m.at = p; m.position = p
 ## Close enough to strike? A stealthed one is only met by whoever bumps into him. On a bridge nobody fights those below it.
 static func near(m: Man, f: Foe, more := 0.0) -> bool:
@@ -167,12 +169,12 @@ static func meet(g: Node3D, m: Man, by: Dictionary) -> void:
 	if not g.quiet: g.fx.dust(best.position, 6, 0.24); g.fx.ring(best.position, Color(0.75, 0.88, 1.0, 0.8), 0.8, 0.3); if m.t.law.has("horn"): g.sfx.play("horn", -13, 1.5)
 static func fight(g: Node3D, m: Man, dt: float) -> void:
 	var f := m.foe; if f.duel == null: f.duel = m
-	if m.model: m.look_to(atan2(m.at.x - f.at.x, m.at.z - f.at.z), dt); m.step_aside(Vector3(m.at.x - f.at.x, 0.0, m.at.z - f.at.z).normalized() * RANK * (m.nr / 2), dt)
+	if m.model: m.look_to(atan2(m.at.x - f.at.x, m.at.z - f.at.z), dt); m.step_aside(Vector3(m.at.x - f.at.x, 0.0, m.at.z - f.at.z).normalized() * RANK * (m.nr / 2) + Vector3(0, rise(g, m), 0), dt)
 	m.hit_t -= dt
 	if m.hit_t <= 0.0: m.hit_t += m.t.wait(); m.swing = CONTACT; m.play("hit", maxf(1.0, 0.7 / m.t.wait()))
 	if m.swing < 0.0: return
 	m.swing -= dt; if m.swing >= 0.0: return
-	if not g.quiet: g.fx.sparks(f.chest(), Color(0.95, 0.96, 1.0), 4, 2.2, 0.15); g.sfx.play("poke", -15)
+	if not g.quiet: g.fx.sparks(f.breast(), Color(0.95, 0.96, 1.0), 4, 2.2, 0.15); g.sfx.play("poke", -15)
 	g.strike(f, m.t.dmg(), m.t)
 static func calm(m: Man, by: Dictionary) -> bool:
 	var i := int(m.x); for j in range(maxi(0, i - CALM), mini(m.path.size(), i + CALM + 1)): if by.has(m.path[j]): return false

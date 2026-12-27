@@ -15,6 +15,8 @@ DECREE = dict(re.findall(r'"(\w+)": \{"name": "([^"]+)"', data[data.index("const
 who = (HERE / "game/scripts/commanders.gd").read_text(encoding="utf-8"); SKILL = dict(re.findall(r'\{"id": "(\w+)", "name": "([^"]+)"', who))
 ups = (HERE / "game/scripts/upgrades.gd").read_text(encoding="utf-8")
 PICKS = {t: re.findall(r'"[ab]": \{"name": "([^"]+)"', body) for t, body in re.findall(r'^\t"(\w+)": \[\n(.*?)\}\}\]', ups, re.M | re.S)}          # a, b of the first step, then of the second, and so on
+for f in (HERE / "game/scripts/deed").glob("*.json"):          # the shared and picked towers have a file each
+    d = json.loads(f.read_text(encoding="utf-8")); NAME.setdefault(f.stem, d.get("row", {}).get("name", f.stem)); PICKS.setdefault(f.stem, [u[k]["name"] for u in d.get("ups", []) for k in "ab" if k in u])
 def picked(id, step, p): l = PICKS.get(id, []); i = step * 2 + "ab".find(p); return l[i] if p in ("a", "b") and i < len(l) else p
 SIDES = ["", "one step", "two steps", "half round", "four steps", "five steps"]
 
